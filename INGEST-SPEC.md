@@ -137,12 +137,19 @@ cads api + daily/hub cad-pems pages already run on it. this
 spec formalizes where rendering happens and what it reads:
 
 - **origin**: the ssr service runs on the ec2 box, reading the
-  registry and active bundles. vercel middleware rewrites
-  dynamic routes to the ssr origin; the canonical url never
-  changes. this is the same router pattern as the preview/prod
-  toggle — one middleware, two origin decisions (preview vs
-  prod, static vs ssr) — and the middleware is channel-1 code:
-  deployed rarely, budgeted.
+  registry and active bundles. vercel shell rewrites dynamic
+  routes to the ssr origin; the canonical url never changes.
+  amendment (oz, dec 12 2026 ~14:42 cst): the ssr layer is
+  the router — no vercel middleware flag-reading, no global
+  config, no dns flip. the shell is dumb rewrites (channel-1
+  code, deployed rarely, budgeted); the prod/preview toggle
+  switch lives server-side in the budget api, read per request
+  by the ssr router (`/ssr/<slug>/*`), prod = active ingest
+  bundle, preview = preview origin fetched server-side with
+  badge injected and noindex stripped, `?env=` visitor
+  override with cookie, `x-served-from` always, fail-open to
+  prod. rng is the first project (dec 12 2026); contract in
+  docs/toggle.md.
 - **static assets** ship in bundles and serve from the origin
   with immutable cache headers (content-addressed names where
   practical); the edge caches them. asset changes are ingest,
