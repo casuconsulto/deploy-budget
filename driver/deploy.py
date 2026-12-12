@@ -367,6 +367,7 @@ PREVIEW_MODES = ("generic", "service", "manual", "shim")
 ENTRY_KEYS = frozenset({
     "manifest_version", "label", "channels", "vercel_project",
     "source_dir", "vercel_link_dir", "build", "deploy_set",
+    "preview_set",
     "forbidden_items", "verify_urls", "verify_checks",
     "canonical_host", "preview_label", "preview_host",
     "preview_mode", "preview_verify_urls",
@@ -572,7 +573,8 @@ def validate_manifest(project, entry, channel=None):
                 f"does not include {channel!r} "
                 f"(manifest channels: {channels})")
     _check_argv_list(project, "build", entry.get("build"))
-    for field in ("deploy_set", "forbidden_items", "verify_urls",
+    for field in ("deploy_set", "preview_set", "forbidden_items",
+                  "verify_urls",
                   "preview_verify_urls"):
         _check_str_list(project, entry, field, entry.get(field))
     _validate_checks(project, "verify_checks",
@@ -1081,9 +1083,13 @@ def run_preview_deploy(project, entry, warnings, token_info):
     if not ok:
         return False, preview_url, None, error
     try:
+        # preview_set (toggle shell projects): prod deploy_set is
+        # the vercel shell (rewrites+api), preview still stages
+        # the full static surface. absent = deploy_set, as before.
         stage, stage_parent = _stage(
             project, entry, warnings, token_text=token_info["text"],
-            include_vercel=False, fallback_source=True)
+            include_vercel=False, fallback_source=True,
+            items_override=entry.get("preview_set"))
     except ValueError as e:
         return False, preview_url, None, str(e)
     try:

@@ -107,9 +107,6 @@
       "deploy_set": [
         "README.md",
         "api",
-        "assets",
-        "index.html",
-        "og-image.png",
         "scripts",
         "vercel.json"
       ],
@@ -119,7 +116,17 @@
       "canonical_host": "rng.casuconsulto.click",
       "preview_label": "rng",
       "preview_host": "rng.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "preview_mode": "generic",
+      "preview_set": [
+        "README.md",
+        "api",
+        "assets",
+        "index.html",
+        "og-image.png",
+        "scripts",
+        "vercel.json"
+      ],
+      "notes": "toggle shell project (dec 12 2026, first): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/rng/, api+/s/ stay vercel); index/assets/og live in the prod ingest bundle + preview_set for preview deploys. shell prod deploy needs oz approval (daytime rule); switch flips via driver/switch.py. docs/toggle.md"
     },
     "renoise-tracker": {
       "vercel_project": "renoise-tracker",
