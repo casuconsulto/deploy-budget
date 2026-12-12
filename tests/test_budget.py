@@ -335,6 +335,30 @@ class TestDeployTokens(BudgetCase):
         self.assertEqual(app.budget_state(self.conn, NOW)
                          ["rolling_count"], 0)
 
+    def test_service_channel_unbudgeted_with_token(self):
+        # systemd services deployed by the driver from a manifest
+        # (e.g. this service itself): approved, unbudgeted, and
+        # the outcome never charges a vercel slot.
+        entry, decision, _ = self.create(
+            project="deploy-budget", channel="service",
+            environment="production", deploy_token=self.TOKEN)
+        self.assertEqual((decision, entry["charge"]),
+                         ("approved", "unbudgeted"))
+        out = app.record_outcome(self.conn, entry["id"], {
+            "outcome": "ready", "token_verified": True,
+            "token_observed": self.TOKEN,
+            "token_verify_url":
+                "https://api.casuconsulto.click/budget/"
+                ".deploy-token"}, at=NOW)
+        self.assertEqual(out["status"], "deployed")
+        self.assertEqual(out["charge"], "unbudgeted")
+        self.assertEqual(app.budget_state(self.conn, NOW)
+                         ["rolling_count"], 0)
+
+    def test_unknown_channel_refused(self):
+        with self.assertRaises(app.BadRequest):
+            self.create(channel="script")
+
     def test_bypass_has_no_token(self):
         app.reconcile(self.conn, [{
             "uid": "dpl_bypass1", "name": "rng",
@@ -639,6 +663,39 @@ class TestHttp(unittest.TestCase):
         code, body = self.call("GET", "/budget/health")
         self.assertEqual(code, 200)
         self.assertEqual(set(body), {"ok", "service"})
+
+    def raw_call(self, method, path):
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}{path}", method=method)
+        try:
+            with urllib.request.urlopen(request) as response:
+                return response.status, response.read().decode()
+        except urllib.error.HTTPError as exc:
+            return exc.code, exc.read().decode()
+
+    def test_deploy_token_public_and_404_when_absent(self):
+        token_file = os.path.join(self.tmp.name, ".deploy-token")
+        saved = os.environ.get("DEPLOY_TOKEN_FILE")
+        os.environ["DEPLOY_TOKEN_FILE"] = token_file
+        try:
+            # absent: 404, and public (not 401)
+            code, _ = self.raw_call("GET", "/budget/.deploy-token")
+            self.assertEqual(code, 404)
+            with open(token_file, "w") as fh:
+                fh.write("token=budget-aaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+                         "project=deploy-budget\n")
+            code, body = self.raw_call(
+                "GET", "/budget/.deploy-token?cb=123")
+            self.assertEqual(code, 200)
+            self.assertIn("token=budget-", body)
+            code, body = self.raw_call("HEAD",
+                                       "/budget/.deploy-token")
+            self.assertEqual((code, body), (200, ""))
+        finally:
+            if saved is None:
+                os.environ.pop("DEPLOY_TOKEN_FILE", None)
+            else:
+                os.environ["DEPLOY_TOKEN_FILE"] = saved
 
     def test_auth_required_everywhere_else(self):
         for method, path, body in [

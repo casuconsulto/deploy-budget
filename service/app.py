@@ -23,10 +23,14 @@ is accepted and charged allotment -> reserve (defect) ->
 overdraft, so the ledger stays true while enforcement is off.
 
 channels: `vercel` deployments are budgeted; `ingest` entries
-(the companion ingest/ssr channel, INGEST-SPEC.md) and
-`preview` entries (rsync to <label>.preview.casuconsulto.click
-on the cloudzy box) are recorded in the same ledger with charge
-`unbudgeted` and never consume vercel slots.
+(the companion ingest/ssr channel, INGEST-SPEC.md), `preview`
+entries (rsync to <label>.preview.casuconsulto.click on the
+cloudzy box), and `service` entries (systemd services deployed
+by the driver from a declarative manifest, e.g. this service
+itself) are recorded in the same ledger with charge
+`unbudgeted` and never consume vercel slots. no per-project
+deployment scripts anywhere: registry entries are manifests,
+the driver is the only executor (oz, dec 11 2026 ~23:54 cst).
 
 deploy tokens (oz, dec 11 2026 ~23:25 cst): the driver mints a
 unique token per deployment (`<label>-<128-bit random>`),
@@ -46,16 +50,22 @@ files served public under /ingest/<project>/active/<path>
 (rendered output is the public site; metadata stays authed).
 
 stdlib only, sqlite ledger, bearer auth on everything except
-GET /budget/health (liveness only, no data — the ledger carries
-internal deliberation and is never public). caddy terminates tls
-in front on api.casuconsulto.click; this binds 127.0.0.1.
+GET /budget/health (liveness only, no data) and
+GET /budget/.deploy-token (the public proof-of-deployment nonce
+for this service's own driver deployment; grants no access).
+the ledger carries internal deliberation and is never public.
+caddy terminates tls in front on api.casuconsulto.click; this
+binds 127.0.0.1.
 
 env: BUDGET_PORT (8008), BUDGET_DB (./data/budget.db),
 BUDGET_TOKEN (bearer; unset = everything authed fails closed),
 VERCEL_TOKEN (reconciliation reads; absent = reconciliation
 reports labeled stale/error and manual import still works),
 VERCEL_TEAM_ID (optional teamId on vercel api calls),
-BUDGET_SHADOW (default "1"), INGEST_ROOT (bundle store; default
+BUDGET_SHADOW (default "1"), DEPLOY_TOKEN_FILE (this service's
+deploy-token file; default ../.deploy-token beside the service
+dir, i.e. <remote_dir>/.deploy-token where the driver writes it),
+INGEST_ROOT (bundle store; default
 data/ingest beside the db), INGEST_CI_SECRET (optional shared
 secret for the ci webhook stub), INGEST_PUBLIC_ORIGIN (origin
 for relative verify urls).
@@ -192,6 +202,22 @@ def db_path():
     """Where the sqlite ledger lives (env BUDGET_DB)."""
     return os.environ.get("BUDGET_DB", os.path.join(HERE, "data",
                                                     "budget.db"))
+
+
+def deploy_token_path():
+    """This service's own deploy-token file.
+
+    env DEPLOY_TOKEN_FILE, else ../.deploy-token beside the
+    service dir — on the box that is
+    /home/ubuntu/deploy-budget/.deploy-token, exactly where the
+    driver's service channel writes it (remote_dir/.deploy-token).
+    the token is a public proof-of-deployment nonce, so
+    GET /budget/.deploy-token serves it unauthenticated, like
+    health; absent file = 404, never an invented token.
+    """
+    return os.environ.get(
+        "DEPLOY_TOKEN_FILE",
+        os.path.join(os.path.dirname(HERE), ".deploy-token"))
 
 
 def connect(path=None):
@@ -557,8 +583,10 @@ def validate_request(payload):
                if not fields[n]]
     if missing:
         raise BadRequest("missing required fields", missing)
-    if fields["channel"] not in ("vercel", "ingest", "preview"):
-        raise BadRequest("channel must be vercel, ingest, or preview")
+    if fields["channel"] not in ("vercel", "ingest", "preview",
+                                  "service"):
+        raise BadRequest("channel must be vercel, ingest, "
+                         "preview, or service")
     if fields["environment"] not in ("production", "preview"):
         raise BadRequest("environment must be production or preview")
     fields["vercel_project"] = fields["vercel_project"] \
@@ -608,14 +636,14 @@ def _insert_entry(conn, fields, status, charge, at,
 def gate_decision(conn, fields, at):
     """(decision, status, charge, extra) for a fresh request.
 
-    order: ingest is unbudgeted -> hard gate (physics beats
-    policy) -> own allotment -> reserve for defect/emergency
+    order: ingest/preview/service are unbudgeted -> hard gate
+    (physics beats policy) -> own allotment -> reserve for defect/emergency
     with justification -> needs_borrow with a proposed donor.
     a defect fix without a justification is not silently
     reserve-charged; it comes back needs_justification so oz's
     words land in the ledger before the reserve is spent.
     """
-    if fields["channel"] in ("ingest", "preview"):
+    if fields["channel"] in ("ingest", "preview", "service"):
         return "approved", "approved", "unbudgeted", {}
     state = budget_state(conn, at)
     if state["hard_gated"]:
@@ -1133,9 +1161,10 @@ class Handler(BaseHTTPRequestHandler):
     """HTTP routing. one handler, explicit routes, no magic.
 
     auth: bearer BUDGET_TOKEN on everything except the two health
-    routes (public liveness only, no data) and active-bundle file
-    serving (rendered output is the public site). no token
-    configured = fail closed with 401, never open.
+    routes (public liveness only, no data), the public
+    /budget/.deploy-token nonce, and active-bundle file serving
+    (rendered output is the public site). no token configured =
+    fail closed with 401, never open.
     """
 
     server_version = "deploy-budget/1.0"
@@ -1157,6 +1186,29 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(data)
+
+    def _send_deploy_token(self, head_only=False):
+        """Public: this service's deploy token, or 404 if absent.
+
+        the driver writes remote_dir/.deploy-token on a service
+        deploy and then fetches this route to prove the new code
+        is the code answering. public nonce, grants no access.
+        """
+        try:
+            with open(deploy_token_path(), "rb") as fh:
+                data = fh.read(4096)
+        except OSError:
+            return self._send_json(
+                404, {"error": "no deploy token file"})
+        self.send_response(200)
+        self.send_header("Content-Type",
+                         "text/plain; charset=utf-8")
+        self.send_header("Content-Length",
+                         "0" if head_only else str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if not head_only:
+            self.wfile.write(data)
 
     def _authed(self):
         """Bearer check against env BUDGET_TOKEN (fail closed)."""
@@ -1387,6 +1439,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == f"{BASE}/health":
             return self._send_json(200, {"ok": True,
                                          "service": "deploy-budget"})
+        if path == f"{BASE}/.deploy-token":
+            return self._send_deploy_token()
         if not self._authed():
             return self._send_json(401, {"error": "bearer token "
                                                   "required"})
@@ -1476,6 +1530,8 @@ class Handler(BaseHTTPRequestHandler):
                 raw_path, head_only=True):
             return
         path = raw_path.rstrip("/") or "/"
+        if path == f"{BASE}/.deploy-token":
+            return self._send_deploy_token(head_only=True)
         code = 200 if path == f"{BASE}/health" else 404
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
