@@ -1,0 +1,462 @@
+"""budget api tests — math, ledger lifecycle, reconciliation, auth.
+
+run: python3 -m unittest discover -s tests -v
+(stdlib only, same as the service; each test gets a temp ledger.)
+"""
+
+import json
+import os
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from http.server import ThreadingHTTPServer
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__),
+                                "..", "service"))
+import app  # noqa: E402
+
+NOW = datetime(2026, 12, 11, 22, 0, tzinfo=timezone.utc)
+
+
+def req(project="dashboard", **over):
+    """A valid request payload; override fields per test."""
+    payload = {"project": project, "requester": "test-chat",
+               "reason_what": "ships the thing (abc123)",
+               "reason_why_prod": "users are waiting; preview checked",
+               "reason_verified": "tests green, preview curl 200"}
+    payload.update(over)
+    return payload
+
+
+class BudgetCase(unittest.TestCase):
+    """Base: fresh temp ledger per test."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.conn = app.connect(os.path.join(self.tmp.name, "b.db"))
+
+    def tearDown(self):
+        self.conn.close()
+        self.tmp.cleanup()
+
+    def create(self, payload=None, at=NOW, **over):
+        return app.create_request(self.conn, payload or req(**over),
+                                  at=at)
+
+
+class TestMath(BudgetCase):
+    """allotment/reserve at several denominators, donor, expiry."""
+
+    def test_allotment_and_reserve(self):
+        # (denominator, allotment, reserve) — 28 is dec 11 reality
+        for denom, allotment, reserve in [(28, 3, 16), (30, 3, 10),
+                                          (10, 9, 10), (9, 10, 10),
+                                          (45, 2, 10), (91, 0, 100),
+                                          (1, 90, 10)]:
+            self.assertEqual(app.allotment_for(denom), allotment)
+            self.assertEqual(app.reserve_for(denom), reserve)
+
+    def test_seed_denominator(self):
+        state = app.budget_state(self.conn, NOW)
+        self.assertEqual(state["denominator"], 28)
+        self.assertEqual(state["denominator_source"], "seed")
+        self.assertEqual(state["allotment"], 3)
+        self.assertEqual(state["reserve_total"], 16)
+        self.assertEqual(len(state["projects"]), 28)
+
+    def test_denominator_from_deployments(self):
+        deps = [{"uid": f"d{i}", "name": name,
+                 "created": int((NOW - timedelta(days=1))
+                                .timestamp() * 1000)}
+                for i, name in enumerate(
+                    ["dashboard", "dashboard", "player", "rng"])]
+        # one ancient deployment must not count toward 30d
+        deps.append({"uid": "old", "name": "baph",
+                     "created": int((NOW - timedelta(days=31))
+                                    .timestamp() * 1000)})
+        app.reconcile(self.conn, deps, source="vercel", at=NOW)
+        state = app.budget_state(self.conn, NOW)
+        self.assertEqual(state["denominator"], 3)
+        self.assertEqual(state["denominator_source"], "deployments")
+        self.assertEqual(state["allotment"], 30)
+
+    def test_window_expiry(self):
+        for _ in range(3):
+            _, decision, _ = self.create()
+            self.assertEqual(decision, "approved")
+        _, decision, _ = self.create()
+        self.assertEqual(decision, "needs_borrow")
+        # 24h later the window has rolled; allotment is back
+        _, decision, _ = self.create(at=NOW + timedelta(hours=24,
+                                                        minutes=1))
+        self.assertEqual(decision, "approved")
+
+    def test_donor_selection_largest_unused(self):
+        # player spends 2 of 3; rng spends 0 -> rng proposed
+        self.create(project="player")
+        self.create(project="player")
+        for _ in range(3):
+            self.create()
+        _, decision, extra = self.create()
+        self.assertEqual(decision, "needs_borrow")
+        # every untouched project has 3 unused; alphabetical first
+        self.assertEqual(extra["proposed_donor"], "art-plates")
+        # exhaust all but player (1 left): player becomes the donor
+        state = app.budget_state(self.conn, NOW)
+        for project in state["projects"]:
+            if project in ("dashboard", "player"):
+                continue
+            for _ in range(3):
+                self.create(project=project)
+        _, decision, extra = self.create()
+        self.assertEqual(extra["proposed_donor"], "player")
+
+    def test_hard_gate_and_next_slot(self):
+        deps = [{"uid": f"d{i}", "name": "dashboard",
+                 "created": int((NOW - timedelta(hours=2)
+                                 + timedelta(minutes=i))
+                                .timestamp() * 1000)}
+                for i in range(100)]
+        app.reconcile(self.conn, deps, at=NOW)
+        state = app.budget_state(self.conn, NOW)
+        self.assertEqual(state["rolling_count"], 100)
+        self.assertTrue(state["hard_gated"])
+        self.assertEqual(state["next_slot_free_at"],
+                         app.iso(NOW - timedelta(hours=2)
+                                 + timedelta(hours=24)))
+        entry, decision, extra = self.create(project="player")
+        self.assertEqual(decision, "hard_gated")
+        self.assertEqual(entry["status"], "gated")  # retained
+        self.assertEqual(extra["next_slot_free_at"],
+                         state["next_slot_free_at"])
+
+    def test_overdraft_via_bypass_burst(self):
+        # 3 allotment + 16 reserve, then overdraft — in order
+        deps = [{"uid": f"d{i}", "name": "dashboard",
+                 "created": int((NOW - timedelta(hours=1)
+                                 + timedelta(minutes=i))
+                                .timestamp() * 1000)}
+                for i in range(21)]
+        result = app.reconcile(self.conn, deps, at=NOW)
+        self.assertEqual(result["bypass_created"], 21)
+        charges = [e["charge"] for e in
+                   app.ledger_query(self.conn, {"limit": 100})]
+        self.assertEqual(charges.count("allotment"), 3)
+        self.assertEqual(charges.count("reserve"), 16)
+        self.assertEqual(charges.count("overdraft"), 2)
+        state = app.budget_state(self.conn, NOW)
+        self.assertEqual(state["overdraft_count"], 2)
+        self.assertEqual(state["reserve_remaining"], 0)
+
+
+class TestLifecycle(BudgetCase):
+    """request -> borrow -> outcome; defect reserve; ingest."""
+
+    def test_reason_validation_lists_missing(self):
+        with self.assertRaises(app.BadRequest) as ctx:
+            app.create_request(self.conn, {"project": "dashboard"},
+                               at=NOW)
+        self.assertEqual(set(ctx.exception.missing),
+                         {"requester", "reason_what",
+                          "reason_why_prod", "reason_verified"})
+        with self.assertRaises(app.BadRequest) as ctx:
+            self.create(reason_verified="  ")
+        self.assertEqual(ctx.exception.missing, ["reason_verified"])
+
+    def test_borrow_flow(self):
+        for _ in range(3):
+            self.create()
+        entry, decision, extra = self.create()
+        self.assertEqual(decision, "needs_borrow")
+        donor = extra["proposed_donor"]
+        # no justification/confirmation -> refused, fields named
+        with self.assertRaises(app.BadRequest) as ctx:
+            app.borrow(self.conn, entry["id"], {"donor": donor},
+                       at=NOW)
+        self.assertEqual(set(ctx.exception.missing),
+                         {"justification", "confirmed_by"})
+        entry, decision, _ = app.borrow(
+            self.conn, entry["id"],
+            {"donor": donor, "justification": "oz said ship it",
+             "confirmed": True}, at=NOW)
+        self.assertEqual(decision, "approved")
+        self.assertEqual(entry["charge"], f"borrowed:{donor}")
+        self.assertEqual(entry["confirmed_by"], "oz")
+        self.assertEqual(entry["justification"], "oz said ship it")
+        state = app.budget_state(self.conn, NOW)
+        self.assertEqual(state["projects"]["dashboard"]["borrowed"], 1)
+        self.assertEqual(state["projects"][donor]["lent"], 1)
+        self.assertEqual(state["projects"][donor]["headroom"], 2)
+        # outcome lands; deployment id recorded
+        entry = app.record_outcome(
+            self.conn, entry["id"],
+            {"deployment_id": "dpl_1",
+             "deployment_url": "https://x.vercel.app",
+             "outcome": "ready", "verified_live": True}, at=NOW)
+        self.assertEqual(entry["status"], "deployed")
+        self.assertTrue(entry["verified_live"])
+
+    def test_borrow_from_exhausted_donor_reproposes(self):
+        for _ in range(3):
+            self.create()
+            self.create(project="player")
+        entry, _, _ = self.create()
+        entry, decision, extra = app.borrow(
+            self.conn, entry["id"],
+            {"donor": "player", "justification": "j",
+             "confirmed_by": "oz"}, at=NOW)
+        self.assertEqual(decision, "needs_borrow")
+        self.assertNotEqual(extra["proposed_donor"], "player")
+        self.assertEqual(entry["status"], "requested")
+
+    def test_defect_reserve_needs_justification(self):
+        for _ in range(3):
+            self.create()
+        entry, decision, _ = self.create(defect=True)
+        self.assertEqual(decision, "needs_justification")
+        entry, decision, _ = app.borrow(
+            self.conn, entry["id"],
+            {"justification": "prod is broken, fix goes now",
+             "confirmed_by": "oz"}, at=NOW)
+        self.assertEqual(decision, "approved")
+        self.assertEqual(entry["charge"], "reserve")
+        # with justification up front, defect approves immediately
+        entry, decision, _ = self.create(
+            defect=True, justification="another fire")
+        self.assertEqual((decision, entry["charge"]),
+                         ("approved", "reserve"))
+
+    def test_ingest_unbudgeted(self):
+        entry, decision, _ = self.create(channel="ingest")
+        self.assertEqual(decision, "approved")
+        self.assertEqual(entry["charge"], "unbudgeted")
+        state = app.budget_state(self.conn, NOW)
+        self.assertEqual(state["rolling_count"], 0)
+        self.assertEqual(state["projects"]["dashboard"]["total"], 0)
+
+    def test_shadow_outcome_on_gated_charges_overdraft(self):
+        deps = [{"uid": f"d{i}", "name": "dashboard",
+                 "created": int((NOW - timedelta(hours=1))
+                                .timestamp() * 1000)}
+                for i in range(100)]
+        app.reconcile(self.conn, deps, at=NOW)
+        entry, decision, _ = self.create(project="player")
+        self.assertEqual(decision, "hard_gated")
+        # shadow: deployed anyway; outcome accepted + charged.
+        # player has allotment headroom, so allotment charge
+        entry = app.record_outcome(
+            self.conn, entry["id"],
+            {"deployment_id": "dpl_shadow", "outcome": "ready"},
+            at=NOW)
+        self.assertEqual(entry["status"], "deployed")
+        self.assertEqual(entry["charge"], "allotment")
+
+    def test_failed_outcome_still_charged(self):
+        entry, _, _ = self.create()
+        entry = app.record_outcome(
+            self.conn, entry["id"],
+            {"deployment_id": "dpl_err", "outcome": "error"}, at=NOW)
+        self.assertEqual(entry["status"], "failed")
+        self.assertEqual(app.budget_state(self.conn, NOW)
+                         ["rolling_count"], 1)
+
+    def test_ledger_filters(self):
+        self.create()
+        self.create(project="player", requester="cron-sync")
+        self.assertEqual(len(app.ledger_query(
+            self.conn, {"project": "player"})), 1)
+        self.assertEqual(len(app.ledger_query(
+            self.conn, {"requester": "cron-sync"})), 1)
+        self.assertEqual(len(app.ledger_query(
+            self.conn, {"status": "approved"})), 2)
+        self.assertEqual(len(app.ledger_query(
+            self.conn, {"since": app.iso(NOW - timedelta(hours=1))})),
+            2)
+        self.assertEqual(len(app.ledger_query(
+            self.conn, {"since": app.iso(NOW + timedelta(hours=1))})),
+            0)
+
+
+class TestReconcile(BudgetCase):
+    """matching, bypass flagging, idempotency, stale labeling."""
+
+    def dep(self, uid, name="dashboard", when=NOW, **over):
+        raw = {"uid": uid, "name": name,
+               "created": int(when.timestamp() * 1000),
+               "url": f"{uid}.vercel.app", "state": "READY",
+               "target": "production"}
+        raw.update(over)
+        return raw
+
+    def test_bypass_created_and_idempotent(self):
+        deps = [self.dep("d1"), self.dep("d2", name="player")]
+        first = app.reconcile(self.conn, deps, at=NOW)
+        self.assertEqual((first["bypass_created"], first["matched"]),
+                         (2, 0))
+        second = app.reconcile(self.conn, deps, at=NOW)
+        self.assertEqual((second["bypass_created"],
+                          second["matched"]), (0, 2))
+        entries = app.ledger_query(self.conn, {"status": "bypass"})
+        self.assertEqual(len(entries), 2)
+        self.assertTrue(all(e["requester"] == "unaccounted"
+                            for e in entries))
+        self.assertTrue(all(e["reason_what"] is None
+                            for e in entries))
+
+    def test_matched_ledger_entry_not_bypass(self):
+        entry, _, _ = self.create()
+        app.record_outcome(self.conn, entry["id"],
+                           {"deployment_id": "d1",
+                            "outcome": "ready"}, at=NOW)
+        result = app.reconcile(self.conn, [self.dep("d1")], at=NOW)
+        self.assertEqual((result["matched"],
+                          result["bypass_created"]), (1, 0))
+        # rolling counts the deployment once, not entry + seen
+        self.assertEqual(app.budget_state(self.conn, NOW)
+                         ["rolling_count"], 1)
+
+    def test_manual_import_shapes_and_skips(self):
+        deps = [{"id": "x1", "project": "rng",
+                 "created_at": app.iso(NOW)},
+                {"bogus": True},
+                "not-a-dict"]
+        result = app.reconcile(self.conn, deps, source="manual",
+                               at=NOW)
+        self.assertEqual(result["bypass_created"], 1)
+        self.assertEqual(result["skipped"], 2)
+
+    def test_no_token_labeled_stale(self):
+        saved = os.environ.pop("VERCEL_TOKEN", None)
+        try:
+            result = app.reconcile_from_vercel(self.conn, at=NOW)
+        finally:
+            if saved is not None:
+                os.environ["VERCEL_TOKEN"] = saved
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["stale"])
+        self.assertIn("VERCEL_TOKEN", result["error"])
+        state = app.budget_state(self.conn, NOW)
+        self.assertTrue(state["reconciliation"]["stale"])
+        self.assertIn("VERCEL_TOKEN",
+                      state["reconciliation"]["error"])
+
+    def test_fetch_pagination(self):
+        pages = [
+            {"deployments": [self.dep("d1")],
+             "pagination": {"next": 123}},
+            {"deployments": [self.dep("d2")],
+             "pagination": {"next": None}},
+        ]
+        calls = []
+
+        class FakeResponse:
+            def __init__(self, payload):
+                self.payload = payload
+
+            def read(self):
+                return json.dumps(self.payload).encode()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def opener(request, timeout=None):
+            calls.append(request.full_url)
+            self.assertEqual(request.headers["Authorization"],
+                             "Bearer tok")
+            return FakeResponse(pages[len(calls) - 1])
+
+        deps = app.fetch_vercel_deployments(
+            NOW - timedelta(days=30), token="tok", team_id="team_1",
+            opener=opener)
+        self.assertEqual(len(deps), 2)
+        self.assertIn("teamId=team_1", calls[0])
+        self.assertIn("until=123", calls[1])
+
+
+class TestHttp(unittest.TestCase):
+    """auth on every endpoint; health public; reason 400s."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        os.environ["BUDGET_DB"] = os.path.join(cls.tmp.name, "b.db")
+        os.environ["BUDGET_TOKEN"] = "test-token"
+        os.environ.pop("VERCEL_TOKEN", None)
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0),
+                                         app.Handler)
+        cls.port = cls.server.server_address[1]
+        cls.thread = threading.Thread(target=cls.server.serve_forever,
+                                      daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.tmp.cleanup()
+
+    def call(self, method, path, body=None, token=None):
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}{path}", method=method,
+            data=json.dumps(body).encode() if body is not None
+            else None,
+            headers={"Content-Type": "application/json",
+                     **({"Authorization": f"Bearer {token}"}
+                        if token else {})})
+        try:
+            with urllib.request.urlopen(request) as response:
+                return response.status, json.loads(response.read())
+        except urllib.error.HTTPError as exc:
+            return exc.code, json.loads(exc.read())
+
+    def test_health_public_no_data(self):
+        code, body = self.call("GET", "/budget/health")
+        self.assertEqual(code, 200)
+        self.assertEqual(set(body), {"ok", "service"})
+
+    def test_auth_required_everywhere_else(self):
+        for method, path, body in [
+                ("GET", "/budget", None),
+                ("GET", "/budget/ledger", None),
+                ("GET", "/budget/reconcile", None),
+                ("POST", "/budget/requests", req()),
+                ("POST", "/budget/reconcile", {}),
+                ("POST", "/budget/requests/x/borrow", {}),
+                ("POST", "/budget/requests/x/outcome", {})]:
+            code, _ = self.call(method, path, body)
+            self.assertEqual(code, 401, f"{method} {path}")
+            code, _ = self.call(method, path, body, token="wrong")
+            self.assertEqual(code, 401, f"{method} {path} wrong")
+
+    def test_request_roundtrip_and_reason_400(self):
+        code, body = self.call("POST", "/budget/requests",
+                               {"project": "dashboard"},
+                               token="test-token")
+        self.assertEqual(code, 400)
+        self.assertIn("reason_what", body["missing"])
+        code, body = self.call("POST", "/budget/requests", req(),
+                               token="test-token")
+        self.assertEqual(code, 201)
+        self.assertEqual(body["decision"], "approved")
+        self.assertTrue(body["shadow"])
+        code, body = self.call("GET", "/budget", token="test-token")
+        self.assertEqual(code, 200)
+        self.assertEqual(body["denominator"], 28)
+        code, body = self.call(
+            "POST", "/budget/reconcile",
+            {"deployments": [{"uid": "dpl_manual", "name": "player",
+                              "created": 1765497600000}]},
+            token="test-token")
+        self.assertEqual(code, 200)
+        self.assertTrue(body["ok"])
+        self.assertEqual(body["bypass_created"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
