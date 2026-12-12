@@ -165,3 +165,28 @@ extensionless paths fall back to the bundle's `index.html`
 - rollback = redeploy pre-shell manifest set (registry +
   vercel.json git history) or flip switch prod (content
   level only).
+
+## dashboard notes (third project, dec 12 2026)
+
+oz picked the ssr toggle route for dashboard dec 12 ~15:43 cst
+after the static preview vhost gate 501'd (api routes don't run
+on preview). kanban-board branch content is the preview surface;
+`?env=preview` on dashboard.casuconsulto.click shows it with
+live same-origin api (api routes stay vercel in the shell).
+assets/ (fonts) stay shell static, trackist pattern. `/view`
+rewrites explicitly to `ssr/dashboard/view.html` in both modes.
+preview shells render no dispatch box (banner: preview —
+dispatch disabled), detected by preview hostname, env cookie,
+or `?env=preview`.
+
+## design note: preview function runtime (oz aside, dec 12 2026)
+
+"if only we could clone the serverless functions of vercel and
+have them run in the preview environment" — not built, captured:
+node handlers from a project's `api/` dir run on the box behind
+the preview host, so preview vhosts execute the same functions
+prod vercel does (env from a preview-scoped store, never prod
+secrets by default). would make *.preview fully usable for
+api-backed projects without canonical toggle. open questions:
+runtime isolation, env provisioning, cold-start budget on 1gb
+box, which projects opt in.
