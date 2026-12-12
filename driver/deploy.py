@@ -123,22 +123,37 @@ class Api:
         to the caller, because needs_borrow may arrive as a 409."""
         url = self.base + path
         data = json.dumps(payload).encode() if payload is not None else None
-        req = urllib.request.Request(url, data=data, method=method)
-        req.add_header("content-type", "application/json")
-        req.add_header("user-agent", "deploy-budget-driver")
-        if self.token:
-            req.add_header("authorization", f"Bearer {self.token}")
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                return resp.status, _parse_json(resp.read())
-        except urllib.error.HTTPError as e:
-            body = _parse_json(e.read())
-            if e.code in (401, 403) or e.code >= 500:
-                raise ApiUnreachable(f"api http {e.code} on {method} {path}: {body}")
-            return e.code, body
-        except (urllib.error.URLError, OSError, TimeoutError,
-                http.client.HTTPException) as e:
-            raise ApiUnreachable(f"api unreachable on {method} {path}: {e}")
+        # GETs retry on transport failure: the vm egress proxy
+        # intermittently truncates large urllib responses
+        # (IncompleteRead, proven live dec 12 2026; curl/http2
+        # clean). POSTs never blind-retry — a lost response may
+        # have landed; deploy-token dedupe handles those.
+        attempts = 3 if method == "GET" else 1
+        last_error = None
+        for _ in range(attempts):
+            req = urllib.request.Request(url, data=data,
+                                         method=method)
+            req.add_header("content-type", "application/json")
+            req.add_header("user-agent", "deploy-budget-driver")
+            if self.token:
+                req.add_header("authorization",
+                               f"Bearer {self.token}")
+            try:
+                with urllib.request.urlopen(
+                        req, timeout=self.timeout) as resp:
+                    return resp.status, _parse_json(resp.read())
+            except urllib.error.HTTPError as e:
+                body = _parse_json(e.read())
+                if e.code in (401, 403) or e.code >= 500:
+                    raise ApiUnreachable(
+                        f"api http {e.code} on {method} {path}: "
+                        f"{body}")
+                return e.code, body
+            except (urllib.error.URLError, OSError, TimeoutError,
+                    http.client.HTTPException) as e:
+                last_error = e
+        raise ApiUnreachable(
+            f"api unreachable on {method} {path}: {last_error}")
 
 
 def _parse_json(raw):

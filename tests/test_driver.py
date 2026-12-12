@@ -898,12 +898,23 @@ class DriverTest(unittest.TestCase):
                 return False
 
         real = driver.urllib.request.urlopen
-        driver.urllib.request.urlopen = lambda *a, **k: Resp()
+        calls = []
+
+        def flaky(*a, **k):
+            calls.append(1)
+            return Resp()
+
+        driver.urllib.request.urlopen = flaky
         try:
             api = driver.Api("http://127.0.0.1:1/budget",
                              "t", 1)
             with self.assertRaises(driver.ApiUnreachable):
                 api.call("GET", "/ledger?project=x&limit=50")
+            self.assertEqual(len(calls), 3)  # GET retries
+            calls.clear()
+            with self.assertRaises(driver.ApiUnreachable):
+                api.call("POST", "/requests", {"project": "x"})
+            self.assertEqual(len(calls), 1)  # POST never blind
         finally:
             driver.urllib.request.urlopen = real
 
