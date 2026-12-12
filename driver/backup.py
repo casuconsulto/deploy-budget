@@ -129,13 +129,24 @@ def drill(dest_name, target=None):
             except Exception:
                 time.sleep(0.5)
         for project in sorted(manifest["pointers"]):
-            url = (f"http://127.0.0.1:{port}/ingest/{project}"
-                   "/active/.deploy-token")
-            try:
-                with urllib.request.urlopen(url, timeout=5) as r:
-                    checks[f"active:{project}"] = r.status
-            except urllib.error.HTTPError as exc:
-                checks[f"active:{project}"] = exc.code
+            # .deploy-token proves token-era bundles; older
+            # bundles (projects-hub seed) have none, so fall
+            # back to the bundle root / registry file serving.
+            status = None
+            for rel in (".deploy-token", "", "registry.json",
+                        "index.html"):
+                url = (f"http://127.0.0.1:{port}/ingest/"
+                       f"{project}/active/{rel}")
+                try:
+                    with urllib.request.urlopen(
+                            url, timeout=5) as r:
+                        status = r.status
+                        checks[f"active:{project}:via"] = \
+                            rel or "(root)"
+                        break
+                except urllib.error.HTTPError as exc:
+                    status = exc.code
+            checks[f"active:{project}"] = status
         req = urllib.request.Request(
             f"http://127.0.0.1:{port}/budget/switch",
             headers={"Authorization": "Bearer drill-token"})

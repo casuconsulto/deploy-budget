@@ -52,6 +52,7 @@ cli:
 """
 
 import hashlib
+import http.client
 import hmac
 import json
 import os
@@ -121,14 +122,15 @@ class S3Client:
         return url + (f"?{query}" if query else "")
 
     def _request(self, method, key="", body=b"", query="",
-                 headers=None, retries=4):
+                 headers=None, retries=10):
         url = self._url(key, query)
         last = None
         for attempt in range(retries):
             try:
                 return self._request_once(method, url, body, headers)
             except (urllib.error.URLError, ConnectionError,
-                    TimeoutError) as exc:
+                    TimeoutError, http.client.IncompleteRead,
+                    http.client.RemoteDisconnected) as exc:
                 last = exc
                 if attempt == retries - 1:
                     raise S3Error(f"{method} {key}: {exc}")
@@ -206,8 +208,32 @@ class S3Client:
             raise
 
     def get(self, key):
-        _, _, data = self._request("GET", key)
-        return data
+        """Fetch an object, in 64k range chunks when large. the
+        vm egress proxy truncates larger bodies (IncompleteRead
+        on a 286k ledger snapshot, dec 12 2026); ranged gets
+        stay under whatever it chokes on, and hash verification
+        upstream catches any silent short read."""
+        headers = self.head(key)
+        if headers is None:
+            raise S3Error(f"GET {key} -> 404", status=404)
+        size = int(headers.get("content-length") or 0)
+        if size <= 32768:
+            _, _, data = self._request("GET", key)
+            return data
+        chunks = []
+        offset = 0
+        while offset < size:
+            end = min(offset + 32767, size - 1)
+            _, _, data = self._request(
+                "GET", key,
+                headers={"range": f"bytes={offset}-{end}"})
+            if len(data) != end - offset + 1:
+                raise S3Error(
+                    f"GET {key} range {offset}-{end} returned "
+                    f"{len(data)} bytes")
+            chunks.append(data)
+            offset = end + 1
+        return b"".join(chunks)
 
     def list_keys(self, prefix):
         """All keys under prefix (paginated list-objects-v2)."""
@@ -517,6 +543,7 @@ def restore_from(client, target_dir):
         with open(dest, "wb") as fh:
             fh.write(data)
         restored_files.append(rel)
+    manifest["manifest_sha256"] = latest["manifest_sha256"]
     return {"manifest": manifest, "objects_restored":
             restored_objects, "files_restored": restored_files,
             "target": target_dir}
