@@ -1,7 +1,8 @@
 {
   "_meta": {
     "note": "seeded dec 11 2026 from ~/workspace/vercel-apps on disk; verify urls from each project's own og:url (daily: its deploy script). null = not found on disk, not invented. deploy_set excludes .git/.vercel (driver adds .vercel), .env*, node_modules, __pycache__, tests, *.log, .passcode-hash.",
-    "scope": "ozmos"
+    "scope": "ozmos",
+    "preview": "preview_label = root subdomain (oz dec 11 2026; hub apex exception, retention-pond-page/baph vercel.app-only use slug); preview_mode generic = driver rsyncs staged deploy set to /srv/preview/<label>/dist/ on cloudzy, shim = project owns preview service (trackist/tunes/docs), manual = no source yet"
   },
   "projects": {
     "dashboard": {
@@ -20,7 +21,11 @@
       ],
       "verify_urls": [
         "https://dashboard.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "dashboard.casuconsulto.click",
+      "preview_label": "dashboard",
+      "preview_host": "dashboard.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "wordspace": {
       "vercel_project": "wordspace",
@@ -37,7 +42,11 @@
       ],
       "verify_urls": [
         "https://wordspace.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "wordspace.casuconsulto.click",
+      "preview_label": "wordspace",
+      "preview_host": "wordspace.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "projects-hub": {
       "vercel_project": "projects-hub",
@@ -46,7 +55,11 @@
       "deploy_set": null,
       "verify_urls": [
         "https://casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "casuconsulto.click",
+      "preview_label": "hub",
+      "preview_host": "hub.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "gigglebitch": {
       "vercel_project": "gigglebitch",
@@ -62,7 +75,11 @@
       ],
       "verify_urls": [
         "https://glitch.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "glitch.casuconsulto.click",
+      "preview_label": "glitch",
+      "preview_host": "glitch.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "rng": {
       "vercel_project": "rng",
@@ -79,7 +96,11 @@
       ],
       "verify_urls": [
         "https://rng.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "rng.casuconsulto.click",
+      "preview_label": "rng",
+      "preview_host": "rng.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "renoise-tracker": {
       "vercel_project": "renoise-tracker",
@@ -111,7 +132,11 @@
         "https://trackist.casuconsulto.click/"
       ],
       "vercel_link_dir": "~/workspace/vercel-apps/renoise-tracker",
-      "notes": "source build dir has no .vercel linkage; driver copies it from vercel_link_dir"
+      "notes": "source build dir has no .vercel linkage; driver copies it from vercel_link_dir",
+      "canonical_host": "trackist.casuconsulto.click",
+      "preview_label": "trackist",
+      "preview_host": "trackist.preview.casuconsulto.click",
+      "preview_mode": "shim"
     },
     "player": {
       "vercel_project": "player",
@@ -157,7 +182,11 @@
       ],
       "verify_urls": [
         "https://tunes.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "tunes.casuconsulto.click",
+      "preview_label": "tunes",
+      "preview_host": "tunes.preview.casuconsulto.click",
+      "preview_mode": "shim"
     },
     "rhymecrafter": {
       "vercel_project": "rhymecrafter",
@@ -177,7 +206,11 @@
       ],
       "verify_urls": [
         "https://barback.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "barback.casuconsulto.click",
+      "preview_label": "barback",
+      "preview_host": "barback.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "retention-pond-page": {
       "vercel_project": "retention-pond-page",
@@ -187,7 +220,11 @@
       "verify_urls": [
         "https://retention-pond-page.vercel.app/"
       ],
-      "notes": "no source dir found under ~/workspace/vercel-apps dec 11 2026; fill in before deploying through the driver"
+      "notes": "no source dir found under ~/workspace/vercel-apps dec 11 2026; fill in before deploying through the driver",
+      "canonical_host": "retention-pond-page.vercel.app",
+      "preview_label": "retention-pond-page",
+      "preview_host": "retention-pond-page.preview.casuconsulto.click",
+      "preview_mode": "manual"
     },
     "themes": {
       "vercel_project": "themes",
@@ -212,7 +249,11 @@
       ],
       "verify_urls": [
         "https://themes.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "themes.casuconsulto.click",
+      "preview_label": "themes",
+      "preview_host": "themes.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "music": {
       "vercel_project": "music",
@@ -230,7 +271,11 @@
       ],
       "verify_urls": [
         "https://music.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "music.casuconsulto.click",
+      "preview_label": "music",
+      "preview_host": "music.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "markus-mirror": {
       "vercel_project": "markus-mirror",
@@ -251,7 +296,11 @@
       ],
       "verify_urls": [
         "https://markus.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "markus.casuconsulto.click",
+      "preview_label": "markus",
+      "preview_host": "markus.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "daily": {
       "vercel_project": "daily",
@@ -260,7 +309,11 @@
       "deploy_set": null,
       "verify_urls": [
         "https://daily.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "daily.casuconsulto.click",
+      "preview_label": "daily",
+      "preview_host": "daily.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "wiki": {
       "vercel_project": "wiki",
@@ -278,7 +331,11 @@
         "https://wiki.casuconsulto.click/"
       ],
       "notes": "docs-site repo, one codebase two faces; wiki copy needs site.json mode=wiki (driver does not flip it yet \u2014 deploy wiki manually until then)",
-      "vercel_link_dir": "~/workspace/docs-site/.vercel-wiki"
+      "vercel_link_dir": "~/workspace/docs-site/.vercel-wiki",
+      "canonical_host": "wiki.casuconsulto.click",
+      "preview_label": "wiki",
+      "preview_host": "wiki.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "docs": {
       "vercel_project": "docs",
@@ -296,7 +353,11 @@
         "https://docs.casuconsulto.click/projects/deployment-budget/"
       ],
       "notes": "docs-site repo; deploy set per its README",
-      "vercel_link_dir": "~/workspace/docs-site/.vercel-docs"
+      "vercel_link_dir": "~/workspace/docs-site/.vercel-docs",
+      "canonical_host": "docs.casuconsulto.click",
+      "preview_label": "docs",
+      "preview_host": "docs.preview.casuconsulto.click",
+      "preview_mode": "shim"
     },
     "ozmos-343": {
       "vercel_project": "ozmos-343",
@@ -312,7 +373,11 @@
       ],
       "verify_urls": [
         "https://343.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "343.casuconsulto.click",
+      "preview_label": "343",
+      "preview_host": "343.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "suno-explorer": {
       "vercel_project": "suno-explorer",
@@ -326,7 +391,11 @@
       ],
       "verify_urls": [
         "https://suno.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "suno.casuconsulto.click",
+      "preview_label": "suno",
+      "preview_host": "suno.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "kinesys": {
       "vercel_project": "kinesys",
@@ -349,7 +418,11 @@
       ],
       "verify_urls": [
         "https://kinesys.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "kinesys.casuconsulto.click",
+      "preview_label": "kinesys",
+      "preview_host": "kinesys.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "living-wiki-explorer": {
       "vercel_project": "living-wiki-explorer",
@@ -367,7 +440,11 @@
       ],
       "verify_urls": [
         "https://wiki.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "wiki.casuconsulto.click",
+      "preview_label": "wiki",
+      "preview_host": "wiki.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "art-plates": {
       "vercel_project": "art-plates",
@@ -381,7 +458,11 @@
       ],
       "verify_urls": [
         "https://plates.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "plates.casuconsulto.click",
+      "preview_label": "plates",
+      "preview_host": "plates.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "lyrics-database": {
       "vercel_project": "lyrics-database",
@@ -399,7 +480,11 @@
       ],
       "verify_urls": [
         "https://lyrics.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "lyrics.casuconsulto.click",
+      "preview_label": "lyrics",
+      "preview_host": "lyrics.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "journal-reader": {
       "vercel_project": "journal-reader",
@@ -417,7 +502,11 @@
       ],
       "verify_urls": [
         "https://journal.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "journal.casuconsulto.click",
+      "preview_label": "journal",
+      "preview_host": "journal.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "recomp-launcher": {
       "vercel_project": "recomp-launcher",
@@ -433,7 +522,11 @@
       ],
       "verify_urls": [
         "https://recomp.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "recomp.casuconsulto.click",
+      "preview_label": "recomp",
+      "preview_host": "recomp.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "essays-reader": {
       "vercel_project": "essays-reader",
@@ -453,7 +546,11 @@
       ],
       "verify_urls": [
         "https://essays.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "essays.casuconsulto.click",
+      "preview_label": "essays",
+      "preview_host": "essays.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "ipa-playground": {
       "vercel_project": "ipa-playground",
@@ -469,7 +566,11 @@
       ],
       "verify_urls": [
         "https://ipa.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "ipa.casuconsulto.click",
+      "preview_label": "ipa",
+      "preview_host": "ipa.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "orchestration": {
       "vercel_project": "orchestration",
@@ -481,7 +582,11 @@
       ],
       "verify_urls": [
         "https://orchestration.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "orchestration.casuconsulto.click",
+      "preview_label": "orchestration",
+      "preview_host": "orchestration.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "cybergnosis": {
       "vercel_project": "cybergnosis",
@@ -498,7 +603,11 @@
       ],
       "verify_urls": [
         "https://cybergnosis.casuconsulto.click/"
-      ]
+      ],
+      "canonical_host": "cybergnosis.casuconsulto.click",
+      "preview_label": "cybergnosis",
+      "preview_host": "cybergnosis.preview.casuconsulto.click",
+      "preview_mode": "generic"
     },
     "baph": {
       "vercel_project": "baph",
@@ -508,7 +617,11 @@
       "verify_urls": [
         "https://baph.vercel.app/"
       ],
-      "notes": "no source dir found under ~/workspace/vercel-apps dec 11 2026; fill in before deploying through the driver"
+      "notes": "no source dir found under ~/workspace/vercel-apps dec 11 2026; fill in before deploying through the driver",
+      "canonical_host": "baph.vercel.app",
+      "preview_label": "baph",
+      "preview_host": "baph.preview.casuconsulto.click",
+      "preview_mode": "manual"
     }
   }
 }
