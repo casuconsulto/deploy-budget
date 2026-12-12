@@ -979,8 +979,8 @@ def main(argv=None):
         result.update(deployed=ok, deployment_url=url, deployment_id=dep_id)
         if ok:
             if args.channel == "preview":
-                check_urls = [f"https://{label}.preview."
-                              f"casuconsulto.click/"]
+                check_urls = entry.get("preview_verify_urls") or [
+                    f"https://{label}.preview.casuconsulto.click/"]
                 token_base = (f"https://{label}.preview."
                               f"casuconsulto.click")
             else:

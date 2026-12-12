@@ -357,7 +357,10 @@
       "canonical_host": "docs.casuconsulto.click",
       "preview_label": "docs",
       "preview_host": "docs.preview.casuconsulto.click",
-      "preview_mode": "shim"
+      "preview_mode": "shim",
+      "preview_verify_urls": [
+        "https://docs.preview.casuconsulto.click/docs/projects/deployment-budget/"
+      ]
     },
     "ozmos-343": {
       "vercel_project": "ozmos-343",
