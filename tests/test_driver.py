@@ -801,6 +801,45 @@ class DriverTest(unittest.TestCase):
         self.assertEqual(code, 6)
         self.assertEqual(self.api.posts("/requests"), [])
 
+    def test_real_registry_manifests_all_valid(self):
+        # the shipped registry is manifests only: every entry
+        # validates for its channels, no script keys anywhere,
+        # hub/daily sets extracted, deploy-budget carries its
+        # own service manifest
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "deploy_driver", DRIVER)
+        driver = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(driver)
+        registry = driver.load_registry(
+            str(DRIVER.parent.parent / "registry.json"))
+        self.assertEqual(len(registry), 29)
+        for slug, entry in registry.items():
+            self.assertNotIn("deploy_script", entry, slug)
+            for channel in entry.get("channels") or \
+                    ["prod", "preview"]:
+                driver.validate_manifest(slug, entry,
+                                         channel=channel)
+        hub = registry["projects-hub"]
+        self.assertIn("hardchats", hub["deploy_set"])
+        self.assertIn("cad-pems", hub["deploy_set"])
+        daily = registry["daily"]
+        self.assertEqual(daily["forbidden_items"], ["index.html"])
+        self.assertNotIn("index.html", daily["deploy_set"])
+        for slug in ("renoise-tracker", "player", "docs"):
+            self.assertEqual(
+                registry[slug]["preview_mode"], "service", slug)
+            self.assertIn("preview_service", registry[slug])
+        budget = registry["deploy-budget"]
+        self.assertEqual(budget["channels"], ["service"])
+        self.assertEqual(budget["label"], "budget")
+        self.assertEqual(
+            budget["service"]["token_verify_base"],
+            "https://api.casuconsulto.click/budget")
+        self.assertEqual(
+            budget["service"]["remote_dir"],
+            "/home/ubuntu/deploy-budget")
+
     # ------------------------------------------------------ bootstrap
     def test_new_project_dry_run_and_local_bootstrap(self):
         bootstrap = DRIVER.parent / "new-project.py"

@@ -119,9 +119,10 @@ def main(argv=None):
         if registry_path.is_file() else {"projects": {}}
     projects = data.setdefault("projects", {})
     entry = {
+        "manifest_version": 1,
+        "channels": ["prod", "preview"],
         "vercel_project": args.vercel_project or slug,
         "source_dir": args.source_dir,
-        "deploy_script": None,
         "deploy_set": None,
         "verify_urls": [f"https://{canonical}/"],
         "canonical_host": canonical,

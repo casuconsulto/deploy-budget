@@ -324,7 +324,8 @@ ENTRY_KEYS = frozenset({
 })
 PREVIEW_SERVICE_KEYS = frozenset({
     "ssh_host", "ssh_key", "ssh_options", "remote_dir",
-    "dist_subdir", "build", "stage_items", "stage_excludes",
+    "dist_subdir", "build", "stage_mode", "stage_items",
+    "stage_excludes",
     "server_file", "server_dst", "unit", "caddy",
     "verify_urls", "verify_checks",
 })
@@ -549,6 +550,11 @@ def validate_manifest(project, entry, channel=None):
                     PREVIEW_SERVICE_KEYS)
         _check_argv_list(project, "preview_service.build",
                          preview_service.get("build"))
+        if preview_service.get("stage_mode") not in (
+                None, "items", "source", "deploy_set"):
+            _manifest_error(
+                project, "preview_service.stage_mode",
+                "must be items, source, or deploy_set")
         _check_str_list(project, preview_service,
                         "preview_service.stage_items",
                         preview_service.get("stage_items"))
@@ -794,7 +800,8 @@ def run_build_steps(project, entry, spec, warnings):
 
 def _stage(project, entry, warnings, token_text=None,
            include_vercel=True, fallback_source=False,
-           items_override=None, excludes=None):
+           items_override=None, excludes=None,
+           source_copy=False):
     """Stage the deploy set in a temp dir named exactly the
     project; inject /.deploy-token. returns (stage, stage_parent)
     or raises ValueError with the reason.
@@ -804,7 +811,8 @@ def _stage(project, entry, warnings, token_text=None,
     excludes: manifest stage_excludes, basename patterns applied
     at every level like rsync patterns without a slash."""
     source_dir = _source_dir(project, entry)
-    deploy_set = items_override or entry.get("deploy_set")
+    deploy_set = None if source_copy else \
+        (items_override or entry.get("deploy_set"))
     if not deploy_set and not fallback_source:
         raise ValueError(
             f"manifest for {project} has no deploy_set; fill it "
@@ -927,7 +935,8 @@ def run_preview_service(project, entry, warnings, token_info):
             project, entry, warnings, token_text=token_info["text"],
             include_vercel=False, fallback_source=True,
             items_override=spec.get("stage_items"),
-            excludes=spec.get("stage_excludes"))
+            excludes=spec.get("stage_excludes"),
+            source_copy=spec.get("stage_mode") == "source")
     except ValueError as e:
         return False, preview_url, None, str(e)
     try:
