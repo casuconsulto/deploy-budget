@@ -1171,6 +1171,94 @@
         ],
         "token_verify_base": "https://api.casuconsulto.click/agenda"
       }
+    },
+    "ransom": {
+      "label": "ransom",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/audio-ransom-note",
+      "verify_urls": [
+        "https://ransom.preview.casuconsulto.click/health"
+      ],
+      "canonical_host": "ransom.casuconsulto.click",
+      "preview_label": "ransom",
+      "preview_host": "ransom.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "audio ransom note say-driver web ui (oz dec 12 2026): one python service on cloudzy behind caddy, both ransom + ransom.preview vhosts (preview pill by hostname; no second corpus copy). passcode-gated apis/renders, private_only corpus. db/blobs/renders on box are data, never in sync sets; corpus sync documented in project docs/web.md. prod dns record owed via porkbun; preview wildcard already resolves.",
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/projects/ransom",
+        "mkdirs": [
+          "blobs",
+          "renders"
+        ],
+        "sync_sets": [
+          {
+            "src": "web/",
+            "dst": "web/",
+            "delete": true,
+            "excludes": [
+              "__pycache__/"
+            ]
+          },
+          {
+            "src": "ransom_note/",
+            "dst": "ransom_note/",
+            "delete": true,
+            "excludes": [
+              "__pycache__/",
+              "_transcribe_worker.py"
+            ]
+          },
+          {
+            "src": [
+              "README.md"
+            ],
+            "dst": ""
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/ransom/passcode-hash",
+            "env_var": "RANSOM_PASSCODE_HASH",
+            "required": true
+          }
+        ],
+        "env_header": [
+          "# ransom secrets - mode 600, never in git.",
+          "# written by the deployment driver from the manifest."
+        ],
+        "unit_file": "web/ransom.service",
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "ransom.casuconsulto.click, ransom.preview.casuconsulto.click",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# ransom \u2014 audio ransom note say-driver (dec 12, 2026). one service,\n# prod + preview vhosts; passcode-gated in the app.\nransom.casuconsulto.click, ransom.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8077\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "health_urls": [
+          "https://ransom.preview.casuconsulto.click/health"
+        ],
+        "verify_urls": [
+          "https://ransom.preview.casuconsulto.click/health",
+          "https://ransom.preview.casuconsulto.click/"
+        ],
+        "token_verify_base": "https://ransom.preview.casuconsulto.click"
+      }
     }
   }
 }
