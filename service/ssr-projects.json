@@ -1,1 +1,17 @@
-{"_meta":{"note":"ssr-router toggle config (oz dec 12 2026: ssr layer is the router). slug -> canonical host, preview origin fetched server-side in preview mode, ingest project whose active bundle serves prod mode. add a project here + ship its prod bundle + shell rewrite to onboard it. trackist is next (shim origin)."},"projects":{"rng":{"canonical_host":"rng.casuconsulto.click","preview_origin":"https://rng.preview.casuconsulto.click","prod_bundle":"rng"}}}
+{
+ "_meta": {
+  "note": "ssr-router toggle config (oz dec 12 2026: ssr layer is the router). slug -> canonical host, preview origin fetched server-side in preview mode, ingest project whose active bundle serves prod mode. add a project here + ship its prod bundle + shell rewrite to onboard it. rng first (canonical dec 12), trackist second (shim origin, dec 12 rollout)."
+ },
+ "projects": {
+  "rng": {
+   "canonical_host": "rng.casuconsulto.click",
+   "preview_origin": "https://rng.preview.casuconsulto.click",
+   "prod_bundle": "rng"
+  },
+  "trackist": {
+   "canonical_host": "trackist.casuconsulto.click",
+   "preview_origin": "https://trackist.preview.casuconsulto.click",
+   "prod_bundle": "trackist"
+  }
+ }
+}
