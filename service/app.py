@@ -88,6 +88,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
 import ingest as ingest_channel  # sibling module: phase 2 channel
+import toggle  # sibling module: prod/preview switch + ssr router
 
 BASE = "/budget"
 LIMIT = 100            # vercel physics: deployments / rolling 24h
@@ -236,6 +237,7 @@ def connect(path=None):
     # ingest tables + store dirs ride the same db/process; root is
     # INGEST_ROOT or data/ingest beside this db file.
     ingest_channel.init(conn, ingest_channel.ingest_root(path))
+    toggle.init(conn)
     return conn
 
 
@@ -1157,6 +1159,44 @@ def reconcile_timer():
 
 # ---------------------------------------------------------------- http
 
+def flip_switch(conn, slug, payload, at=None):
+    """Flip a project's prod/preview switch; ledger-record it.
+
+    required: mode (prod|preview), reason, updated_by. the flip
+    lands in the ledger as channel=switch, charge unbudgeted,
+    status deployed — flips are deployments of a sort and get
+    the same audit trail. returns {before, after, ledger_id}.
+    """
+    at = at or now_utc()
+    if not toggle.valid_slug(slug):
+        raise BadRequest("invalid slug")
+    mode = _clean(payload.get("mode"))
+    reason = _clean(payload.get("reason"))
+    updated_by = _clean(payload.get("updated_by")) \
+        or _clean(payload.get("requester"))
+    missing = [n for n, v in (("mode", mode), ("reason", reason),
+                              ("updated_by", updated_by)) if not v]
+    if missing:
+        raise BadRequest("missing required fields", missing)
+    if mode not in toggle.MODES:
+        raise BadRequest("mode must be prod or preview")
+    before, after = toggle.set_switch(conn, slug, mode, updated_by,
+                                      reason, iso(at))
+    entry_id = _insert_entry(conn, {
+        "project": slug, "requester": updated_by,
+        "channel": "switch",
+        "environment": "preview" if mode == "preview"
+                       else "production",
+        "reason_what": f"switch {slug}: {before['mode']} -> {mode}",
+        "reason_why_prod": reason,
+        "reason_verified": "switch api flip; ssr router reads "
+                           "the switch per request",
+    }, "deployed", "unbudgeted", at)
+    conn.commit()
+    return {"before": before, "after": after,
+            "ledger_id": entry_id}
+
+
 class Handler(BaseHTTPRequestHandler):
     """HTTP routing. one handler, explicit routes, no magic.
 
@@ -1428,8 +1468,139 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             conn.close()
 
+    # --------------------------------------------------- toggle/ssr
+
+    def _send_bytes(self, code, data, content_type, served_from,
+                    source, set_cookie=None, head_only=False,
+                    extra_headers=None):
+        self.send_response(code)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length",
+                         "0" if head_only else str(len(data)))
+        self.send_header("X-Served-From", served_from)
+        self.send_header("X-Env-Source", source)
+        # html/token must flip instantly with the switch; assets
+        # may cache briefly (content changes ride new deploys).
+        if "text/html" in content_type or \
+                content_type.startswith("text/plain"):
+            self.send_header("Cache-Control", "no-store")
+        else:
+            self.send_header("Cache-Control",
+                             "public, max-age=60, must-revalidate")
+        if set_cookie:
+            self.send_header("Set-Cookie", set_cookie)
+        for name, value in (extra_headers or {}).items():
+            self.send_header(name, value)
+        self.end_headers()
+        if not head_only:
+            self.wfile.write(data)
+
+    def _fetch_preview(self, origin, path, query):
+        """GET preview origin server-side. (status, ctype, body)
+        or None on transport failure/timeout (caller fails open).
+        http error statuses return their real status/body — a
+        preview 404 is content truth, not an outage."""
+        params = {k: v for k, v in query.items() if k != "env"}
+        qs = urllib.parse.urlencode(params, doseq=True)
+        url = origin.rstrip("/") + path + ("?" + qs if qs else "")
+        req = urllib.request.Request(url, headers={
+            "User-Agent": "casu-ssr-router/1.0",
+            "Accept-Encoding": "identity",
+            "X-Canonical-Preview": "1"})
+        try:
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                return (resp.status,
+                        resp.headers.get("Content-Type",
+                                         "application/octet-stream"),
+                        resp.read())
+        except urllib.error.HTTPError as exc:
+            return (exc.code,
+                    exc.headers.get("Content-Type",
+                                    "application/octet-stream")
+                    if exc.headers else "text/html; charset=utf-8",
+                    exc.read())
+        except (urllib.error.URLError, TimeoutError, OSError):
+            return None
+
+    def _serve_prod_bundle(self, conn, config, relpath):
+        """(status, ctype, body, bundle_id) from the active ingest
+        bundle; extensionless paths fall back to index.html."""
+        root = self._ingest_root()
+        candidates = [relpath] if relpath else ["index.html"]
+        if relpath and "." not in relpath.rsplit("/", 1)[-1]:
+            candidates.append("index.html")
+        for candidate in candidates:
+            found = ingest_channel.active_file(
+                conn, root, config["prod_bundle"], candidate)
+            if found is not None:
+                data, ctype, bundle_id, _sha = found
+                return 200, ctype, data, bundle_id
+        return 404, "text/html; charset=utf-8", (
+            b"<!doctype html><title>not found</title>"
+            b"<p>not found in the prod bundle.</p>"), None
+
+    def _serve_ssr(self, slug, rest, query, head_only=False):
+        """GET/HEAD /ssr/<slug>/<path> — the toggle router.
+
+        public (rendered output is the public site). switch read
+        per request (same process, sqlite — no cache to stale).
+        preview mode fetches the preview origin, strips its
+        noindex by never forwarding it, injects the badge into
+        html; preview outage fails open to prod with
+        x-served-from: prod-fallback. .deploy-token serves the
+        token of whichever surface actually served.
+        """
+        config = toggle.ssr_projects().get(slug)
+        if config is None:
+            return self._send_bytes(
+                404, b'{"error": "no ssr project for slug"}',
+                "application/json", "prod", "switch",
+                head_only=head_only)
+        conn = connect()
+        try:
+            switch = toggle.get_switch(conn, slug)
+            mode, set_cookie, source = toggle.resolve_mode(
+                slug, switch["mode"], query,
+                self.headers.get("Cookie", ""))
+            path = "/" + rest if rest else "/"
+            if mode == "preview":
+                fetched = self._fetch_preview(
+                    config["preview_origin"], path, query)
+                if fetched is not None and fetched[0] < 500:
+                    status, ctype, body = fetched
+                    if "text/html" in ctype:
+                        body = toggle.inject_badge(body)
+                    return self._send_bytes(
+                        status, body, ctype, "preview", source,
+                        set_cookie=set_cookie, head_only=head_only)
+                # fail open: preview origin down must never take
+                # the canonical url down with it.
+                status, ctype, body, bundle_id = \
+                    self._serve_prod_bundle(conn, config, rest)
+                return self._send_bytes(
+                    status, body, ctype, "prod-fallback", source,
+                    set_cookie=set_cookie, head_only=head_only,
+                    extra_headers={"X-Ingest-Bundle": bundle_id}
+                    if bundle_id else None)
+            status, ctype, body, bundle_id = \
+                self._serve_prod_bundle(conn, config, rest)
+            return self._send_bytes(
+                status, body, ctype, "prod", source,
+                set_cookie=set_cookie, head_only=head_only,
+                extra_headers={"X-Ingest-Bundle": bundle_id}
+                if bundle_id else None)
+        finally:
+            conn.close()
+
     def do_GET(self):
         parsed = urlparse(self.path)
+        ssr_match = re.fullmatch(r"/ssr/([^/]+)(?:/(.*))?",
+                                 parsed.path)
+        if ssr_match:
+            return self._serve_ssr(
+                unquote(ssr_match.group(1)),
+                unquote(ssr_match.group(2) or ""),
+                parse_qs(parsed.query))
         if parsed.path == "/ingest" or parsed.path.startswith(
                 "/ingest/"):
             if self._do_ingest_get(parsed.path):
@@ -1462,6 +1633,19 @@ class Handler(BaseHTTPRequestHandler):
                     "denominator": state["denominator"],
                     "denominator_source":
                         state["denominator_source"]})
+            if path == f"{BASE}/switch":
+                return self._send_json(200, {
+                    "switches": toggle.list_switches(conn),
+                    "ssr_projects": sorted(toggle.ssr_projects())})
+            switch_match = re.fullmatch(
+                rf"{BASE}/switch/([^/]+)", path)
+            if switch_match:
+                slug = unquote(switch_match.group(1))
+                if not toggle.valid_slug(slug):
+                    return self._send_json(
+                        400, {"error": "invalid slug"})
+                return self._send_json(
+                    200, {"switch": toggle.get_switch(conn, slug)})
             match = re.fullmatch(rf"{BASE}/requests/([^/]+)", path)
             if match:
                 entry = get_entry(conn, match.group(1))
@@ -1495,6 +1679,12 @@ class Handler(BaseHTTPRequestHandler):
             if path == f"{BASE}/requests":
                 entry, decision, extra = create_request(conn, payload)
                 return self._decision_response(entry, decision, extra)
+            switch_match = re.fullmatch(
+                rf"{BASE}/switch/([^/]+)", path)
+            if switch_match:
+                result = flip_switch(
+                    conn, unquote(switch_match.group(1)), payload)
+                return self._send_json(200, result)
             match = re.fullmatch(
                 rf"{BASE}/requests/([^/]+)/(borrow|outcome)", path)
             if match:
@@ -1525,7 +1715,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_HEAD(self):
         """HEAD = liveness headers only (health checks, curl -I);
         ingest health and active-bundle files answer HEAD too."""
-        raw_path = urlparse(self.path).path
+        parsed = urlparse(self.path)
+        raw_path = parsed.path
+        ssr_match = re.fullmatch(r"/ssr/([^/]+)(?:/(.*))?", raw_path)
+        if ssr_match:
+            return self._serve_ssr(
+                unquote(ssr_match.group(1)),
+                unquote(ssr_match.group(2) or ""),
+                parse_qs(parsed.query), head_only=True)
         if raw_path.startswith("/ingest/") and self._do_ingest_get(
                 raw_path, head_only=True):
             return

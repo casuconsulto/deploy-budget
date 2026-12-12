@@ -946,12 +946,18 @@
               "path": "/ingest*",
               "upstream": "127.0.0.1:8008",
               "comment": "ingest channel (dec 11, 2026) - same service, :8008. no prefix strip."
+            },
+            {
+              "path": "/ssr*",
+              "upstream": "127.0.0.1:8008",
+              "comment": "ssr toggle router (dec 12, 2026) - same service, :8008. canonical shell rewrites land here; switch decides prod/preview per request. no prefix strip."
             }
           ]
         },
         "health_urls": [
           "https://api.casuconsulto.click/budget/health",
-          "https://api.casuconsulto.click/ingest/health"
+          "https://api.casuconsulto.click/ingest/health",
+          "https://api.casuconsulto.click/ssr/rng/"
         ],
         "health_checks": [
           {

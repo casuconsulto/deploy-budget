@@ -256,3 +256,19 @@ status/ship), ci runner `driver/ci.py` (green bundles, red
 exits 5 with nothing; webhook endpoint records events but
 executes nothing yet). full contract, cli, ci honesty, and
 runbook: [docs/ingest.md](docs/ingest.md).
+
+## prod/preview toggle (dec 12 2026)
+
+the ssr layer is the router (oz dec 12 ~14:42 cst — no vercel
+middleware flag-reading, no global config, no dns flip).
+canonical shell rewrites land at
+`api.casuconsulto.click/ssr/<slug>/<path>` in this same
+service; a per-project switch (`GET/POST /budget/switch/<slug>`,
+bearer auth, flips ledger-recorded channel=switch) decides
+prod (active ingest bundle) vs preview (fetched from
+`<label>.preview.casuconsulto.click`, badge injected, noindex
+stripped) per request. `?env=preview|prod` visitor override
+with cookie stickiness, `?env=clear` drops it;
+`x-served-from: prod|preview|prod-fallback` always; preview
+outage fails open to prod. cli: `driver/switch.py`. first
+project rng; contract + onboarding: [docs/toggle.md](docs/toggle.md).
