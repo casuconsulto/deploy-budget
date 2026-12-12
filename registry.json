@@ -1002,6 +1002,76 @@
       "preview_label": "game",
       "preview_host": "game.preview.casuconsulto.click",
       "preview_mode": "generic"
+    },
+    "digest-api": {
+      "label": "digest",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/digest-api",
+      "verify_urls": [
+        "https://api.casuconsulto.click/digest/health"
+      ],
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "digest",
+      "preview_host": "digest.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "daily tech digest editions api (dec 12, 2026): public reads (editions already public on dashboard /view), bearer-token ingest via publish.py from the space db; dashboard _sections-live fetches /digest/latest.json. box db data/digest.db never in a sync set.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/digest",
+        "mkdirs": [
+          "data"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "app.py",
+              "publish.py",
+              "digest.service",
+              "README.md"
+            ],
+            "dst": ""
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/digest/write-token",
+            "env_var": "DIGEST_WRITE_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "env_header": [
+          "# digest-api secrets - mode 600, never in git.",
+          "# written by the deployment driver from the manifest."
+        ],
+        "unit_file": "digest.service",
+        "caddy": {
+          "site": "api.casuconsulto.click",
+          "handles": [
+            {
+              "path": "/digest*",
+              "upstream": "127.0.0.1:8009",
+              "comment": "digest api (dec 12, 2026) - daily tech digest editions, backend on :8009. no prefix strip."
+            }
+          ]
+        },
+        "health_urls": [
+          "https://api.casuconsulto.click/digest/health"
+        ],
+        "health_checks": [
+          {
+            "url": "https://api.casuconsulto.click/digest/editions",
+            "expect_status": 404
+          }
+        ],
+        "verify_urls": [
+          "https://api.casuconsulto.click/digest/health"
+        ],
+        "token_verify_base": "https://api.casuconsulto.click/digest"
+      }
     }
   }
 }
