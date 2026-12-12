@@ -1,12 +1,24 @@
 #!/usr/bin/env python3
-"""deployment driver: the only sanctioned vercel deploy path.
+"""deployment driver: the only sanctioned deploy path, preview
+and prod alike (oz, dec 11 2026 ~23:25 cst).
 
 usage:
-    deploy.py [deploy] <project> --what "..." --why-prod "..." \
-        --verified "..." [--requester <name>] \
+    deploy.py [deploy] <project> [--channel prod|preview] \
+        --what "..." --why-prod "..." --verified "..." \
+        [--requester <name>] \
         [--borrow-from <project> --justification "..." --confirmed] \
         [--dry-run] [--emergency --justification "..."] \
         [--shadow | --gate] [--no-deploy]
+
+deploy tokens: every deployment mints a unique token
+(`<label>-<128-bit base32>`), records it in the ledger at
+request time, injects it into the artifact as `/.deploy-token`,
+and is only successful when that exact token is fetched back
+from the live surface (canonical host for prod,
+<label>.preview.casuconsulto.click for preview). token mismatch
+or absence = outcome unverified, exit 7 — however green the
+deploy command looked. the token is a public
+proof-of-deployment nonce, not a credential; it grants nothing.
 
 reads the project registry (registry.json at the repo root, or
 $DEPLOY_BUDGET_REGISTRY / --registry), creates a ledger request
@@ -34,7 +46,9 @@ words, passed through verbatim.
 import argparse
 import json
 import os
+import base64
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -47,7 +61,10 @@ from pathlib import Path
 
 DEFAULT_API_URL = "https://api.casuconsulto.click/budget"
 DEFAULT_VERCEL_CLI = "~/workspace/vercel-cli/node_modules/.bin/vercel"
-EXIT_OK, EXIT_BORROW, EXIT_HARD, EXIT_API, EXIT_DEPLOY, EXIT_USAGE = 0, 2, 3, 4, 5, 6
+EXIT_OK, EXIT_BORROW, EXIT_HARD, EXIT_API, EXIT_DEPLOY, EXIT_USAGE, \
+    EXIT_TOKEN = 0, 2, 3, 4, 5, 6, 7
+PREVIEW_SSH_HOST = "tacitus@cloud.casuconsulto.click"
+PREVIEW_SSH_KEY = "/home/hatch/.ssh/id_ed25519"
 
 
 def note(msg):
@@ -258,6 +275,106 @@ def load_registry(path):
     return projects
 
 
+# ------------------------------------------------------------- deploy tokens
+
+def preview_label(entry, project):
+    """Preview vhost label: registry preview_label (= root
+    subdomain), else derived from canonical/verify host, else slug."""
+    if entry.get("preview_label"):
+        return entry["preview_label"]
+    host = canonical_host(entry)
+    if host and host.endswith(".casuconsulto.click"):
+        return host[:-len(".casuconsulto.click")]
+    return project
+
+
+def canonical_host(entry):
+    if entry.get("canonical_host"):
+        return entry["canonical_host"]
+    for url in entry.get("verify_urls") or []:
+        m = re.match(r"https?://([^/]+)", url)
+        if m:
+            return m.group(1)
+    return None
+
+
+def mint_token(label):
+    """Unique per-project/per-deploy token: <label>-<128-bit
+    base32, lowercase, unpadded>. public nonce, not a credential."""
+    raw = base64.b32encode(secrets.token_bytes(16)).decode()
+    return f"{label}-{raw.rstrip('=').lower()}"
+
+
+def token_file_text(token, project, channel, minted_at, commit=None):
+    lines = [f"token={token}", f"project={project}",
+             f"channel={channel}", f"minted_at={minted_at}"]
+    if commit:
+        lines.append(f"commit={commit}")
+    lines.append("proof-of-deployment nonce minted by the "
+                 "deployment driver; grants no access")
+    return "\n".join(lines) + "\n"
+
+
+def git_commit(source_dir):
+    if not source_dir or not Path(source_dir).expanduser().is_dir():
+        return None
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(Path(source_dir).expanduser()),
+             "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, timeout=10)
+        return proc.stdout.strip() or None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def parse_token_text(text):
+    if not text:
+        return None
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("token="):
+            return line.split("=", 1)[1].strip()
+    m = re.search(r"[a-z0-9][a-z0-9-]*-[a-z2-7]{16,64}", text)
+    return m.group(0) if m else None
+
+
+def verify_token(base_url, token):
+    """Fetch <base>/.deploy-token (cache-busted, no-cache) and
+    compare with the minted token. returns dict with url,
+    observed, ok, status. edge caches may serve a stale token
+    briefly after a prod deploy; retries cover propagation, and
+    a persistent mismatch is reported unverified, never assumed."""
+    attempts = max(1, int(os.environ.get(
+        "DEPLOY_BUDGET_VERIFY_ATTEMPTS", "3")))
+    delay = float(os.environ.get("DEPLOY_BUDGET_VERIFY_DELAY", "2"))
+    url = base_url.rstrip("/") + "/.deploy-token"
+    observed, status = None, None
+    for attempt in range(attempts):
+        if attempt:
+            time.sleep(delay)
+        bust = f"{url}?cb={secrets.token_hex(6)}"
+        req = urllib.request.Request(bust, method="GET")
+        req.add_header("user-agent", "deploy-budget-driver token-verify")
+        req.add_header("cache-control", "no-cache")
+        req.add_header("pragma", "no-cache")
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                status = resp.status
+                observed = parse_token_text(
+                    resp.read(4096).decode(errors="replace"))
+        except urllib.error.HTTPError as e:
+            status, observed = e.code, None
+        except (urllib.error.URLError, OSError, TimeoutError):
+            status, observed = None, None
+        if observed == token:
+            break
+        note(f"token verify {url} -> status {status}, "
+             f"observed {observed!r}")
+    return {"url": url, "observed": observed, "status": status,
+            "ok": observed == token}
+
+
 # -------------------------------------------------------------------- deploy
 
 def parse_deployment(output):
@@ -267,8 +384,98 @@ def parse_deployment(output):
             ids[-1] if ids else None)
 
 
-def run_deploy(project, entry, environment, warnings):
-    """returns (ok, deployment_url, deployment_id, error)."""
+def _stage(project, entry, warnings, token_text=None,
+           include_vercel=True, fallback_source=False):
+    """Stage the deploy set in a temp dir named exactly the
+    project; inject /.deploy-token. returns (stage, stage_parent)
+    or raises UsageError-ish ValueError with the reason.
+    fallback_source (preview): no deploy_set -> copy source_dir
+    minus the usual excludes, so script projects can preview."""
+    source = entry.get("source_dir")
+    source_dir = Path(source).expanduser() if source else None
+    deploy_set = entry.get("deploy_set")
+    if source_dir is None or not source_dir.is_dir():
+        raise ValueError(
+            f"registry entry for {project} has no usable source_dir "
+            f"({source!r}); fill it in before deploying")
+    if not deploy_set and not fallback_source:
+        raise ValueError(
+            f"registry entry for {project} has no deploy_script and "
+            f"no deploy_set/source_dir; fill it in before deploying")
+    if deploy_set:
+        missing = [i for i in deploy_set
+                   if not (source_dir / i).exists()]
+        if missing:
+            raise ValueError(
+                f"deploy_set items missing from {source_dir}: {missing}")
+    base = Path(os.environ.get("DEPLOY_BUDGET_TMPDIR",
+                               "~/workspace/deploy-tmp")).expanduser()
+    stage_parent = base / f"driver-{project}-{os.getpid()}-{uuid.uuid4().hex[:8]}"
+    stage = stage_parent / project
+    stage.mkdir(parents=True)
+    ignore = shutil.ignore_patterns(
+        ".git", "__pycache__", ".harness", "node_modules",
+        ".vercel", "*.log", ".env", ".env.*", ".passcode-hash")
+    items = deploy_set or sorted(
+        p.name for p in source_dir.iterdir()
+        if p.name not in (".git", ".vercel", "node_modules",
+                          "__pycache__", ".harness"))
+    for item in items:
+        src, dst = source_dir / item, stage / item
+        if not src.exists():
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if src.is_dir():
+            shutil.copytree(src, dst, ignore=ignore)
+        else:
+            shutil.copy2(src, dst)
+    if include_vercel and ".vercel" not in (deploy_set or []):
+        link_src = None
+        for cand in (source_dir,
+                     Path(entry["vercel_link_dir"]).expanduser()
+                     if entry.get("vercel_link_dir") else None):
+            if cand is not None and (cand / ".vercel").is_dir():
+                link_src = cand / ".vercel"
+                break
+        if link_src:
+            shutil.copytree(link_src, stage / ".vercel")
+        else:
+            warnings.append(
+                "no .vercel linkage found in source; vercel cli "
+                "will link by directory name under the ozmos scope")
+            note("warning: " + warnings[-1])
+    if token_text:
+        (stage / ".deploy-token").write_text(token_text)
+    return stage, stage_parent
+
+
+def _run_script(script_path, cwd, token_info=None):
+    """Run a project deploy/preview script with the token in env
+    and as .deploy-token in cwd (restored after). whether the
+    script ships the file is verified afterwards by fetching it
+    live — a script that drops it yields unverified, honestly."""
+    cmd = [str(script_path)] if os.access(script_path, os.X_OK) \
+        else ["bash", str(script_path)]
+    env = dict(os.environ)
+    token_path = Path(cwd) / ".deploy-token"
+    prior = token_path.read_bytes() if token_path.is_file() else None
+    if token_info:
+        env["DEPLOY_TOKEN"] = token_info["token"]
+        env["DEPLOY_CHANNEL"] = token_info["channel"]
+        token_path.write_text(token_info["text"])
+    note(f"running script {script_path} (cwd {cwd})")
+    try:
+        return _run(cmd, cwd, env=env)
+    finally:
+        if token_info:
+            if prior is None:
+                token_path.unlink(missing_ok=True)
+            else:
+                token_path.write_bytes(prior)
+
+
+def run_deploy(project, entry, environment, warnings, token_info=None):
+    """prod vercel deploy. returns (ok, url, id, error)."""
     source = entry.get("source_dir")
     source_dir = Path(source).expanduser() if source else None
     script = entry.get("deploy_script")
@@ -280,66 +487,102 @@ def run_deploy(project, entry, environment, warnings):
             script_path = source_dir / script_path
         if not script_path.is_file():
             return False, None, None, f"deploy script not found: {script_path}"
-        cmd = [str(script_path)] if os.access(script_path, os.X_OK) else ["bash", str(script_path)]
         cwd = source_dir if source_dir and source_dir.is_dir() else script_path.parent
-        note(f"running deploy script {script_path} (cwd {cwd})")
-        return _run(cmd, cwd)
-
-    deploy_set = entry.get("deploy_set")
-    if not deploy_set or source_dir is None:
-        return False, None, None, (
-            f"registry entry for {project} has no deploy_script and no "
-            f"deploy_set/source_dir; fill it in before deploying")
-    if not source_dir.is_dir():
-        return False, None, None, f"source_dir does not exist: {source_dir}"
-    missing = [item for item in deploy_set if not (source_dir / item).exists()]
-    if missing:
-        return False, None, None, f"deploy_set items missing from {source_dir}: {missing}"
-
-    # stage under ~/workspace, not /tmp: tmpfs filled mid-deploy on
-    # dec 11 and took a hub deploy with it (see deploy-hub.sh).
-    base = Path(os.environ.get("DEPLOY_BUDGET_TMPDIR",
-                               "~/workspace/deploy-tmp")).expanduser()
-    stage_parent = base / f"driver-{project}-{os.getpid()}-{uuid.uuid4().hex[:8]}"
-    stage = stage_parent / project  # temp dir named exactly the project
+        return _run_script(script_path, cwd, token_info)
     try:
-        stage.mkdir(parents=True)
-        ignore = shutil.ignore_patterns(".git", "__pycache__", ".harness")
-        for item in deploy_set:
-            src, dst = source_dir / item, stage / item
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            if src.is_dir():
-                shutil.copytree(src, dst, ignore=ignore)
-            else:
-                shutil.copy2(src, dst)
-        if ".vercel" not in deploy_set:
-            link_src = None
-            for cand in (source_dir, Path(entry["vercel_link_dir"]).expanduser()
-                         if entry.get("vercel_link_dir") else None):
-                if cand is not None and (cand / ".vercel").is_dir():
-                    link_src = cand / ".vercel"
-                    break
-            if link_src:
-                shutil.copytree(link_src, stage / ".vercel")
-            else:
-                warnings.append("no .vercel linkage found in source; vercel cli "
-                                "will link by directory name under the ozmos scope")
-                note("warning: " + warnings[-1])
+        stage, stage_parent = _stage(
+            project, entry, warnings,
+            token_text=token_info["text"] if token_info else None)
+    except ValueError as e:
+        return False, None, None, str(e)
+    try:
         cli = Path(os.environ.get("VERCEL_CLI", DEFAULT_VERCEL_CLI)).expanduser()
         if not cli.is_file():
             return False, None, None, f"vercel cli not found: {cli}"
         cmd = [str(cli), "deploy", "--yes", "--scope", "ozmos"]
         if environment == "production":
             cmd.insert(2, "--prod")
-        note(f"clean-copy deploy of {project}: {len(deploy_set)} item(s) staged at {stage}")
+        note(f"clean-copy deploy of {project} staged at {stage} "
+             f"(+ .deploy-token)")
         return _run(cmd, stage)
     finally:
         shutil.rmtree(stage_parent, ignore_errors=True)
 
 
-def _run(cmd, cwd):
+def run_preview_deploy(project, entry, warnings, token_info):
+    """preview deploy: stage + token + rsync to
+    /srv/preview/<label>/dist/ on cloudzy (generic mode).
+    shim projects run their own tools/deploy-preview.sh with the
+    token in env/cwd; manual projects refuse clearly.
+    returns (ok, preview_url, None, error)."""
+    label = preview_label(entry, project)
+    preview_url = f"https://{label}.preview.casuconsulto.click/"
+    mode = entry.get("preview_mode") or "generic"
+    source = entry.get("source_dir")
+    source_dir = Path(source).expanduser() if source else None
+    if mode == "manual":
+        return False, preview_url, None, (
+            f"{project} is preview_mode=manual (no source in "
+            f"registry); fill in source_dir/deploy_set or deploy "
+            f"its preview by hand and record it — driver will not "
+            f"guess")
+    if mode == "shim":
+        script = (source_dir / "tools" / "deploy-preview.sh"
+                  if source_dir else None)
+        if script and script.is_file():
+            ok, _, _, error = _run_script(script, source_dir,
+                                          token_info)
+            return ok, preview_url, None, error
+        return False, preview_url, None, (
+            f"{project} owns its preview shim ({label}.preview) "
+            f"and has no tools/deploy-preview.sh the driver can "
+            f"run; deploy via the project's own preview path and "
+            f"place .deploy-token (token in env DEPLOY_TOKEN) — "
+            f"driver refuses to clobber the shim")
     try:
-        proc = subprocess.run(cmd, cwd=str(cwd), stdout=subprocess.PIPE,
+        stage, stage_parent = _stage(
+            project, entry, warnings, token_text=token_info["text"],
+            include_vercel=False, fallback_source=True)
+    except ValueError as e:
+        return False, preview_url, None, str(e)
+    try:
+        local_target = os.environ.get("DEPLOY_BUDGET_PREVIEW_TARGET")
+        if local_target:
+            # test/local override: copy instead of rsync-over-ssh
+            target = Path(local_target).expanduser()
+            if target.exists():
+                shutil.rmtree(target)
+            shutil.copytree(stage, target)
+            note(f"preview staged to local target {target} "
+                 f"(DEPLOY_BUDGET_PREVIEW_TARGET)")
+            return True, preview_url, None, None
+        host = os.environ.get("DEPLOY_BUDGET_PREVIEW_HOST",
+                              PREVIEW_SSH_HOST)
+        key = os.environ.get("DEPLOY_BUDGET_PREVIEW_SSH_KEY",
+                             PREVIEW_SSH_KEY)
+        ssh = (f"ssh -i {key} -o IdentitiesOnly=yes "
+               f"-o StrictHostKeyChecking=accept-new "
+               f"-o ProxyCommand=none -p 22")
+        remote_dir = f"/srv/preview/{label}/dist"
+        mkdir = subprocess.run(
+            ssh.split() + [host, f"mkdir -p {remote_dir}"],
+            capture_output=True, text=True)
+        if mkdir.returncode != 0:
+            return False, preview_url, None, (
+                f"preview mkdir on box failed: {mkdir.stderr.strip()}")
+        cmd = ["rsync", "-az", "--delete", "-e", ssh,
+               f"{stage}/", f"{host}:{remote_dir}/"]
+        note(f"preview rsync {project} -> {host}:{remote_dir}/")
+        ok, _, _, error = _run(cmd, stage)
+        return ok, preview_url, None, error
+    finally:
+        shutil.rmtree(stage_parent, ignore_errors=True)
+
+
+def _run(cmd, cwd, env=None):
+    try:
+        proc = subprocess.run(cmd, cwd=str(cwd), env=env,
+                              stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, text=True)
     except OSError as e:
         return False, None, None, f"could not run {cmd[0]}: {e}"
@@ -349,7 +592,6 @@ def _run(cmd, cwd):
     if proc.returncode != 0:
         return False, url, dep_id, f"deploy command exited {proc.returncode}: {' '.join(cmd)}"
     return True, url, dep_id, None
-
 
 def verify_urls(urls):
     """curl-check equivalent: GET each url, 200 is live. retries a
@@ -451,7 +693,12 @@ def build_parser():
     p.add_argument("--verified", help="reason: what was actually checked before asking")
     p.add_argument("--requester", default=os.environ.get("DEPLOY_BUDGET_REQUESTER", "tacitus"),
                    help="chat/agent/cron name asking (default tacitus)")
-    p.add_argument("--environment", choices=["production", "preview"], default="production")
+    p.add_argument("--channel", choices=["prod", "preview"], default="prod",
+                   help="prod = vercel deploy (budgeted, default for "
+                        "backward compat); preview = rsync to "
+                        "<label>.preview.casuconsulto.click (unbudgeted)")
+    p.add_argument("--environment", choices=["production", "preview"], default=None,
+                   help="legacy; derived from --channel when unset")
     p.add_argument("--borrow-from", help="donor project (oz-confirmed borrow)")
     p.add_argument("--justification", help="oz's justification, verbatim (borrow/reserve/emergency)")
     p.add_argument("--confirmed", action="store_true",
@@ -489,6 +736,12 @@ def validate(args):
         raise UsageError("--confirmed without --borrow-from confirms nothing")
     if args.emergency and not (args.justification and args.justification.strip()):
         raise UsageError("--emergency requires --justification")
+    if args.channel == "preview" and (args.borrow_from or args.confirmed):
+        raise UsageError("preview deploys are unbudgeted; borrow flags "
+                         "apply to prod only")
+    if args.environment and ((args.channel == "preview") !=
+                             (args.environment == "preview")):
+        raise UsageError("--channel and --environment disagree")
 
 
 def resolve_mode(args):
@@ -518,8 +771,11 @@ def main(argv=None):
     if argv and argv[0] == "deploy":
         argv = argv[1:]
     args = build_parser().parse_args(argv)
+    environment = args.environment or (
+        "preview" if args.channel == "preview" else "production")
     result = {"project": args.project, "requester": args.requester,
-              "environment": args.environment, "warnings": []}
+              "channel": args.channel, "environment": environment,
+              "warnings": []}
     try:
         validate(args)
         mode = resolve_mode(args)
@@ -543,6 +799,20 @@ def main(argv=None):
     # ------------------------------------------------------------ dry run
     if args.dry_run:
         result["dry_run"] = True
+        if args.channel == "preview":
+            label = preview_label(entry, args.project)
+            result.update(decision="approved", charge="unbudgeted",
+                          preview_label=label,
+                          preview_url=f"https://{label}.preview."
+                                      f"casuconsulto.click/",
+                          preview_mode=entry.get("preview_mode")
+                          or "generic",
+                          deploy_token=None)
+            warnings.append("dry-run: no token minted, no request "
+                            "created, nothing rsynced")
+            result.update(ok=True, deployed=False, exit_code=EXIT_OK)
+            emit(result)
+            return EXIT_OK
         try:
             _, state = api.call("GET", "")
             decision, details = local_decision(state, args.project)
@@ -565,14 +835,30 @@ def main(argv=None):
         warnings.append(f"pending sync failed: {e}")
         result["pending_synced"] = 0
 
+    label = preview_label(entry, args.project)
+    minted_at = datetime.now(timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")
+    token = mint_token(label)
+    commit = git_commit(entry.get("source_dir"))
+    token_info = {
+        "token": token, "channel": args.channel,
+        "minted_at": minted_at,
+        "text": token_file_text(token, args.project, args.channel,
+                                minted_at, commit),
+    }
+    result.update(deploy_token=token, preview_label=label,
+                  canonical_host=canonical_host(entry))
     payload = {
         "project": args.project,
         "vercel_project": entry.get("vercel_project") or args.project,
-        "environment": args.environment,
+        "environment": environment,
+        "channel": "preview" if args.channel == "preview" else "vercel",
         "requester": args.requester,
         "reason_what": args.what.strip(),
         "reason_why_prod": args.why_prod.strip(),
         "reason_verified": args.verified.strip(),
+        "deploy_token": token,
+        "token_minted_at": minted_at,
     }
     if args.justification:
         payload["justification"] = args.justification
@@ -683,22 +969,72 @@ def main(argv=None):
         outcome.update(status="requested-only", outcome="shadow" if mode == "shadow" else "not-deployed")
         note("--no-deploy: request recorded only, deploy not executed")
     else:
-        ok, url, dep_id, error = run_deploy(args.project, entry, args.environment, warnings)
+        if args.channel == "preview":
+            ok, url, dep_id, error = run_preview_deploy(
+                args.project, entry, warnings, token_info)
+        else:
+            ok, url, dep_id, error = run_deploy(
+                args.project, entry, environment, warnings, token_info)
         outcome.update(deployment_url=url, deployment_id=dep_id)
         result.update(deployed=ok, deployment_url=url, deployment_id=dep_id)
         if ok:
-            checks = verify_urls(entry.get("verify_urls"))
+            if args.channel == "preview":
+                check_urls = [f"https://{label}.preview."
+                              f"casuconsulto.click/"]
+                token_base = (f"https://{label}.preview."
+                              f"casuconsulto.click")
+            else:
+                check_urls = entry.get("verify_urls")
+                host = canonical_host(entry)
+                token_base = f"https://{host}" if host else None
+            checks = verify_urls(check_urls)
             result["verify"] = checks
             verified = bool(checks) and all(c["ok"] for c in checks)
             result["verified_live"] = verified
-            outcome.update(status="deployed", outcome="ready", verified_live=verified)
             if checks and not verified:
                 warnings.append("deploy succeeded but verify checks did not all "
                                 "return 200; verified_live=false")
                 note("warning: " + warnings[-1])
+            # success = minted token observed live (oz dec 11)
+            override = os.environ.get(
+                "DEPLOY_BUDGET_TOKEN_VERIFY_BASE")
+            if override:
+                token_base = override
+            if token_base:
+                tv = verify_token(token_base, token)
+            else:
+                tv = {"url": None, "observed": None, "status": None,
+                      "ok": False}
+                warnings.append("no canonical host in registry; "
+                                "token cannot be verified live")
+            result.update(token_verified=tv["ok"],
+                          token_observed=tv["observed"],
+                          token_verify_url=tv["url"])
+            outcome.update(
+                outcome="ready", verified_live=verified,
+                token_verified=tv["ok"],
+                token_observed=tv["observed"],
+                token_verify_url=tv["url"],
+                verification_note=(
+                    None if tv["ok"] else
+                    f"deploy token not observed live at {tv['url']} "
+                    f"(status {tv['status']}, observed "
+                    f"{tv['observed']!r}, minted {token!r}); "
+                    f"deployment is not successful"))
+            if tv["ok"]:
+                outcome["status"] = "deployed"
+                note(f"deploy token verified live: {token} at "
+                     f"{tv['url']}")
+            else:
+                outcome["status"] = "unverified"
+                result["error"] = outcome["verification_note"]
+                warnings.append(outcome["verification_note"])
+                note("WARNING: " + outcome["verification_note"])
+                exit_code = EXIT_TOKEN
         else:
             result["error"] = error
-            outcome.update(status="failed", outcome="error")
+            outcome.update(status="failed", outcome="error",
+                           token_verified=False)
             exit_code = EXIT_DEPLOY
             note(f"deploy failed: {error}")
     outcome["note"] = "; ".join(warnings) or None

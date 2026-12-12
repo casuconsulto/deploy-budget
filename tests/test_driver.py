@@ -37,6 +37,9 @@ class FakeApi:
                                    "donorproj": {"used": 0, "allotment": 3, "headroom": 3}}}
         self.requests = []
         self.counter = 0
+        self.minted_token = None
+        self.serve_token = True  # False -> /.deploy-token 404s
+        self.token_capture = None  # file fake deploy writes token to
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -53,6 +56,21 @@ class FakeApi:
 
             def do_GET(self):
                 outer.requests.append(("GET", self.path, None))
+                if self.path.startswith("/.deploy-token"):
+                    token = outer.minted_token
+                    if not token and outer.token_capture and \
+                            Path(outer.token_capture).is_file():
+                        token = Path(outer.token_capture) \
+                            .read_text().strip() or None
+                    if outer.serve_token and token:
+                        body = f"token={token}\n".encode()
+                        self.send_response(200)
+                        self.send_header("content-type", "text/plain")
+                        self.send_header("content-length", str(len(body)))
+                        self.end_headers()
+                        self.wfile.write(body)
+                        return
+                    return self._send(404, {"error": "no token file"})
                 if self.path == "/ok":
                     return self._send(200, {"ok": True})
                 if self.path == "/budget":
@@ -65,6 +83,7 @@ class FakeApi:
                 outer.requests.append(("POST", self.path, payload))
                 if self.path == "/budget/requests":
                     outer.counter += 1
+                    outer.minted_token = payload.get("deploy_token")
                     return self._send(201, outer._decision_body(outer.decision,
                                                                 f"req-{outer.counter}"))
                 if self.path.startswith("/budget/requests/") and self.path.endswith("/borrow"):
@@ -108,6 +127,7 @@ class DriverTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)
         self.api = FakeApi()
+        self.api.token_capture = root / "token-capture.txt"
         self.marker = root / "deployed.marker"
         src = root / "src"
         src.mkdir()
@@ -120,6 +140,7 @@ class DriverTest(unittest.TestCase):
         script.write_text(
             "#!/usr/bin/env bash\n"
             f'echo ran >> "{self.marker}"\n'
+            f'echo "$DEPLOY_TOKEN" > "{self.api.token_capture}"\n'
             'echo "Production: https://testproj-abc123.vercel.app"\n'
             'echo "inspect https://vercel.com/ozmos/testproj/dpl_test123"\n'
             'exit "${FAKE_DEPLOY_EXIT:-0}"\n')
@@ -138,11 +159,23 @@ class DriverTest(unittest.TestCase):
         self.registry.write_text(json.dumps({"projects": {
             "testproj": {"vercel_project": "testproj", "source_dir": str(src),
                          "deploy_script": "deploy-test.sh", "deploy_set": None,
+                         "canonical_host": "testproj.casuconsulto.click",
+                         "preview_label": "testproj",
+                         "preview_mode": "generic",
                          "verify_urls": [f"http://127.0.0.1:{self.api.port}/ok"]},
             "setproj": {"vercel_project": "setproj", "source_dir": str(src),
                         "deploy_script": None,
                         "deploy_set": ["index.html", "assets"],
+                        "canonical_host": "setproj.casuconsulto.click",
+                        "preview_label": "setproj",
+                        "preview_mode": "generic",
                         "verify_urls": [f"http://127.0.0.1:{self.api.port}/ok"]},
+            "shimproj": {"vercel_project": "shimproj", "source_dir": str(src),
+                         "deploy_script": None, "deploy_set": ["index.html"],
+                         "canonical_host": "shimproj.casuconsulto.click",
+                         "preview_label": "shimproj",
+                         "preview_mode": "shim",
+                         "verify_urls": [f"http://127.0.0.1:{self.api.port}/ok"]},
         }}))
         self.pending = root / "pending.jsonl"
         self.env = {**os.environ,
@@ -152,6 +185,8 @@ class DriverTest(unittest.TestCase):
                     "DEPLOY_BUDGET_PENDING_FILE": str(self.pending),
                     "DEPLOY_BUDGET_TMPDIR": str(root / "stage"),
                     "DEPLOY_BUDGET_VERIFY_DELAY": "0",
+                    "DEPLOY_BUDGET_TOKEN_VERIFY_BASE":
+                        f"http://127.0.0.1:{self.api.port}",
                     "VERCEL_CLI": str(fake_cli)}
         self.env.pop("DEPLOY_BUDGET_MODE", None)
         self.env.pop("FAKE_DEPLOY_EXIT", None)
@@ -185,6 +220,13 @@ class DriverTest(unittest.TestCase):
         outcome = self.api.posts("/outcome")[0]
         self.assertEqual(outcome["status"], "deployed")
         self.assertTrue(outcome["verified_live"])
+        # deploy token: minted, in the request, verified live
+        self.assertRegex(req["deploy_token"],
+                         r"^testproj-[a-z2-7]{26}$")
+        self.assertEqual(out["deploy_token"], req["deploy_token"])
+        self.assertTrue(out["token_verified"])
+        self.assertEqual(outcome["token_observed"],
+                         req["deploy_token"])
 
     def test_deploy_subcommand_word_is_optional(self):
         code, out, _ = self.run_driver("deploy", "testproj", *REASONS, "--no-deploy")
@@ -208,6 +250,7 @@ class DriverTest(unittest.TestCase):
         self.assertIn("index.html", listing)
         self.assertIn("assets", listing)
         self.assertIn(".vercel", listing)                   # linkage copied in
+        self.assertIn(".deploy-token", listing)             # token injected
         self.assertIn("deploy --prod --yes --scope ozmos", listing)
 
     # --------------------------------------------------------------- gating
@@ -367,6 +410,62 @@ class DriverTest(unittest.TestCase):
         outcome = self.api.posts("/outcome")[0]
         self.assertEqual(outcome["status"], "failed")
         self.assertEqual(outcome["outcome"], "error")
+
+    # ------------------------------------------------- tokens + preview
+    def test_token_not_observed_live_exits_7_unverified(self):
+        self.api.serve_token = False
+        code, out, _ = self.run_driver("testproj", *REASONS, "--gate")
+        self.assertEqual(code, 7)
+        self.assertTrue(out["deployed"])       # command ran...
+        self.assertFalse(out["token_verified"])  # ...not successful
+        outcome = self.api.posts("/outcome")[0]
+        self.assertEqual(outcome["status"], "unverified")
+        self.assertFalse(outcome["token_verified"])
+        self.assertIn("not successful", outcome["verification_note"])
+
+    def test_preview_channel_stages_token_and_records_unbudgeted(self):
+        target = Path(self.tmp.name) / "preview-dist"
+        code, out, _ = self.run_driver(
+            "setproj", *REASONS, "--channel", "preview",
+            env_extra={"DEPLOY_BUDGET_PREVIEW_TARGET": str(target)})
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["channel"], "preview")
+        self.assertTrue(out["token_verified"])
+        token_file = (target / ".deploy-token").read_text()
+        self.assertIn(f"token={out['deploy_token']}", token_file)
+        self.assertIn("channel=preview", token_file)
+        self.assertTrue((target / "index.html").is_file())
+        self.assertFalse((target / ".vercel").exists())
+        req = self.api.posts("/requests")[0]
+        self.assertEqual(req["channel"], "preview")
+        self.assertEqual(req["environment"], "preview")
+        outcome = self.api.posts("/outcome")[0]
+        self.assertEqual(outcome["status"], "deployed")
+        self.assertTrue(outcome["token_verified"])
+
+    def test_preview_shim_without_script_refuses(self):
+        code, out, _ = self.run_driver(
+            "shimproj", *REASONS, "--channel", "preview")
+        self.assertEqual(code, 5)
+        self.assertIn("owns its preview shim", out["error"])
+        outcome = self.api.posts("/outcome")[0]
+        self.assertEqual(outcome["status"], "failed")
+
+    def test_preview_borrow_flags_refused_and_dry_run(self):
+        code, out, _ = self.run_driver(
+            "setproj", *REASONS, "--channel", "preview",
+            "--borrow-from", "donorproj", "--justification", "x",
+            "--confirmed")
+        self.assertEqual(code, 6)
+        code, out, _ = self.run_driver(
+            "setproj", *REASONS, "--channel", "preview", "--dry-run")
+        self.assertEqual(code, 0)
+        self.assertEqual(out["decision"], "approved")
+        self.assertEqual(out["charge"], "unbudgeted")
+        self.assertEqual(out["preview_url"],
+                         "https://setproj.preview.casuconsulto.click/")
+        self.assertIsNone(out["deploy_token"])
+        self.assertEqual(self.api.posts("/requests"), [])
 
 
 if __name__ == "__main__":
