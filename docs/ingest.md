@@ -163,3 +163,44 @@ header when env `INGEST_CI_SECRET` is set. github webhooks sign
 payloads with hmac rather than a shared-secret header, so this
 is not yet a github-native endpoint — see ci below for what
 actually runs tests today and what remains.
+
+## client: driver/ingest.py
+
+stdlib, executable, json on stdout, notes on stderr. api from
+`$INGEST_API_URL` (default `https://api.casuconsulto.click/ingest`),
+bearer token from `$BUDGET_TOKEN` or
+`~/.config/deploy-budget/token`. exit codes match
+`driver/deploy.py`: 0 ok, 4 api unreachable/auth, 5 shipment
+failed (validation rejected; verify failed and rolled back),
+6 usage.
+
+```sh
+# build only (writes <project>-bundle.tar.gz unless --out)
+driver/ingest.py bundle --dir ~/workspace/projects-hub-data \
+  --project projects-hub --kind data \
+  --requester "casuconsulto.click chat" \
+  --what "docs card added, counts recomputed" \
+  --why-now "hub stale since this morning's repos" \
+  --tests-suite "hub parity" --tests-passed 47 --tests-failed 0 \
+  --verify-url https://casuconsulto.click/ \
+  --verify-contains projects
+
+driver/ingest.py submit projects-hub-bundle.tar.gz   # no activate
+driver/ingest.py activate projects-hub <bundle_id>
+driver/ingest.py status [projects-hub]               # all if omitted
+driver/ingest.py rollback projects-hub
+driver/ingest.py ship <same flags as bundle>         # all three steps
+```
+
+bundle building walks `--dir` recursively (skipping `.git`,
+`__pycache__`, `.harness`; `--exclude GLOB` adds fnmatch
+exclusions over relative paths), hashes every file into the
+manifest, and packs deterministically (sorted members, zeroed
+mtimes — `built_at` is the only clock). `--kind` repeats or
+comma-separates; `--commit` defaults to the dir's git HEAD;
+`--parity-passed` records the template-kind parity gate;
+`--verify-url`/`--verify-contains`/`--verify-status` pair by
+order; `--entrypoint name=path` repeats. a root `manifest.json`
+in `--dir` is refused (the generated manifest owns that name)
+and symlinks are refused rather than followed — bundles carry
+bytes, not links.

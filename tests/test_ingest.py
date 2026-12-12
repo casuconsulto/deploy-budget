@@ -11,6 +11,7 @@ import importlib.util
 import io
 import json
 import os
+import contextlib
 import subprocess
 import sys
 import tarfile
@@ -492,6 +493,127 @@ class TestCiWebhook(IngestHttp):
             body={"event": "push"},
             headers={"X-CI-Secret": "wrong"})
         self.assertEqual(code, 401)
+
+
+class TestDriver(IngestHttp):
+    """driver/ingest.py: bundle building + ship against the api."""
+
+    def make_dir(self, files):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        for rel, data in files.items():
+            path = os.path.join(tmp.name, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as fh:
+                fh.write(data)
+        return tmp.name
+
+    def run_driver(self, argv):
+        driver = load_driver("ingest")
+        out = io.StringIO()
+        saved = {k: os.environ.get(k)
+                 for k in ("INGEST_API_URL", "BUDGET_TOKEN")}
+        os.environ["INGEST_API_URL"] = self.base + "/ingest"
+        os.environ["BUDGET_TOKEN"] = TOKEN
+        try:
+            with contextlib.redirect_stdout(out):
+                code = driver.main(argv)
+        finally:
+            for key, value in saved.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+        return code, json.loads(out.getvalue())
+
+    def bundle_flags(self, directory, project="driverproj"):
+        return ["--dir", directory, "--project", project,
+                "--kind", "data", "--requester", "test-chat",
+                "--what", "cards updated", "--why-now", "stale",
+                "--tests-suite", "unit", "--tests-passed", "9",
+                "--tests-failed", "0", "--commit", "def5678"]
+
+    def test_client_bundle_building(self):
+        directory = self.make_dir({
+            "registry.json": b'{"cards": []}',
+            "sub/page.html": b"<p>x</p>",
+            ".git/config": b"ignored",
+            "skip.tmp": b"ignored too",
+        })
+        driver = load_driver("ingest")
+        summary, raw = driver.build_bundle(
+            directory, excludes=["*.tmp"], project="driverproj",
+            kinds=["data"], requester="test-chat", what="w",
+            why_now="n", tests_suite="unit", tests_passed=9,
+            tests_failed=0, commit="def5678")
+        self.assertEqual(summary["file_count"], 2)
+        manifest = summary["manifest"]
+        self.assertEqual(manifest["form"], 1)
+        self.assertEqual(
+            [f["path"] for f in manifest["files"]],
+            ["registry.json", "sub/page.html"])
+        # the service accepts exactly what the client builds, and
+        # both sides agree on the bundle id
+        code, body = self.call_json("POST", "/ingest/driverproj",
+                                    raw=raw)
+        self.assertIn(code, (200, 201), body)
+        self.assertEqual(body["bundle_id"], summary["bundle_id"])
+
+    def test_bundle_refuses_root_manifest_and_symlink(self):
+        driver = load_driver("ingest")
+        directory = self.make_dir({"manifest.json": b"{}",
+                                   "a.json": b"{}"})
+        with self.assertRaises(driver.UsageError):
+            driver.collect_files(directory)
+        directory = self.make_dir({"a.json": b"{}"})
+        os.symlink("/etc/hostname", os.path.join(directory, "link"))
+        with self.assertRaises(driver.UsageError):
+            driver.collect_files(directory)
+
+    def test_ship_submit_status_rollback_cli(self):
+        directory = self.make_dir({"data.json": b'{"v": 1}'})
+        code, result = self.run_driver(
+            ["ship"] + self.bundle_flags(directory))
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["ok"])
+        first = result["bundle_id"]
+        code, payload, _ = self.call(
+            "GET", "/ingest/driverproj/active/data.json", token=None)
+        self.assertEqual(payload, b'{"v": 1}')
+
+        with open(os.path.join(directory, "data.json"), "wb") as fh:
+            fh.write(b'{"v": 2}')
+        code, result = self.run_driver(
+            ["ship"] + self.bundle_flags(directory)
+            + ["--verify-url",
+               f"{self.base}/ingest/driverproj/active/data.json",
+               "--verify-contains", '"v": 2'])
+        self.assertEqual(code, 0, result)
+        self.assertNotEqual(result["bundle_id"], first)
+
+        code, result = self.run_driver(["status", "driverproj"])
+        self.assertEqual(code, 0)
+        self.assertEqual(result["active_bundle_id"],
+                         result["active"]["bundle_id"])
+        code, result = self.run_driver(["rollback", "driverproj"])
+        self.assertEqual(code, 0, result)
+        self.assertEqual(result["active"], first)
+        code, result = self.run_driver(["status"])
+        self.assertIn("driverproj", result["projects"])
+
+    def test_submit_cli_infers_project(self):
+        directory = self.make_dir({"data.json": b"{}"})
+        out = os.path.join(directory, "out.tar.gz")
+        code, result = self.run_driver(
+            ["bundle"] + self.bundle_flags(directory,
+                                           project="inferproj")
+            + ["--out", out])
+        self.assertEqual(code, 0, result)
+        self.assertTrue(os.path.isfile(out))
+        code, result = self.run_driver(["submit", out])
+        self.assertEqual(code, 0, result)
+        self.assertEqual(result["project"], "inferproj")
+        self.assertFalse(result["activated"])
 
 
 if __name__ == "__main__":
