@@ -165,3 +165,6 @@ only vercel deploys gate (driver fails closed, emergency path
 logs locally and syncs after). if reconciliation goes stale,
 check `GET /budget` -> `reconciliation.error` first: usually
 the vercel token.
+
+driver (`driver/deploy.py`) + project registry (`registry.json`):
+see [docs/driver.md](docs/driver.md).

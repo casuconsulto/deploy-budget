@@ -1,0 +1,498 @@
+{
+  "_meta": {
+    "note": "seeded dec 11 2026 from ~/workspace/vercel-apps on disk; verify urls from each project's own og:url (daily: its deploy script). null = not found on disk, not invented. deploy_set excludes .git/.vercel (driver adds .vercel), .env*, node_modules, __pycache__, tests, *.log, .passcode-hash.",
+    "scope": "ozmos"
+  },
+  "projects": {
+    "dashboard": {
+      "vercel_project": "dashboard",
+      "source_dir": "~/workspace/vercel-apps/dashboard",
+      "deploy_script": null,
+      "deploy_set": [
+        "BUILD-NOTES.md",
+        "api",
+        "assets",
+        "build-shell.py",
+        "data-seed.json",
+        "index.html",
+        "vercel.json",
+        "view.html"
+      ],
+      "verify_urls": [
+        "https://dashboard.casuconsulto.click/"
+      ]
+    },
+    "wordspace": {
+      "vercel_project": "wordspace",
+      "source_dir": "~/workspace/vercel-apps/wordspace",
+      "deploy_script": null,
+      "deploy_set": [
+        "apple-touch-icon.png",
+        "icon-192.png",
+        "icon-512.png",
+        "index.html",
+        "manifest.webmanifest",
+        "og-image.png",
+        "sw.js"
+      ],
+      "verify_urls": [
+        "https://wordspace.casuconsulto.click/"
+      ]
+    },
+    "projects-hub": {
+      "vercel_project": "projects-hub",
+      "source_dir": "~/workspace/vercel-apps/projects-hub",
+      "deploy_script": "deploy-hub.sh",
+      "deploy_set": null,
+      "verify_urls": [
+        "https://casuconsulto.click/"
+      ]
+    },
+    "gigglebitch": {
+      "vercel_project": "gigglebitch",
+      "source_dir": "~/workspace/vercel-apps/gigglebitch",
+      "deploy_script": null,
+      "deploy_set": [
+        "assets",
+        "build-presets.py",
+        "build-themes.py",
+        "index.html",
+        "presets",
+        "test-frontend-dsl.mjs"
+      ],
+      "verify_urls": [
+        "https://glitch.casuconsulto.click/"
+      ]
+    },
+    "rng": {
+      "vercel_project": "rng",
+      "source_dir": "~/workspace/vercel-apps/rng",
+      "deploy_script": null,
+      "deploy_set": [
+        "README.md",
+        "api",
+        "assets",
+        "index.html",
+        "og-image.png",
+        "scripts",
+        "vercel.json"
+      ],
+      "verify_urls": [
+        "https://rng.casuconsulto.click/"
+      ]
+    },
+    "renoise-tracker": {
+      "vercel_project": "renoise-tracker",
+      "source_dir": "~/workspace/trackist-themes-build/renoise-tracker",
+      "deploy_script": null,
+      "deploy_set": [
+        "BUILD_VERSION.txt",
+        "README.md",
+        "api",
+        "assets",
+        "build-info.json",
+        "chiptunes",
+        "chiptunes.json",
+        "demo.xrns",
+        "docs",
+        "fonts",
+        "fonts.css",
+        "index.html",
+        "js",
+        "manifest-player.webmanifest",
+        "manifest.webmanifest",
+        "player.html",
+        "style.css",
+        "themes.css",
+        "tools",
+        "vercel.json"
+      ],
+      "verify_urls": [
+        "https://trackist.casuconsulto.click/"
+      ],
+      "vercel_link_dir": "~/workspace/vercel-apps/renoise-tracker",
+      "notes": "source build dir has no .vercel linkage; driver copies it from vercel_link_dir"
+    },
+    "player": {
+      "vercel_project": "player",
+      "source_dir": "~/workspace/vercel-apps/player",
+      "deploy_script": null,
+      "deploy_set": [
+        "README.md",
+        "add",
+        "added.json",
+        "album",
+        "albums",
+        "api",
+        "apple-touch-icon.png",
+        "artist",
+        "artists",
+        "assets",
+        "build.py",
+        "data.json",
+        "docs",
+        "fetch-suno-covers.py",
+        "files",
+        "index.html",
+        "listen",
+        "local",
+        "make_icons.py",
+        "manifest.json",
+        "now",
+        "offline",
+        "offline.html",
+        "playlist",
+        "playlists",
+        "recaps",
+        "remote",
+        "settings",
+        "suno-covers.json",
+        "sw.js",
+        "tools",
+        "track",
+        "tunes-add",
+        "tunes-add-rebuild.sh",
+        "vercel.json",
+        "yung-innanet.json"
+      ],
+      "verify_urls": [
+        "https://tunes.casuconsulto.click/"
+      ]
+    },
+    "rhymecrafter": {
+      "vercel_project": "rhymecrafter",
+      "source_dir": "~/workspace/vercel-apps/rhymecrafter",
+      "deploy_script": null,
+      "deploy_set": [
+        "analogy-index.json",
+        "app.js",
+        "assets",
+        "editor-text.js",
+        "g2p-model.json",
+        "g2p.js",
+        "index.html",
+        "lexicon-de.json",
+        "lexicon.json",
+        "rhyme.js"
+      ],
+      "verify_urls": [
+        "https://barback.casuconsulto.click/"
+      ]
+    },
+    "retention-pond-page": {
+      "vercel_project": "retention-pond-page",
+      "source_dir": null,
+      "deploy_script": null,
+      "deploy_set": null,
+      "verify_urls": [
+        "https://retention-pond-page.vercel.app/"
+      ],
+      "notes": "no source dir found under ~/workspace/vercel-apps dec 11 2026; fill in before deploying through the driver"
+    },
+    "themes": {
+      "vercel_project": "themes",
+      "source_dir": "~/workspace/vercel-apps/themes",
+      "deploy_script": null,
+      "deploy_set": [
+        "CONTRACT.md",
+        "README.md",
+        "adapters",
+        "api",
+        "build_themes_all.py",
+        "generate.py",
+        "index.html",
+        "og-image.png",
+        "package.json",
+        "schema.json",
+        "schema.md",
+        "selector",
+        "themes",
+        "themes-all.css",
+        "vercel.json"
+      ],
+      "verify_urls": [
+        "https://themes.casuconsulto.click/"
+      ]
+    },
+    "music": {
+      "vercel_project": "music",
+      "source_dir": "~/workspace/vercel-apps/music",
+      "deploy_script": null,
+      "deploy_set": [
+        "api",
+        "assets",
+        "build.py",
+        "data.json",
+        "index.html",
+        "make_og.py",
+        "track",
+        "vercel.json"
+      ],
+      "verify_urls": [
+        "https://music.casuconsulto.click/"
+      ]
+    },
+    "markus-mirror": {
+      "vercel_project": "markus-mirror",
+      "source_dir": "~/workspace/vercel-apps/markus-mirror",
+      "deploy_script": null,
+      "deploy_set": [
+        "MARKUS_SYSTEM_SPEC.md",
+        "README.md",
+        "api",
+        "assets",
+        "canon",
+        "index.html",
+        "media-generation-markus-og-1796537107.json",
+        "positioning",
+        "probes",
+        "spec",
+        "subsystems"
+      ],
+      "verify_urls": [
+        "https://markus.casuconsulto.click/"
+      ]
+    },
+    "daily": {
+      "vercel_project": "daily",
+      "source_dir": "~/workspace/vercel-apps/daily",
+      "deploy_script": "deploy-daily.sh",
+      "deploy_set": null,
+      "verify_urls": [
+        "https://daily.casuconsulto.click/"
+      ]
+    },
+    "wiki": {
+      "vercel_project": "wiki",
+      "source_dir": null,
+      "deploy_script": null,
+      "deploy_set": null,
+      "verify_urls": [
+        "https://wiki.vercel.app/"
+      ],
+      "notes": "no source dir found under ~/workspace/vercel-apps dec 11 2026; fill in before deploying through the driver"
+    },
+    "docs": {
+      "vercel_project": "docs",
+      "source_dir": null,
+      "deploy_script": null,
+      "deploy_set": null,
+      "verify_urls": [
+        "https://docs.vercel.app/"
+      ],
+      "notes": "no source dir found under ~/workspace/vercel-apps dec 11 2026; fill in before deploying through the driver"
+    },
+    "ozmos-343": {
+      "vercel_project": "ozmos-343",
+      "source_dir": "~/workspace/vercel-apps/ozmos-343",
+      "deploy_script": null,
+      "deploy_set": [
+        "README.md",
+        "assets",
+        "engine.js",
+        "index.html",
+        "manifest.json",
+        "style.css"
+      ],
+      "verify_urls": [
+        "https://343.casuconsulto.click/"
+      ]
+    },
+    "suno-explorer": {
+      "vercel_project": "suno-explorer",
+      "source_dir": "~/workspace/vercel-apps/suno-explorer",
+      "deploy_script": null,
+      "deploy_set": [
+        "assets",
+        "index.html",
+        "static.css",
+        "tracks"
+      ],
+      "verify_urls": [
+        "https://suno.casuconsulto.click/"
+      ]
+    },
+    "kinesys": {
+      "vercel_project": "kinesys",
+      "source_dir": "~/workspace/vercel-apps/kinesys",
+      "deploy_script": null,
+      "deploy_set": [
+        "README.md",
+        "api",
+        "apple-touch-icon.png",
+        "index.html",
+        "media-generation-kinesys-og-1796537101.json",
+        "og-image.png",
+        "package-lock.json",
+        "package.json",
+        "playground",
+        "scripts",
+        "src",
+        "tsconfig.json",
+        "vercel.json"
+      ],
+      "verify_urls": [
+        "https://kinesys.casuconsulto.click/"
+      ]
+    },
+    "living-wiki-explorer": {
+      "vercel_project": "living-wiki-explorer",
+      "source_dir": "~/workspace/vercel-apps/living-wiki-explorer",
+      "deploy_script": null,
+      "deploy_set": [
+        "app.js",
+        "assets",
+        "branches",
+        "data.json",
+        "entries",
+        "index.html",
+        "plates",
+        "static.css"
+      ],
+      "verify_urls": [
+        "https://wiki.casuconsulto.click/"
+      ]
+    },
+    "art-plates": {
+      "vercel_project": "art-plates",
+      "source_dir": "~/workspace/vercel-apps/art-plates",
+      "deploy_script": null,
+      "deploy_set": [
+        "assets",
+        "build",
+        "index.html",
+        "plates"
+      ],
+      "verify_urls": [
+        "https://plates.casuconsulto.click/"
+      ]
+    },
+    "lyrics-database": {
+      "vercel_project": "lyrics-database",
+      "source_dir": "~/workspace/vercel-apps/lyrics-database",
+      "deploy_script": null,
+      "deploy_set": [
+        "app.js",
+        "assets",
+        "audio",
+        "build",
+        "data.json",
+        "index.html",
+        "lyrics",
+        "media-generation-lyrics-og-1796537102.json"
+      ],
+      "verify_urls": [
+        "https://lyrics.casuconsulto.click/"
+      ]
+    },
+    "journal-reader": {
+      "vercel_project": "journal-reader",
+      "source_dir": "~/workspace/vercel-apps/journal-reader",
+      "deploy_script": null,
+      "deploy_set": [
+        "api",
+        "assets",
+        "build_static.js",
+        "entries",
+        "index.html",
+        "populate-search.js",
+        "scans",
+        "search-source.json"
+      ],
+      "verify_urls": [
+        "https://journal.casuconsulto.click/"
+      ]
+    },
+    "recomp-launcher": {
+      "vercel_project": "recomp-launcher",
+      "source_dir": "~/workspace/vercel-apps/recomp-launcher",
+      "deploy_script": null,
+      "deploy_set": [
+        "app.js",
+        "assets",
+        "catalog.json",
+        "index.html",
+        "style.css",
+        "vercel.json"
+      ],
+      "verify_urls": [
+        "https://recomp.casuconsulto.click/"
+      ]
+    },
+    "essays-reader": {
+      "vercel_project": "essays-reader",
+      "source_dir": "~/workspace/vercel-apps/essays-reader",
+      "deploy_script": null,
+      "deploy_set": [
+        "api",
+        "assets",
+        "build_static.js",
+        "essays",
+        "essays-source.json",
+        "index.html",
+        "populate-search.js",
+        "render.js",
+        "summaries-draft.json",
+        "template.html"
+      ],
+      "verify_urls": [
+        "https://essays.casuconsulto.click/"
+      ]
+    },
+    "ipa-playground": {
+      "vercel_project": "ipa-playground",
+      "source_dir": "~/workspace/vercel-apps/ipa-playground",
+      "deploy_script": null,
+      "deploy_set": [
+        "app.js",
+        "assets",
+        "fonts",
+        "index.html",
+        "ipa-core.js",
+        "lexicon.json"
+      ],
+      "verify_urls": [
+        "https://ipa.casuconsulto.click/"
+      ]
+    },
+    "orchestration": {
+      "vercel_project": "orchestration",
+      "source_dir": "~/workspace/vercel-apps/orchestration",
+      "deploy_script": null,
+      "deploy_set": [
+        "assets",
+        "index.html"
+      ],
+      "verify_urls": [
+        "https://orchestration.casuconsulto.click/"
+      ]
+    },
+    "cybergnosis": {
+      "vercel_project": "cybergnosis",
+      "source_dir": "~/workspace/vercel-apps/cybergnosis",
+      "deploy_script": null,
+      "deploy_set": [
+        "assets",
+        "icons",
+        "index.html",
+        "manifest.webmanifest",
+        "pwa.js",
+        "sw.js",
+        "vercel.json"
+      ],
+      "verify_urls": [
+        "https://cybergnosis.casuconsulto.click/"
+      ]
+    },
+    "baph": {
+      "vercel_project": "baph",
+      "source_dir": null,
+      "deploy_script": null,
+      "deploy_set": null,
+      "verify_urls": [
+        "https://baph.vercel.app/"
+      ],
+      "notes": "no source dir found under ~/workspace/vercel-apps dec 11 2026; fill in before deploying through the driver"
+    }
+  }
+}

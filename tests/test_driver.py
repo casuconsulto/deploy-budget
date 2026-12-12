@@ -1,0 +1,373 @@
+#!/usr/bin/env python3
+"""driver tests: fake budget api (local http stub) + fake deploy
+script / fake vercel cli, driver run as a subprocess exactly as
+chats and crons will run it. covers exit codes 0/2/3/4/5/6 in
+gate and shadow, dry-run purity, missing reasons, emergency
+local log + sync, unknown project, borrow flow, --no-deploy,
+and the clean-copy deploy_set path.
+
+run: python3 -m unittest discover -s tests -v
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+DRIVER = Path(__file__).resolve().parent.parent / "driver" / "deploy.py"
+REASONS = ["--what", "test feature abc123", "--why-prod", "batched, previewed",
+           "--verified", "unit tests + preview curl"]
+
+
+class FakeApi:
+    """configurable stub: set .decision / .borrow_decision / .state,
+    inspect .requests [(method, path, payload)]."""
+
+    def __init__(self):
+        self.decision = "approved"
+        self.borrow_decision = "approved"
+        self.state = {"rolling_count": 10, "hard_limit": 100, "allotment": 3,
+                      "reserve_remaining": 16,
+                      "projects": {"testproj": {"used": 1, "allotment": 3, "headroom": 2},
+                                   "donorproj": {"used": 0, "allotment": 3, "headroom": 3}}}
+        self.requests = []
+        self.counter = 0
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _send(self, code, obj):
+                body = json.dumps(obj).encode()
+                self.send_response(code)
+                self.send_header("content-type", "application/json")
+                self.send_header("content-length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self):
+                outer.requests.append(("GET", self.path, None))
+                if self.path == "/ok":
+                    return self._send(200, {"ok": True})
+                if self.path == "/budget":
+                    return self._send(200, outer.state)
+                return self._send(404, {"error": "nope"})
+
+            def do_POST(self):
+                length = int(self.headers.get("content-length") or 0)
+                payload = json.loads(self.rfile.read(length) or b"{}")
+                outer.requests.append(("POST", self.path, payload))
+                if self.path == "/budget/requests":
+                    outer.counter += 1
+                    return self._send(201, outer._decision_body(outer.decision,
+                                                                f"req-{outer.counter}"))
+                if self.path.startswith("/budget/requests/") and self.path.endswith("/borrow"):
+                    rid = self.path.split("/")[3]
+                    return self._send(200, outer._decision_body(outer.borrow_decision, rid))
+                if self.path.startswith("/budget/requests/") and self.path.endswith("/outcome"):
+                    return self._send(200, {"ok": True})
+                return self._send(404, {"error": "nope"})
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(
+            target=lambda: self.server.serve_forever(poll_interval=0.05), daemon=True)
+        self.thread.start()
+
+    @staticmethod
+    def _decision_body(decision, rid):
+        body = {"id": rid, "decision": decision}
+        if decision == "approved":
+            body["charge"] = "allotment"
+        elif decision == "needs_borrow":
+            body["proposed_donor"] = "donorproj"
+        elif decision == "hard_gated":
+            body["next_slot_free"] = "2026-12-12T00:00:00Z"
+        return body
+
+    @property
+    def base(self):
+        return f"http://127.0.0.1:{self.port}/budget"
+
+    def posts(self, suffix):
+        return [p for m, path, p in self.requests if m == "POST" and path.endswith(suffix)]
+
+    def stop(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class DriverTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.api = FakeApi()
+        self.marker = root / "deployed.marker"
+        src = root / "src"
+        src.mkdir()
+        (src / "index.html").write_text("<h1>hi</h1>")
+        (src / "assets").mkdir()
+        (src / "assets" / "site.css").write_text("body{}")
+        (src / ".vercel").mkdir()
+        (src / ".vercel" / "project.json").write_text('{"projectName":"testproj"}')
+        script = src / "deploy-test.sh"
+        script.write_text(
+            "#!/usr/bin/env bash\n"
+            f'echo ran >> "{self.marker}"\n'
+            'echo "Production: https://testproj-abc123.vercel.app"\n'
+            'echo "inspect https://vercel.com/ozmos/testproj/dpl_test123"\n'
+            'exit "${FAKE_DEPLOY_EXIT:-0}"\n')
+        script.chmod(0o755)
+        # fake vercel cli for the deploy_set path: records its cwd listing
+        self.cli_listing = root / "cli-listing.txt"
+        fake_cli = root / "vercel"
+        fake_cli.write_text(
+            "#!/usr/bin/env bash\n"
+            f'pwd > "{self.cli_listing}"\n'
+            f'ls -a >> "{self.cli_listing}"\n'
+            f'echo "$@" >> "{self.cli_listing}"\n'
+            'echo "Production: https://setproj-xyz.vercel.app"\n')
+        fake_cli.chmod(0o755)
+        self.registry = root / "registry.json"
+        self.registry.write_text(json.dumps({"projects": {
+            "testproj": {"vercel_project": "testproj", "source_dir": str(src),
+                         "deploy_script": "deploy-test.sh", "deploy_set": None,
+                         "verify_urls": [f"http://127.0.0.1:{self.api.port}/ok"]},
+            "setproj": {"vercel_project": "setproj", "source_dir": str(src),
+                        "deploy_script": None,
+                        "deploy_set": ["index.html", "assets"],
+                        "verify_urls": [f"http://127.0.0.1:{self.api.port}/ok"]},
+        }}))
+        self.pending = root / "pending.jsonl"
+        self.env = {**os.environ,
+                    "BUDGET_API_URL": self.api.base,
+                    "BUDGET_TOKEN": "test-token",
+                    "DEPLOY_BUDGET_REGISTRY": str(self.registry),
+                    "DEPLOY_BUDGET_PENDING_FILE": str(self.pending),
+                    "DEPLOY_BUDGET_TMPDIR": str(root / "stage"),
+                    "DEPLOY_BUDGET_VERIFY_DELAY": "0",
+                    "VERCEL_CLI": str(fake_cli)}
+        self.env.pop("DEPLOY_BUDGET_MODE", None)
+        self.env.pop("FAKE_DEPLOY_EXIT", None)
+
+    def tearDown(self):
+        self.api.stop()
+        self.tmp.cleanup()
+
+    def run_driver(self, *args, env_extra=None):
+        env = {**self.env, **(env_extra or {})}
+        proc = subprocess.run([sys.executable, str(DRIVER), *args],
+                              capture_output=True, text=True, env=env, timeout=60)
+        try:
+            out = json.loads(proc.stdout)
+        except ValueError:
+            self.fail(f"stdout is not json (exit {proc.returncode}):\n"
+                      f"{proc.stdout}\n--- stderr ---\n{proc.stderr}")
+        return proc.returncode, out, proc.stderr
+
+    # ---------------------------------------------------------- happy paths
+    def test_approved_gate_deploys_and_records_outcome(self):
+        code, out, _ = self.run_driver("testproj", *REASONS, "--gate")
+        self.assertEqual(code, 0)
+        self.assertTrue(out["deployed"])
+        self.assertTrue(out["verified_live"])
+        self.assertEqual(out["deployment_url"], "https://testproj-abc123.vercel.app")
+        self.assertEqual(out["deployment_id"], "dpl_test123")
+        self.assertTrue(self.marker.exists())
+        req = self.api.posts("/requests")[0]
+        self.assertEqual(req["reason_what"], "test feature abc123")
+        outcome = self.api.posts("/outcome")[0]
+        self.assertEqual(outcome["status"], "deployed")
+        self.assertTrue(outcome["verified_live"])
+
+    def test_deploy_subcommand_word_is_optional(self):
+        code, out, _ = self.run_driver("deploy", "testproj", *REASONS, "--no-deploy")
+        self.assertEqual(code, 0)
+        self.assertFalse(self.marker.exists())
+
+    def test_no_deploy_records_request_only(self):
+        code, out, _ = self.run_driver("testproj", *REASONS, "--no-deploy")
+        self.assertEqual(code, 0)
+        self.assertFalse(out["deployed"])
+        self.assertFalse(self.marker.exists())
+        outcome = self.api.posts("/outcome")[0]
+        self.assertEqual(outcome["status"], "requested-only")
+
+    def test_deploy_set_clean_copy_via_vercel_cli(self):
+        code, out, _ = self.run_driver("setproj", *REASONS, "--gate")
+        self.assertEqual(code, 0)
+        self.assertEqual(out["deployment_url"], "https://setproj-xyz.vercel.app")
+        listing = self.cli_listing.read_text()
+        self.assertIn("/setproj", listing.splitlines()[0])  # staged dir named project
+        self.assertIn("index.html", listing)
+        self.assertIn("assets", listing)
+        self.assertIn(".vercel", listing)                   # linkage copied in
+        self.assertIn("deploy --prod --yes --scope ozmos", listing)
+
+    # --------------------------------------------------------------- gating
+    def test_needs_borrow_gate_exits_2_without_deploying(self):
+        self.api.decision = "needs_borrow"
+        code, out, _ = self.run_driver("testproj", *REASONS, "--gate")
+        self.assertEqual(code, 2)
+        self.assertEqual(out["proposed_donor"], "donorproj")
+        self.assertFalse(self.marker.exists())
+
+    def test_needs_borrow_shadow_deploys_with_warning(self):
+        self.api.decision = "needs_borrow"
+        code, out, stderr = self.run_driver("testproj", *REASONS)  # shadow default
+        self.assertEqual(code, 0)
+        self.assertEqual(out["mode"], "shadow")
+        self.assertTrue(self.marker.exists())
+        self.assertTrue(any("needs_borrow" in w for w in out["warnings"]))
+        outcome = self.api.posts("/outcome")[0]
+        self.assertIn("needs_borrow", outcome["note"])
+
+    def test_hard_gated_gate_exits_3_shadow_deploys(self):
+        self.api.decision = "hard_gated"
+        code, out, _ = self.run_driver("testproj", *REASONS, "--gate")
+        self.assertEqual(code, 3)
+        self.assertEqual(out["next_slot_free"], "2026-12-12T00:00:00Z")
+        self.assertFalse(self.marker.exists())
+        code, out, stderr = self.run_driver("testproj", *REASONS, "--shadow")
+        self.assertEqual(code, 0)
+        self.assertTrue(self.marker.exists())
+        self.assertIn("SHADOW", stderr)
+
+    def test_borrow_flow_gate(self):
+        self.api.decision = "needs_borrow"
+        self.api.borrow_decision = "approved"
+        code, out, _ = self.run_driver(
+            "testproj", *REASONS, "--gate", "--borrow-from", "donorproj",
+            "--justification", "oz said ship it, donor is idle", "--confirmed")
+        self.assertEqual(code, 0)
+        self.assertTrue(self.marker.exists())
+        borrow = self.api.posts("/borrow")[0]
+        self.assertEqual(borrow["donor"], "donorproj")
+        self.assertEqual(borrow["justification"], "oz said ship it, donor is idle")
+        self.assertEqual(borrow["confirmed_by"], "oz")
+
+    def test_partial_borrow_flags_refused(self):
+        for extra in (["--borrow-from", "donorproj"],
+                      ["--borrow-from", "donorproj", "--justification", "x"],
+                      ["--confirmed"]):
+            code, out, _ = self.run_driver("testproj", *REASONS, *extra)
+            self.assertEqual(code, 6, extra)
+        self.assertEqual(self.api.posts("/requests"), [])
+
+    # ------------------------------------------------------------ api down
+    def dead_api_env(self):
+        return {"BUDGET_API_URL": "http://127.0.0.1:9/budget",
+                "BUDGET_API_TIMEOUT": "2"}
+
+    def test_api_unreachable_gate_exits_4(self):
+        code, out, _ = self.run_driver("testproj", *REASONS, "--gate",
+                                       env_extra=self.dead_api_env())
+        self.assertEqual(code, 4)
+        self.assertFalse(self.marker.exists())
+        self.assertFalse(self.pending.exists())
+
+    def test_api_unreachable_shadow_deploys_and_logs_pending(self):
+        code, out, _ = self.run_driver("testproj", *REASONS,
+                                       env_extra=self.dead_api_env())
+        self.assertEqual(code, 0)
+        self.assertTrue(self.marker.exists())
+        entries = [json.loads(l) for l in self.pending.read_text().splitlines()]
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["payload"]["project"], "testproj")
+        self.assertEqual(entries[0]["outcome"]["status"], "deployed")
+
+    def test_emergency_gate_deploys_logs_then_syncs(self):
+        code, out, _ = self.run_driver(
+            "testproj", *REASONS, "--gate", "--emergency",
+            "--justification", "prod is down, api is down",
+            env_extra=self.dead_api_env())
+        self.assertEqual(code, 0)
+        self.assertTrue(self.marker.exists())
+        self.assertTrue(self.pending.exists())
+        # api returns: next run syncs the pending entry as an emergency
+        # request (with its outcome) and removes it from the local log
+        code, out, _ = self.run_driver("testproj", *REASONS, "--no-deploy")
+        self.assertEqual(code, 0)
+        self.assertEqual(out["pending_synced"], 1)
+        self.assertFalse(self.pending.exists())
+        synced = [p for p in self.api.posts("/requests") if p.get("emergency")]
+        self.assertEqual(len(synced), 1)
+        self.assertEqual(synced[0]["justification"], "prod is down, api is down")
+        outcomes = self.api.posts("/outcome")
+        self.assertTrue(any(o["status"] == "deployed" for o in outcomes))
+
+    def test_emergency_without_justification_refused(self):
+        code, out, _ = self.run_driver("testproj", *REASONS, "--emergency")
+        self.assertEqual(code, 6)
+
+    # --------------------------------------------------------------- usage
+    def test_missing_reason_refused_no_request(self):
+        code, out, _ = self.run_driver("testproj", "--what", "x")
+        self.assertEqual(code, 6)
+        self.assertIn("--why-prod", out["error"])
+        self.assertEqual(self.api.requests, [])
+        code, out, _ = self.run_driver("testproj", "--what", "  ",
+                                       "--why-prod", "y", "--verified", "z")
+        self.assertEqual(code, 6)
+
+    def test_unknown_project_refused(self):
+        code, out, _ = self.run_driver("nosuchproj", *REASONS)
+        self.assertEqual(code, 6)
+        self.assertIn("unknown project", out["error"])
+        self.assertEqual(self.api.requests, [])
+
+    def test_mode_from_env(self):
+        self.api.decision = "hard_gated"
+        code, out, _ = self.run_driver("testproj", *REASONS,
+                                       env_extra={"DEPLOY_BUDGET_MODE": "gate"})
+        self.assertEqual(code, 3)
+        code, out, _ = self.run_driver("testproj", *REASONS,
+                                       env_extra={"DEPLOY_BUDGET_MODE": "bogus"})
+        self.assertEqual(code, 6)
+
+    # -------------------------------------------------------------- dry run
+    def test_dry_run_creates_no_request(self):
+        code, out, _ = self.run_driver("testproj", *REASONS, "--dry-run")
+        self.assertEqual(code, 0)
+        self.assertEqual(out["decision"], "approved")
+        self.assertFalse(out["deployed"])
+        self.assertFalse(self.marker.exists())
+        self.assertEqual(self.api.posts("/requests"), [])
+
+    def test_dry_run_needs_borrow_and_hard_gate_decisions(self):
+        self.api.state["projects"]["testproj"] = {"used": 3, "allotment": 3, "headroom": 0}
+        code, out, _ = self.run_driver("testproj", *REASONS, "--dry-run")
+        self.assertEqual((code, out["decision"]), (0, "needs_borrow"))
+        self.assertEqual(out["proposed_donor"], "donorproj")
+        self.api.state["rolling_count"] = 100
+        self.api.state["next_slot_free"] = "2026-12-12T00:00:00Z"
+        code, out, _ = self.run_driver("testproj", *REASONS, "--dry-run")
+        self.assertEqual((code, out["decision"]), (0, "hard_gated"))
+        self.assertEqual(self.api.posts("/requests"), [])
+
+    def test_dry_run_api_down_reports_unknown_exit_0(self):
+        code, out, _ = self.run_driver("testproj", *REASONS, "--dry-run",
+                                       env_extra=self.dead_api_env())
+        self.assertEqual(code, 0)
+        self.assertEqual(out["decision"], "unknown")
+        self.assertFalse(self.marker.exists())
+
+    # --------------------------------------------------------- deploy fails
+    def test_deploy_failure_exits_5_and_records(self):
+        code, out, _ = self.run_driver("testproj", *REASONS, "--gate",
+                                       env_extra={"FAKE_DEPLOY_EXIT": "1"})
+        self.assertEqual(code, 5)
+        self.assertFalse(out["deployed"])
+        outcome = self.api.posts("/outcome")[0]
+        self.assertEqual(outcome["status"], "failed")
+        self.assertEqual(outcome["outcome"], "error")
+
+
+if __name__ == "__main__":
+    unittest.main()
