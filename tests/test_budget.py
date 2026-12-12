@@ -481,6 +481,124 @@ class TestReconcile(BudgetCase):
         self.assertIn("teamId=team_1", calls[0])
         self.assertIn("until=123", calls[1])
 
+    def test_rate_limit_header_extraction_allowlist(self):
+        headers = {"X-RateLimit-Limit": "100",
+                   "x-ratelimit-remaining": "37",
+                   "Retry-After": "60",
+                   "Set-Cookie": "session=secret",
+                   "X-Vercel-Id": "iad1::abc",
+                   "Authorization": "Bearer secret"}
+        self.assertEqual(
+            app.extract_rate_limit_headers(headers),
+            {"x-ratelimit-limit": "100",
+             "x-ratelimit-remaining": "37",
+             "retry-after": "60"})
+        self.assertEqual(app.extract_rate_limit_headers(None), {})
+        self.assertEqual(app.extract_rate_limit_headers({}), {})
+
+    def test_fetch_captures_rate_limit_headers(self):
+        pages = [
+            ({"deployments": [self.dep("d1")],
+              "pagination": {"next": 123}},
+             {"X-RateLimit-Remaining": "40",
+              "Set-Cookie": "nope"}),
+            ({"deployments": [self.dep("d2")],
+             "pagination": {"next": None}},
+             {"X-RateLimit-Remaining": "39"}),
+        ]
+        calls = []
+
+        class FakeResponse:
+            status = 200
+
+            def __init__(self, payload, headers):
+                self.payload = payload
+                self.headers = headers
+
+            def read(self):
+                return json.dumps(self.payload).encode()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def opener(request, timeout=None):
+            payload, headers = pages[len(calls)]
+            calls.append(request.full_url)
+            return FakeResponse(payload, headers)
+
+        headers_out = {}
+        deps = app.fetch_vercel_deployments(
+            NOW - timedelta(days=30), token="tok", opener=opener,
+            headers_out=headers_out)
+        self.assertEqual(len(deps), 2)
+        self.assertEqual(headers_out["status"], 200)
+        self.assertEqual(headers_out["headers"],
+                         {"x-ratelimit-remaining": "39"})
+        self.assertEqual(
+            headers_out["pages"],
+            [{"x-ratelimit-remaining": "40"},
+             {"x-ratelimit-remaining": "39"}])
+
+    def test_fetch_429_headers_survive_the_error(self):
+        def opener(request, timeout=None):
+            raise urllib.error.HTTPError(
+                request.full_url, 429, "rate limited",
+                {"X-RateLimit-Remaining": "0",
+                 "Retry-After": "3600",
+                 "Set-Cookie": "nope"}, None)
+
+        headers_out = {}
+        with self.assertRaises(urllib.error.HTTPError):
+            app.fetch_vercel_deployments(
+                NOW - timedelta(days=30), token="tok",
+                opener=opener, headers_out=headers_out)
+        self.assertEqual(headers_out["status"], 429)
+        self.assertEqual(headers_out["headers"],
+                         {"x-ratelimit-remaining": "0",
+                          "retry-after": "3600"})
+
+    def test_reconcile_stores_header_observation(self):
+        def fetcher(since, cap_pages=10, headers_out=None):
+            headers_out.update(
+                {"headers": {"x-ratelimit-remaining": "12"},
+                 "pages": [{"x-ratelimit-remaining": "12"}],
+                 "status": 200})
+            return [self.dep("d1")]
+
+        result = app.reconcile_from_vercel(
+            self.conn, at=NOW, fetcher=fetcher)
+        self.assertTrue(result["ok"])
+        observation = result["vercel_rate_limit"]
+        self.assertEqual(observation["headers"],
+                         {"x-ratelimit-remaining": "12"})
+        self.assertEqual(observation["endpoint"],
+                         "GET /v6/deployments")
+        self.assertEqual(observation["observed_at"], app.iso(NOW))
+        state = app.budget_state(self.conn, NOW)
+        self.assertEqual(
+            state["reconciliation"]["vercel_rate_limit"],
+            observation)
+
+    def test_reconcile_no_headers_is_an_observation(self):
+        # vercel sending no rate-limit headers is actual data,
+        # stored as headers={} — distinct from never captured.
+        def fetcher(since, cap_pages=10, headers_out=None):
+            headers_out.update({"headers": {}, "pages": [{}],
+                                "status": 200})
+            return []
+
+        result = app.reconcile_from_vercel(
+            self.conn, at=NOW, fetcher=fetcher)
+        self.assertEqual(result["vercel_rate_limit"]["headers"],
+                         {})
+        state = app.budget_state(self.conn, NOW)
+        self.assertEqual(
+            state["reconciliation"]["vercel_rate_limit"]
+            ["headers"], {})
+
 
 class TestHttp(unittest.TestCase):
     """auth on every endpoint; health public; reason 400s."""

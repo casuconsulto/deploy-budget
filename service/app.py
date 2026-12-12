@@ -62,6 +62,7 @@ for relative verify urls).
 """
 
 import hmac
+import inspect
 import json
 import os
 import re
@@ -90,6 +91,15 @@ CHARGED_STATUSES = ("approved", "deployed", "failed", "bypass",
 STATUSES = ("requested", "gated", "approved", "deployed",
             "failed", "bypass", "unverified")
 TOKEN_RE = re.compile(r"^[a-z0-9][a-z0-9-]*-[a-z2-7]{16,64}$")
+# vercel has no endpoint to query rate-limit state (checked dec 11
+# 2026: rest api errors doc gives limit numbers only inside a
+# rate_limited error body, per endpoint). a community answer claims
+# rate-limit headers ride api responses; capture is allowlisted to
+# exactly those names so the claim gets tested on traffic we already
+# make, and nothing else from the response is ever stored.
+RATE_LIMIT_HEADER_PREFIXES = ("x-ratelimit-", "ratelimit-",
+                              "x-rate-limit-", "rate-limit-")
+RATE_LIMIT_HEADERS = frozenset({"retry-after"})
 # columns added after first deploy; connect() migrates in place
 # so the live ec2 ledger keeps its history.
 TOKEN_COLUMNS = {
@@ -222,6 +232,47 @@ def meta_set(conn, key, value):
     conn.execute("INSERT INTO meta VALUES (?,?) "
                  "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                  (key, value))
+
+
+def extract_rate_limit_headers(headers):
+    """Allowlisted rate-limit headers from a response, name -> value.
+
+    Accepts an http.client.HTTPMessage, a dict, or None. Names are
+    lowercased; only RATE_LIMIT_HEADERS / RATE_LIMIT_HEADER_PREFIXES
+    survive, so cookies, request ids, and anything credential-shaped
+    are never captured. Empty dict means vercel sent none — that is
+    itself the measurement.
+    """
+    if headers is None:
+        return {}
+    items = headers.items() if hasattr(headers, "items") else []
+    out = {}
+    for name, value in items:
+        key = str(name).strip().lower()
+        if key in RATE_LIMIT_HEADERS or \
+                key.startswith(RATE_LIMIT_HEADER_PREFIXES):
+            out[key] = str(value)
+    return out
+
+
+def rate_limit_observation(conn):
+    """Last stored vercel rate-limit header observation, or None."""
+    raw = meta_get(conn, "vercel_rate_limit")
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return None
+
+
+def store_rate_limit_observation(conn, observation, at):
+    """Persist one header observation (success or http failure)."""
+    observation = dict(observation)
+    observation["observed_at"] = iso(at)
+    observation.setdefault("endpoint", "GET /v6/deployments")
+    meta_set(conn, "vercel_rate_limit", json.dumps(observation))
+    return observation
 
 
 def entry_dict(row):
@@ -423,6 +474,10 @@ def budget_state(conn, at=None):
             "source": meta_get(conn, "last_reconcile_source"),
             "stale": stale,
             "error": recon_error,
+            # actual vercel response headers from the last sweep,
+            # allowlisted; headers={} is a real observation (vercel
+            # sent none), None means no sweep has captured yet.
+            "vercel_rate_limit": rate_limit_observation(conn),
         },
     }
 
@@ -931,7 +986,8 @@ def reconcile(conn, deployments, source="manual", at=None):
 
 
 def fetch_vercel_deployments(since, cap_pages=10, token=None,
-                             team_id=None, opener=None):
+                             team_id=None, opener=None,
+                             headers_out=None):
     """GET vercel's deployment list since `since`, paginated.
 
     GET https://api.vercel.com/v6/deployments?limit=100&since=<ms>
@@ -940,6 +996,12 @@ def fetch_vercel_deployments(since, cap_pages=10, token=None,
     sweep, 5 would cover the 24h window alone). read-only: this
     service never deploys in v1. raises on http/network failure;
     callers label the state stale rather than trusting silence.
+
+    headers_out, when a dict is passed, is filled with the
+    allowlisted rate-limit headers actually observed:
+    {"headers": last page's, "pages": [per-page dicts],
+     "status": last http status}. it is filled even when a later
+    page raises, so a 429's headers are not lost with the error.
     """
     token = token if token is not None \
         else os.environ.get("VERCEL_TOKEN", "")
@@ -949,6 +1011,9 @@ def fetch_vercel_deployments(since, cap_pages=10, token=None,
         else os.environ.get("VERCEL_TEAM_ID", "")
     open_url = opener or urllib.request.urlopen
     deployments, next_cursor = [], None
+    if headers_out is not None:
+        headers_out.update({"headers": {}, "pages": [],
+                            "status": None})
     for _ in range(cap_pages):
         params = {"limit": "100",
                   "since": str(int(since.timestamp() * 1000))}
@@ -960,8 +1025,26 @@ def fetch_vercel_deployments(since, cap_pages=10, token=None,
             + urllib.parse.urlencode(params)
         request = urllib.request.Request(
             url, headers={"Authorization": f"Bearer {token}"})
-        with open_url(request, timeout=30) as response:
-            payload = json.loads(response.read().decode())
+        try:
+            with open_url(request, timeout=30) as response:
+                if headers_out is not None:
+                    page_headers = extract_rate_limit_headers(
+                        getattr(response, "headers", None))
+                    headers_out["headers"] = page_headers
+                    headers_out["pages"].append(page_headers)
+                    headers_out["status"] = getattr(
+                        response, "status", None) or getattr(
+                        response, "code", None)
+                payload = json.loads(response.read().decode())
+        except urllib.error.HTTPError as exc:
+            if headers_out is not None:
+                page_headers = extract_rate_limit_headers(
+                    getattr(exc, "headers", None)
+                    or getattr(exc, "hdrs", None))
+                headers_out["headers"] = page_headers
+                headers_out["pages"].append(page_headers)
+                headers_out["status"] = exc.code
+            raise
         deployments.extend(payload.get("deployments") or [])
         next_cursor = (payload.get("pagination") or {}).get("next")
         if not next_cursor:
@@ -978,11 +1061,20 @@ def reconcile_from_vercel(conn, at=None, fetcher=None):
     reconciliation timestamp is preserved on failure.
     """
     at = at or now_utc()
+    fetch = fetcher or fetch_vercel_deployments
+    headers_out = {}
     try:
-        deployments = (fetcher or fetch_vercel_deployments)(
-            at - DENOM_WINDOW, cap_pages=10)
+        if "headers_out" in inspect.signature(fetch).parameters:
+            deployments = fetch(at - DENOM_WINDOW, cap_pages=10,
+                                headers_out=headers_out)
+        else:
+            deployments = fetch(at - DENOM_WINDOW, cap_pages=10)
     except Exception as exc:  # labeled below, not swallowed
         meta_set(conn, "last_reconcile_error", str(exc))
+        observation = None
+        if headers_out.get("pages"):
+            observation = store_rate_limit_observation(
+                conn, headers_out, at)
         conn.commit()
         state = budget_state(conn, at)
         return {"ok": False, "source": "vercel", "stale": True,
@@ -990,9 +1082,17 @@ def reconcile_from_vercel(conn, at=None, fetcher=None):
                 "rolling_count": state["rolling_count"],
                 "denominator": state["denominator"],
                 "denominator_source": state["denominator_source"],
+                "vercel_rate_limit": observation,
                 "last_reconcile_at":
                     meta_get(conn, "last_reconcile_at")}
-    return reconcile(conn, deployments, source="vercel", at=at)
+    result = reconcile(conn, deployments, source="vercel", at=at)
+    if headers_out.get("pages") is not None and \
+            "headers" in headers_out:
+        observation = store_rate_limit_observation(
+            conn, headers_out, at)
+        conn.commit()
+        result["vercel_rate_limit"] = observation
+    return result
 
 
 def maybe_lazy_reconcile(conn, at=None):

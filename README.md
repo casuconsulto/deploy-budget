@@ -82,9 +82,19 @@ current state: `rolling_count` vs `limit`, `hard_gated`,
 `reserve_used` / `reserve_remaining`, `overdraft_count`,
 `shadow`, per-project `used` / `borrowed` / `lent` / `reserve` /
 `overdraft` / `allotment` / `headroom` / `total`, and
-`reconciliation` (`last_at`, `source`, `stale`, `error`).
-lazily reconciles first when stale (>15m) and a vercel token is
-configured; stale data is labeled, never silently trusted.
+`reconciliation` (`last_at`, `source`, `stale`, `error`,
+`vercel_rate_limit`). lazily reconciles first when stale (>15m)
+and a vercel token is configured; stale data is labeled, never
+silently trusted. `vercel_rate_limit` is the last sweep's actual
+response-header observation (`observed_at`, `endpoint`, `status`,
+`headers`, per-page `pages`): vercel exposes no endpoint to query
+rate-limit state (dec 11 2026 check — numbers appear only inside
+a `rate_limited` error body, per endpoint), so each reconciliation
+fetch captures the allowlisted `x-ratelimit-*` / `ratelimit-*` /
+`retry-after` headers if vercel sends them. `headers: {}` is a
+real observation (vercel sent none on that sweep), `null` means
+no sweep has captured yet. nothing else from the response is
+stored.
 
 ### `POST /budget/requests` — authed
 
@@ -155,6 +165,8 @@ window order); matching is by deployment id and idempotent.
 no `VERCEL_TOKEN` or a vercel failure returns `ok: false`,
 `stale: true`, and the named `error` — never a silent pass.
 also runs on a 15-minute timer when a token is configured.
+a vercel sweep's result carries `vercel_rate_limit` (above),
+including on http failure, so a 429's headers survive the error.
 `GET /budget/reconcile` reports reconciliation status.
 
 ## runbook
