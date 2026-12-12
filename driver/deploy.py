@@ -1,9 +1,17 @@
 #!/usr/bin/env python3
-"""deployment driver: the only sanctioned deploy path, preview
-and prod alike (oz, dec 11 2026 ~23:25 cst).
+"""deployment driver: the only sanctioned deploy path, prod,
+preview, and service alike (oz, dec 11 2026 ~23:25 cst).
+
+manifest-only (oz, dec 11 2026 ~23:54 cst): no per-project
+deployment scripts, just deployment manifests. registry entries
+are declarative manifests (manifest_version 1, see
+docs/driver.md); this driver is the only executor. a manifest
+carrying a *_script key, a shell-string build command, or an
+unknown channel/mode is refused with exit 6 naming the field.
+build steps are argv lists, never shell strings.
 
 usage:
-    deploy.py [deploy] <project> [--channel prod|preview] \
+    deploy.py [deploy] <project> [--channel prod|preview|service] \
         --what "..." --why-prod "..." --verified "..." \
         [--requester <name>] \
         [--borrow-from <project> --justification "..." --confirmed] \
@@ -21,13 +29,18 @@ deploy command looked. the token is a public
 proof-of-deployment nonce, not a credential; it grants nothing.
 
 reads the project registry (registry.json at the repo root, or
-$DEPLOY_BUDGET_REGISTRY / --registry), creates a ledger request
-through the budget api ($BUDGET_API_URL, default
-https://api.casuconsulto.click/budget; bearer token from
-$BUDGET_TOKEN or ~/.config/deploy-budget/token), then deploys:
-the project's own deploy_script if it has one, else a clean copy
-of its deploy_set plus .vercel linkage staged in a temp dir named
-exactly the project, deployed with the vercel cli.
+$DEPLOY_BUDGET_REGISTRY / --registry), validates the project's
+manifest, creates a ledger request through the budget api
+($BUDGET_API_URL, default https://api.casuconsulto.click/budget;
+bearer token from $BUDGET_TOKEN or
+~/.config/deploy-budget/token), then executes the manifest:
+prod = clean copy of deploy_set plus .vercel linkage staged in a
+temp dir named exactly the project, deployed with the vercel
+cli (budgeted); preview = staged set rsynced to the cloudzy
+preview environment, generic or a manifest-described preview
+service (unbudgeted); service = a systemd service synced,
+env-assembled, unit-installed, and caddy-routed on its box from
+the manifest's service spec (unbudgeted).
 
 modes: shadow (default; $DEPLOY_BUDGET_MODE) records the request
 and reports the gate decision but never blocks a deploy. gate
@@ -84,7 +97,15 @@ class ApiUnreachable(Exception):
 
 
 class ApiRejected(Exception):
-    """the api understood and refused the request itself (4xx, no decision)."""
+    """the api understood and refused the request itself (4xx, no
+    decision). carries status/body so the bootstrap path can tell
+    a channel rejection (old api, pre-service-channel) from a
+    real refusal."""
+
+    def __init__(self, message, status=None, body=None):
+        super().__init__(message)
+        self.status = status
+        self.body = body or {}
 
 
 # ---------------------------------------------------------------- api client
@@ -214,6 +235,10 @@ class PendingLog:
             f.write(json.dumps(entry) + "\n")
         return entry["client_id"]
 
+    def remove(self, client_id):
+        self._write([e for e in self._read()
+                     if e.get("client_id") != client_id])
+
     def set_outcome(self, client_id, outcome):
         entries = self._read()
         for e in entries:
@@ -275,11 +300,339 @@ def load_registry(path):
     return projects
 
 
+# ------------------------------------------------------- manifest schema
+#
+# registry entries are deployment manifests (manifest_version 1).
+# declarative only: what to stage/sync, where it goes, which unit
+# and caddy handles it needs, how to verify it. build steps are
+# argv lists. anything that smells like a per-project deployment
+# script is refused here, before the api is touched (oz, dec 11
+# 2026 ~23:54 cst: "no per project deployment scripts, just
+# deployment manifests").
+
+MANIFEST_VERSION = 1
+MANIFEST_CHANNELS = ("prod", "preview", "service")
+PREVIEW_MODES = ("generic", "service", "manual", "shim")
+ENTRY_KEYS = frozenset({
+    "manifest_version", "label", "channels", "vercel_project",
+    "source_dir", "vercel_link_dir", "build", "deploy_set",
+    "forbidden_items", "verify_urls", "verify_checks",
+    "canonical_host", "preview_label", "preview_host",
+    "preview_mode", "preview_verify_urls",
+    "preview_verify_checks", "preview_service", "service",
+    "notes",
+})
+PREVIEW_SERVICE_KEYS = frozenset({
+    "ssh_host", "ssh_key", "ssh_options", "remote_dir",
+    "dist_subdir", "build", "stage_items", "stage_excludes",
+    "server_file", "server_dst", "unit", "caddy",
+    "verify_urls", "verify_checks",
+})
+SERVICE_KEYS = frozenset({
+    "ssh_host", "ssh_key", "ssh_options", "remote_dir", "mkdirs",
+    "build", "sync_sets", "env_files", "env_header", "unit",
+    "unit_file", "caddy", "health_urls", "health_checks",
+    "verify_urls", "verify_checks", "token_verify_base",
+    "token_path",
+})
+UNIT_KEYS = frozenset({
+    "name", "description", "user", "working_directory",
+    "exec_start", "restart", "environment", "environment_file",
+    "after", "wanted_by", "install", "enable", "restart_service",
+    "sudo",
+})
+CADDY_KEYS = frozenset({
+    "site", "handles", "snippets", "path", "validate", "reload",
+    "sudo",
+})
+
+
+def _manifest_error(project, field, why):
+    raise UsageError(
+        f"manifest for {project}: field {field!r} {why}; "
+        f"manifests are declarative only — no per-project "
+        f"deployment scripts (see docs/driver.md)")
+
+
+def _reject_script_keys(project, obj, path=""):
+    """Any *_script key with a non-null value, at any depth."""
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            field = f"{path}.{key}" if path else key
+            if (key == "script" or key.endswith("_script")) \
+                    and value is not None:
+                _manifest_error(
+                    project, field,
+                    "is a deployment script; express it in the "
+                    "manifest instead")
+            _reject_script_keys(project, value, field)
+    elif isinstance(obj, list):
+        for i, value in enumerate(obj):
+            _reject_script_keys(project, value, f"{path}[{i}]")
+
+
+def _check_str_list(project, entry, field, value):
+    if value is None:
+        return
+    if not isinstance(value, list) or not all(
+            isinstance(v, str) and v for v in value):
+        _manifest_error(project, field,
+                        "must be a list of non-empty strings")
+
+
+def _check_argv_list(project, field, value):
+    """Build/validate/reload commands: list of argv lists."""
+    if value is None:
+        return
+    if isinstance(value, str):
+        _manifest_error(
+            project, field,
+            "is a shell string; build steps are argv lists, "
+            "e.g. [[\"python3\", \"build.py\"]]")
+    if not isinstance(value, list) or not all(
+            isinstance(argv, list) and argv and all(
+                isinstance(a, str) and a for a in argv)
+            for argv in value):
+        _manifest_error(
+            project, field,
+            "must be a list of argv lists, "
+            "e.g. [[\"python3\", \"build.py\"]]")
+
+
+def _check_argv(project, field, value):
+    if value is None:
+        return
+    if isinstance(value, str) or not isinstance(value, list) \
+            or not value or not all(
+                isinstance(a, str) and a for a in value):
+        _manifest_error(project, field,
+                        "must be an argv list, not a shell string")
+
+
+def _check_keys(project, field, spec, allowed):
+    if not isinstance(spec, dict):
+        _manifest_error(project, field, "must be an object")
+    unknown = sorted(set(spec) - allowed)
+    if unknown:
+        _manifest_error(project, f"{field}.{unknown[0]}",
+                        "is not in the manifest schema")
+
+
+def _validate_unit(project, field, unit):
+    if unit is None:
+        return
+    _check_keys(project, field, unit, UNIT_KEYS)
+    if not unit.get("name"):
+        _manifest_error(project, f"{field}.name", "is required")
+    _check_argv(project, f"{field}.exec_start",
+                unit.get("exec_start"))
+    if unit.get("install", True) and not unit.get("exec_start"):
+        _manifest_error(
+            project, f"{field}.exec_start",
+            "is required when the unit is installed; use "
+            "install=false for a restart-only unit")
+
+
+def _validate_caddy(project, field, caddy):
+    if caddy is None:
+        return
+    _check_keys(project, field, caddy, CADDY_KEYS)
+    for i, handle in enumerate(caddy.get("handles") or []):
+        if not isinstance(handle, dict) or not handle.get("path") \
+                or not handle.get("upstream"):
+            _manifest_error(
+                project, f"{field}.handles[{i}]",
+                "needs path and upstream")
+        if set(handle) - {"path", "upstream", "comment"}:
+            _manifest_error(
+                project, f"{field}.handles[{i}]",
+                "has keys outside {path, upstream, comment}")
+    if caddy.get("handles") and not caddy.get("site"):
+        _manifest_error(project, f"{field}.site",
+                        "is required with handles (anchor site)")
+    for i, snippet in enumerate(caddy.get("snippets") or []):
+        if not isinstance(snippet, dict) \
+                or not snippet.get("marker") \
+                or not snippet.get("anchor") \
+                or not snippet.get("text"):
+            _manifest_error(
+                project, f"{field}.snippets[{i}]",
+                "needs marker, anchor, and text")
+        if snippet.get("position", "before") not in (
+                "before", "after"):
+            _manifest_error(
+                project, f"{field}.snippets[{i}].position",
+                "must be before or after")
+    _check_argv(project, f"{field}.validate",
+                caddy.get("validate"))
+    _check_argv(project, f"{field}.reload", caddy.get("reload"))
+
+
+def _validate_checks(project, field, checks):
+    if checks is None:
+        return
+    if not isinstance(checks, list):
+        _manifest_error(project, field, "must be a list")
+    for i, check in enumerate(checks):
+        if not isinstance(check, dict) or not check.get("url"):
+            _manifest_error(project, f"{field}[{i}]",
+                            "needs a url")
+        if set(check) - {"url", "expect_status", "contains",
+                         "auth"}:
+            _manifest_error(
+                project, f"{field}[{i}]",
+                "has keys outside {url, expect_status, "
+                "contains, auth}")
+        _check_str_list(project, check, f"{field}[{i}].contains",
+                        check.get("contains"))
+
+
+def validate_manifest(project, entry, channel=None):
+    """Enforce the manifest schema for one registry entry.
+
+    Raises UsageError (exit 6) naming the offending field.
+    Returns the entry unchanged when valid.
+    """
+    if not isinstance(entry, dict):
+        _manifest_error(project, "(entry)", "must be an object")
+    _reject_script_keys(project, entry)
+    unknown = sorted(set(entry) - ENTRY_KEYS)
+    if unknown:
+        _manifest_error(project, unknown[0],
+                        "is not in the manifest schema")
+    version = entry.get("manifest_version", MANIFEST_VERSION)
+    if version != MANIFEST_VERSION:
+        _manifest_error(
+            project, "manifest_version",
+            f"is {version!r}; this driver speaks "
+            f"manifest_version {MANIFEST_VERSION}")
+    channels = entry.get("channels")
+    if channels is not None:
+        if not isinstance(channels, list) or not channels or \
+                any(c not in MANIFEST_CHANNELS for c in channels):
+            _manifest_error(
+                project, "channels",
+                f"must be a non-empty subset of "
+                f"{list(MANIFEST_CHANNELS)}")
+        if channel and channel not in channels:
+            _manifest_error(
+                project, "channels",
+                f"does not include {channel!r} "
+                f"(manifest channels: {channels})")
+    _check_argv_list(project, "build", entry.get("build"))
+    for field in ("deploy_set", "forbidden_items", "verify_urls",
+                  "preview_verify_urls"):
+        _check_str_list(project, entry, field, entry.get(field))
+    _validate_checks(project, "verify_checks",
+                     entry.get("verify_checks"))
+    _validate_checks(project, "preview_verify_checks",
+                     entry.get("preview_verify_checks"))
+    both = set(entry.get("deploy_set") or []) & \
+        set(entry.get("forbidden_items") or [])
+    if both:
+        _manifest_error(
+            project, "forbidden_items",
+            f"overlaps deploy_set: {sorted(both)}")
+    mode = entry.get("preview_mode") or "generic"
+    if mode not in PREVIEW_MODES:
+        _manifest_error(
+            project, "preview_mode",
+            f"is {mode!r}; must be one of {list(PREVIEW_MODES)}")
+    preview_service = entry.get("preview_service")
+    if mode in ("service", "shim") and not preview_service:
+        _manifest_error(
+            project, "preview_service",
+            f"is required for preview_mode={mode!r}; a legacy "
+            f"shim without a manifest spec is refused, not run")
+    if preview_service is not None:
+        _check_keys(project, "preview_service", preview_service,
+                    PREVIEW_SERVICE_KEYS)
+        _check_argv_list(project, "preview_service.build",
+                         preview_service.get("build"))
+        _check_str_list(project, preview_service,
+                        "preview_service.stage_items",
+                        preview_service.get("stage_items"))
+        _check_str_list(project, preview_service,
+                        "preview_service.stage_excludes",
+                        preview_service.get("stage_excludes"))
+        _check_str_list(project, preview_service,
+                        "preview_service.ssh_options",
+                        preview_service.get("ssh_options"))
+        _validate_unit(project, "preview_service.unit",
+                       preview_service.get("unit"))
+        _validate_caddy(project, "preview_service.caddy",
+                        preview_service.get("caddy"))
+        _validate_checks(project, "preview_service.verify_checks",
+                         preview_service.get("verify_checks"))
+    service = entry.get("service")
+    if channel == "service" and not service:
+        _manifest_error(
+            project, "service",
+            "spec is required for --channel service")
+    if service is not None:
+        _check_keys(project, "service", service, SERVICE_KEYS)
+        for required in ("ssh_host", "remote_dir",
+                         "token_verify_base"):
+            if not service.get(required):
+                _manifest_error(project, f"service.{required}",
+                                "is required")
+        if not str(service["remote_dir"]).startswith("/"):
+            _manifest_error(project, "service.remote_dir",
+                            "must be an absolute path")
+        _check_argv_list(project, "service.build",
+                         service.get("build"))
+        _check_str_list(project, service, "service.ssh_options",
+                        service.get("ssh_options"))
+        _check_str_list(project, service, "service.mkdirs",
+                        service.get("mkdirs"))
+        _check_str_list(project, service, "service.health_urls",
+                        service.get("health_urls"))
+        _validate_checks(project, "service.health_checks",
+                         service.get("health_checks"))
+        _validate_checks(project, "service.verify_checks",
+                         service.get("verify_checks"))
+        for i, sync in enumerate(service.get("sync_sets") or []):
+            if not isinstance(sync, dict) or not sync.get("src"):
+                _manifest_error(
+                    project, f"service.sync_sets[{i}]",
+                    "needs src")
+            if set(sync) - {"src", "dst", "delete", "excludes"}:
+                _manifest_error(
+                    project, f"service.sync_sets[{i}]",
+                    "has keys outside {src, dst, delete, "
+                    "excludes}")
+            _check_str_list(
+                project, sync,
+                f"service.sync_sets[{i}].excludes",
+                sync.get("excludes"))
+        for i, env_file in enumerate(
+                service.get("env_files") or []):
+            if not isinstance(env_file, dict) \
+                    or not env_file.get("local") \
+                    or not env_file.get("env_var"):
+                _manifest_error(
+                    project, f"service.env_files[{i}]",
+                    "needs local and env_var")
+            if set(env_file) - {"local", "env_var", "required",
+                                "generate_if_absent"}:
+                _manifest_error(
+                    project, f"service.env_files[{i}]",
+                    "has keys outside {local, env_var, "
+                    "required, generate_if_absent}")
+        _validate_unit(project, "service.unit",
+                       service.get("unit"))
+        _validate_caddy(project, "service.caddy",
+                        service.get("caddy"))
+    return entry
+
+
 # ------------------------------------------------------------- deploy tokens
 
 def preview_label(entry, project):
     """Preview vhost label: registry preview_label (= root
     subdomain), else derived from canonical/verify host, else slug."""
+    if entry.get("label"):
+        return entry["label"]
     if entry.get("preview_label"):
         return entry["preview_label"]
     host = canonical_host(entry)
@@ -384,24 +737,78 @@ def parse_deployment(output):
             ids[-1] if ids else None)
 
 
-def _stage(project, entry, warnings, token_text=None,
-           include_vercel=True, fallback_source=False):
-    """Stage the deploy set in a temp dir named exactly the
-    project; inject /.deploy-token. returns (stage, stage_parent)
-    or raises UsageError-ish ValueError with the reason.
-    fallback_source (preview): no deploy_set -> copy source_dir
-    minus the usual excludes, so script projects can preview."""
+def _source_dir(project, entry):
     source = entry.get("source_dir")
     source_dir = Path(source).expanduser() if source else None
-    deploy_set = entry.get("deploy_set")
     if source_dir is None or not source_dir.is_dir():
         raise ValueError(
-            f"registry entry for {project} has no usable source_dir "
+            f"manifest for {project} has no usable source_dir "
             f"({source!r}); fill it in before deploying")
+    return source_dir
+
+
+def check_forbidden(project, entry):
+    """forbidden_items present in source abort before deploy.
+
+    daily is the case: an index.html in source shadows the ssr
+    rewrite, so its manifest forbids it outright. returns an
+    error string or None.
+    """
+    forbidden = entry.get("forbidden_items") or []
+    if not forbidden:
+        return None
+    try:
+        source_dir = _source_dir(project, entry)
+    except ValueError as e:
+        return str(e)
+    present = [i for i in forbidden if (source_dir / i).exists()]
+    if present:
+        return (f"forbidden_items present in {source_dir}: "
+                f"{present}; manifest forbids them — remove "
+                f"before deploying")
+    return None
+
+
+def run_build_steps(project, entry, spec, warnings):
+    """Manifest build steps: argv lists run in source_dir.
+
+    build is not deployment: a build command may be the
+    project's own build.py, but it is named as argv in the
+    manifest, never a shell string and never a deploy script.
+    returns (ok, error).
+    """
+    steps = (spec or {}).get("build") or entry.get("build") or []
+    if not steps:
+        return True, None
+    try:
+        source_dir = _source_dir(project, entry)
+    except ValueError as e:
+        return False, str(e)
+    for argv in steps:
+        note(f"build step: {' '.join(argv)} (cwd {source_dir})")
+        ok, _, _, error = _run(argv, source_dir)
+        if not ok:
+            return False, f"build step failed: {error}"
+    return True, None
+
+
+def _stage(project, entry, warnings, token_text=None,
+           include_vercel=True, fallback_source=False,
+           items_override=None, excludes=None):
+    """Stage the deploy set in a temp dir named exactly the
+    project; inject /.deploy-token. returns (stage, stage_parent)
+    or raises ValueError with the reason.
+    fallback_source (preview): no items -> copy source_dir minus
+    the usual + manifest excludes.
+    items_override: manifest stage_items (preview service).
+    excludes: manifest stage_excludes, basename patterns applied
+    at every level like rsync patterns without a slash."""
+    source_dir = _source_dir(project, entry)
+    deploy_set = items_override or entry.get("deploy_set")
     if not deploy_set and not fallback_source:
         raise ValueError(
-            f"registry entry for {project} has no deploy_script and "
-            f"no deploy_set/source_dir; fill it in before deploying")
+            f"manifest for {project} has no deploy_set; fill it "
+            f"in before deploying (no deployment scripts)")
     if deploy_set:
         missing = [i for i in deploy_set
                    if not (source_dir / i).exists()]
@@ -413,13 +820,16 @@ def _stage(project, entry, warnings, token_text=None,
     stage_parent = base / f"driver-{project}-{os.getpid()}-{uuid.uuid4().hex[:8]}"
     stage = stage_parent / project
     stage.mkdir(parents=True)
+    excludes = list(excludes or [])
     ignore = shutil.ignore_patterns(
         ".git", "__pycache__", ".harness", "node_modules",
-        ".vercel", "*.log", ".env", ".env.*", ".passcode-hash")
+        ".vercel", "*.log", ".env", ".env.*", ".passcode-hash",
+        *excludes)
     items = deploy_set or sorted(
         p.name for p in source_dir.iterdir()
         if p.name not in (".git", ".vercel", "node_modules",
-                          "__pycache__", ".harness"))
+                          "__pycache__", ".harness")
+        and p.name not in excludes)
     for item in items:
         src, dst = source_dir / item, stage / item
         if not src.exists():
@@ -475,20 +885,16 @@ def _run_script(script_path, cwd, token_info=None):
 
 
 def run_deploy(project, entry, environment, warnings, token_info=None):
-    """prod vercel deploy. returns (ok, url, id, error)."""
-    source = entry.get("source_dir")
-    source_dir = Path(source).expanduser() if source else None
-    script = entry.get("deploy_script")
-    if script:
-        script_path = Path(script).expanduser()
-        if not script_path.is_absolute():
-            if source_dir is None:
-                return False, None, None, f"deploy_script {script} but no source_dir in registry"
-            script_path = source_dir / script_path
-        if not script_path.is_file():
-            return False, None, None, f"deploy script not found: {script_path}"
-        cwd = source_dir if source_dir and source_dir.is_dir() else script_path.parent
-        return _run_script(script_path, cwd, token_info)
+    """prod vercel deploy from the manifest. returns
+    (ok, url, id, error). build steps (argv) run first,
+    forbidden_items abort before anything ships, then the
+    deploy_set is staged clean with .vercel linkage + token."""
+    error = check_forbidden(project, entry)
+    if error:
+        return False, None, None, error
+    ok, error = run_build_steps(project, entry, None, warnings)
+    if not ok:
+        return False, None, None, error
     try:
         stage, stage_parent = _stage(
             project, entry, warnings,
@@ -507,7 +913,6 @@ def run_deploy(project, entry, environment, warnings, token_info=None):
         return _run(cmd, stage)
     finally:
         shutil.rmtree(stage_parent, ignore_errors=True)
-
 
 def run_preview_deploy(project, entry, warnings, token_info):
     """preview deploy: stage + token + rsync to
@@ -785,6 +1190,7 @@ def main(argv=None):
         if entry is None:
             raise UsageError(f"unknown project {args.project!r}; registry has "
                              f"{len(registry)} projects: {', '.join(sorted(registry))}")
+        validate_manifest(args.project, entry, channel=args.channel)
     except UsageError as e:
         result.update(ok=False, error=str(e), exit_code=EXIT_USAGE)
         emit(result)

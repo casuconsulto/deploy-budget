@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""driver tests: fake budget api (local http stub) + fake deploy
-script / fake vercel cli, driver run as a subprocess exactly as
-chats and crons will run it. covers exit codes 0/2/3/4/5/6 in
-gate and shadow, dry-run purity, missing reasons, emergency
-local log + sync, unknown project, borrow flow, --no-deploy,
-and the clean-copy deploy_set path.
+"""driver tests: fake budget api (local http stub) + fake vercel
+cli, driver run as a subprocess exactly as chats and crons will
+run it. manifest-only: no per-project deployment scripts.
+covers exit codes 0/2/3/4/5/6/7 in gate and shadow, dry-run
+purity, missing reasons, emergency local log + sync, unknown
+project, borrow flow, --no-deploy, clean-copy deploy_set path,
+manifest validation rejections, forbidden_items, build argv,
+preview generic/service, service channel + bootstrap retry.
 
 run: python3 -m unittest discover -s tests -v
 """
@@ -136,42 +138,38 @@ class DriverTest(unittest.TestCase):
         (src / "assets" / "site.css").write_text("body{}")
         (src / ".vercel").mkdir()
         (src / ".vercel" / "project.json").write_text('{"projectName":"testproj"}')
-        script = src / "deploy-test.sh"
-        script.write_text(
-            "#!/usr/bin/env bash\n"
-            f'echo ran >> "{self.marker}"\n'
-            f'echo "$DEPLOY_TOKEN" > "{self.api.token_capture}"\n'
-            'echo "Production: https://testproj-abc123.vercel.app"\n'
-            'echo "inspect https://vercel.com/ozmos/testproj/dpl_test123"\n'
-            'exit "${FAKE_DEPLOY_EXIT:-0}"\n')
-        script.chmod(0o755)
-        # fake vercel cli for the deploy_set path: records its cwd listing
+        # fake vercel cli for the deploy_set path: records its cwd
+        # listing, marks that a deploy ran, can be made to fail
         self.cli_listing = root / "cli-listing.txt"
         fake_cli = root / "vercel"
         fake_cli.write_text(
             "#!/usr/bin/env bash\n"
+            f'echo ran >> "{self.marker}"\n'
             f'pwd > "{self.cli_listing}"\n'
             f'ls -a >> "{self.cli_listing}"\n'
             f'echo "$@" >> "{self.cli_listing}"\n'
-            'echo "Production: https://setproj-xyz.vercel.app"\n')
+            f"grep '^token=' .deploy-token | cut -d= -f2 > "
+            f'"{self.api.token_capture}"\n'
+            'echo "Production: https://testproj-abc123.vercel.app"\n'
+            'echo "inspect https://vercel.com/ozmos/testproj/dpl_test123"\n'
+            'exit "${FAKE_DEPLOY_EXIT:-0}"\n')
         fake_cli.chmod(0o755)
         self.registry = root / "registry.json"
         self.registry.write_text(json.dumps({"projects": {
             "testproj": {"vercel_project": "testproj", "source_dir": str(src),
-                         "deploy_script": "deploy-test.sh", "deploy_set": None,
+                         "deploy_set": ["index.html", "assets"],
                          "canonical_host": "testproj.casuconsulto.click",
                          "preview_label": "testproj",
                          "preview_mode": "generic",
                          "verify_urls": [f"http://127.0.0.1:{self.api.port}/ok"]},
             "setproj": {"vercel_project": "setproj", "source_dir": str(src),
-                        "deploy_script": None,
                         "deploy_set": ["index.html", "assets"],
                         "canonical_host": "setproj.casuconsulto.click",
                         "preview_label": "setproj",
                         "preview_mode": "generic",
                         "verify_urls": [f"http://127.0.0.1:{self.api.port}/ok"]},
             "shimproj": {"vercel_project": "shimproj", "source_dir": str(src),
-                         "deploy_script": None, "deploy_set": ["index.html"],
+                         "deploy_set": ["index.html"],
                          "canonical_host": "shimproj.casuconsulto.click",
                          "preview_label": "shimproj",
                          "preview_mode": "shim",
@@ -244,7 +242,7 @@ class DriverTest(unittest.TestCase):
     def test_deploy_set_clean_copy_via_vercel_cli(self):
         code, out, _ = self.run_driver("setproj", *REASONS, "--gate")
         self.assertEqual(code, 0)
-        self.assertEqual(out["deployment_url"], "https://setproj-xyz.vercel.app")
+        self.assertEqual(out["deployment_url"], "https://testproj-abc123.vercel.app")
         listing = self.cli_listing.read_text()
         self.assertIn("/setproj", listing.splitlines()[0])  # staged dir named project
         self.assertIn("index.html", listing)
@@ -443,13 +441,14 @@ class DriverTest(unittest.TestCase):
         self.assertEqual(outcome["status"], "deployed")
         self.assertTrue(outcome["token_verified"])
 
-    def test_preview_shim_without_script_refuses(self):
+    def test_preview_shim_without_manifest_spec_refuses(self):
+        # legacy shim with no preview_service spec: refused at
+        # manifest validation, never run as a script
         code, out, _ = self.run_driver(
             "shimproj", *REASONS, "--channel", "preview")
-        self.assertEqual(code, 5)
-        self.assertIn("owns its preview shim", out["error"])
-        outcome = self.api.posts("/outcome")[0]
-        self.assertEqual(outcome["status"], "failed")
+        self.assertEqual(code, 6)
+        self.assertIn("preview_service", out["error"])
+        self.assertEqual(self.api.posts("/requests"), [])
 
     def test_preview_borrow_flags_refused_and_dry_run(self):
         code, out, _ = self.run_driver(
@@ -466,6 +465,84 @@ class DriverTest(unittest.TestCase):
                          "https://setproj.preview.casuconsulto.click/")
         self.assertIsNone(out["deploy_token"])
         self.assertEqual(self.api.posts("/requests"), [])
+
+    # ------------------------------------------------- manifest schema
+    def write_registry(self, projects):
+        self.registry.write_text(json.dumps({"projects": projects}))
+
+    def base_entry(self, **over):
+        src = Path(self.tmp.name) / "src"
+        entry = {"vercel_project": "testproj",
+                 "source_dir": str(src),
+                 "deploy_set": ["index.html", "assets"],
+                 "canonical_host": "testproj.casuconsulto.click",
+                 "preview_label": "testproj",
+                 "preview_mode": "generic",
+                 "verify_urls":
+                     [f"http://127.0.0.1:{self.api.port}/ok"]}
+        entry.update(over)
+        return entry
+
+    def test_manifest_script_keys_rejected(self):
+        for over, field in [
+                ({"deploy_script": "deploy.sh"}, "deploy_script"),
+                ({"preview_script": "tools/deploy-preview.sh"},
+                 "preview_script"),
+                ({"preview_service": {"remote_dir": "/srv/x",
+                                      "unit": {"name": "x",
+                                               "restart_script":
+                                               "r.sh"}}},
+                 "restart_script")]:
+            self.write_registry({"testproj": self.base_entry(**over)})
+            code, out, _ = self.run_driver("testproj", *REASONS)
+            self.assertEqual(code, 6, over)
+            self.assertIn(field, out["error"])
+            self.assertFalse(self.marker.exists())
+        self.assertEqual(self.api.posts("/requests"), [])
+
+    def test_manifest_shell_string_build_rejected(self):
+        for build in ["python3 build.py", ["python3", "build.py"],
+                      [["python3 build.py"], "make"]]:
+            self.write_registry(
+                {"testproj": self.base_entry(build=build)})
+            code, out, _ = self.run_driver("testproj", *REASONS)
+            self.assertEqual(code, 6, build)
+            self.assertIn("build", out["error"])
+        self.assertEqual(self.api.posts("/requests"), [])
+
+    def test_manifest_unknown_channel_mode_and_key_rejected(self):
+        for over, field in [
+                ({"channels": ["prod", "ftp"]}, "channels"),
+                ({"channels": ["preview"]}, "channels"),
+                ({"preview_mode": "magic"}, "preview_mode"),
+                ({"surprise": True}, "surprise"),
+                ({"manifest_version": 99}, "manifest_version")]:
+            self.write_registry({"testproj": self.base_entry(**over)})
+            code, out, _ = self.run_driver("testproj", *REASONS)
+            self.assertEqual(code, 6, over)
+            self.assertIn(field, out["error"])
+        self.assertEqual(self.api.posts("/requests"), [])
+
+    def test_forbidden_items_abort_before_deploy(self):
+        self.write_registry({"testproj": self.base_entry(
+            deploy_set=["assets"],
+            forbidden_items=["index.html"])})
+        code, out, _ = self.run_driver("testproj", *REASONS, "--gate")
+        self.assertEqual(code, 5)
+        self.assertIn("forbidden_items", out["error"])
+        self.assertFalse(self.marker.exists())
+        outcome = self.api.posts("/outcome")[0]
+        self.assertEqual(outcome["status"], "failed")
+
+    def test_build_argv_steps_run_in_source(self):
+        build_marker = Path(self.tmp.name) / "built.marker"
+        self.write_registry({"testproj": self.base_entry(build=[
+            ["python3", "-c",
+             f"open({str(build_marker)!r}, 'w').write('built')"]])})
+        code, out, _ = self.run_driver("testproj", *REASONS, "--gate")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(build_marker.read_text(), "built")
+        self.assertTrue(self.marker.exists())
 
     # ------------------------------------------------------ bootstrap
     def test_new_project_dry_run_and_local_bootstrap(self):
