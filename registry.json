@@ -1,1285 +1,1292 @@
 {
-  "_meta": {
-    "manifest_version": 1,
-    "note": "deployment manifests, manifest_version 1 (oz dec 11 2026 ~23:54 cst: no per-project deployment scripts, just deployment manifests). schema + enforcement: docs/driver.md; driver validate_manifest() refuses *_script keys, shell-string build commands, unknown channel/mode/schema keys exit 6. seeded dec 11 2026 from ~/workspace/vercel-apps on disk; verify urls from each project's own og:url. null = not found on disk, not invented. deploy_set excludes .git/.vercel (driver adds .vercel), .env*, node_modules, __pycache__, tests, *.log, .passcode-hash.",
-    "scope": "ozmos",
-    "preview": "preview_label = root subdomain (oz dec 11 2026; hub apex exception, retention-pond-page/baph vercel.app-only use slug); preview_mode generic = driver rsyncs staged deploy set to /srv/preview/<label>/dist/ on cloudzy, service = manifest preview_service spec executed by the driver (trackist/tunes/docs; legacy shim accepted only with a spec), manual = no source yet",
-    "channels": "prod = vercel manifest deploy (budgeted), preview = cloudzy preview (unbudgeted), service = systemd service manifest deploy (unbudgeted; deploy-budget itself)"
+ "_meta": {
+  "manifest_version": 1,
+  "note": "deployment manifests, manifest_version 1 (oz dec 11 2026 ~23:54 cst: no per-project deployment scripts, just deployment manifests). schema + enforcement: docs/driver.md; driver validate_manifest() refuses *_script keys, shell-string build commands, unknown channel/mode/schema keys exit 6. seeded dec 11 2026 from ~/workspace/vercel-apps on disk; verify urls from each project's own og:url. null = not found on disk, not invented. deploy_set excludes .git/.vercel (driver adds .vercel), .env*, node_modules, __pycache__, tests, *.log, .passcode-hash.",
+  "scope": "ozmos",
+  "preview": "preview_label = root subdomain (oz dec 11 2026; hub apex exception, retention-pond-page/baph vercel.app-only use slug); preview_mode generic = driver rsyncs staged deploy set to /srv/preview/<label>/dist/ on cloudzy, service = manifest preview_service spec executed by the driver (trackist/tunes/docs; legacy shim accepted only with a spec), manual = no source yet",
+  "channels": "prod = vercel manifest deploy (budgeted), preview = cloudzy preview (unbudgeted), service = systemd service manifest deploy (unbudgeted; deploy-budget itself)"
+ },
+ "projects": {
+  "dashboard": {
+   "vercel_project": "dashboard",
+   "source_dir": "~/workspace/vercel-apps/dashboard",
+   "deploy_set": [
+    "BUILD-NOTES.md",
+    "api",
+    "assets",
+    "vercel.json"
+   ],
+   "verify_urls": [
+    "https://dashboard.casuconsulto.click/"
+   ],
+   "canonical_host": "dashboard.casuconsulto.click",
+   "preview_label": "dashboard",
+   "preview_host": "dashboard.preview.casuconsulto.click",
+   "preview_mode": "generic",
+   "preview_set": [
+    "BUILD-NOTES.md",
+    "api",
+    "assets",
+    "build-shell.py",
+    "data-seed.json",
+    "index.html",
+    "vercel.json",
+    "view.html"
+   ],
+   "notes": "toggle shell project (dec 12 2026, third after rng/trackist; oz picked ssr route after preview gate 501): prod deploy_set is vercel shell (rewrites canonical to api.casuconsulto.click/ssr/dashboard/, /view to view.html, api+assets stay vercel); index/view live in prod ingest bundle + preview_set (kanban-board branch). default env preview while under active development (oz dec 12 15:45); flip prod for batched release via driver/switch.py. docs/toggle.md"
   },
-  "projects": {
-    "dashboard": {
-      "vercel_project": "dashboard",
-      "source_dir": "~/workspace/vercel-apps/dashboard",
-      "deploy_set": [
-        "BUILD-NOTES.md",
-        "api",
-        "assets",
-        "build-shell.py",
-        "data-seed.json",
-        "index.html",
-        "vercel.json",
-        "view.html"
-      ],
-      "verify_urls": [
-        "https://dashboard.casuconsulto.click/"
-      ],
-      "canonical_host": "dashboard.casuconsulto.click",
-      "preview_label": "dashboard",
-      "preview_host": "dashboard.preview.casuconsulto.click",
-      "preview_mode": "generic"
+  "wordspace": {
+   "vercel_project": "wordspace",
+   "source_dir": "~/workspace/vercel-apps/wordspace",
+   "deploy_set": [
+    "apple-touch-icon.png",
+    "icon-192.png",
+    "icon-512.png",
+    "index.html",
+    "manifest.webmanifest",
+    "og-image.png",
+    "sw.js"
+   ],
+   "verify_urls": [
+    "https://wordspace.casuconsulto.click/"
+   ],
+   "canonical_host": "wordspace.casuconsulto.click",
+   "preview_label": "wordspace",
+   "preview_host": "wordspace.preview.casuconsulto.click",
+   "preview_mode": "generic"
+  },
+  "projects-hub": {
+   "vercel_project": "projects-hub",
+   "source_dir": "~/workspace/vercel-apps/projects-hub",
+   "deploy_set": [
+    "index.html",
+    "assets",
+    "how-i-use-ai",
+    "infra",
+    "hardchats",
+    "api",
+    "cad-pems",
+    "bidipoqo",
+    "socials",
+    "iop",
+    "privacy",
+    "vercel.json"
+   ],
+   "verify_urls": [
+    "https://casuconsulto.click/",
+    "https://casuconsulto.click/hardchats/",
+    "https://casuconsulto.click/api/bouncer/outbox",
+    "https://casuconsulto.click/cad-pems/",
+    "https://casuconsulto.click/bidipoqo/",
+    "https://casuconsulto.click/socials/",
+    "https://casuconsulto.click/iop/",
+    "https://casuconsulto.click/privacy/",
+    "https://casuconsulto.click/api/iop/state"
+   ],
+   "canonical_host": "casuconsulto.click",
+   "preview_label": "hub",
+   "preview_host": "hub.preview.casuconsulto.click",
+   "preview_mode": "generic",
+   "notes": "deploy set + verify urls extracted from deploy-hub.sh dec 11 2026 manifest conversion; the set is the contract (every served dir must be in it); driver adds .vercel linkage"
+  },
+  "gigglebitch": {
+   "vercel_project": "gigglebitch",
+   "source_dir": "~/workspace/vercel-apps/gigglebitch",
+   "deploy_set": [
+    "assets",
+    "build-presets.py",
+    "build-themes.py",
+    "index.html",
+    "presets",
+    "test-frontend-dsl.mjs"
+   ],
+   "verify_urls": [
+    "https://glitch.casuconsulto.click/"
+   ],
+   "canonical_host": "glitch.casuconsulto.click",
+   "preview_label": "glitch",
+   "preview_host": "glitch.preview.casuconsulto.click",
+   "preview_mode": "generic"
+  },
+  "rng": {
+   "vercel_project": "rng",
+   "source_dir": "~/workspace/vercel-apps/rng",
+   "deploy_set": [
+    "README.md",
+    "api",
+    "scripts",
+    "vercel.json"
+   ],
+   "verify_urls": [
+    "https://rng.casuconsulto.click/"
+   ],
+   "canonical_host": "rng.casuconsulto.click",
+   "preview_label": "rng",
+   "preview_host": "rng.preview.casuconsulto.click",
+   "preview_mode": "generic",
+   "preview_set": [
+    "README.md",
+    "api",
+    "assets",
+    "index.html",
+    "og-image.png",
+    "scripts",
+    "vercel.json"
+   ],
+   "notes": "toggle shell project (dec 12 2026, first): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/rng/, api+/s/ stay vercel); index/assets/og live in the prod ingest bundle + preview_set for preview deploys. shell prod deploy needs oz approval (daytime rule); switch flips via driver/switch.py. docs/toggle.md"
+  },
+  "renoise-tracker": {
+   "vercel_project": "renoise-tracker",
+   "source_dir": "~/workspace/trackist-themes-build/renoise-tracker",
+   "deploy_set": [
+    "README.md",
+    "api",
+    "chiptunes",
+    "fonts",
+    "vercel.json"
+   ],
+   "root_directory": "dist",
+   "verify_urls": [
+    "https://trackist.casuconsulto.click/"
+   ],
+   "vercel_link_dir": "~/workspace/vercel-apps/renoise-tracker",
+   "notes": "toggle shell project (dec 12 2026, second after rng): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/trackist/, player/tracker/song-id stay api/song for og injection, fonts/chiptunes shell static); html/css/js/assets live in prod ingest bundle (project trackist) + preview_set. source build dir has no .vercel linkage; driver copies it from vercel_link_dir. switch slug trackist via driver/switch.py. docs/toggle.md",
+   "canonical_host": "trackist.casuconsulto.click",
+   "preview_label": "trackist",
+   "preview_host": "trackist.preview.casuconsulto.click",
+   "preview_mode": "service",
+   "preview_service": {
+    "ssh_host": "tacitus@cloud.casuconsulto.click",
+    "ssh_key": "/home/hatch/.ssh/id_ed25519",
+    "ssh_options": [
+     "-o",
+     "ProxyCommand=none",
+     "-p",
+     "22"
+    ],
+    "remote_dir": "/srv/preview/trackist",
+    "stage_items": [
+     "index.html",
+     "player.html",
+     "style.css",
+     "fonts.css",
+     "themes.css",
+     "vercel.json",
+     "chiptunes.json",
+     "demo.xrns",
+     "BUILD_VERSION.txt",
+     "build-info.json",
+     "manifest.webmanifest",
+     "manifest-player.webmanifest",
+     "assets",
+     "fonts",
+     "js",
+     "chiptunes",
+     "api"
+    ],
+    "server_file": "tools/preview-server.py",
+    "unit": {
+     "name": "preview-trackist",
+     "description": "trackist dev preview (cloudzy preview environment)",
+     "user": "tacitus",
+     "working_directory": "/srv/preview/trackist",
+     "exec_start": [
+      "/usr/bin/python3",
+      "/srv/preview/trackist/preview-server.py",
+      "--root",
+      "/srv/preview/trackist/dist",
+      "--port",
+      "8010",
+      "--prefix",
+      "/trackist",
+      "--prefix",
+      "/preview/trackist",
+      "--host-prefix",
+      "trackist.preview.casuconsulto.click="
+     ],
+     "restart": "on-failure"
     },
-    "wordspace": {
-      "vercel_project": "wordspace",
-      "source_dir": "~/workspace/vercel-apps/wordspace",
-      "deploy_set": [
-        "apple-touch-icon.png",
-        "icon-192.png",
-        "icon-512.png",
-        "index.html",
-        "manifest.webmanifest",
-        "og-image.png",
-        "sw.js"
-      ],
-      "verify_urls": [
-        "https://wordspace.casuconsulto.click/"
-      ],
-      "canonical_host": "wordspace.casuconsulto.click",
-      "preview_label": "wordspace",
-      "preview_host": "wordspace.preview.casuconsulto.click",
-      "preview_mode": "generic"
-    },
-    "projects-hub": {
-      "vercel_project": "projects-hub",
-      "source_dir": "~/workspace/vercel-apps/projects-hub",
-      "deploy_set": [
-        "index.html",
-        "assets",
-        "how-i-use-ai",
-        "infra",
-        "hardchats",
-        "api",
-        "cad-pems",
-        "bidipoqo",
-        "socials",
-        "iop",
-        "privacy",
-        "vercel.json"
-      ],
-      "verify_urls": [
-        "https://casuconsulto.click/",
-        "https://casuconsulto.click/hardchats/",
-        "https://casuconsulto.click/api/bouncer/outbox",
-        "https://casuconsulto.click/cad-pems/",
-        "https://casuconsulto.click/bidipoqo/",
-        "https://casuconsulto.click/socials/",
-        "https://casuconsulto.click/iop/",
-        "https://casuconsulto.click/privacy/",
-        "https://casuconsulto.click/api/iop/state"
-      ],
-      "canonical_host": "casuconsulto.click",
-      "preview_label": "hub",
-      "preview_host": "hub.preview.casuconsulto.click",
-      "preview_mode": "generic",
-      "notes": "deploy set + verify urls extracted from deploy-hub.sh dec 11 2026 manifest conversion; the set is the contract (every served dir must be in it); driver adds .vercel linkage"
-    },
-    "gigglebitch": {
-      "vercel_project": "gigglebitch",
-      "source_dir": "~/workspace/vercel-apps/gigglebitch",
-      "deploy_set": [
-        "assets",
-        "build-presets.py",
-        "build-themes.py",
-        "index.html",
-        "presets",
-        "test-frontend-dsl.mjs"
-      ],
-      "verify_urls": [
-        "https://glitch.casuconsulto.click/"
-      ],
-      "canonical_host": "glitch.casuconsulto.click",
-      "preview_label": "glitch",
-      "preview_host": "glitch.preview.casuconsulto.click",
-      "preview_mode": "generic"
-    },
-    "rng": {
-      "vercel_project": "rng",
-      "source_dir": "~/workspace/vercel-apps/rng",
-      "deploy_set": [
-        "README.md",
-        "api",
-        "scripts",
-        "vercel.json"
-      ],
-      "verify_urls": [
-        "https://rng.casuconsulto.click/"
-      ],
-      "canonical_host": "rng.casuconsulto.click",
-      "preview_label": "rng",
-      "preview_host": "rng.preview.casuconsulto.click",
-      "preview_mode": "generic",
-      "preview_set": [
-        "README.md",
-        "api",
-        "assets",
-        "index.html",
-        "og-image.png",
-        "scripts",
-        "vercel.json"
-      ],
-      "notes": "toggle shell project (dec 12 2026, first): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/rng/, api+/s/ stay vercel); index/assets/og live in the prod ingest bundle + preview_set for preview deploys. shell prod deploy needs oz approval (daytime rule); switch flips via driver/switch.py. docs/toggle.md"
-    },
-    "renoise-tracker": {
-      "vercel_project": "renoise-tracker",
-      "source_dir": "~/workspace/trackist-themes-build/renoise-tracker",
-      "deploy_set": [
-        "README.md",
-        "api",
-        "chiptunes",
-        "fonts",
-        "vercel.json"
-      ],
-      "root_directory": "dist",
-      "verify_urls": [
-        "https://trackist.casuconsulto.click/"
-      ],
-      "vercel_link_dir": "~/workspace/vercel-apps/renoise-tracker",
-      "notes": "toggle shell project (dec 12 2026, second after rng): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/trackist/, player/tracker/song-id stay api/song for og injection, fonts/chiptunes shell static); html/css/js/assets live in prod ingest bundle (project trackist) + preview_set. source build dir has no .vercel linkage; driver copies it from vercel_link_dir. switch slug trackist via driver/switch.py. docs/toggle.md",
-      "canonical_host": "trackist.casuconsulto.click",
-      "preview_label": "trackist",
-      "preview_host": "trackist.preview.casuconsulto.click",
-      "preview_mode": "service",
-      "preview_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
-        "ssh_options": [
-          "-o",
-          "ProxyCommand=none",
-          "-p",
-          "22"
-        ],
-        "remote_dir": "/srv/preview/trackist",
-        "stage_items": [
-          "index.html",
-          "player.html",
-          "style.css",
-          "fonts.css",
-          "themes.css",
-          "vercel.json",
-          "chiptunes.json",
-          "demo.xrns",
-          "BUILD_VERSION.txt",
-          "build-info.json",
-          "manifest.webmanifest",
-          "manifest-player.webmanifest",
-          "assets",
-          "fonts",
-          "js",
-          "chiptunes",
-          "api"
-        ],
-        "server_file": "tools/preview-server.py",
-        "unit": {
-          "name": "preview-trackist",
-          "description": "trackist dev preview (cloudzy preview environment)",
-          "user": "tacitus",
-          "working_directory": "/srv/preview/trackist",
-          "exec_start": [
-            "/usr/bin/python3",
-            "/srv/preview/trackist/preview-server.py",
-            "--root",
-            "/srv/preview/trackist/dist",
-            "--port",
-            "8010",
-            "--prefix",
-            "/trackist",
-            "--prefix",
-            "/preview/trackist",
-            "--host-prefix",
-            "trackist.preview.casuconsulto.click="
-          ],
-          "restart": "on-failure"
-        },
-        "verify_urls": [
-          "https://preview.casuconsulto.click/trackist/player/carter-dead-feelings",
-          "https://cloud.casuconsulto.click/preview/trackist/player/carter-dead-feelings",
-          "https://trackist.preview.casuconsulto.click/player/carter-dead-feelings"
-        ],
-        "verify_checks": [
-          {
-            "url": "https://preview.casuconsulto.click/trackist/player/carter-dead-feelings",
-            "contains": [
-              "dead feelings \u2014 carter \u00b7 trackist player"
-            ]
-          },
-          {
-            "url": "https://trackist.preview.casuconsulto.click/player/carter-dead-feelings",
-            "contains": [
-              "dead feelings \u2014 carter \u00b7 trackist player",
-              "<base href=\"/\">"
-            ]
-          }
-        ]
-      },
-      "preview_set": [
-        "BUILD_VERSION.txt",
-        "README.md",
-        "api",
-        "assets",
-        "build-info.json",
-        "chiptunes",
-        "chiptunes.json",
-        "demo.xrns",
-        "docs",
-        "fonts",
-        "fonts.css",
-        "index.html",
-        "js",
-        "manifest-player.webmanifest",
-        "manifest.webmanifest",
-        "player.html",
-        "style.css",
-        "themes.css",
-        "tools",
-        "vercel.json"
+    "verify_urls": [
+     "https://preview.casuconsulto.click/trackist/player/carter-dead-feelings",
+     "https://cloud.casuconsulto.click/preview/trackist/player/carter-dead-feelings",
+     "https://trackist.preview.casuconsulto.click/player/carter-dead-feelings"
+    ],
+    "verify_checks": [
+     {
+      "url": "https://preview.casuconsulto.click/trackist/player/carter-dead-feelings",
+      "contains": [
+       "dead feelings \u2014 carter \u00b7 trackist player"
       ]
+     },
+     {
+      "url": "https://trackist.preview.casuconsulto.click/player/carter-dead-feelings",
+      "contains": [
+       "dead feelings \u2014 carter \u00b7 trackist player",
+       "<base href=\"/\">"
+      ]
+     }
+    ]
+   },
+   "preview_set": [
+    "BUILD_VERSION.txt",
+    "README.md",
+    "api",
+    "assets",
+    "build-info.json",
+    "chiptunes",
+    "chiptunes.json",
+    "demo.xrns",
+    "docs",
+    "fonts",
+    "fonts.css",
+    "index.html",
+    "js",
+    "manifest-player.webmanifest",
+    "manifest.webmanifest",
+    "player.html",
+    "style.css",
+    "themes.css",
+    "tools",
+    "vercel.json"
+   ]
+  },
+  "player": {
+   "vercel_project": "player",
+   "source_dir": "~/workspace/vercel-apps/player",
+   "deploy_set": [
+    "README.md",
+    "add",
+    "added.json",
+    "api",
+    "apple-touch-icon.png",
+    "assets",
+    "build.py",
+    "docs",
+    "fetch-suno-covers.py",
+    "local",
+    "make_icons.py",
+    "manifest.json",
+    "now",
+    "offline",
+    "offline.html",
+    "playlist",
+    "playlists",
+    "recaps",
+    "remote",
+    "settings",
+    "suno-covers.json",
+    "sw.js",
+    "tools",
+    "tunes-add",
+    "tunes-add-rebuild.sh",
+    "vercel.json",
+    "yung-innanet.json"
+   ],
+   "verify_urls": [
+    "https://tunes.casuconsulto.click/"
+   ],
+   "canonical_host": "tunes.casuconsulto.click",
+   "preview_label": "tunes",
+   "preview_host": "tunes.preview.casuconsulto.click",
+   "preview_mode": "service",
+   "preview_service": {
+    "ssh_host": "tacitus@cloud.casuconsulto.click",
+    "ssh_key": "/home/hatch/.ssh/id_ed25519",
+    "ssh_options": [
+     "-o",
+     "ProxyCommand=none",
+     "-p",
+     "22"
+    ],
+    "remote_dir": "/srv/preview/player",
+    "build": [
+     [
+      "python3",
+      "build.py"
+     ]
+    ],
+    "stage_mode": "source",
+    "stage_excludes": [
+     ".git",
+     "build.py",
+     "tools",
+     "yung-innanet.json",
+     "suno-covers.json",
+     ".env.local",
+     "__pycache__",
+     "*.pyc",
+     "docs",
+     "fetch-suno-covers.py",
+     "make_icons.py"
+    ],
+    "server_file": "tools/preview-server.py",
+    "unit": {
+     "name": "preview-player",
+     "install": false,
+     "enable": false,
+     "restart_service": true
     },
-    "player": {
-      "vercel_project": "player",
-      "source_dir": "~/workspace/vercel-apps/player",
-      "deploy_set": [
-        "README.md",
-        "add",
-        "added.json",
-        "api",
-        "apple-touch-icon.png",
-        "assets",
-        "build.py",
-        "docs",
-        "fetch-suno-covers.py",
-        "local",
-        "make_icons.py",
-        "manifest.json",
-        "now",
-        "offline",
-        "offline.html",
-        "playlist",
-        "playlists",
-        "recaps",
-        "remote",
-        "settings",
-        "suno-covers.json",
-        "sw.js",
-        "tools",
-        "tunes-add",
-        "tunes-add-rebuild.sh",
-        "vercel.json",
-        "yung-innanet.json"
-      ],
-      "verify_urls": [
-        "https://tunes.casuconsulto.click/"
-      ],
-      "canonical_host": "tunes.casuconsulto.click",
-      "preview_label": "tunes",
-      "preview_host": "tunes.preview.casuconsulto.click",
-      "preview_mode": "service",
-      "preview_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
-        "ssh_options": [
-          "-o",
-          "ProxyCommand=none",
-          "-p",
-          "22"
-        ],
-        "remote_dir": "/srv/preview/player",
-        "build": [
-          [
-            "python3",
-            "build.py"
-          ]
-        ],
-        "stage_mode": "source",
-        "stage_excludes": [
-          ".git",
-          "build.py",
-          "tools",
-          "yung-innanet.json",
-          "suno-covers.json",
-          ".env.local",
-          "__pycache__",
-          "*.pyc",
-          "docs",
-          "fetch-suno-covers.py",
-          "make_icons.py"
-        ],
-        "server_file": "tools/preview-server.py",
-        "unit": {
-          "name": "preview-player",
-          "install": false,
-          "enable": false,
-          "restart_service": true
-        },
-        "verify_urls": [
-          "https://tunes.preview.casuconsulto.click/",
-          "https://tunes.preview.casuconsulto.click/sw.js",
-          "https://tunes.preview.casuconsulto.click/assets/index-player.js"
-        ],
-        "verify_checks": [
-          {
-            "url": "https://tunes.preview.casuconsulto.click/assets/index-player.js",
-            "contains": [
-              "refreshFullRegistry"
-            ]
-          },
-          {
-            "url": "https://preview.casuconsulto.click/tunes/",
-            "expect_status": 302
-          }
-        ]
+    "verify_urls": [
+     "https://tunes.preview.casuconsulto.click/",
+     "https://tunes.preview.casuconsulto.click/sw.js",
+     "https://tunes.preview.casuconsulto.click/assets/index-player.js"
+    ],
+    "verify_checks": [
+     {
+      "url": "https://tunes.preview.casuconsulto.click/assets/index-player.js",
+      "contains": [
+       "refreshFullRegistry"
+      ]
+     },
+     {
+      "url": "https://preview.casuconsulto.click/tunes/",
+      "expect_status": 302
+     }
+    ]
+   }
+  },
+  "rhymecrafter": {
+   "vercel_project": "rhymecrafter",
+   "source_dir": "~/workspace/vercel-apps/rhymecrafter",
+   "deploy_set": [
+    "analogy-index.json",
+    "app.js",
+    "assets",
+    "editor-text.js",
+    "g2p-model.json",
+    "g2p.js",
+    "index.html",
+    "lexicon-de.json",
+    "lexicon.json",
+    "rhyme.js"
+   ],
+   "verify_urls": [
+    "https://barback.casuconsulto.click/"
+   ],
+   "canonical_host": "barback.casuconsulto.click",
+   "preview_label": "barback",
+   "preview_host": "barback.preview.casuconsulto.click",
+   "preview_mode": "generic"
+  },
+  "retention-pond-page": {
+   "vercel_project": "retention-pond-page",
+   "source_dir": null,
+   "deploy_set": null,
+   "verify_urls": [
+    "https://retention-pond-page.vercel.app/"
+   ],
+   "notes": "no source dir found under ~/workspace/vercel-apps dec 11 2026; fill in before deploying through the driver",
+   "canonical_host": "retention-pond-page.vercel.app",
+   "preview_label": "retention-pond-page",
+   "preview_host": "retention-pond-page.preview.casuconsulto.click",
+   "preview_mode": "manual"
+  },
+  "themes": {
+   "vercel_project": "themes",
+   "source_dir": "~/workspace/vercel-apps/themes",
+   "deploy_set": [
+    "CONTRACT.md",
+    "README.md",
+    "adapters",
+    "api",
+    "build_themes_all.py",
+    "generate.py",
+    "index.html",
+    "og-image.png",
+    "package.json",
+    "schema.json",
+    "schema.md",
+    "selector",
+    "themes",
+    "themes-all.css",
+    "vercel.json"
+   ],
+   "verify_urls": [
+    "https://themes.casuconsulto.click/"
+   ],
+   "canonical_host": "themes.casuconsulto.click",
+   "preview_label": "themes",
+   "preview_host": "themes.preview.casuconsulto.click",
+   "preview_mode": "generic"
+  },
+  "music": {
+   "vercel_project": "music",
+   "source_dir": "~/workspace/vercel-apps/music",
+   "deploy_set": [
+    "api",
+    "assets",
+    "build.py",
+    "data.json",
+    "index.html",
+    "make_og.py",
+    "track",
+    "vercel.json"
+   ],
+   "verify_urls": [
+    "https://music.casuconsulto.click/"
+   ],
+   "canonical_host": "music.casuconsulto.click",
+   "preview_label": "music",
+   "preview_host": "music.preview.casuconsulto.click",
+   "preview_mode": "generic"
+  },
+  "markus-mirror": {
+   "vercel_project": "markus-mirror",
+   "source_dir": "~/workspace/vercel-apps/markus-mirror",
+   "deploy_set": [
+    "MARKUS_SYSTEM_SPEC.md",
+    "README.md",
+    "api",
+    "assets",
+    "canon",
+    "index.html",
+    "media-generation-markus-og-1796537107.json",
+    "positioning",
+    "probes",
+    "spec",
+    "subsystems"
+   ],
+   "verify_urls": [
+    "https://markus.casuconsulto.click/"
+   ],
+   "canonical_host": "markus.casuconsulto.click",
+   "preview_label": "markus",
+   "preview_host": "markus.preview.casuconsulto.click",
+   "preview_mode": "generic"
+  },
+  "daily": {
+   "vercel_project": "daily",
+   "source_dir": "~/workspace/vercel-apps/daily",
+   "deploy_set": [
+    "api",
+    "vercel.json",
+    "assets",
+    "toys",
+    "data.json",
+    "lifelog.json",
+    "index-static.html"
+   ],
+   "verify_urls": [
+    "https://daily.casuconsulto.click/",
+    "https://daily.casuconsulto.click/cad-pems",
+    "https://daily.casuconsulto.click/lifelog.json",
+    "https://daily.casuconsulto.click/data.json",
+    "https://daily.casuconsulto.click/assets/site.css"
+   ],
+   "canonical_host": "daily.casuconsulto.click",
+   "preview_label": "daily",
+   "preview_host": "daily.preview.casuconsulto.click",
+   "preview_mode": "generic",
+   "forbidden_items": [
+    "index.html"
+   ],
+   "notes": "deploy set + verify urls extracted from deploy-daily.sh dec 11 2026 manifest conversion; index.html in source shadows the ssr rewrite, hence forbidden_items"
+  },
+  "wiki": {
+   "vercel_project": "wiki",
+   "source_dir": "~/workspace/docs-site",
+   "deploy_set": [
+    "api",
+    "assets",
+    "content",
+    "manifest.json",
+    "site.json",
+    "vercel.json"
+   ],
+   "verify_urls": [
+    "https://wiki.casuconsulto.click/"
+   ],
+   "notes": "docs-site repo, one codebase two faces; wiki copy needs site.json mode=wiki (driver does not flip it yet \u2014 deploy wiki manually until then)",
+   "vercel_link_dir": "~/workspace/docs-site/.vercel-wiki",
+   "canonical_host": "wiki.casuconsulto.click",
+   "preview_label": "wiki",
+   "preview_host": "wiki.preview.casuconsulto.click",
+   "preview_mode": "generic"
+  },
+  "docs": {
+   "vercel_project": "docs",
+   "source_dir": "~/workspace/docs-site",
+   "deploy_set": [
+    "api",
+    "assets",
+    "content",
+    "manifest.json",
+    "site.json",
+    "vercel.json"
+   ],
+   "verify_urls": [
+    "https://docs.casuconsulto.click/projects/deployment-budget/"
+   ],
+   "notes": "docs-site repo; deploy set per its README",
+   "vercel_link_dir": "~/workspace/docs-site/.vercel-docs",
+   "canonical_host": "docs.casuconsulto.click",
+   "preview_label": "docs",
+   "preview_host": "docs.preview.casuconsulto.click",
+   "preview_mode": "service",
+   "preview_verify_urls": [
+    "https://docs.preview.casuconsulto.click/docs/projects/deployment-budget/"
+   ],
+   "preview_service": {
+    "ssh_host": "tacitus@cloud.casuconsulto.click",
+    "ssh_key": "/home/hatch/.ssh/id_ed25519",
+    "ssh_options": [
+     "-o",
+     "ProxyCommand=none",
+     "-p",
+     "22"
+    ],
+    "remote_dir": "/srv/preview/docs",
+    "stage_items": [
+     "api",
+     "assets",
+     "content",
+     "manifest.json",
+     "site.json",
+     "vercel.json"
+    ],
+    "server_file": "tools/preview-server.py",
+    "unit": {
+     "name": "preview-docs",
+     "description": "docs dev preview (cloudzy preview environment)",
+     "user": "tacitus",
+     "working_directory": "/srv/preview/docs",
+     "exec_start": [
+      "/usr/bin/python3",
+      "/srv/preview/docs/preview-server.py",
+      "--root",
+      "/srv/preview/docs/dist",
+      "--port",
+      "8011",
+      "--prefix",
+      "/docs",
+      "--prefix",
+      "/preview/docs"
+     ],
+     "restart": "on-failure"
+    },
+    "caddy": {
+     "validate": [
+      "caddy",
+      "validate",
+      "--config",
+      "{caddy_path}"
+     ],
+     "reload": [
+      "systemctl",
+      "reload",
+      "caddy"
+     ],
+     "snippets": [
+      {
+       "marker": "preview-docs",
+       "anchor": "\t@trackist path",
+       "position": "before",
+       "text": "\t# preview-docs (docs-site handbook preview)\n\t@docs path /docs /docs/*\n\thandle @docs {\n\t\treverse_proxy 127.0.0.1:8011\n\t}\n"
+      },
+      {
+       "marker": "@previewdocs",
+       "anchor": "\t@preview path",
+       "position": "before",
+       "text": "\t# preview-docs legacy (docs-site handbook preview)\n\t@previewdocs path /preview/docs /preview/docs/*\n\thandle @previewdocs {\n\t\treverse_proxy 127.0.0.1:8011\n\t}\n"
       }
+     ]
     },
-    "rhymecrafter": {
-      "vercel_project": "rhymecrafter",
-      "source_dir": "~/workspace/vercel-apps/rhymecrafter",
-      "deploy_set": [
-        "analogy-index.json",
-        "app.js",
-        "assets",
-        "editor-text.js",
-        "g2p-model.json",
-        "g2p.js",
-        "index.html",
-        "lexicon-de.json",
-        "lexicon.json",
-        "rhyme.js"
+    "verify_urls": [
+     "https://preview.casuconsulto.click/docs/projects/how-i-talk-to-the-machine/",
+     "https://cloud.casuconsulto.click/preview/docs/projects/how-i-talk-to-the-machine/",
+     "https://preview.casuconsulto.click/trackist/"
+    ],
+    "verify_checks": [
+     {
+      "url": "https://preview.casuconsulto.click/docs/projects/how-i-talk-to-the-machine/",
+      "contains": [
+       "how i talk to the machine",
+       "https://wiki.casuconsulto.click/methods/"
+      ]
+     },
+     {
+      "url": "https://preview.casuconsulto.click/docs/projects/how-i-talk-to-the-machine/prose/02-dictate-dont-type.md",
+      "contains": [
+       "typing as a surgical tool"
+      ]
+     },
+     {
+      "url": "https://preview.casuconsulto.click/docs/projects/how-i-talk-to-the-machine/prose/05-staged-autonomy.md",
+      "contains": [
+       "autopsy, not a control"
+      ]
+     },
+     {
+      "url": "https://preview.casuconsulto.click/docs/projects/how-i-talk-to-the-machine/?format=txt",
+      "contains": [
+       "field manual"
+      ]
+     },
+     {
+      "url": "https://cloud.casuconsulto.click/preview/docs/projects/how-i-talk-to-the-machine/",
+      "contains": [
+       "how i talk to the machine"
+      ]
+     }
+    ]
+   }
+  },
+  "ozmos-343": {
+   "vercel_project": "ozmos-343",
+   "source_dir": "~/workspace/vercel-apps/ozmos-343",
+   "deploy_set": [
+    "README.md",
+    "assets",
+    "engine.js",
+    "index.html",
+    "manifest.json",
+    "style.css"
+   ],
+   "verify_urls": [
+    "https://343.casuconsulto.click/"
+   ],
+   "canonical_host": "343.casuconsulto.click",
+   "preview_label": "343",
+   "preview_host": "343.preview.casuconsulto.click",
+   "preview_mode": "generic"
+  },
+  "suno-explorer": {
+   "vercel_project": "suno-explorer",
+   "source_dir": "~/workspace/vercel-apps/suno-explorer",
+   "deploy_set": [
+    "assets",
+    "index.html",
+    "static.css",
+    "tracks"
+   ],
+   "verify_urls": [
+    "https://suno.casuconsulto.click/"
+   ],
+   "canonical_host": "suno.casuconsulto.click",
+   "preview_label": "suno",
+   "preview_host": "suno.preview.casuconsulto.click",
+   "preview_mode": "generic"
+  },
+  "kinesys": {
+   "vercel_project": "kinesys",
+   "source_dir": "~/workspace/vercel-apps/kinesys",
+   "deploy_set": [
+    "README.md",
+    "api",
+    "apple-touch-icon.png",
+    "index.html",
+    "media-generation-kinesys-og-1796537101.json",
+    "og-image.png",
+    "package-lock.json",
+    "package.json",
+    "playground",
+    "scripts",
+    "src",
+    "tsconfig.json",
+    "vercel.json"
+   ],
+   "verify_urls": [
+    "https://kinesys.casuconsulto.click/"
+   ],
+   "canonical_host": "kinesys.casuconsulto.click",
+   "preview_label": "kinesys",
+   "preview_host": "kinesys.preview.casuconsulto.click",
+   "preview_mode": "generic"
+  },
+  "living-wiki-explorer": {
+   "vercel_project": "living-wiki-explorer",
+   "source_dir": "~/workspace/vercel-apps/living-wiki-explorer",
+   "deploy_set": [
+    "app.js",
+    "assets",
+    "branches",
+    "data.json",
+    "entries",
+    "index.html",
+    "plates",
+    "static.css"
+   ],
+   "verify_urls": [
+    "https://wiki.casuconsulto.click/"
+   ],
+   "canonical_host": "wiki.casuconsulto.click",
+   "preview_label": "wiki",
+   "preview_host": "wiki.preview.casuconsulto.click",
+   "preview_mode": "generic"
+  },
+  "art-plates": {
+   "vercel_project": "art-plates",
+   "source_dir": "~/workspace/vercel-apps/art-plates",
+   "deploy_set": [
+    "assets",
+    "build",
+    "index.html",
+    "plates"
+   ],
+   "verify_urls": [
+    "https://plates.casuconsulto.click/"
+   ],
+   "canonical_host": "plates.casuconsulto.click",
+   "preview_label": "plates",
+   "preview_host": "plates.preview.casuconsulto.click",
+   "preview_mode": "generic"
+  },
+  "lyrics-database": {
+   "vercel_project": "lyrics-database",
+   "source_dir": "~/workspace/vercel-apps/lyrics-database",
+   "deploy_set": [
+    "app.js",
+    "assets",
+    "audio",
+    "build",
+    "data.json",
+    "index.html",
+    "lyrics",
+    "media-generation-lyrics-og-1796537102.json"
+   ],
+   "verify_urls": [
+    "https://lyrics.casuconsulto.click/"
+   ],
+   "canonical_host": "lyrics.casuconsulto.click",
+   "preview_label": "lyrics",
+   "preview_host": "lyrics.preview.casuconsulto.click",
+   "preview_mode": "generic"
+  },
+  "journal-reader": {
+   "vercel_project": "journal-reader",
+   "source_dir": "~/workspace/vercel-apps/journal-reader",
+   "deploy_set": [
+    "api",
+    "assets",
+    "build_static.js",
+    "entries",
+    "index.html",
+    "populate-search.js",
+    "scans",
+    "search-source.json"
+   ],
+   "verify_urls": [
+    "https://journal.casuconsulto.click/"
+   ],
+   "canonical_host": "journal.casuconsulto.click",
+   "preview_label": "journal",
+   "preview_host": "journal.preview.casuconsulto.click",
+   "preview_mode": "generic"
+  },
+  "recomp-launcher": {
+   "vercel_project": "recomp-launcher",
+   "source_dir": "~/workspace/vercel-apps/recomp-launcher",
+   "deploy_set": [
+    "app.js",
+    "assets",
+    "catalog.json",
+    "index.html",
+    "style.css",
+    "vercel.json"
+   ],
+   "verify_urls": [
+    "https://recomp.casuconsulto.click/"
+   ],
+   "canonical_host": "recomp.casuconsulto.click",
+   "preview_label": "recomp",
+   "preview_host": "recomp.preview.casuconsulto.click",
+   "preview_mode": "generic"
+  },
+  "essays-reader": {
+   "vercel_project": "essays-reader",
+   "source_dir": "~/workspace/vercel-apps/essays-reader",
+   "deploy_set": [
+    "api",
+    "assets",
+    "build_static.js",
+    "essays",
+    "essays-source.json",
+    "index.html",
+    "populate-search.js",
+    "render.js",
+    "summaries-draft.json",
+    "template.html"
+   ],
+   "verify_urls": [
+    "https://essays.casuconsulto.click/"
+   ],
+   "canonical_host": "essays.casuconsulto.click",
+   "preview_label": "essays",
+   "preview_host": "essays.preview.casuconsulto.click",
+   "preview_mode": "generic"
+  },
+  "ipa-playground": {
+   "vercel_project": "ipa-playground",
+   "source_dir": "~/workspace/vercel-apps/ipa-playground",
+   "deploy_set": [
+    "app.js",
+    "assets",
+    "fonts",
+    "index.html",
+    "ipa-core.js",
+    "lexicon.json"
+   ],
+   "verify_urls": [
+    "https://ipa.casuconsulto.click/"
+   ],
+   "canonical_host": "ipa.casuconsulto.click",
+   "preview_label": "ipa",
+   "preview_host": "ipa.preview.casuconsulto.click",
+   "preview_mode": "generic"
+  },
+  "orchestration": {
+   "vercel_project": "orchestration",
+   "source_dir": "~/workspace/vercel-apps/orchestration",
+   "deploy_set": [
+    "assets",
+    "index.html"
+   ],
+   "verify_urls": [
+    "https://orchestration.casuconsulto.click/"
+   ],
+   "canonical_host": "orchestration.casuconsulto.click",
+   "preview_label": "orchestration",
+   "preview_host": "orchestration.preview.casuconsulto.click",
+   "preview_mode": "generic"
+  },
+  "cybergnosis": {
+   "vercel_project": "cybergnosis",
+   "source_dir": "~/workspace/vercel-apps/cybergnosis",
+   "deploy_set": [
+    "assets",
+    "icons",
+    "index.html",
+    "manifest.webmanifest",
+    "pwa.js",
+    "sw.js",
+    "vercel.json"
+   ],
+   "verify_urls": [
+    "https://cybergnosis.casuconsulto.click/"
+   ],
+   "canonical_host": "cybergnosis.casuconsulto.click",
+   "preview_label": "cybergnosis",
+   "preview_host": "cybergnosis.preview.casuconsulto.click",
+   "preview_mode": "generic"
+  },
+  "baph": {
+   "vercel_project": "baph",
+   "source_dir": null,
+   "deploy_set": null,
+   "verify_urls": [
+    "https://baph.vercel.app/"
+   ],
+   "notes": "no source dir found under ~/workspace/vercel-apps dec 11 2026; fill in before deploying through the driver",
+   "canonical_host": "baph.vercel.app",
+   "preview_label": "baph",
+   "preview_host": "baph.preview.casuconsulto.click",
+   "preview_mode": "manual"
+  },
+  "deploy-budget": {
+   "label": "budget",
+   "channels": [
+    "service"
+   ],
+   "source_dir": "~/workspace/deploy-budget",
+   "verify_urls": [
+    "https://api.casuconsulto.click/budget/health",
+    "https://api.casuconsulto.click/ingest/health"
+   ],
+   "canonical_host": "api.casuconsulto.click",
+   "preview_label": "budget",
+   "preview_host": "budget.preview.casuconsulto.click",
+   "preview_mode": "manual",
+   "notes": "the budget+ingest service itself, deployed by the driver service channel from this manifest (dec 11 2026); deploy.sh retired to archive/. first service deploy bootstraps against the old api (channel=service rejected, ledgered after deploy). box db/ledger under data/ is never in a sync set. backup: hourly budget-backup.timer POSTs /budget/backup; units sync via manifest, enabled once via ssh (driver installs one unit); s3 live, r2 env files optional until oz supplies cloudflare token.",
+   "service": {
+    "ssh_host": "ubuntu@54.204.96.124",
+    "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+    "remote_dir": "/home/ubuntu/deploy-budget",
+    "mkdirs": [
+     "service",
+     "data/ingest"
+    ],
+    "sync_sets": [
+     {
+      "src": "service/",
+      "dst": "service/",
+      "delete": true,
+      "excludes": [
+       "__pycache__/"
+      ]
+     },
+     {
+      "src": [
+       "budget.service",
+       "README.md",
+       "budget-backup.service",
+       "budget-backup.timer",
+       "registry.json"
       ],
-      "verify_urls": [
-        "https://barback.casuconsulto.click/"
-      ],
-      "canonical_host": "barback.casuconsulto.click",
-      "preview_label": "barback",
-      "preview_host": "barback.preview.casuconsulto.click",
-      "preview_mode": "generic"
-    },
-    "retention-pond-page": {
-      "vercel_project": "retention-pond-page",
-      "source_dir": null,
-      "deploy_set": null,
-      "verify_urls": [
-        "https://retention-pond-page.vercel.app/"
-      ],
-      "notes": "no source dir found under ~/workspace/vercel-apps dec 11 2026; fill in before deploying through the driver",
-      "canonical_host": "retention-pond-page.vercel.app",
-      "preview_label": "retention-pond-page",
-      "preview_host": "retention-pond-page.preview.casuconsulto.click",
-      "preview_mode": "manual"
-    },
-    "themes": {
-      "vercel_project": "themes",
-      "source_dir": "~/workspace/vercel-apps/themes",
-      "deploy_set": [
-        "CONTRACT.md",
-        "README.md",
-        "adapters",
-        "api",
-        "build_themes_all.py",
-        "generate.py",
-        "index.html",
-        "og-image.png",
-        "package.json",
-        "schema.json",
-        "schema.md",
-        "selector",
-        "themes",
-        "themes-all.css",
-        "vercel.json"
-      ],
-      "verify_urls": [
-        "https://themes.casuconsulto.click/"
-      ],
-      "canonical_host": "themes.casuconsulto.click",
-      "preview_label": "themes",
-      "preview_host": "themes.preview.casuconsulto.click",
-      "preview_mode": "generic"
-    },
-    "music": {
-      "vercel_project": "music",
-      "source_dir": "~/workspace/vercel-apps/music",
-      "deploy_set": [
-        "api",
-        "assets",
-        "build.py",
-        "data.json",
-        "index.html",
-        "make_og.py",
-        "track",
-        "vercel.json"
-      ],
-      "verify_urls": [
-        "https://music.casuconsulto.click/"
-      ],
-      "canonical_host": "music.casuconsulto.click",
-      "preview_label": "music",
-      "preview_host": "music.preview.casuconsulto.click",
-      "preview_mode": "generic"
-    },
-    "markus-mirror": {
-      "vercel_project": "markus-mirror",
-      "source_dir": "~/workspace/vercel-apps/markus-mirror",
-      "deploy_set": [
-        "MARKUS_SYSTEM_SPEC.md",
-        "README.md",
-        "api",
-        "assets",
-        "canon",
-        "index.html",
-        "media-generation-markus-og-1796537107.json",
-        "positioning",
-        "probes",
-        "spec",
-        "subsystems"
-      ],
-      "verify_urls": [
-        "https://markus.casuconsulto.click/"
-      ],
-      "canonical_host": "markus.casuconsulto.click",
-      "preview_label": "markus",
-      "preview_host": "markus.preview.casuconsulto.click",
-      "preview_mode": "generic"
-    },
-    "daily": {
-      "vercel_project": "daily",
-      "source_dir": "~/workspace/vercel-apps/daily",
-      "deploy_set": [
-        "api",
-        "vercel.json",
-        "assets",
-        "toys",
-        "data.json",
-        "lifelog.json",
-        "index-static.html"
-      ],
-      "verify_urls": [
-        "https://daily.casuconsulto.click/",
-        "https://daily.casuconsulto.click/cad-pems",
-        "https://daily.casuconsulto.click/lifelog.json",
-        "https://daily.casuconsulto.click/data.json",
-        "https://daily.casuconsulto.click/assets/site.css"
-      ],
-      "canonical_host": "daily.casuconsulto.click",
-      "preview_label": "daily",
-      "preview_host": "daily.preview.casuconsulto.click",
-      "preview_mode": "generic",
-      "forbidden_items": [
-        "index.html"
-      ],
-      "notes": "deploy set + verify urls extracted from deploy-daily.sh dec 11 2026 manifest conversion; index.html in source shadows the ssr rewrite, hence forbidden_items"
-    },
-    "wiki": {
-      "vercel_project": "wiki",
-      "source_dir": "~/workspace/docs-site",
-      "deploy_set": [
-        "api",
-        "assets",
-        "content",
-        "manifest.json",
-        "site.json",
-        "vercel.json"
-      ],
-      "verify_urls": [
-        "https://wiki.casuconsulto.click/"
-      ],
-      "notes": "docs-site repo, one codebase two faces; wiki copy needs site.json mode=wiki (driver does not flip it yet \u2014 deploy wiki manually until then)",
-      "vercel_link_dir": "~/workspace/docs-site/.vercel-wiki",
-      "canonical_host": "wiki.casuconsulto.click",
-      "preview_label": "wiki",
-      "preview_host": "wiki.preview.casuconsulto.click",
-      "preview_mode": "generic"
-    },
-    "docs": {
-      "vercel_project": "docs",
-      "source_dir": "~/workspace/docs-site",
-      "deploy_set": [
-        "api",
-        "assets",
-        "content",
-        "manifest.json",
-        "site.json",
-        "vercel.json"
-      ],
-      "verify_urls": [
-        "https://docs.casuconsulto.click/projects/deployment-budget/"
-      ],
-      "notes": "docs-site repo; deploy set per its README",
-      "vercel_link_dir": "~/workspace/docs-site/.vercel-docs",
-      "canonical_host": "docs.casuconsulto.click",
-      "preview_label": "docs",
-      "preview_host": "docs.preview.casuconsulto.click",
-      "preview_mode": "service",
-      "preview_verify_urls": [
-        "https://docs.preview.casuconsulto.click/docs/projects/deployment-budget/"
-      ],
-      "preview_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
-        "ssh_options": [
-          "-o",
-          "ProxyCommand=none",
-          "-p",
-          "22"
-        ],
-        "remote_dir": "/srv/preview/docs",
-        "stage_items": [
-          "api",
-          "assets",
-          "content",
-          "manifest.json",
-          "site.json",
-          "vercel.json"
-        ],
-        "server_file": "tools/preview-server.py",
-        "unit": {
-          "name": "preview-docs",
-          "description": "docs dev preview (cloudzy preview environment)",
-          "user": "tacitus",
-          "working_directory": "/srv/preview/docs",
-          "exec_start": [
-            "/usr/bin/python3",
-            "/srv/preview/docs/preview-server.py",
-            "--root",
-            "/srv/preview/docs/dist",
-            "--port",
-            "8011",
-            "--prefix",
-            "/docs",
-            "--prefix",
-            "/preview/docs"
-          ],
-          "restart": "on-failure"
-        },
-        "caddy": {
-          "validate": [
-            "caddy",
-            "validate",
-            "--config",
-            "{caddy_path}"
-          ],
-          "reload": [
-            "systemctl",
-            "reload",
-            "caddy"
-          ],
-          "snippets": [
-            {
-              "marker": "preview-docs",
-              "anchor": "\t@trackist path",
-              "position": "before",
-              "text": "\t# preview-docs (docs-site handbook preview)\n\t@docs path /docs /docs/*\n\thandle @docs {\n\t\treverse_proxy 127.0.0.1:8011\n\t}\n"
-            },
-            {
-              "marker": "@previewdocs",
-              "anchor": "\t@preview path",
-              "position": "before",
-              "text": "\t# preview-docs legacy (docs-site handbook preview)\n\t@previewdocs path /preview/docs /preview/docs/*\n\thandle @previewdocs {\n\t\treverse_proxy 127.0.0.1:8011\n\t}\n"
-            }
-          ]
-        },
-        "verify_urls": [
-          "https://preview.casuconsulto.click/docs/projects/how-i-talk-to-the-machine/",
-          "https://cloud.casuconsulto.click/preview/docs/projects/how-i-talk-to-the-machine/",
-          "https://preview.casuconsulto.click/trackist/"
-        ],
-        "verify_checks": [
-          {
-            "url": "https://preview.casuconsulto.click/docs/projects/how-i-talk-to-the-machine/",
-            "contains": [
-              "how i talk to the machine",
-              "https://wiki.casuconsulto.click/methods/"
-            ]
-          },
-          {
-            "url": "https://preview.casuconsulto.click/docs/projects/how-i-talk-to-the-machine/prose/02-dictate-dont-type.md",
-            "contains": [
-              "typing as a surgical tool"
-            ]
-          },
-          {
-            "url": "https://preview.casuconsulto.click/docs/projects/how-i-talk-to-the-machine/prose/05-staged-autonomy.md",
-            "contains": [
-              "autopsy, not a control"
-            ]
-          },
-          {
-            "url": "https://preview.casuconsulto.click/docs/projects/how-i-talk-to-the-machine/?format=txt",
-            "contains": [
-              "field manual"
-            ]
-          },
-          {
-            "url": "https://cloud.casuconsulto.click/preview/docs/projects/how-i-talk-to-the-machine/",
-            "contains": [
-              "how i talk to the machine"
-            ]
-          }
-        ]
+      "dst": ""
+     }
+    ],
+    "env_files": [
+     {
+      "local": "~/.config/deploy-budget/token",
+      "env_var": "BUDGET_TOKEN",
+      "required": true,
+      "generate_if_absent": true
+     },
+     {
+      "local": "~/.config/deploy-budget/vercel-token",
+      "env_var": "VERCEL_TOKEN"
+     },
+     {
+      "local": "~/.config/deploy-budget/vercel-team-id",
+      "env_var": "VERCEL_TEAM_ID"
+     },
+     {
+      "local": "~/.config/deploy-budget/ingest-ci-secret",
+      "env_var": "INGEST_CI_SECRET"
+     },
+     {
+      "local": "~/.config/deploy-budget/backup-s3-bucket",
+      "env_var": "BACKUP_S3_BUCKET"
+     },
+     {
+      "local": "~/.config/deploy-budget/backup-s3-access-key-id",
+      "env_var": "BACKUP_S3_ACCESS_KEY_ID"
+     },
+     {
+      "local": "~/.config/deploy-budget/backup-s3-secret-access-key",
+      "env_var": "BACKUP_S3_SECRET_ACCESS_KEY"
+     },
+     {
+      "local": "~/.config/deploy-budget/backup-r2-bucket",
+      "env_var": "BACKUP_R2_BUCKET"
+     },
+     {
+      "local": "~/.config/deploy-budget/backup-r2-endpoint",
+      "env_var": "BACKUP_R2_ENDPOINT"
+     },
+     {
+      "local": "~/.config/deploy-budget/backup-r2-access-key-id",
+      "env_var": "BACKUP_R2_ACCESS_KEY_ID"
+     },
+     {
+      "local": "~/.config/deploy-budget/backup-r2-secret-access-key",
+      "env_var": "BACKUP_R2_SECRET_ACCESS_KEY"
+     }
+    ],
+    "env_header": [
+     "# deploy-budget secrets - mode 600, never in git.",
+     "# written by the deployment driver from the manifest."
+    ],
+    "unit_file": "budget.service",
+    "caddy": {
+     "site": "api.casuconsulto.click",
+     "handles": [
+      {
+       "path": "/budget*",
+       "upstream": "127.0.0.1:8008",
+       "comment": "deployment budget api (dec 11, 2026) - backend on :8008. no prefix strip."
+      },
+      {
+       "path": "/ingest*",
+       "upstream": "127.0.0.1:8008",
+       "comment": "ingest channel (dec 11, 2026) - same service, :8008. no prefix strip."
+      },
+      {
+       "path": "/ssr*",
+       "upstream": "127.0.0.1:8008",
+       "comment": "ssr toggle router (dec 12, 2026) - same service, :8008. canonical shell rewrites land here; switch decides prod/preview per request. no prefix strip."
       }
+     ]
     },
-    "ozmos-343": {
-      "vercel_project": "ozmos-343",
-      "source_dir": "~/workspace/vercel-apps/ozmos-343",
-      "deploy_set": [
-        "README.md",
-        "assets",
-        "engine.js",
-        "index.html",
-        "manifest.json",
-        "style.css"
+    "health_urls": [
+     "https://api.casuconsulto.click/budget/health",
+     "https://api.casuconsulto.click/ingest/health",
+     "https://api.casuconsulto.click/ssr/rng/"
+    ],
+    "health_checks": [
+     {
+      "url": "https://api.casuconsulto.click/budget",
+      "expect_status": 401
+     },
+     {
+      "url": "https://api.casuconsulto.click/ingest",
+      "expect_status": 401
+     },
+     {
+      "url": "https://api.casuconsulto.click/budget",
+      "auth": true,
+      "contains": [
+       "rolling_count"
+      ]
+     }
+    ],
+    "verify_urls": [
+     "https://api.casuconsulto.click/budget/health",
+     "https://api.casuconsulto.click/ingest/health"
+    ],
+    "token_verify_base": "https://api.casuconsulto.click/budget"
+   }
+  },
+  "game": {
+   "manifest_version": 1,
+   "channels": [
+    "prod",
+    "preview"
+   ],
+   "vercel_project": "game",
+   "source_dir": "/home/hatch/workspace/incremental-game",
+   "deploy_set": [
+    "index.html",
+    "assets"
+   ],
+   "verify_urls": [
+    "https://game.casuconsulto.click/"
+   ],
+   "canonical_host": "game.casuconsulto.click",
+   "preview_label": "game",
+   "preview_host": "game.preview.casuconsulto.click",
+   "preview_mode": "generic"
+  },
+  "digest-api": {
+   "label": "digest",
+   "channels": [
+    "service"
+   ],
+   "source_dir": "~/workspace/digest-api",
+   "verify_urls": [
+    "https://api.casuconsulto.click/digest/health"
+   ],
+   "canonical_host": "api.casuconsulto.click",
+   "preview_label": "digest",
+   "preview_host": "digest.preview.casuconsulto.click",
+   "preview_mode": "manual",
+   "notes": "daily tech digest editions api (dec 12, 2026): public reads (editions already public on dashboard /view), bearer-token ingest via publish.py from the space db; dashboard _sections-live fetches /digest/latest.json. box db data/digest.db never in a sync set.",
+   "service": {
+    "ssh_host": "ubuntu@54.204.96.124",
+    "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+    "remote_dir": "/home/ubuntu/digest",
+    "mkdirs": [
+     "data"
+    ],
+    "sync_sets": [
+     {
+      "src": [
+       "app.py",
+       "publish.py",
+       "digest.service",
+       "README.md"
       ],
-      "verify_urls": [
-        "https://343.casuconsulto.click/"
-      ],
-      "canonical_host": "343.casuconsulto.click",
-      "preview_label": "343",
-      "preview_host": "343.preview.casuconsulto.click",
-      "preview_mode": "generic"
-    },
-    "suno-explorer": {
-      "vercel_project": "suno-explorer",
-      "source_dir": "~/workspace/vercel-apps/suno-explorer",
-      "deploy_set": [
-        "assets",
-        "index.html",
-        "static.css",
-        "tracks"
-      ],
-      "verify_urls": [
-        "https://suno.casuconsulto.click/"
-      ],
-      "canonical_host": "suno.casuconsulto.click",
-      "preview_label": "suno",
-      "preview_host": "suno.preview.casuconsulto.click",
-      "preview_mode": "generic"
-    },
-    "kinesys": {
-      "vercel_project": "kinesys",
-      "source_dir": "~/workspace/vercel-apps/kinesys",
-      "deploy_set": [
-        "README.md",
-        "api",
-        "apple-touch-icon.png",
-        "index.html",
-        "media-generation-kinesys-og-1796537101.json",
-        "og-image.png",
-        "package-lock.json",
-        "package.json",
-        "playground",
-        "scripts",
-        "src",
-        "tsconfig.json",
-        "vercel.json"
-      ],
-      "verify_urls": [
-        "https://kinesys.casuconsulto.click/"
-      ],
-      "canonical_host": "kinesys.casuconsulto.click",
-      "preview_label": "kinesys",
-      "preview_host": "kinesys.preview.casuconsulto.click",
-      "preview_mode": "generic"
-    },
-    "living-wiki-explorer": {
-      "vercel_project": "living-wiki-explorer",
-      "source_dir": "~/workspace/vercel-apps/living-wiki-explorer",
-      "deploy_set": [
-        "app.js",
-        "assets",
-        "branches",
-        "data.json",
-        "entries",
-        "index.html",
-        "plates",
-        "static.css"
-      ],
-      "verify_urls": [
-        "https://wiki.casuconsulto.click/"
-      ],
-      "canonical_host": "wiki.casuconsulto.click",
-      "preview_label": "wiki",
-      "preview_host": "wiki.preview.casuconsulto.click",
-      "preview_mode": "generic"
-    },
-    "art-plates": {
-      "vercel_project": "art-plates",
-      "source_dir": "~/workspace/vercel-apps/art-plates",
-      "deploy_set": [
-        "assets",
-        "build",
-        "index.html",
-        "plates"
-      ],
-      "verify_urls": [
-        "https://plates.casuconsulto.click/"
-      ],
-      "canonical_host": "plates.casuconsulto.click",
-      "preview_label": "plates",
-      "preview_host": "plates.preview.casuconsulto.click",
-      "preview_mode": "generic"
-    },
-    "lyrics-database": {
-      "vercel_project": "lyrics-database",
-      "source_dir": "~/workspace/vercel-apps/lyrics-database",
-      "deploy_set": [
-        "app.js",
-        "assets",
-        "audio",
-        "build",
-        "data.json",
-        "index.html",
-        "lyrics",
-        "media-generation-lyrics-og-1796537102.json"
-      ],
-      "verify_urls": [
-        "https://lyrics.casuconsulto.click/"
-      ],
-      "canonical_host": "lyrics.casuconsulto.click",
-      "preview_label": "lyrics",
-      "preview_host": "lyrics.preview.casuconsulto.click",
-      "preview_mode": "generic"
-    },
-    "journal-reader": {
-      "vercel_project": "journal-reader",
-      "source_dir": "~/workspace/vercel-apps/journal-reader",
-      "deploy_set": [
-        "api",
-        "assets",
-        "build_static.js",
-        "entries",
-        "index.html",
-        "populate-search.js",
-        "scans",
-        "search-source.json"
-      ],
-      "verify_urls": [
-        "https://journal.casuconsulto.click/"
-      ],
-      "canonical_host": "journal.casuconsulto.click",
-      "preview_label": "journal",
-      "preview_host": "journal.preview.casuconsulto.click",
-      "preview_mode": "generic"
-    },
-    "recomp-launcher": {
-      "vercel_project": "recomp-launcher",
-      "source_dir": "~/workspace/vercel-apps/recomp-launcher",
-      "deploy_set": [
-        "app.js",
-        "assets",
-        "catalog.json",
-        "index.html",
-        "style.css",
-        "vercel.json"
-      ],
-      "verify_urls": [
-        "https://recomp.casuconsulto.click/"
-      ],
-      "canonical_host": "recomp.casuconsulto.click",
-      "preview_label": "recomp",
-      "preview_host": "recomp.preview.casuconsulto.click",
-      "preview_mode": "generic"
-    },
-    "essays-reader": {
-      "vercel_project": "essays-reader",
-      "source_dir": "~/workspace/vercel-apps/essays-reader",
-      "deploy_set": [
-        "api",
-        "assets",
-        "build_static.js",
-        "essays",
-        "essays-source.json",
-        "index.html",
-        "populate-search.js",
-        "render.js",
-        "summaries-draft.json",
-        "template.html"
-      ],
-      "verify_urls": [
-        "https://essays.casuconsulto.click/"
-      ],
-      "canonical_host": "essays.casuconsulto.click",
-      "preview_label": "essays",
-      "preview_host": "essays.preview.casuconsulto.click",
-      "preview_mode": "generic"
-    },
-    "ipa-playground": {
-      "vercel_project": "ipa-playground",
-      "source_dir": "~/workspace/vercel-apps/ipa-playground",
-      "deploy_set": [
-        "app.js",
-        "assets",
-        "fonts",
-        "index.html",
-        "ipa-core.js",
-        "lexicon.json"
-      ],
-      "verify_urls": [
-        "https://ipa.casuconsulto.click/"
-      ],
-      "canonical_host": "ipa.casuconsulto.click",
-      "preview_label": "ipa",
-      "preview_host": "ipa.preview.casuconsulto.click",
-      "preview_mode": "generic"
-    },
-    "orchestration": {
-      "vercel_project": "orchestration",
-      "source_dir": "~/workspace/vercel-apps/orchestration",
-      "deploy_set": [
-        "assets",
-        "index.html"
-      ],
-      "verify_urls": [
-        "https://orchestration.casuconsulto.click/"
-      ],
-      "canonical_host": "orchestration.casuconsulto.click",
-      "preview_label": "orchestration",
-      "preview_host": "orchestration.preview.casuconsulto.click",
-      "preview_mode": "generic"
-    },
-    "cybergnosis": {
-      "vercel_project": "cybergnosis",
-      "source_dir": "~/workspace/vercel-apps/cybergnosis",
-      "deploy_set": [
-        "assets",
-        "icons",
-        "index.html",
-        "manifest.webmanifest",
-        "pwa.js",
-        "sw.js",
-        "vercel.json"
-      ],
-      "verify_urls": [
-        "https://cybergnosis.casuconsulto.click/"
-      ],
-      "canonical_host": "cybergnosis.casuconsulto.click",
-      "preview_label": "cybergnosis",
-      "preview_host": "cybergnosis.preview.casuconsulto.click",
-      "preview_mode": "generic"
-    },
-    "baph": {
-      "vercel_project": "baph",
-      "source_dir": null,
-      "deploy_set": null,
-      "verify_urls": [
-        "https://baph.vercel.app/"
-      ],
-      "notes": "no source dir found under ~/workspace/vercel-apps dec 11 2026; fill in before deploying through the driver",
-      "canonical_host": "baph.vercel.app",
-      "preview_label": "baph",
-      "preview_host": "baph.preview.casuconsulto.click",
-      "preview_mode": "manual"
-    },
-    "deploy-budget": {
-      "label": "budget",
-      "channels": [
-        "service"
-      ],
-      "source_dir": "~/workspace/deploy-budget",
-      "verify_urls": [
-        "https://api.casuconsulto.click/budget/health",
-        "https://api.casuconsulto.click/ingest/health"
-      ],
-      "canonical_host": "api.casuconsulto.click",
-      "preview_label": "budget",
-      "preview_host": "budget.preview.casuconsulto.click",
-      "preview_mode": "manual",
-      "notes": "the budget+ingest service itself, deployed by the driver service channel from this manifest (dec 11 2026); deploy.sh retired to archive/. first service deploy bootstraps against the old api (channel=service rejected, ledgered after deploy). box db/ledger under data/ is never in a sync set. backup: hourly budget-backup.timer POSTs /budget/backup; units sync via manifest, enabled once via ssh (driver installs one unit); s3 live, r2 env files optional until oz supplies cloudflare token.",
-      "service": {
-        "ssh_host": "ubuntu@54.204.96.124",
-        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
-        "remote_dir": "/home/ubuntu/deploy-budget",
-        "mkdirs": [
-          "service",
-          "data/ingest"
-        ],
-        "sync_sets": [
-          {
-            "src": "service/",
-            "dst": "service/",
-            "delete": true,
-            "excludes": [
-              "__pycache__/"
-            ]
-          },
-          {
-            "src": [
-              "budget.service",
-              "README.md",
-              "budget-backup.service",
-              "budget-backup.timer",
-              "registry.json"
-            ],
-            "dst": ""
-          }
-        ],
-        "env_files": [
-          {
-            "local": "~/.config/deploy-budget/token",
-            "env_var": "BUDGET_TOKEN",
-            "required": true,
-            "generate_if_absent": true
-          },
-          {
-            "local": "~/.config/deploy-budget/vercel-token",
-            "env_var": "VERCEL_TOKEN"
-          },
-          {
-            "local": "~/.config/deploy-budget/vercel-team-id",
-            "env_var": "VERCEL_TEAM_ID"
-          },
-          {
-            "local": "~/.config/deploy-budget/ingest-ci-secret",
-            "env_var": "INGEST_CI_SECRET"
-          },
-          {
-            "local": "~/.config/deploy-budget/backup-s3-bucket",
-            "env_var": "BACKUP_S3_BUCKET"
-          },
-          {
-            "local": "~/.config/deploy-budget/backup-s3-access-key-id",
-            "env_var": "BACKUP_S3_ACCESS_KEY_ID"
-          },
-          {
-            "local": "~/.config/deploy-budget/backup-s3-secret-access-key",
-            "env_var": "BACKUP_S3_SECRET_ACCESS_KEY"
-          },
-          {
-            "local": "~/.config/deploy-budget/backup-r2-bucket",
-            "env_var": "BACKUP_R2_BUCKET"
-          },
-          {
-            "local": "~/.config/deploy-budget/backup-r2-endpoint",
-            "env_var": "BACKUP_R2_ENDPOINT"
-          },
-          {
-            "local": "~/.config/deploy-budget/backup-r2-access-key-id",
-            "env_var": "BACKUP_R2_ACCESS_KEY_ID"
-          },
-          {
-            "local": "~/.config/deploy-budget/backup-r2-secret-access-key",
-            "env_var": "BACKUP_R2_SECRET_ACCESS_KEY"
-          }
-        ],
-        "env_header": [
-          "# deploy-budget secrets - mode 600, never in git.",
-          "# written by the deployment driver from the manifest."
-        ],
-        "unit_file": "budget.service",
-        "caddy": {
-          "site": "api.casuconsulto.click",
-          "handles": [
-            {
-              "path": "/budget*",
-              "upstream": "127.0.0.1:8008",
-              "comment": "deployment budget api (dec 11, 2026) - backend on :8008. no prefix strip."
-            },
-            {
-              "path": "/ingest*",
-              "upstream": "127.0.0.1:8008",
-              "comment": "ingest channel (dec 11, 2026) - same service, :8008. no prefix strip."
-            },
-            {
-              "path": "/ssr*",
-              "upstream": "127.0.0.1:8008",
-              "comment": "ssr toggle router (dec 12, 2026) - same service, :8008. canonical shell rewrites land here; switch decides prod/preview per request. no prefix strip."
-            }
-          ]
-        },
-        "health_urls": [
-          "https://api.casuconsulto.click/budget/health",
-          "https://api.casuconsulto.click/ingest/health",
-          "https://api.casuconsulto.click/ssr/rng/"
-        ],
-        "health_checks": [
-          {
-            "url": "https://api.casuconsulto.click/budget",
-            "expect_status": 401
-          },
-          {
-            "url": "https://api.casuconsulto.click/ingest",
-            "expect_status": 401
-          },
-          {
-            "url": "https://api.casuconsulto.click/budget",
-            "auth": true,
-            "contains": [
-              "rolling_count"
-            ]
-          }
-        ],
-        "verify_urls": [
-          "https://api.casuconsulto.click/budget/health",
-          "https://api.casuconsulto.click/ingest/health"
-        ],
-        "token_verify_base": "https://api.casuconsulto.click/budget"
+      "dst": ""
+     }
+    ],
+    "env_files": [
+     {
+      "local": "~/.config/digest/write-token",
+      "env_var": "DIGEST_WRITE_TOKEN",
+      "required": true,
+      "generate_if_absent": true
+     }
+    ],
+    "env_header": [
+     "# digest-api secrets - mode 600, never in git.",
+     "# written by the deployment driver from the manifest."
+    ],
+    "unit_file": "digest.service",
+    "caddy": {
+     "site": "api.casuconsulto.click",
+     "handles": [
+      {
+       "path": "/digest*",
+       "upstream": "127.0.0.1:8009",
+       "comment": "digest api (dec 12, 2026) - daily tech digest editions, backend on :8009. no prefix strip."
       }
+     ]
     },
-    "game": {
-      "manifest_version": 1,
-      "channels": [
-        "prod",
-        "preview"
+    "health_urls": [
+     "https://api.casuconsulto.click/digest/health"
+    ],
+    "health_checks": [
+     {
+      "url": "https://api.casuconsulto.click/digest/editions",
+      "expect_status": 404
+     }
+    ],
+    "verify_urls": [
+     "https://api.casuconsulto.click/digest/health"
+    ],
+    "token_verify_base": "https://api.casuconsulto.click/digest"
+   }
+  },
+  "agenda": {
+   "label": "agenda",
+   "channels": [
+    "service"
+   ],
+   "source_dir": "~/workspace/agenda-api",
+   "verify_urls": [
+    "https://api.casuconsulto.click/agenda/health"
+   ],
+   "canonical_host": "api.casuconsulto.click",
+   "preview_label": "agenda",
+   "preview_host": "agenda.preview.casuconsulto.click",
+   "preview_mode": "manual",
+   "notes": "calendar extras api (dec 12, 2026): birthdays + one-off events, title/time only, bearer-gated reads; dedicated google oauth refresh token in box data/ (never in sync set), client id/secret optional env_files until oz provisions the oauth client; dashboard _sections-live fetches /agenda/extras.json server-side, snapshot fallback stale-marked.",
+   "service": {
+    "ssh_host": "ubuntu@54.204.96.124",
+    "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+    "remote_dir": "/home/ubuntu/agenda",
+    "mkdirs": [
+     "data"
+    ],
+    "sync_sets": [
+     {
+      "src": [
+       "app.py",
+       "provision.py",
+       "agenda.service",
+       "README.md"
       ],
-      "vercel_project": "game",
-      "source_dir": "/home/hatch/workspace/incremental-game",
-      "deploy_set": [
-        "index.html",
-        "assets"
-      ],
-      "verify_urls": [
-        "https://game.casuconsulto.click/"
-      ],
-      "canonical_host": "game.casuconsulto.click",
-      "preview_label": "game",
-      "preview_host": "game.preview.casuconsulto.click",
-      "preview_mode": "generic"
-    },
-    "digest-api": {
-      "label": "digest",
-      "channels": [
-        "service"
-      ],
-      "source_dir": "~/workspace/digest-api",
-      "verify_urls": [
-        "https://api.casuconsulto.click/digest/health"
-      ],
-      "canonical_host": "api.casuconsulto.click",
-      "preview_label": "digest",
-      "preview_host": "digest.preview.casuconsulto.click",
-      "preview_mode": "manual",
-      "notes": "daily tech digest editions api (dec 12, 2026): public reads (editions already public on dashboard /view), bearer-token ingest via publish.py from the space db; dashboard _sections-live fetches /digest/latest.json. box db data/digest.db never in a sync set.",
-      "service": {
-        "ssh_host": "ubuntu@54.204.96.124",
-        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
-        "remote_dir": "/home/ubuntu/digest",
-        "mkdirs": [
-          "data"
-        ],
-        "sync_sets": [
-          {
-            "src": [
-              "app.py",
-              "publish.py",
-              "digest.service",
-              "README.md"
-            ],
-            "dst": ""
-          }
-        ],
-        "env_files": [
-          {
-            "local": "~/.config/digest/write-token",
-            "env_var": "DIGEST_WRITE_TOKEN",
-            "required": true,
-            "generate_if_absent": true
-          }
-        ],
-        "env_header": [
-          "# digest-api secrets - mode 600, never in git.",
-          "# written by the deployment driver from the manifest."
-        ],
-        "unit_file": "digest.service",
-        "caddy": {
-          "site": "api.casuconsulto.click",
-          "handles": [
-            {
-              "path": "/digest*",
-              "upstream": "127.0.0.1:8009",
-              "comment": "digest api (dec 12, 2026) - daily tech digest editions, backend on :8009. no prefix strip."
-            }
-          ]
-        },
-        "health_urls": [
-          "https://api.casuconsulto.click/digest/health"
-        ],
-        "health_checks": [
-          {
-            "url": "https://api.casuconsulto.click/digest/editions",
-            "expect_status": 404
-          }
-        ],
-        "verify_urls": [
-          "https://api.casuconsulto.click/digest/health"
-        ],
-        "token_verify_base": "https://api.casuconsulto.click/digest"
+      "dst": ""
+     }
+    ],
+    "env_files": [
+     {
+      "local": "~/.config/agenda/read-token",
+      "env_var": "AGENDA_READ_TOKEN",
+      "required": true,
+      "generate_if_absent": true
+     },
+     {
+      "local": "~/.config/agenda/google-client-id",
+      "env_var": "GOOGLE_CLIENT_ID"
+     },
+     {
+      "local": "~/.config/agenda/google-client-secret",
+      "env_var": "GOOGLE_CLIENT_SECRET"
+     }
+    ],
+    "env_header": [
+     "# agenda api secrets - mode 600, never in git.",
+     "# written by the deployment driver from the manifest."
+    ],
+    "unit_file": "agenda.service",
+    "caddy": {
+     "site": "api.casuconsulto.click",
+     "handles": [
+      {
+       "path": "/agenda*",
+       "upstream": "127.0.0.1:8012",
+       "comment": "agenda api (dec 12, 2026) - calendar extras, backend on :8012. no prefix strip."
       }
+     ]
     },
-    "agenda": {
-      "label": "agenda",
-      "channels": [
-        "service"
+    "health_urls": [
+     "https://api.casuconsulto.click/agenda/health"
+    ],
+    "health_checks": [
+     {
+      "url": "https://api.casuconsulto.click/agenda/extras.json",
+      "expect_status": 401
+     },
+     {
+      "url": "https://api.casuconsulto.click/agenda/health",
+      "contains": [
+       "googleProvisioned"
+      ]
+     }
+    ],
+    "verify_urls": [
+     "https://api.casuconsulto.click/agenda/health"
+    ],
+    "token_verify_base": "https://api.casuconsulto.click/agenda"
+   }
+  },
+  "ransom": {
+   "label": "ransom",
+   "channels": [
+    "service"
+   ],
+   "source_dir": "~/workspace/audio-ransom-note",
+   "verify_urls": [
+    "https://ransom.preview.casuconsulto.click/health"
+   ],
+   "canonical_host": "ransom.casuconsulto.click",
+   "preview_label": "ransom",
+   "preview_host": "ransom.preview.casuconsulto.click",
+   "preview_mode": "manual",
+   "notes": "audio ransom note say-driver web ui (oz dec 12 2026): one python service on cloudzy behind caddy, both ransom + ransom.preview vhosts (preview pill by hostname; no second corpus copy). passcode-gated apis/renders, private_only corpus. db/blobs/renders on box are data, never in sync sets; corpus sync documented in project docs/web.md. prod dns record owed via porkbun; preview wildcard already resolves.",
+   "service": {
+    "ssh_host": "tacitus@cloud.casuconsulto.click",
+    "ssh_key": "/home/hatch/.ssh/id_ed25519",
+    "ssh_options": [
+     "-o",
+     "ProxyCommand=none"
+    ],
+    "remote_dir": "/srv/projects/ransom",
+    "mkdirs": [
+     "blobs",
+     "renders"
+    ],
+    "sync_sets": [
+     {
+      "src": "web/",
+      "dst": "web/",
+      "delete": true,
+      "excludes": [
+       "__pycache__/"
+      ]
+     },
+     {
+      "src": "ransom_note/",
+      "dst": "ransom_note/",
+      "delete": true,
+      "excludes": [
+       "__pycache__/",
+       "_transcribe_worker.py"
+      ]
+     },
+     {
+      "src": [
+       "README.md",
+       "ransom.service"
       ],
-      "source_dir": "~/workspace/agenda-api",
-      "verify_urls": [
-        "https://api.casuconsulto.click/agenda/health"
-      ],
-      "canonical_host": "api.casuconsulto.click",
-      "preview_label": "agenda",
-      "preview_host": "agenda.preview.casuconsulto.click",
-      "preview_mode": "manual",
-      "notes": "calendar extras api (dec 12, 2026): birthdays + one-off events, title/time only, bearer-gated reads; dedicated google oauth refresh token in box data/ (never in sync set), client id/secret optional env_files until oz provisions the oauth client; dashboard _sections-live fetches /agenda/extras.json server-side, snapshot fallback stale-marked.",
-      "service": {
-        "ssh_host": "ubuntu@54.204.96.124",
-        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
-        "remote_dir": "/home/ubuntu/agenda",
-        "mkdirs": [
-          "data"
-        ],
-        "sync_sets": [
-          {
-            "src": [
-              "app.py",
-              "provision.py",
-              "agenda.service",
-              "README.md"
-            ],
-            "dst": ""
-          }
-        ],
-        "env_files": [
-          {
-            "local": "~/.config/agenda/read-token",
-            "env_var": "AGENDA_READ_TOKEN",
-            "required": true,
-            "generate_if_absent": true
-          },
-          {
-            "local": "~/.config/agenda/google-client-id",
-            "env_var": "GOOGLE_CLIENT_ID"
-          },
-          {
-            "local": "~/.config/agenda/google-client-secret",
-            "env_var": "GOOGLE_CLIENT_SECRET"
-          }
-        ],
-        "env_header": [
-          "# agenda api secrets - mode 600, never in git.",
-          "# written by the deployment driver from the manifest."
-        ],
-        "unit_file": "agenda.service",
-        "caddy": {
-          "site": "api.casuconsulto.click",
-          "handles": [
-            {
-              "path": "/agenda*",
-              "upstream": "127.0.0.1:8012",
-              "comment": "agenda api (dec 12, 2026) - calendar extras, backend on :8012. no prefix strip."
-            }
-          ]
-        },
-        "health_urls": [
-          "https://api.casuconsulto.click/agenda/health"
-        ],
-        "health_checks": [
-          {
-            "url": "https://api.casuconsulto.click/agenda/extras.json",
-            "expect_status": 401
-          },
-          {
-            "url": "https://api.casuconsulto.click/agenda/health",
-            "contains": [
-              "googleProvisioned"
-            ]
-          }
-        ],
-        "verify_urls": [
-          "https://api.casuconsulto.click/agenda/health"
-        ],
-        "token_verify_base": "https://api.casuconsulto.click/agenda"
+      "dst": ""
+     }
+    ],
+    "env_files": [
+     {
+      "local": "~/.config/ransom/passcode-hash",
+      "env_var": "RANSOM_PASSCODE_HASH",
+      "required": true
+     }
+    ],
+    "env_header": [
+     "# ransom secrets - mode 600, never in git.",
+     "# written by the deployment driver from the manifest."
+    ],
+    "unit_file": "ransom.service",
+    "caddy": {
+     "snippets": [
+      {
+       "marker": "ransom.casuconsulto.click, ransom.preview.casuconsulto.click",
+       "anchor": "up.casuconsulto.click {",
+       "position": "before",
+       "text": "# ransom \u2014 audio ransom note say-driver (dec 12, 2026). one service,\n# prod + preview vhosts; passcode-gated in the app.\nransom.casuconsulto.click, ransom.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8077\n}\n\n"
       }
+     ],
+     "sudo": true,
+     "validate_sudo": true,
+     "reload_sudo": true
     },
-    "ransom": {
-      "label": "ransom",
-      "channels": [
-        "service"
-      ],
-      "source_dir": "~/workspace/audio-ransom-note",
-      "verify_urls": [
-        "https://ransom.preview.casuconsulto.click/health"
-      ],
-      "canonical_host": "ransom.casuconsulto.click",
-      "preview_label": "ransom",
-      "preview_host": "ransom.preview.casuconsulto.click",
-      "preview_mode": "manual",
-      "notes": "audio ransom note say-driver web ui (oz dec 12 2026): one python service on cloudzy behind caddy, both ransom + ransom.preview vhosts (preview pill by hostname; no second corpus copy). passcode-gated apis/renders, private_only corpus. db/blobs/renders on box are data, never in sync sets; corpus sync documented in project docs/web.md. prod dns record owed via porkbun; preview wildcard already resolves.",
-      "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
-        "ssh_options": [
-          "-o",
-          "ProxyCommand=none"
-        ],
-        "remote_dir": "/srv/projects/ransom",
-        "mkdirs": [
-          "blobs",
-          "renders"
-        ],
-        "sync_sets": [
-          {
-            "src": "web/",
-            "dst": "web/",
-            "delete": true,
-            "excludes": [
-              "__pycache__/"
-            ]
-          },
-          {
-            "src": "ransom_note/",
-            "dst": "ransom_note/",
-            "delete": true,
-            "excludes": [
-              "__pycache__/",
-              "_transcribe_worker.py"
-            ]
-          },
-          {
-            "src": [
-              "README.md",
-              "ransom.service"
-            ],
-            "dst": ""
-          }
-        ],
-        "env_files": [
-          {
-            "local": "~/.config/ransom/passcode-hash",
-            "env_var": "RANSOM_PASSCODE_HASH",
-            "required": true
-          }
-        ],
-        "env_header": [
-          "# ransom secrets - mode 600, never in git.",
-          "# written by the deployment driver from the manifest."
-        ],
-        "unit_file": "ransom.service",
-        "caddy": {
-          "snippets": [
-            {
-              "marker": "ransom.casuconsulto.click, ransom.preview.casuconsulto.click",
-              "anchor": "up.casuconsulto.click {",
-              "position": "before",
-              "text": "# ransom \u2014 audio ransom note say-driver (dec 12, 2026). one service,\n# prod + preview vhosts; passcode-gated in the app.\nransom.casuconsulto.click, ransom.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8077\n}\n\n"
-            }
-          ],
-          "sudo": true,
-          "validate_sudo": true,
-          "reload_sudo": true
-        },
-        "health_urls": [
-          "https://ransom.preview.casuconsulto.click/health"
-        ],
-        "verify_urls": [
-          "https://ransom.preview.casuconsulto.click/health",
-          "https://ransom.preview.casuconsulto.click/"
-        ],
-        "token_verify_base": "https://ransom.preview.casuconsulto.click"
-      }
-    }
+    "health_urls": [
+     "https://ransom.preview.casuconsulto.click/health"
+    ],
+    "verify_urls": [
+     "https://ransom.preview.casuconsulto.click/health",
+     "https://ransom.preview.casuconsulto.click/"
+    ],
+    "token_verify_base": "https://ransom.preview.casuconsulto.click"
+   }
   }
+ }
 }
