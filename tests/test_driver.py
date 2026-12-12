@@ -41,6 +41,8 @@ class FakeApi:
         self.counter = 0
         self.minted_token = None
         self.serve_token = True  # False -> /.deploy-token 404s
+        self.token_file_serve = None  # serve token= from this file
+        self.reject_service_once = False  # old-api bootstrap sim
         self.token_capture = None  # file fake deploy writes token to
         outer = self
 
@@ -58,8 +60,17 @@ class FakeApi:
 
             def do_GET(self):
                 outer.requests.append(("GET", self.path, None))
-                if self.path.startswith("/.deploy-token"):
+                if self.path.startswith("/.deploy-token") or \
+                        self.path.startswith(
+                            "/budget/.deploy-token"):
                     token = outer.minted_token
+                    if outer.token_file_serve and Path(
+                            outer.token_file_serve).is_file():
+                        for line in Path(
+                                outer.token_file_serve
+                        ).read_text().splitlines():
+                            if line.startswith("token="):
+                                token = line.split("=", 1)[1]
                     if not token and outer.token_capture and \
                             Path(outer.token_capture).is_file():
                         token = Path(outer.token_capture) \
@@ -84,6 +95,12 @@ class FakeApi:
                 payload = json.loads(self.rfile.read(length) or b"{}")
                 outer.requests.append(("POST", self.path, payload))
                 if self.path == "/budget/requests":
+                    if outer.reject_service_once and \
+                            payload.get("channel") == "service":
+                        outer.reject_service_once = False
+                        return self._send(400, {
+                            "error": "channel must be vercel, "
+                                     "ingest, or preview"})
                     outer.counter += 1
                     outer.minted_token = payload.get("deploy_token")
                     return self._send(201, outer._decision_body(outer.decision,
@@ -633,6 +650,156 @@ class DriverTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(build_marker.read_text(), "built")
         self.assertTrue(self.marker.exists())
+
+    # --------------------------------------------------- service channel
+    def service_entry(self):
+        root = Path(self.tmp.name)
+        src = root / "src"
+        (src / "service").mkdir(exist_ok=True)
+        (src / "service" / "app.py").write_text("# app\n")
+        (src / "service" / "__pycache__").mkdir(exist_ok=True)
+        (src / "service" / "__pycache__" / "x.pyc").write_text("x")
+        (src / "budget.service").write_text(
+            "[Unit]\nDescription=test\n[Service]\n"
+            "ExecStart=/usr/bin/python3 app.py\n")
+        (src / "README.md").write_text("readme\n")
+        config = root / "config"
+        config.mkdir(exist_ok=True)
+        (config / "token").write_text("secret-budget-value\n")
+        (config / "vercel-token").write_text("secret-vercel\n")
+        return self.base_entry(
+            label="budget", channels=["service"],
+            preview_mode="manual",
+            verify_urls=[f"http://127.0.0.1:{self.api.port}/ok"],
+            service={
+                "ssh_host": "ubuntu@example.invalid",
+                "ssh_key": "/nonexistent/key",
+                "remote_dir": "/home/ubuntu/deploy-budget",
+                "mkdirs": ["data/ingest"],
+                "sync_sets": [
+                    {"src": "service/", "dst": "service/",
+                     "delete": True,
+                     "excludes": ["__pycache__/"]},
+                    {"src": ["budget.service", "README.md"],
+                     "dst": ""}],
+                "env_files": [
+                    {"local": str(config / "token"),
+                     "env_var": "BUDGET_TOKEN", "required": True},
+                    {"local": str(config / "vercel-token"),
+                     "env_var": "VERCEL_TOKEN"},
+                    {"local": str(config / "absent"),
+                     "env_var": "INGEST_CI_SECRET"}],
+                "unit_file": "budget.service",
+                "caddy": {
+                    "site": "api.example.click",
+                    "handles": [
+                        {"path": "/budget*",
+                         "upstream": "127.0.0.1:8008",
+                         "comment": "budget api"},
+                        {"path": "/ingest*",
+                         "upstream": "127.0.0.1:8008"}]},
+                "health_urls":
+                    [f"http://127.0.0.1:{self.api.port}/ok"],
+                "health_checks": [
+                    {"url":
+                        f"http://127.0.0.1:{self.api.port}/missing",
+                     "expect_status": 404},
+                    {"url":
+                        f"http://127.0.0.1:{self.api.port}/ok",
+                     "auth": True,
+                     "contains": ['"ok": true']}],
+                "token_verify_base":
+                    f"http://127.0.0.1:{self.api.port}/budget"})
+
+    def run_service(self, target, *extra):
+        target.mkdir(parents=True, exist_ok=True)
+        (target / "Caddyfile").write_text(
+            "api.example.click {\n"
+            "\thandle {\n\t\treverse_proxy 127.0.0.1:8000\n"
+            "\t}\n}\n")
+        # ledger db on the box must survive redeploys
+        (target / "data").mkdir(exist_ok=True)
+        (target / "data" / "budget.db").write_text("ledger")
+        self.api.token_file_serve = target / ".deploy-token"
+        return self.run_driver(
+            "testproj", *REASONS, "--channel", "service", *extra,
+            env_extra={"DEPLOY_BUDGET_SERVICE_TARGET": str(target),
+                       "DEPLOY_BUDGET_TOKEN_VERIFY_BASE": ""})
+
+    def test_service_channel_local_mirror(self):
+        self.write_registry({"testproj": self.service_entry()})
+        target = Path(self.tmp.name) / "service-remote"
+        code, out, stderr = self.run_service(target)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["channel"], "service")
+        self.assertTrue(out["token_verified"])
+        self.assertTrue((target / "service" / "app.py").is_file())
+        self.assertFalse(
+            (target / "service" / "__pycache__").exists())
+        self.assertTrue((target / "budget.service").is_file())
+        self.assertEqual(
+            (target / "data" / "budget.db").read_text(), "ledger")
+        self.assertTrue((target / "data" / "ingest").is_dir())
+        env_text = (target / ".env").read_text()
+        self.assertIn("BUDGET_TOKEN=secret-budget-value", env_text)
+        self.assertIn("VERCEL_TOKEN=secret-vercel", env_text)
+        self.assertNotIn("INGEST_CI_SECRET", env_text)
+        self.assertEqual(
+            oct((target / ".env").stat().st_mode)[-3:], "600")
+        self.assertFalse(list(target.glob(".*-pending")))
+        self.assertNotIn("secret-budget-value", stderr)
+        self.assertNotIn("secret-budget-value", json.dumps(out))
+        self.assertIn(f"token={out['deploy_token']}",
+                      (target / ".deploy-token").read_text())
+        self.assertTrue(out["deploy_token"].startswith("budget-"))
+        caddy = (target / "Caddyfile").read_text()
+        self.assertIn("handle /budget*", caddy)
+        self.assertIn("handle /ingest*", caddy)
+        self.assertLess(caddy.index("handle /budget*"),
+                        caddy.index("reverse_proxy 127.0.0.1:8000"))
+        req = self.api.posts("/requests")[0]
+        self.assertEqual(req["channel"], "service")
+        self.assertEqual(req["environment"], "production")
+        outcome = self.api.posts("/outcome")[0]
+        self.assertEqual(outcome["status"], "deployed")
+
+    def test_service_bootstrap_old_api_rejects_channel(self):
+        self.write_registry({"testproj": self.service_entry()})
+        self.api.reject_service_once = True
+        target = Path(self.tmp.name) / "service-bootstrap"
+        code, out, _ = self.run_service(target)
+        self.assertEqual(code, 0, out)
+        self.assertTrue(out["bootstrap"])
+        self.assertTrue(out["bootstrap_ledgered"])
+        self.assertTrue(out["token_verified"])
+        self.assertTrue(any("bootstrap" in w
+                            for w in out["warnings"]))
+        # two attempts total: the old api's rejection, then the
+        # post-deploy retry that created the ledger request;
+        # outcome recorded, pending entry removed, not left behind
+        self.assertEqual(len(self.api.posts("/requests")), 2)
+        self.assertEqual(self.api.posts("/requests")[0]["channel"],
+                         "service")
+        self.assertEqual(self.api.posts("/outcome")[0]["status"],
+                         "deployed")
+        self.assertFalse(self.pending.exists())
+
+    def test_service_dry_run_and_borrow_refused(self):
+        self.write_registry({"testproj": self.service_entry()})
+        code, out, _ = self.run_driver(
+            "testproj", *REASONS, "--channel", "service",
+            "--dry-run")
+        self.assertEqual(code, 0)
+        self.assertEqual(out["decision"], "approved")
+        self.assertEqual(out["charge"], "unbudgeted")
+        self.assertEqual(out["service_remote_dir"],
+                         "/home/ubuntu/deploy-budget")
+        code, out, _ = self.run_driver(
+            "testproj", *REASONS, "--channel", "service",
+            "--borrow-from", "donorproj", "--justification", "x",
+            "--confirmed")
+        self.assertEqual(code, 6)
+        self.assertEqual(self.api.posts("/requests"), [])
 
     # ------------------------------------------------------ bootstrap
     def test_new_project_dry_run_and_local_bootstrap(self):

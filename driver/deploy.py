@@ -1037,6 +1037,192 @@ def run_preview_deploy(project, entry, warnings, token_info):
     finally:
         shutil.rmtree(stage_parent, ignore_errors=True)
 
+
+def run_service_deploy(project, entry, warnings, token_info):
+    """service channel: a systemd service deployed entirely from
+    its manifest spec — sync sets rsynced, .env assembled on the
+    box from pending secret files (mode 600, values never
+    printed), unit installed/enabled/restarted, caddy handles
+    inserted idempotently, token file written to
+    remote_dir/.deploy-token, health checks run. unbudgeted.
+    DEPLOY_BUDGET_SERVICE_TARGET=<dir> mirrors remote_dir
+    locally (tests): sync/env/unit/caddy/token land under it,
+    no ssh/systemctl. box data (db, ingest store) is never in a
+    sync set, so redeploys cannot overwrite it.
+    returns (ok, token_verify_base, None, error)."""
+    spec = entry["service"]
+    remote_dir = spec["remote_dir"]
+    token_base = spec["token_verify_base"]
+    error = check_forbidden(project, entry)
+    if error:
+        return False, token_base, None, error
+    ok, error = run_build_steps(project, entry, spec, warnings)
+    if not ok:
+        return False, token_base, None, error
+    try:
+        source_dir = _source_dir(project, entry)
+    except ValueError as e:
+        return False, token_base, None, str(e)
+    local_target = os.environ.get("DEPLOY_BUDGET_SERVICE_TARGET")
+    local_root = (Path(local_target).expanduser()
+                  if local_target else None)
+    root = str(local_root or remote_dir)
+
+    # env files: generate-if-absent + required check before
+    # anything ships, so a missing secret fails the deploy
+    # before the box is touched
+    env_present = []
+    for env_file in spec.get("env_files") or []:
+        local_path = Path(env_file["local"]).expanduser()
+        if not local_path.is_file() and \
+                env_file.get("generate_if_absent"):
+            local_path.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                os.chmod(local_path.parent, 0o700)
+            except OSError:
+                pass
+            local_path.write_text(
+                secrets.token_urlsafe(32) + "\n")
+            os.chmod(local_path, 0o600)
+            note(f"generated {local_path} (mode 600)")
+        if local_path.is_file():
+            try:
+                os.chmod(local_path, 0o600)
+            except OSError:
+                pass
+            env_present.append((env_file, local_path))
+        elif env_file.get("required"):
+            return False, token_base, None, (
+                f"service.env_files: required local file "
+                f"{env_file['local']} for {env_file['env_var']} "
+                f"not found")
+        else:
+            note(f"optional env file {env_file['local']} absent; "
+                 f"{env_file['env_var']} omitted")
+
+    mkdirs = [root] + [
+        str(Path(root) / m) if not m.startswith("/") else
+        (str(local_root / m.lstrip("/"))
+         if local_root is not None else m)
+        for m in spec.get("mkdirs") or []]
+    if local_root is not None:
+        for path in mkdirs:
+            Path(path).mkdir(parents=True, exist_ok=True)
+    else:
+        for path in mkdirs:
+            ok, error = _remote_mkdir(spec, path)
+            if not ok:
+                return False, token_base, None, error
+
+    for sync in spec.get("sync_sets") or []:
+        srcs = sync["src"] if isinstance(sync["src"], list) \
+            else [sync["src"]]
+        resolved = []
+        for src in srcs:
+            path = source_dir / src
+            if not path.exists():
+                return False, token_base, None, (
+                    f"service.sync_sets src missing: {path}")
+            resolved.append(str(path) + ("/" if src.endswith("/")
+                                         else ""))
+        dst_rel = (sync.get("dst") or "").strip("/")
+        if local_root is not None:
+            dst_path = local_root / dst_rel if dst_rel \
+                else local_root
+            dst_path.mkdir(parents=True, exist_ok=True)
+            dst = str(dst_path) + "/"
+        else:
+            dst_remote = (f"{remote_dir}/{dst_rel}"
+                          if dst_rel else remote_dir)
+            ok, error = _remote_mkdir(spec, dst_remote)
+            if not ok:
+                return False, token_base, None, error
+            dst = f"{spec['ssh_host']}:{dst_remote}/"
+        ok, error = _rsync(spec, resolved, dst,
+                           delete=bool(sync.get("delete")),
+                           excludes=sync.get("excludes"),
+                           local=local_root is not None)
+        if not ok:
+            return False, token_base, None, error
+
+    # pending secret files: scp/copy beside the env assembly,
+    # payload reads + overwrites + removes them on the box
+    env_config = None
+    if spec.get("env_files"):
+        files = []
+        for env_file, local_path in env_present:
+            pending_name = f".{local_path.name}-pending"
+            if local_root is not None:
+                shutil.copy2(local_path,
+                             local_root / pending_name)
+            else:
+                cmd = _scp_argv(spec) + [
+                    str(local_path),
+                    f"{spec['ssh_host']}:"
+                    f"{remote_dir}/{pending_name}"]
+                ok, _, _, error = _run(cmd, source_dir)
+                if not ok:
+                    return False, token_base, None, (
+                        f"scp pending env file failed: {error}")
+            files.append({"pending": pending_name,
+                          "env_var": env_file["env_var"],
+                          "required": bool(
+                              env_file.get("required"))})
+        # required-but-absent already refused above; optional
+        # absent files are simply not in the assembly list
+        env_config = {
+            "pending_dir": root,
+            "env_path": str(Path(root) / ".env"),
+            "header": spec.get("env_header") or [
+                "# secrets assembled by the deployment driver "
+                "from the manifest; mode 600, never in git."],
+            "files": files,
+        }
+
+    unit_config = _unit_config(spec.get("unit"), local_root)
+    if spec.get("unit_file"):
+        unit_name = Path(spec["unit_file"]).stem
+        unit_config = {
+            "name": unit_name, "install": True, "enable": True,
+            "restart_service": True,
+            "sudo": False if local_root is not None else True,
+            "skip_systemctl": local_root is not None,
+            "install_dir": (str(local_root)
+                            if local_root is not None
+                            else "/etc/systemd/system"),
+            "source_path": str(Path(root)
+                               / Path(spec["unit_file"]).name),
+        }
+    token_path = spec.get("token_path") or \
+        str(Path(root) / ".deploy-token")
+    if local_root is not None and \
+            token_path.startswith(remote_dir):
+        token_path = str(local_root
+                         / token_path[len(remote_dir):]
+                         .lstrip("/"))
+    config = {
+        "remote_dir": root,
+        "mkdirs": mkdirs,
+        "env": env_config,
+        "token": {"path": token_path,
+                  "text": token_info["text"]},
+        "unit": unit_config,
+        "caddy": _caddy_config(spec.get("caddy"), local_root),
+    }
+    ok, error = run_remote_payload(
+        config, spec, local=local_root is not None)
+    if not ok:
+        return False, token_base, None, error
+
+    health = verify_urls(spec.get("health_urls")) + \
+        verify_checks(spec.get("health_checks"),
+                      auth_token=load_token())
+    failed = [c for c in health if not c["ok"]]
+    if failed:
+        return False, token_base, None, (
+            f"service health checks failed: {failed}")
+    return True, token_base, None, None
+
 def _run(cmd, cwd, env=None):
     try:
         proc = subprocess.run(cmd, cwd=str(cwd), env=env,
@@ -1209,7 +1395,8 @@ if unit:
                             unit["name"] + ".service")
         if unit.get("text"):
             write_file(dest, unit["text"], sudo=sudo)
-        else:
+        elif os.path.abspath(unit["source_path"]) != \
+                os.path.abspath(dest):
             run(["cp", unit["source_path"], dest], sudo=sudo)
         if unit.get("skip_systemctl"):
             print("unit %s rendered (systemctl skipped: "
@@ -1551,10 +1738,14 @@ def build_parser():
     p.add_argument("--verified", help="reason: what was actually checked before asking")
     p.add_argument("--requester", default=os.environ.get("DEPLOY_BUDGET_REQUESTER", "tacitus"),
                    help="chat/agent/cron name asking (default tacitus)")
-    p.add_argument("--channel", choices=["prod", "preview"], default="prod",
-                   help="prod = vercel deploy (budgeted, default for "
-                        "backward compat); preview = rsync to "
-                        "<label>.preview.casuconsulto.click (unbudgeted)")
+    p.add_argument("--channel",
+                   choices=["prod", "preview", "service"],
+                   default="prod",
+                   help="prod = vercel deploy from manifest "
+                        "(budgeted, default); preview = cloudzy "
+                        "preview environment (unbudgeted); "
+                        "service = systemd service from manifest "
+                        "service spec (unbudgeted)")
     p.add_argument("--environment", choices=["production", "preview"], default=None,
                    help="legacy; derived from --channel when unset")
     p.add_argument("--borrow-from", help="donor project (oz-confirmed borrow)")
@@ -1594,9 +1785,10 @@ def validate(args):
         raise UsageError("--confirmed without --borrow-from confirms nothing")
     if args.emergency and not (args.justification and args.justification.strip()):
         raise UsageError("--emergency requires --justification")
-    if args.channel == "preview" and (args.borrow_from or args.confirmed):
-        raise UsageError("preview deploys are unbudgeted; borrow flags "
-                         "apply to prod only")
+    if args.channel in ("preview", "service") and \
+            (args.borrow_from or args.confirmed):
+        raise UsageError(f"{args.channel} deploys are unbudgeted; "
+                         "borrow flags apply to prod only")
     if args.environment and ((args.channel == "preview") !=
                              (args.environment == "preview")):
         raise UsageError("--channel and --environment disagree")
@@ -1658,17 +1850,23 @@ def main(argv=None):
     # ------------------------------------------------------------ dry run
     if args.dry_run:
         result["dry_run"] = True
-        if args.channel == "preview":
+        if args.channel in ("preview", "service"):
             label = preview_label(entry, args.project)
             result.update(decision="approved", charge="unbudgeted",
-                          preview_label=label,
+                          label=label, preview_label=label,
                           preview_url=f"https://{label}.preview."
                                       f"casuconsulto.click/",
                           preview_mode=entry.get("preview_mode")
                           or "generic",
                           deploy_token=None)
+            if args.channel == "service":
+                spec = entry.get("service") or {}
+                result.update(
+                    service_remote_dir=spec.get("remote_dir"),
+                    token_verify_base=spec.get(
+                        "token_verify_base"))
             warnings.append("dry-run: no token minted, no request "
-                            "created, nothing rsynced")
+                            "created, nothing deployed")
             result.update(ok=True, deployed=False, exit_code=EXIT_OK)
             emit(result)
             return EXIT_OK
@@ -1705,13 +1903,15 @@ def main(argv=None):
         "text": token_file_text(token, args.project, args.channel,
                                 minted_at, commit),
     }
-    result.update(deploy_token=token, preview_label=label,
+    result.update(deploy_token=token, label=label,
+                  preview_label=label,
                   canonical_host=canonical_host(entry))
     payload = {
         "project": args.project,
         "vercel_project": entry.get("vercel_project") or args.project,
         "environment": environment,
-        "channel": "preview" if args.channel == "preview" else "vercel",
+        "channel": {"prod": "vercel", "preview": "preview",
+                    "service": "service"}[args.channel],
         "requester": args.requester,
         "reason_what": args.what.strip(),
         "reason_why_prod": args.why_prod.strip(),
@@ -1726,11 +1926,14 @@ def main(argv=None):
 
     decision, request_id, details = None, None, {}
     api_down = False
+    bootstrap = False
     try:
         status, body = api.call("POST", "/requests", payload)
         decision, request_id, details = extract_decision(body)
         if decision is None and status >= 400:
-            raise ApiRejected(f"api refused the request (http {status}): {body}")
+            raise ApiRejected(
+                f"api refused the request (http {status}): {body}",
+                status=status, body=body)
         # borrow resubmission: attach donor + justification + confirmation
         if decision == "needs_borrow" and args.borrow_from and request_id:
             bstatus, bbody = api.call("POST", f"/requests/{request_id}/borrow", {
@@ -1742,7 +1945,9 @@ def main(argv=None):
             })
             bdecision, bid, bdetails = extract_decision(bbody)
             if bdecision is None and bstatus >= 400:
-                raise ApiRejected(f"api refused the borrow (http {bstatus}): {bbody}")
+                raise ApiRejected(
+                    f"api refused the borrow (http {bstatus}): {bbody}",
+                    status=bstatus, body=bbody)
             decision = bdecision or decision
             request_id = bid or request_id
             details = {**details, **{k: v for k, v in bdetails.items() if v is not None}}
@@ -1751,9 +1956,27 @@ def main(argv=None):
             warnings.append("borrow flags supplied but the request was approved "
                             "on its own allotment; no borrow recorded")
     except ApiRejected as e:
-        result.update(ok=False, error=str(e), exit_code=EXIT_USAGE)
-        emit(result)
-        return EXIT_USAGE
+        # bootstrap honesty: the first service-channel deploy of
+        # the budget service itself hits the old live api, which
+        # rejects channel=service. that is not a gate decision
+        # and not a reason to lie or stop: log pending locally,
+        # deploy, then retry request creation once after the new
+        # code is live, labeled bootstrap throughout.
+        body_error = str((e.body or {}).get("error") or e)
+        if args.channel == "service" and "channel" in body_error:
+            bootstrap = True
+            result["bootstrap"] = True
+            warnings.append(
+                f"bootstrap: live api rejected channel=service "
+                f"({body_error}); deploying from the manifest, "
+                f"then retrying ledger request creation once "
+                f"after deploy")
+            note("warning: " + warnings[-1])
+        else:
+            result.update(ok=False, error=str(e),
+                          exit_code=EXIT_USAGE)
+            emit(result)
+            return EXIT_USAGE
     except ApiUnreachable as e:
         api_down = True
         warnings.append(str(e))
@@ -1775,6 +1998,11 @@ def main(argv=None):
                             f"({'emergency' if args.emergency else 'shadow mode'}), "
                             "request logged locally for later sync")
             note("warning: " + warnings[-1])
+    elif decision is None and bootstrap:
+        warnings.append("bootstrap: no gate decision exists yet; "
+                        "service channel is unbudgeted and the "
+                        "request will be retried after deploy")
+        note("warning: " + warnings[-1])
     elif decision is None:
         if mode == "gate":
             blocked = (EXIT_API, "api response carried no recognizable gate "
@@ -1814,7 +2042,7 @@ def main(argv=None):
 
     # ------------------------------------------- local log when api is down
     pending_id = None
-    if api_down:
+    if api_down or bootstrap:
         pending_id = pending.append(payload, mode)
         result["pending_logged"] = True
 
@@ -1830,6 +2058,9 @@ def main(argv=None):
     else:
         if args.channel == "preview":
             ok, url, dep_id, error = run_preview_deploy(
+                args.project, entry, warnings, token_info)
+        elif args.channel == "service":
+            ok, url, dep_id, error = run_service_deploy(
                 args.project, entry, warnings, token_info)
         else:
             ok, url, dep_id, error = run_deploy(
@@ -1847,6 +2078,15 @@ def main(argv=None):
                     + list(spec.get("verify_checks") or []))
                 token_base = (f"https://{label}.preview."
                               f"casuconsulto.click")
+            elif args.channel == "service":
+                spec = entry.get("service") or {}
+                check_urls = spec.get("verify_urls") \
+                    or spec.get("health_urls") \
+                    or entry.get("verify_urls")
+                manifest_checks = (
+                    list(entry.get("verify_checks") or [])
+                    + list(spec.get("verify_checks") or []))
+                token_base = spec.get("token_verify_base")
             else:
                 check_urls = entry.get("verify_urls")
                 manifest_checks = entry.get("verify_checks") or []
@@ -1907,6 +2147,38 @@ def main(argv=None):
     result["outcome"] = outcome
 
     # ------------------------------------------------------ record outcome
+    if bootstrap and pending_id and not args.no_deploy:
+        # new code should be live now: retry request creation
+        # exactly once, then record the outcome against it
+        try:
+            status, body = api.call("POST", "/requests", payload)
+            bdecision, bid, bdetails = extract_decision(body)
+            if bid and bdecision is not None:
+                request_id = bid
+                decision = bdecision
+                result.update(decision=decision,
+                              request_id=request_id,
+                              charge=bdetails.get("charge"),
+                              bootstrap_ledgered=True)
+                pending.remove(pending_id)
+                pending_id = None
+                warnings.append(
+                    "bootstrap: ledger request created after "
+                    "deploy against the new api")
+                note("bootstrap: " + warnings[-1])
+            else:
+                warnings.append(
+                    f"bootstrap: ledger retry still refused "
+                    f"(http {status}): {body}; request stays "
+                    f"in the pending log")
+                note("warning: " + warnings[-1])
+        except ApiUnreachable as e:
+            warnings.append(
+                f"bootstrap: ledger retry unreachable ({e}); "
+                f"request stays in the pending log")
+            note("warning: " + warnings[-1])
+        outcome["note"] = "; ".join(warnings) or None
+        result["outcome"] = outcome
     if pending_id:
         pending.set_outcome(pending_id, outcome)
         result["outcome_recorded"] = False
