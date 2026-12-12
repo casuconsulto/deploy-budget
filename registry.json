@@ -1218,7 +1218,8 @@
           },
           {
             "src": [
-              "README.md"
+              "README.md",
+              "ransom.service"
             ],
             "dst": ""
           }
@@ -1234,7 +1235,7 @@
           "# ransom secrets - mode 600, never in git.",
           "# written by the deployment driver from the manifest."
         ],
-        "unit_file": "web/ransom.service",
+        "unit_file": "ransom.service",
         "caddy": {
           "snippets": [
             {
