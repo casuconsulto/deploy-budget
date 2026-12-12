@@ -190,3 +190,7 @@ secrets by default). would make *.preview fully usable for
 api-backed projects without canonical toggle. open questions:
 runtime isolation, env provisioning, cold-start budget on 1gb
 box, which projects opt in.
+- default env rule (oz dec 12 ~15:45 cst): projects under
+  active development default env=preview (switch flipped,
+  badge visible at canonical url); flip to prod for batched
+  release. dashboard defaults preview from its migration.
