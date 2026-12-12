@@ -33,10 +33,12 @@ flag when that day comes; the api itself never deploys.
 ## budget math
 
 - period: rolling 24h, mirroring vercel. no calendar reset.
-- denominator: distinct projects with a seen deployment in the
-  trailing 30 days; until reconciliation has data, the seed
-  list in `service/projects.json` (the 28 known vercel projects,
-  dec 11 2026). state labels which source produced the number.
+- denominator: distinct projects deployed in the trailing 30
+  days, set by each full vercel reconciliation sweep; until the
+  first sweep, the seed list in `service/projects.json` (the 28
+  known vercel projects, dec 11 2026). manual imports are
+  partial by nature and never move the denominator. state
+  labels which source produced the number.
 - allotment: `floor(90 / denominator)` per project per window
   (3 at 28). reserve: `100 - allotment * denominator` (16 at 28).
 - charge order: own unused allotment -> borrowed slot (donor

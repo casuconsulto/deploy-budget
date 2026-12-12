@@ -211,20 +211,20 @@ def reserve_for(denominator):
 def denominator_at(conn, at):
     """(count, source, projects) for the trailing-30d denominator.
 
-    distinct projects with a seen deployment in [at-30d, at]. no
-    deployment data at all -> the seed list, labeled `seed`, so a
-    fresh ledger still gates sensibly instead of dividing by a
-    partial import's accident. a partial manual import *does*
-    count as data and will shrink the denominator — labeled
-    `deployments` so the state says where the number came from.
+    only a full vercel sweep (source=vercel reconciliation, the
+    trailing-30d deployment list) moves the denominator: it
+    stores the distinct deployed projects in meta, and that list
+    is the denominator until the next sweep. a manual import is
+    partial by nature — letting it shrink the denominator to
+    whatever projects happened to be in the import would hand
+    out allotments of 90. before any sweep, the seed list of 28
+    known projects stands in, labeled `seed`.
     """
-    rows = conn.execute(
-        "SELECT DISTINCT project FROM deployments_seen "
-        "WHERE created_at > ? AND created_at <= ?",
-        (iso(at - DENOM_WINDOW), iso(at))).fetchall()
-    projects = sorted(r["project"] for r in rows)
-    if projects:
-        return len(projects), "deployments", projects
+    raw = meta_get(conn, "denominator_projects")
+    if raw:
+        projects = json.loads(raw)
+        if projects:
+            return len(projects), "deployments", projects
     seed = seed_projects()
     return len(seed), "seed", seed
 
@@ -800,6 +800,14 @@ def reconcile(conn, deployments, source="manual", at=None):
         }, status="bypass", charge=charge, at=at,
             requester="unaccounted", requested_at=dep["created_at"])
         bypass_created += 1
+    if source == "vercel":
+        # full trailing-30d sweep: this is the denominator basis.
+        # manual imports never move it (partial by nature).
+        projects = sorted({d["project"] for d in normalized
+                           if at - DENOM_WINDOW < d["created_at"]
+                           <= at})
+        meta_set(conn, "denominator_projects", json.dumps(projects))
+        meta_set(conn, "denominator_at", iso(at))
     meta_set(conn, "last_reconcile_at", iso(at))
     meta_set(conn, "last_reconcile_source", source)
     meta_set(conn, "last_reconcile_error", None)
