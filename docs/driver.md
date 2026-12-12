@@ -150,7 +150,12 @@ staged in a temp dir named exactly the project under
 missing deploy_set item aborts before the cli runs; the set
 is the contract. projects-hub and daily deploy this way now;
 their old scripts' required sets and verify urls live in
-their manifests.
+their manifests. if the cli dies on vercel's free upload
+rate limit (`api-upload-free`, per-file uploads exhausted),
+the driver retries exactly once with `--archive=tgz` (one
+archive upload instead of thousands of file requests; proven
+nov 27 and dec 12 2026, tunes-add-rebuild) and records the
+retry as a warning; other failures are not retried.
 
 **preview** (unbudgeted): generic mode stages the deploy set
 (source-copy fallback) + token and rsyncs `--delete` to

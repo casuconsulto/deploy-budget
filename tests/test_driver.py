@@ -184,6 +184,12 @@ class DriverTest(unittest.TestCase):
             f'echo "$@" >> "{self.cli_listing}"\n'
             f"grep '^token=' .deploy-token | cut -d= -f2 > "
             f'"{self.api.token_capture}"\n'
+            'if [ -n "${FAKE_DEPLOY_UPLOAD_LIMIT:-}" ] && '
+            '[[ "$*" != *"--archive=tgz"* ]]; then\n'
+            '  echo "Error: Too many requests - try again in '
+            '24 hours (more than 5000, code: api-upload-free)"\n'
+            '  exit 1\n'
+            'fi\n'
             'echo "Production: https://testproj-abc123.vercel.app"\n'
             'echo "inspect https://vercel.com/ozmos/testproj/dpl_test123"\n'
             'exit "${FAKE_DEPLOY_EXIT:-0}"\n')
@@ -442,6 +448,28 @@ class DriverTest(unittest.TestCase):
         outcome = self.api.posts("/outcome")[0]
         self.assertEqual(outcome["status"], "failed")
         self.assertEqual(outcome["outcome"], "error")
+        # generic failure is not retried as an archive upload
+        self.assertEqual(
+            len(self.marker.read_text().splitlines()), 1)
+
+    def test_upload_rate_limit_retries_once_with_archive(self):
+        # dec 12 2026: tunes-add-rebuild stuck ~1h on
+        # api-upload-free; --archive=tgz is the known route
+        code, out, _ = self.run_driver(
+            "testproj", *REASONS, "--gate",
+            env_extra={"FAKE_DEPLOY_UPLOAD_LIMIT": "1"})
+        self.assertEqual(code, 0, out)
+        self.assertTrue(out["deployed"])
+        self.assertTrue(out["token_verified"])
+        self.assertTrue(any("api-upload-free" in w
+                            for w in out["warnings"]))
+        # exactly two cli runs: per-file, then archive
+        self.assertEqual(
+            len(self.marker.read_text().splitlines()), 2)
+        self.assertIn("--archive=tgz",
+                      self.cli_listing.read_text())
+        outcome = self.api.posts("/outcome")[0]
+        self.assertEqual(outcome["status"], "deployed")
 
     # ------------------------------------------------- tokens + preview
     def test_token_not_observed_live_exits_7_unverified(self):
@@ -947,7 +975,11 @@ class DriverTest(unittest.TestCase):
         spec.loader.exec_module(driver)
         registry = driver.load_registry(
             str(DRIVER.parent.parent / "registry.json"))
-        self.assertEqual(len(registry), 29)
+        # count grows as projects register (29 at manifest
+        # conversion, 30 with game dec 12); validity is the
+        # contract, not the exact number
+        self.assertGreaterEqual(len(registry), 29)
+        self.assertIn("deploy-budget", registry)
         for slug, entry in registry.items():
             self.assertNotIn("deploy_script", entry, slug)
             for channel in entry.get("channels") or \

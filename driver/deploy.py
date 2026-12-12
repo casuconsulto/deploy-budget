@@ -944,7 +944,20 @@ def run_deploy(project, entry, environment, warnings, token_info=None):
             cmd.insert(2, "--prod")
         note(f"clean-copy deploy of {project} staged at {stage} "
              f"(+ .deploy-token)")
-        return _run(cmd, stage)
+        ok, url, dep_id, error = _run(cmd, stage)
+        if not ok and error and "api-upload-free" in error:
+            # vercel free upload rate limit: per-file uploads
+            # exhausted (more than 5000, proven nov 27 + dec 12
+            # 2026 tunes-add-rebuild stuck ~1h). one archive
+            # upload instead of thousands of file requests
+            # goes through; retry exactly once, same stage.
+            warnings.append(
+                "vercel api-upload-free rate limit; retried "
+                "once with --archive=tgz")
+            note("warning: " + warnings[-1])
+            ok, url, dep_id, error = _run(
+                cmd + ["--archive=tgz"], stage)
+        return ok, url, dep_id, error
     finally:
         shutil.rmtree(stage_parent, ignore_errors=True)
 
@@ -1294,7 +1307,10 @@ def _run(cmd, cwd, env=None):
         print(proc.stdout, file=sys.stderr, end="" if proc.stdout.endswith("\n") else "\n")
     url, dep_id = parse_deployment(proc.stdout or "")
     if proc.returncode != 0:
-        return False, url, dep_id, f"deploy command exited {proc.returncode}: {' '.join(cmd)}"
+        tail = (proc.stdout or "").strip()[-500:]
+        return False, url, dep_id, (
+            f"deploy command exited {proc.returncode}: "
+            f"{' '.join(cmd)}: {tail}")
     return True, url, dep_id, None
 
 # ------------------------------------------------- generic remote executor
