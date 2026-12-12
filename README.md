@@ -10,4 +10,7 @@ bypasses.
 api served at `api.casuconsulto.click/budget`; dashboard module
 and driver script are clients.
 
-status: spec draft, dec 11 2026. see [SPEC.md](SPEC.md).
+status: spec approved dec 11 2026, building in shadow mode.
+see [SPEC.md](SPEC.md). the driver (`driver/deploy.py`) and the
+project registry (`registry.json`) are documented in
+[docs/driver.md](docs/driver.md).
