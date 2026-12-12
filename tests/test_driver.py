@@ -91,8 +91,14 @@ class FakeApi:
                 if self.path == "/budget":
                     return self._send(200, outer.state)
                 if self.path.startswith("/budget/ledger"):
-                    return self._send(
-                        200, {"entries": outer.ledger_entries})
+                    from urllib.parse import parse_qs, urlparse
+                    q = parse_qs(urlparse(self.path).query)
+                    rows = outer.ledger_entries
+                    for key in ("project", "channel"):
+                        if key in q:
+                            rows = [r for r in rows
+                                    if r.get(key) == q[key][0]]
+                    return self._send(200, {"entries": rows})
                 return self._send(404, {"error": "nope"})
 
             def do_POST(self):
@@ -113,6 +119,11 @@ class FakeApi:
                     outer.counter += 1
                     outer.ledger_entries.append({
                         "id": f"req-{outer.counter}",
+                        "project": payload.get("project"),
+                        "channel": payload.get("channel"),
+                        "status": "deployed",
+                        "requested_at":
+                            "2999-01-01T00:00:00Z",
                         "deploy_token":
                             payload.get("deploy_token")})
                     outer.minted_token = payload.get("deploy_token")
@@ -470,6 +481,44 @@ class DriverTest(unittest.TestCase):
                       self.cli_listing.read_text())
         outcome = self.api.posts("/outcome")[0]
         self.assertEqual(outcome["status"], "deployed")
+
+    def test_preview_first_warning_and_hotfix(self):
+        # oz dec 12 2026: preview first, prod batched unless
+        # hotfix. shadow: warn + record, never block
+        code, out, _ = self.run_driver("testproj", *REASONS,
+                                       "--gate")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(any("preview-first violation" in w
+                            for w in out["warnings"]))
+        self.assertFalse(out["preview_first"]["fresh"])
+        # after a preview deploy, prod is preview-first clean
+        code, out, _ = self.run_driver(
+            "testproj", *REASONS, "--channel", "preview",
+            env_extra={"DEPLOY_BUDGET_PREVIEW_TARGET":
+                       str(Path(self.tmp.name) / "prev")})
+        self.assertEqual(code, 0, out)
+        code, out, _ = self.run_driver("testproj", *REASONS,
+                                       "--gate")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(out["preview_first"]["fresh"])
+        self.assertFalse(any("preview-first violation" in w
+                             for w in out["warnings"]))
+
+    def test_hotfix_declared_exception(self):
+        code, out, _ = self.run_driver("testproj", *REASONS,
+                                       "--gate", "--hotfix")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(out["hotfix"])
+        self.assertTrue(any("hotfix declared" in w
+                            for w in out["warnings"]))
+        self.assertFalse(any("preview-first violation" in w
+                             for w in out["warnings"]))
+        code, out, _ = self.run_driver(
+            "testproj", *REASONS, "--channel", "preview",
+            "--hotfix")
+        self.assertEqual(code, 6)
+        self.assertIn("--hotfix applies to prod only",
+                      out["error"])
 
     # ------------------------------------------------- tokens + preview
     def test_token_not_observed_live_exits_7_unverified(self):

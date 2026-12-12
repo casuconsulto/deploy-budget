@@ -1869,6 +1869,10 @@ def build_parser():
                    help="deploy even if the api is unreachable (needs --justification)")
     p.add_argument("--no-deploy", action="store_true",
                    help="record the request only; do not execute the deploy")
+    p.add_argument("--hotfix", action="store_true",
+                   help="prod defect fix shipped immediately; "
+                        "declared exception to preview-first/"
+                        "batched prod (oz dec 12 2026), recorded")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--shadow", action="store_true", help="record + report, never block (default)")
     mode.add_argument("--gate", action="store_true", help="block on needs_borrow/hard_gated/api-down")
@@ -1900,6 +1904,9 @@ def validate(args):
             (args.borrow_from or args.confirmed):
         raise UsageError(f"{args.channel} deploys are unbudgeted; "
                          "borrow flags apply to prod only")
+    if args.hotfix and args.channel != "prod":
+        raise UsageError("--hotfix applies to prod only; preview "
+                         "and service are not batched releases")
     if args.environment and ((args.channel == "preview") !=
                              (args.environment == "preview")):
         raise UsageError("--channel and --environment disagree")
@@ -2017,6 +2024,66 @@ def main(argv=None):
     except Exception as e:  # sync must never block the deploy itself
         warnings.append(f"pending sync failed: {e}")
         result["pending_synced"] = 0
+
+    # ------------------------------------------ preview-first check
+    # oz dec 12 2026 ~15:38 cst: all deployments go to preview
+    # first; prod is batched releases of preview-verified work
+    # unless hotfix. shadow posture: warn loudly + record in
+    # the ledger outcome note, never block (gate flip is a
+    # separate decision). a preview deploy of this project in
+    # the ledger within 14 days counts as preview-first.
+    if args.channel == "prod" and not args.no_deploy:
+        result["hotfix"] = bool(args.hotfix)
+        if args.hotfix:
+            result["preview_first"] = {
+                "checked": False, "hotfix": True,
+                "last_preview_at": None}
+            warnings.append(
+                "hotfix declared: preview-first/batched-prod "
+                "exception, recorded")
+            note("warning: " + warnings[-1])
+        else:
+            last_preview_at = None
+            try:
+                _, ledger_body = api.call(
+                    "GET", f"/ledger?project={args.project}"
+                           f"&channel=preview&limit=20")
+                for row in ledger_body.get("entries") or []:
+                    if row.get("status") == "deployed":
+                        last_preview_at = row.get(
+                            "requested_at")
+                        break
+                fresh = False
+                if last_preview_at:
+                    try:
+                        seen = datetime.strptime(
+                            last_preview_at,
+                            "%Y-%m-%dT%H:%M:%SZ").replace(
+                                tzinfo=timezone.utc)
+                        fresh = (datetime.now(timezone.utc)
+                                 - seen).days < 14
+                    except ValueError:
+                        fresh = True
+                result["preview_first"] = {
+                    "checked": True, "hotfix": False,
+                    "last_preview_at": last_preview_at,
+                    "fresh": fresh}
+                if not fresh:
+                    warnings.append(
+                        "preview-first violation: no deployed "
+                        f"preview of {args.project} in the "
+                        f"ledger within 14 days (last: "
+                        f"{last_preview_at or 'never'}); prod "
+                        "is batched preview-verified work "
+                        "unless --hotfix (oz dec 12 2026)")
+                    note("WARNING: " + warnings[-1])
+            except ApiUnreachable as e:
+                result["preview_first"] = {
+                    "checked": False, "hotfix": False,
+                    "last_preview_at": None}
+                warnings.append(
+                    f"preview-first check could not run: {e}")
+                note("warning: " + warnings[-1])
 
     label = preview_label(entry, args.project)
     minted_at = datetime.now(timezone.utc).strftime(

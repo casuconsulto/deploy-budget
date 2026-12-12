@@ -159,6 +159,17 @@ archive upload instead of thousands of file requests; proven
 nov 27 and dec 12 2026, tunes-add-rebuild) and records the
 retry as a warning; other failures are not retried.
 
+preview-first, prod batched (oz dec 12 2026 ~15:38 cst):
+all deployments go to preview first; prod is a deliberate
+batched release of accumulated preview-verified work unless
+it is a hotfix. the driver checks the ledger before a prod
+deploy: no deployed preview of the same project within 14
+days earns a loud `preview-first violation` warning in the
+result and the ledger outcome note (shadow posture — warn
+and record, never block; gating is a separate decision).
+`--hotfix` declares the defect-fix exception and is
+recorded the same way; it applies to prod only.
+
 **preview** (unbudgeted): generic mode stages the deploy set
 (source-copy fallback) + token and rsyncs `--delete` to
 `/srv/preview/<label>/dist/` on cloudzy. service mode
