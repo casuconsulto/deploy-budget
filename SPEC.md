@@ -190,7 +190,43 @@ behavior:
 
 exit codes: 0 deployed, 2 needs borrow, 3 hard gated,
 4 api unreachable, 5 deploy failed (recorded), 6 usage error
-(missing reason fields).
+(missing reason fields), 7 deployed but token unverified.
+
+## amendment dec 11 2026 ~23:25 cst: deploy tokens, preview channel, new-project start
+
+oz: "have it be the case that a unique per project / per
+deploy token needs to be generated for a deployment to be
+considered successful and have the driver mint them" — and the
+driver handles preview and prod, with the written instruction
+that all deployments go through the driver.
+
+- **token contract**: driver mints `<label>-<128-bit base32>`
+  per deployment (label = root subdomain), records it in the
+  ledger at request time (full value: it is a public
+  proof-of-deployment nonce, not a credential, grants no api
+  access), injects `/.deploy-token` into the artifact (staged
+  deploy set, script cwd + `$DEPLOY_TOKEN`, preview dist,
+  ingest bundle). success = that exact token fetched live from
+  the deployed surface (canonical host, preview vhost, ingest
+  active files), cache-busted. mismatch/absence: ledger status
+  `unverified`, driver exit 7. bypass entries have no token —
+  the distinguishing mark of a non-driver deployment.
+- **preview channel**: `--channel preview` stages, tokens, and
+  rsyncs to `/srv/preview/<label>/dist/` on the cloudzy box
+  (generic preview-host, wildcard `*.preview` dns), ledger
+  channel `preview`, charge `unbudgeted`, reason fields still
+  mandatory. shim projects (trackist/tunes/docs) run their own
+  deploy-preview script or refuse; manual projects refuse.
+  prod remains the default channel.
+- **new-project start**: `driver/new-project.py <label>` —
+  registry entry, preview dir, caddy vhost block
+  (backup/validate/reload, neighbors verified), next steps.
+  future projects start with the preview vhost ready and
+  deploys through the driver from day one.
+- the AGENTS.md standing rule is written now (all deployments
+  through the driver; token-observed = successful) while
+  enforcement stays shadow until the exit criterion; the rule
+  says so plainly.
 
 ## reconciliation
 

@@ -1,14 +1,43 @@
 # deployment driver
 
-`driver/deploy.py` is the only sanctioned vercel deploy path
-(spec principle 4): chats, scripts, and crons alike route
-through it, every deployment is a ledger request with a reason,
-and reconciliation against vercel's deployment list catches
+`driver/deploy.py` is the only sanctioned deploy path — prod
+and preview alike (oz, dec 11 2026 ~23:25 cst): chats, scripts,
+and crons alike route through it, every deployment is a ledger
+request with a reason and a driver-minted deploy token, and
+reconciliation against vercel's deployment list catches
 anything that didn't. stdlib python, no dependencies.
+
+## deploy tokens: success means observed live
+
+every deployment mints a unique token, `<label>-<128-bit
+base32>` (label = root subdomain), recorded in the ledger at
+request time and injected into the artifact as `/.deploy-token`
+(plain text: token, project, channel, commit, minted_at). after
+deploying, the driver fetches `https://<canonical>/.deploy-token`
+(prod) or `https://<label>.preview.casuconsulto.click/.deploy-token`
+(preview), cache-busted with no-cache headers, and compares.
+**a deployment is successful only when its minted token is
+observed live.** mismatch or absence: outcome `unverified` in
+the ledger, exit 7, however green the deploy command looked.
+edge caches can serve a stale token briefly; the driver retries
+for propagation, and a persistent mismatch is reported
+unverified, never assumed. projects whose deploy script drops
+`.deploy-token` will read unverified until the script ships it
+(the driver puts the file in the script's cwd and the token in
+`$DEPLOY_TOKEN`).
+
+the token is a proof-of-deployment nonce, publicly fetchable by
+design — not a credential, grants no api access — so the ledger
+stores it in full, which makes verification and reporting
+simple. bypass entries have no token; that absence is exactly
+how a non-driver deployment stays distinguishable. ingest
+bundles carry the same contract: provenance token +
+`.deploy-token` file, verified at activation
+(docs/ingest.md).
 
 ## usage
 
-    driver/deploy.py <project> \
+    driver/deploy.py <project> [--channel prod|preview] \
       --what "what ships, concretely (feature/commit)" \
       --why-prod "why production now; why not batch/preview" \
       --verified "what was actually checked before asking" \
@@ -53,11 +82,40 @@ gate mode (`DEPLOY_BUDGET_MODE=gate` or `--gate`) blocks:
 | 4 | api unreachable (or its response carried no decision): fail closed, unless `--emergency` with a justification |
 | 5 | deploy command failed; failure recorded as the outcome |
 | 6 | usage error: missing reason fields, unknown project, partial borrow flags, emergency without justification |
+| 7 | deployed but token not observed live: outcome `unverified`, not a successful deployment |
 
-a deploy that succeeds but whose verify urls don't all return
-200 still exits 0, with `verified_live: false` in the json and
-the outcome — the deployment happened; liveness is a separate
-fact, recorded as one.
+a deploy whose verify urls don't all return 200 records
+`verified_live: false` — liveness is a separate fact. but the
+token is the success criterion: not observed live means exit 7
+and status `unverified`, full stop.
+
+## preview channel
+
+`--channel preview` (prod is the default, for backward compat):
+stage the deploy set (source-copy fallback for script projects),
+inject the token, rsync `--delete` to
+`tacitus@cloud.casuconsulto.click:/srv/preview/<label>/dist/`,
+verify the preview vhost + token, record ledger
+channel `preview`, charge `unbudgeted`. reason fields are still
+mandatory; borrow flags are refused (nothing to borrow).
+registry `preview_mode`: `generic` (driver rsync), `shim`
+(trackist/tunes/docs own their preview service: driver runs
+their `tools/deploy-preview.sh` with token in env/cwd, or
+refuses clearly — it never clobbers a shim), `manual` (no
+source yet: refuses). label = root subdomain (tunes, glitch,
+barback, hub for the apex); wildcard dns + generic preview-host
+(port 8013) mean the vhost is ready before the first deploy.
+
+## new projects start here
+
+    driver/new-project.py <label> [--canonical <host>] \
+        [--slug <slug>] [--source-dir <dir>] [--dry-run]
+
+registry entry + `/srv/preview/<label>/dist/` + caddy vhost
+block (backup/validate/reload, neighbors verified) + printed
+next steps. this is the standing start shape: preview vhost
+ready before first deploy, deploys through the driver from day
+one.
 
 ## what a run does
 
@@ -183,8 +241,10 @@ set that's missing a directory deploys a site missing routes.
 
     python3 -m unittest discover -s tests -v
 
-20 tests: fake api stub + fake deploy script/vercel cli, driver
-run as a subprocess. exit codes 0/2/3/4/5/6 in gate and shadow,
-dry-run purity and local decision math, missing reasons,
-unknown project, borrow flow, emergency log + sync,
-`--no-deploy`, clean-copy deploy_set staging.
+fake api stub (serves `/.deploy-token` like a live surface) +
+fake deploy script/vercel cli, driver run as a subprocess. exit
+codes 0/2/3/4/5/6/7 in gate and shadow, token mint/inject/
+verify + mismatch-unverified, preview channel staging/rsync
+target, shim refusal, new-project bootstrap dry-run + local,
+dry-run purity, missing reasons, borrow flow, emergency log +
+sync, `--no-deploy`, clean-copy deploy_set staging.

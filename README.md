@@ -51,8 +51,16 @@ flag when that day comes; the api itself never deploys.
 - hard gate: rolling vercel count at 100 gates everything,
   budget-legal or not; the api reports `next_slot_free_at`
   (oldest deployment in window + 24h).
-- channels: `vercel` is budgeted; `ingest` entries share the
-  ledger with charge `unbudgeted` and consume no vercel slots.
+- channels: `vercel` is budgeted; `ingest` and `preview`
+  entries share the ledger with charge `unbudgeted` and consume
+  no vercel slots.
+- deploy tokens (oz, dec 11 2026 ~23:25 cst): the driver mints
+  `<label>-<128-bit base32>` per deployment, records it at
+  request time, injects `/.deploy-token` into the artifact, and
+  the deployment is successful only when that token is fetched
+  back live (canonical host / preview vhost / ingest active
+  surface). mismatch = status `unverified`, driver exit 7.
+  public nonce, not a credential; bypasses have no token.
 
 ## api reference
 
@@ -89,7 +97,8 @@ listing them. optional: `vercel_project` (defaults to project),
 (`vercel` | `ingest`), `defect`, `emergency`, `justification`,
 `confirmed_by`.
 
-returns `201 {decision, shadow, request, ...}` where decision
+optional `deploy_token` + `token_minted_at` (driver-minted;
+shape-validated). returns `201 {decision, shadow, request, ...}` where decision
 is `approved` (charge on the entry: `allotment` / `reserve` /
 `unbudgeted`), `needs_borrow` (with `proposed_donor`, largest
 unused allotment, and the justification prompt),
@@ -110,8 +119,11 @@ draw reserve. approval sets charge `borrowed:<donor>` (or
 ### `POST /budget/requests/:id/outcome` — authed
 
 record `deployment_id`, `deployment_url`, `outcome`
-(`ready` | `error`), `verified_live`. status becomes `deployed`
-or `failed` — the attempt consumed the slot either way.
+(`ready` | `error`), `verified_live`, and token evidence
+(`token_verified`, `token_observed`, `token_verify_url`,
+`verification_note`). status becomes `deployed`, `failed`, or
+`unverified` (token not observed live / observed mismatch) —
+the attempt consumed the slot either way.
 
 ### `GET /budget/ledger` — authed
 
@@ -119,7 +131,10 @@ entries newest first, reasons + justifications inline.
 filters: `project`, `requester`, `status`, `channel`,
 `window` (hours, `24h`, `7d`), `since` (iso), `limit`
 (default 200, cap 1000). statuses: `requested` / `gated` /
-`approved` / `deployed` / `failed` / `bypass`. charges:
+`approved` / `deployed` / `failed` / `bypass` / `unverified`.
+entries carry deploy-token fields; `GET /budget` reports
+`deploy_tokens` window counts (verified / unverified /
+bypass_without_token). charges:
 `allotment` / `borrowed:<donor>` / `reserve` / `overdraft` /
 `unbudgeted`.
 

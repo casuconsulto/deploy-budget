@@ -270,6 +270,18 @@ scoreboard.
 4. snapshot policy: which consumers keep last-good snapshots,
    and how stale is acceptable before honest 502.
 
+## amendment dec 11 2026 ~23:25 cst: deploy tokens
+
+ingest shipments carry the same token contract as prod/preview
+deploys (SPEC.md amendment): the client mints
+`<project>-<128-bit base32>` per bundle, provenance carries
+`deploy_token` + `token_minted_at`, the bundle includes a
+`.deploy-token` file (service rejects a provenance token with
+no serving token file), and activation records the token
+verified in the ledger with verify url
+`/ingest/<project>/active/.deploy-token`. public nonce, not a
+credential.
+
 ## non-goals
 
 - replacing vercel as router/front door. decided against
