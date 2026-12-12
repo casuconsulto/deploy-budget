@@ -53,6 +53,8 @@ top-level entry fields; anything else is refused:
 | `vercel_project`, `source_dir`, `vercel_link_dir` | prod identity/source/linkage |
 | `build` | argv-list build steps run in `source_dir` |
 | `deploy_set` | items staged for prod (and generic preview) |
+| `preview_set` | full surface for preview when prod `deploy_set` is a toggle shell |
+| `root_directory` | vercel project rootDirectory (single dir name, e.g. trackist `dist`): prod staging puts deploy set under it, `vercel.json` also at stage root, token in both |
 | `forbidden_items` | items whose presence in source aborts before deploy (daily `index.html`) |
 | `verify_urls`, `verify_checks` | prod/service verification (below) |
 | `canonical_host` | prod token-verify host |

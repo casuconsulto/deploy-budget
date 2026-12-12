@@ -367,7 +367,7 @@ PREVIEW_MODES = ("generic", "service", "manual", "shim")
 ENTRY_KEYS = frozenset({
     "manifest_version", "label", "channels", "vercel_project",
     "source_dir", "vercel_link_dir", "build", "deploy_set",
-    "preview_set",
+    "preview_set", "root_directory",
     "forbidden_items", "verify_urls", "verify_checks",
     "canonical_host", "preview_label", "preview_host",
     "preview_mode", "preview_verify_urls",
@@ -581,6 +581,16 @@ def validate_manifest(project, entry, channel=None):
                      entry.get("verify_checks"))
     _validate_checks(project, "preview_verify_checks",
                      entry.get("preview_verify_checks"))
+    root_directory = entry.get("root_directory")
+    if root_directory is not None and (
+            not isinstance(root_directory, str)
+            or not root_directory
+            or "/" in root_directory
+            or root_directory in (".", "..")):
+        _manifest_error(
+            project, "root_directory",
+            "must be a single directory name (vercel project "
+            "rootDirectory, e.g. 'dist')")
     both = set(entry.get("deploy_set") or []) & \
         set(entry.get("forbidden_items") or [])
     if both:
@@ -891,8 +901,17 @@ def _stage(project, entry, warnings, token_text=None,
         if p.name not in (".git", ".vercel", "node_modules",
                           "__pycache__", ".harness")
         and p.name not in excludes)
+    # vercel rootDirectory projects (trackist: dist): prod
+    # staging puts the deploy set under stage/<root_directory>,
+    # vercel.json also at stage root (readme: both places).
+    # preview staging is unaffected (its own dist_subdir).
+    root_directory = entry.get("root_directory") \
+        if include_vercel and not items_override \
+        and not source_copy else None
+    dest_root = stage / root_directory if root_directory else stage
+    dest_root.mkdir(parents=True, exist_ok=True)
     for item in items:
-        src, dst = source_dir / item, stage / item
+        src, dst = source_dir / item, dest_root / item
         if not src.exists():
             continue
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -900,6 +919,9 @@ def _stage(project, entry, warnings, token_text=None,
             shutil.copytree(src, dst, ignore=ignore)
         else:
             shutil.copy2(src, dst)
+    if root_directory and (dest_root / "vercel.json").is_file():
+        shutil.copy2(dest_root / "vercel.json",
+                     stage / "vercel.json")
     if include_vercel and ".vercel" not in (deploy_set or []):
         link_src = None
         for cand in (source_dir,
@@ -916,7 +938,9 @@ def _stage(project, entry, warnings, token_text=None,
                 "will link by directory name under the ozmos scope")
             note("warning: " + warnings[-1])
     if token_text:
-        (stage / ".deploy-token").write_text(token_text)
+        (dest_root / ".deploy-token").write_text(token_text)
+        if dest_root != stage:
+            (stage / ".deploy-token").write_text(token_text)
     return stage, stage_parent
 
 

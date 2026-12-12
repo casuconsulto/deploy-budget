@@ -671,6 +671,28 @@ class DriverTest(unittest.TestCase):
             self.assertIn(field, out["error"])
         self.assertEqual(self.api.posts("/requests"), [])
 
+    def test_root_directory_stages_under_dist(self):
+        # vercel rootDirectory=dist projects (trackist): deploy
+        # set lands under dist/, vercel.json also at stage root,
+        # token in both. bad root_directory rejected exit 6.
+        src = Path(self.tmp.name) / "src"
+        (src / "vercel.json").write_text("{}")
+        self.write_registry({"testproj": self.base_entry(
+            deploy_set=["index.html", "assets", "vercel.json"],
+            root_directory="dist")})
+        code, out, _ = self.run_driver("testproj", *REASONS, "--gate")
+        self.assertEqual(code, 0, out)
+        listing = self.cli_listing.read_text()
+        self.assertIn("dist", listing)
+        self.assertIn("vercel.json", listing)
+        self.assertIn(".deploy-token", listing)
+        for bad in ("a/b", "..", ""):
+            self.write_registry({"testproj": self.base_entry(
+                root_directory=bad)})
+            code, out, _ = self.run_driver("testproj", *REASONS)
+            self.assertEqual(code, 6, bad)
+            self.assertIn("root_directory", out["error"])
+
     def test_forbidden_items_abort_before_deploy(self):
         self.write_registry({"testproj": self.base_entry(
             deploy_set=["assets"],

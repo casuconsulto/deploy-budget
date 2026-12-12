@@ -138,6 +138,7 @@
         "fonts",
         "vercel.json"
       ],
+      "root_directory": "dist",
       "verify_urls": [
         "https://trackist.casuconsulto.click/"
       ],
