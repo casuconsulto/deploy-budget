@@ -132,32 +132,17 @@
       "vercel_project": "renoise-tracker",
       "source_dir": "~/workspace/trackist-themes-build/renoise-tracker",
       "deploy_set": [
-        "BUILD_VERSION.txt",
         "README.md",
         "api",
-        "assets",
-        "build-info.json",
         "chiptunes",
-        "chiptunes.json",
-        "demo.xrns",
-        "docs",
         "fonts",
-        "fonts.css",
-        "index.html",
-        "js",
-        "manifest-player.webmanifest",
-        "manifest.webmanifest",
-        "player.html",
-        "style.css",
-        "themes.css",
-        "tools",
         "vercel.json"
       ],
       "verify_urls": [
         "https://trackist.casuconsulto.click/"
       ],
       "vercel_link_dir": "~/workspace/vercel-apps/renoise-tracker",
-      "notes": "source build dir has no .vercel linkage; driver copies it from vercel_link_dir",
+      "notes": "toggle shell project (dec 12 2026, second after rng): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/trackist/, player/tracker/song-id stay api/song for og injection, fonts/chiptunes shell static); html/css/js/assets live in prod ingest bundle (project trackist) + preview_set. source build dir has no .vercel linkage; driver copies it from vercel_link_dir. switch slug trackist via driver/switch.py. docs/toggle.md",
       "canonical_host": "trackist.casuconsulto.click",
       "preview_label": "trackist",
       "preview_host": "trackist.preview.casuconsulto.click",
@@ -233,7 +218,29 @@
             ]
           }
         ]
-      }
+      },
+      "preview_set": [
+        "BUILD_VERSION.txt",
+        "README.md",
+        "api",
+        "assets",
+        "build-info.json",
+        "chiptunes",
+        "chiptunes.json",
+        "demo.xrns",
+        "docs",
+        "fonts",
+        "fonts.css",
+        "index.html",
+        "js",
+        "manifest-player.webmanifest",
+        "manifest.webmanifest",
+        "player.html",
+        "style.css",
+        "themes.css",
+        "tools",
+        "vercel.json"
+      ]
     },
     "player": {
       "vercel_project": "player",
