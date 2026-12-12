@@ -898,7 +898,7 @@
       "preview_label": "budget",
       "preview_host": "budget.preview.casuconsulto.click",
       "preview_mode": "manual",
-      "notes": "the budget+ingest service itself, deployed by the driver service channel from this manifest (dec 11 2026); deploy.sh retired to archive/. first service deploy bootstraps against the old api (channel=service rejected, ledgered after deploy). box db/ledger under data/ is never in a sync set.",
+      "notes": "the budget+ingest service itself, deployed by the driver service channel from this manifest (dec 11 2026); deploy.sh retired to archive/. first service deploy bootstraps against the old api (channel=service rejected, ledgered after deploy). box db/ledger under data/ is never in a sync set. backup: hourly budget-backup.timer POSTs /budget/backup; units sync via manifest, enabled once via ssh (driver installs one unit); s3 live, r2 env files optional until oz supplies cloudflare token.",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -919,7 +919,10 @@
           {
             "src": [
               "budget.service",
-              "README.md"
+              "README.md",
+              "budget-backup.service",
+              "budget-backup.timer",
+              "registry.json"
             ],
             "dst": ""
           }
@@ -942,6 +945,34 @@
           {
             "local": "~/.config/deploy-budget/ingest-ci-secret",
             "env_var": "INGEST_CI_SECRET"
+          },
+          {
+            "local": "~/.config/deploy-budget/backup-s3-bucket",
+            "env_var": "BACKUP_S3_BUCKET"
+          },
+          {
+            "local": "~/.config/deploy-budget/backup-s3-access-key-id",
+            "env_var": "BACKUP_S3_ACCESS_KEY_ID"
+          },
+          {
+            "local": "~/.config/deploy-budget/backup-s3-secret-access-key",
+            "env_var": "BACKUP_S3_SECRET_ACCESS_KEY"
+          },
+          {
+            "local": "~/.config/deploy-budget/backup-r2-bucket",
+            "env_var": "BACKUP_R2_BUCKET"
+          },
+          {
+            "local": "~/.config/deploy-budget/backup-r2-endpoint",
+            "env_var": "BACKUP_R2_ENDPOINT"
+          },
+          {
+            "local": "~/.config/deploy-budget/backup-r2-access-key-id",
+            "env_var": "BACKUP_R2_ACCESS_KEY_ID"
+          },
+          {
+            "local": "~/.config/deploy-budget/backup-r2-secret-access-key",
+            "env_var": "BACKUP_R2_SECRET_ACCESS_KEY"
           }
         ],
         "env_header": [

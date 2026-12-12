@@ -272,3 +272,15 @@ with cookie stickiness, `?env=clear` drops it;
 `x-served-from: prod|preview|prod-fallback` always; preview
 outage fails open to prod. cli: `driver/switch.py`. first
 project rng; contract + onboarding: [docs/toggle.md](docs/toggle.md).
+
+## durable backup (dec 12 2026)
+
+boxes aren't permanent (oz): ledger, bundle store, pointers,
+and switches back up hourly to object storage outside them —
+s3 live, cloudflare r2 code-complete awaiting oz's token,
+same layout, either sufficient to restore. `POST /budget/backup`
+runs it, `GET /budget` flags per-destination staleness > 2h,
+runs are ledger entries channel=backup. cli + restore drill:
+`driver/backup.py run|status|drill --dest s3`. runbook,
+restore-for-real sequence, preview rebuild, gaps:
+[docs/backup.md](docs/backup.md).

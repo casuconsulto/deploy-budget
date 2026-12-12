@@ -1,0 +1,9 @@
+[Unit]
+Description=hourly off-box backup of deployment ledger + bundles (s3 + r2)
+After=network.target budget.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+EnvironmentFile=/home/ubuntu/deploy-budget/.env
+ExecStart=/bin/sh -c 'curl -sf -X POST -H "Authorization: Bearer $$BUDGET_TOKEN" -H "Content-Type: application/json" -d "{\"requester\":\"budget-backup.timer\",\"reason\":\"hourly scheduled off-box backup\"}" http://127.0.0.1:8008/budget/backup'

@@ -289,6 +289,22 @@ verified in the ledger with verify url
 `/ingest/<project>/active/.deploy-token`. public nonce, not a
 credential.
 
+## amendment dec 12 2026 ~15:25 cst: durability
+
+cloud boxes aren't guaranteed permanent (oz), so ingest state
+gets durable storage outside them: hourly backup of ledger
+sqlite (consistent snapshot), content-addressed bundle objects
+(incremental), activation pointers, switch state, and config
+snapshots to object storage — dual destination, s3 +
+cloudflare r2 ("can we have both", oz), same layout, either
+sufficient to restore. per-run manifest with hashes; restore
+is hash-verified and drilled, not assumed. backup status is
+visible in GET /budget (stale > 2h flagged per destination)
+and runs are ledger entries channel=backup. preview dists on
+cloudzy are reproducible-by-design from repos + driver, not
+backed up. hourly, not continuous: worst case < 1h of ledger
+changes. implementation + runbook: docs/backup.md.
+
 ## non-goals
 
 - replacing vercel as router/front door. decided against
