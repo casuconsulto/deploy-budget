@@ -1,5 +1,5 @@
 [Unit]
-Description=deployment budget api (vercel 100/24h budget, shadow mode)
+Description=deployment budget + ingest api (vercel 100/24h budget, shadow mode; ingest bundle channel)
 After=network.target
 
 [Service]
@@ -7,6 +7,7 @@ User=ubuntu
 WorkingDirectory=/home/ubuntu/deploy-budget
 Environment=BUDGET_PORT=8008
 Environment=BUDGET_DB=/home/ubuntu/deploy-budget/data/budget.db
+Environment=INGEST_ROOT=/home/ubuntu/deploy-budget/data/ingest
 EnvironmentFile=/home/ubuntu/deploy-budget/.env
 ExecStart=/usr/bin/python3 /home/ubuntu/deploy-budget/service/app.py
 Restart=always

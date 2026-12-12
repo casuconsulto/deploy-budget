@@ -10,7 +10,9 @@ bypasses.
 api served at `api.casuconsulto.click/budget`; dashboard module
 and driver script are clients.
 
-status: phase 1 budget api built dec 11 2026, shadow mode.
+status: phase 1 budget api live dec 11 2026, shadow mode;
+phase 2 ingest channel built dec 11 2026 (same service/process,
+`/ingest` beside `/budget`) — see [docs/ingest.md](docs/ingest.md).
 contract: [SPEC.md](SPEC.md); companion ingest channel:
 [INGEST-SPEC.md](INGEST-SPEC.md). defaults oz accepted dec 11
 2026 (21:52 cst, "both, budget first then ingest"): denominator
@@ -146,7 +148,10 @@ env (box `.env`, mode 600, never in git): `BUDGET_TOKEN`
 (bearer; unset fails closed), `VERCEL_TOKEN` (reconciliation
 reads only — this service never deploys), optional
 `VERCEL_TEAM_ID`, `BUDGET_PORT` (8008), `BUDGET_DB`,
-`BUDGET_SHADOW` (default on).
+`BUDGET_SHADOW` (default on), `INGEST_ROOT` (bundle store;
+unit sets `/home/ubuntu/deploy-budget/data/ingest`), optional
+`INGEST_CI_SECRET` (ci webhook stub shared secret),
+`INGEST_PUBLIC_ORIGIN` (relative verify urls).
 
 run locally: `python3 service/app.py` (stdlib only). tests:
 `python3 -m unittest discover -s tests -v`.
@@ -168,3 +173,21 @@ the vercel token.
 
 driver (`driver/deploy.py`) + project registry (`registry.json`):
 see [docs/driver.md](docs/driver.md).
+
+## ingest channel (phase 2)
+
+content/data/templates/fragments/assets ship as standard-form
+bundles (tar.gz, `manifest.json` at root, provenance required,
+secret scan, content-addressed storage) to
+`api.casuconsulto.click/ingest/<project>` instead of burning
+vercel deployments. activation is an atomic pointer flip plus
+the bundle's own verify checks (failure flips back); rollback is
+one call; every shipment lands in the same ledger with channel
+`ingest`, charge `unbudgeted`. active-bundle files serve public
+at `/ingest/<project>/active/<path>` — the api-origin proof
+surface until canonical ssr/middleware cutover per project.
+client `driver/ingest.py` (bundle/submit/activate/rollback/
+status/ship), ci runner `driver/ci.py` (green bundles, red
+exits 5 with nothing; webhook endpoint records events but
+executes nothing yet). full contract, cli, ci honesty, and
+runbook: [docs/ingest.md](docs/ingest.md).

@@ -25,7 +25,11 @@ overdraft, so the ledger stays true while enforcement is off.
 channels: `vercel` deployments are budgeted; `ingest` entries
 (the companion ingest/ssr channel, INGEST-SPEC.md) are recorded
 in the same ledger with charge `unbudgeted` and never consume
-vercel slots.
+vercel slots. phase 2 (same process, same port): the ingest
+channel itself lives in ingest.py beside this file — bundle
+submit/activate/rollback/status under /ingest, active-bundle
+files served public under /ingest/<project>/active/<path>
+(rendered output is the public site; metadata stays authed).
 
 stdlib only, sqlite ledger, bearer auth on everything except
 GET /budget/health (liveness only, no data — the ledger carries
@@ -37,7 +41,10 @@ BUDGET_TOKEN (bearer; unset = everything authed fails closed),
 VERCEL_TOKEN (reconciliation reads; absent = reconciliation
 reports labeled stale/error and manual import still works),
 VERCEL_TEAM_ID (optional teamId on vercel api calls),
-BUDGET_SHADOW (default "1").
+BUDGET_SHADOW (default "1"), INGEST_ROOT (bundle store; default
+data/ingest beside the db), INGEST_CI_SECRET (optional shared
+secret for the ci webhook stub), INGEST_PUBLIC_ORIGIN (origin
+for relative verify urls).
 """
 
 import hmac
@@ -53,7 +60,9 @@ import urllib.request
 import uuid
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
+
+import ingest as ingest_channel  # sibling module: phase 2 channel
 
 BASE = "/budget"
 LIMIT = 100            # vercel physics: deployments / rolling 24h
@@ -157,6 +166,9 @@ def connect(path=None):
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
     conn.commit()
+    # ingest tables + store dirs ride the same db/process; root is
+    # INGEST_ROOT or data/ingest beside this db file.
+    ingest_channel.init(conn, ingest_channel.ingest_root(path))
     return conn
 
 
@@ -927,8 +939,9 @@ def reconcile_timer():
 class Handler(BaseHTTPRequestHandler):
     """HTTP routing. one handler, explicit routes, no magic.
 
-    auth: bearer BUDGET_TOKEN on everything except
-    GET /budget/health (public liveness only, no data). no token
+    auth: bearer BUDGET_TOKEN on everything except the two health
+    routes (public liveness only, no data) and active-bundle file
+    serving (rendered output is the public site). no token
     configured = fail closed with 401, never open.
     """
 
@@ -978,8 +991,205 @@ class Handler(BaseHTTPRequestHandler):
             "decision": decision, "shadow": shadow_mode(),
             "request": entry, **extra})
 
+    # ---------------------------------------------------------- ingest
+
+    def _ingest_root(self):
+        """Bundle store root for this process (see ingest.py)."""
+        return ingest_channel.ingest_root(db_path())
+
+    def _ingest_ledger_insert(self, conn):
+        """Ledger writer handed to ingest activation: channel
+        ingest, charge unbudgeted, status deployed. the ledger
+        schema keeps one owner (this file); ingest.py supplies
+        the fields from bundle provenance."""
+        def insert(fields, at):
+            entry_id = _insert_entry(conn, fields, "deployed",
+                                     "unbudgeted", at)
+            conn.commit()
+            return entry_id
+        return insert
+
+    def _send_ingest_error(self, exc):
+        return self._send_json(exc.status, {
+            "error": str(exc), "missing": exc.missing})
+
+    def _serve_active(self, project, relpath, head_only=False):
+        """Public: one file from a project's active bundle.
+
+        cache: short max-age + must-revalidate + etag (the sha256),
+        because the path is stable while the pointer flips under
+        it; activation is the invalidation and revalidation is
+        cheap. x-ingest-bundle names what actually served.
+        """
+        conn = connect()
+        try:
+            found = ingest_channel.active_file(
+                conn, self._ingest_root(), project, relpath)
+        finally:
+            conn.close()
+        if found is None:
+            return self._send_json(
+                404, {"error": "no such file in the active bundle"})
+        data, content_type, bundle_id, sha = found
+        etag = f'"{sha}"'
+        if self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control",
+                             "public, max-age=60, must-revalidate")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control",
+                         "public, max-age=60, must-revalidate")
+        self.send_header("ETag", etag)
+        self.send_header("X-Ingest-Bundle", bundle_id)
+        self.end_headers()
+        if not head_only:
+            self.wfile.write(data)
+
+    def _do_ingest_get(self, raw_path, head_only=False):
+        """GET/HEAD /ingest...; True when the route was handled."""
+        path = raw_path.rstrip("/") or "/"
+        if path == "/ingest/health":
+            if head_only:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return True
+            self._send_json(200, {"ok": True,
+                                  "service": "deploy-budget-ingest"})
+            return True
+        match = re.fullmatch(r"/ingest/([^/]+)/active/(.+)", raw_path)
+        if match:
+            self._serve_active(unquote(match.group(1)),
+                               unquote(match.group(2)),
+                               head_only=head_only)
+            return True
+        if head_only:
+            return False
+        if path != "/ingest" and not re.fullmatch(
+                r"/ingest/[^/]+", path):
+            return False
+        if not self._authed():
+            self._send_json(401, {"error": "bearer token required"})
+            return True
+        conn = connect()
+        try:
+            if path == "/ingest":
+                self._send_json(200, ingest_channel.all_projects(
+                    conn, self._ingest_root()))
+            else:
+                project = unquote(path.split("/")[2])
+                self._send_json(200, ingest_channel.project_state(
+                    conn, self._ingest_root(), project))
+        except ingest_channel.IngestError as exc:
+            self._send_ingest_error(exc)
+        finally:
+            conn.close()
+        return True
+
+    def _ci_authed(self):
+        """CI webhook auth: bearer token, or the shared secret
+        header X-CI-Secret when INGEST_CI_SECRET is configured.
+        (github webhooks sign with hmac instead; that executor is
+        not built — this endpoint is an honest recording stub.)"""
+        if self._authed():
+            return True
+        secret = os.environ.get("INGEST_CI_SECRET", "")
+        supplied = self.headers.get("X-CI-Secret", "")
+        return bool(secret) and hmac.compare_digest(supplied, secret)
+
+    def _do_ingest_post(self, raw_path):
+        """POST /ingest...; True when the route was handled."""
+        path = raw_path.rstrip("/") or "/"
+        submit_match = re.fullmatch(r"/ingest/([^/]+)", path)
+        action_match = re.fullmatch(
+            r"/ingest/([^/]+)/(activate|rollback)", path)
+        if path != "/ingest/ci/webhook" and not submit_match \
+                and not action_match:
+            return False
+        if path == "/ingest/ci/webhook":
+            if not self._ci_authed():
+                self._send_json(401, {"error": "bearer token or "
+                                               "X-CI-Secret required"})
+                return True
+        elif not self._authed():
+            self._send_json(401, {"error": "bearer token required"})
+            return True
+        conn = connect()
+        try:
+            root = self._ingest_root()
+            if path == "/ingest/ci/webhook":
+                try:
+                    payload = self._body()
+                except (ValueError, UnicodeDecodeError) as exc:
+                    self._send_json(400, {"error": str(exc)})
+                    return True
+                event = self.headers.get("X-GitHub-Event") \
+                    or payload.get("event")
+                event_id = ingest_channel.record_ci_event(
+                    conn, payload, event=event)
+                self._send_json(202, {
+                    "ok": True, "queued": True, "executed": False,
+                    "event_id": event_id,
+                    "note": "stub: event recorded, no ci execution "
+                            "yet (driver/ci.py is the runner; see "
+                            "docs/ingest.md)"})
+                return True
+            if submit_match:
+                project = unquote(submit_match.group(1))
+                length = int(self.headers.get("Content-Length") or 0)
+                if length > ingest_channel.MAX_BUNDLE_BYTES:
+                    self.close_connection = True
+                    self._send_json(413, {
+                        "error": f"bundle over the "
+                                 f"{ingest_channel.MAX_BUNDLE_BYTES}"
+                                 "-byte cap"})
+                    return True
+                raw = self.rfile.read(length) if length else b""
+                result = ingest_channel.submit(conn, root, project,
+                                               raw)
+                self._send_json(200 if result["deduped"] else 201,
+                                result)
+                return True
+            project = unquote(action_match.group(1))
+            action = action_match.group(2)
+            try:
+                payload = self._body()
+            except (ValueError, UnicodeDecodeError) as exc:
+                self._send_json(400, {"error": str(exc)})
+                return True
+            insert = self._ingest_ledger_insert(conn)
+            if action == "activate":
+                result = ingest_channel.activate(
+                    conn, root, project, payload.get("bundle_id"),
+                    insert)
+            else:
+                result = ingest_channel.rollback(conn, root, project,
+                                                 insert)
+            # verify failure flipped the pointer back: the request
+            # was understood, the shipment did not land -> 409 with
+            # the full report, rolled_back named.
+            self._send_json(200 if result["ok"] else 409, result)
+            return True
+        except ingest_channel.IngestError as exc:
+            self._send_ingest_error(exc)
+            return True
+        finally:
+            conn.close()
+
     def do_GET(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/ingest" or parsed.path.startswith(
+                "/ingest/"):
+            if self._do_ingest_get(parsed.path):
+                return
+            return self._send_json(404, {"error": "no such route"})
         path = parsed.path.rstrip("/") or "/"
         if path == f"{BASE}/health":
             return self._send_json(200, {"ok": True,
@@ -1020,7 +1230,12 @@ class Handler(BaseHTTPRequestHandler):
             conn.close()
 
     def do_POST(self):
-        path = urlparse(self.path).path.rstrip("/") or "/"
+        raw_path = urlparse(self.path).path
+        if raw_path == "/ingest" or raw_path.startswith("/ingest/"):
+            if self._do_ingest_post(raw_path):
+                return
+            return self._send_json(404, {"error": "no such route"})
+        path = raw_path.rstrip("/") or "/"
         if not self._authed():
             return self._send_json(401, {"error": "bearer token "
                                                   "required"})
@@ -1061,8 +1276,13 @@ class Handler(BaseHTTPRequestHandler):
             conn.close()
 
     def do_HEAD(self):
-        """HEAD = liveness headers only (health checks, curl -I)."""
-        path = urlparse(self.path).path.rstrip("/") or "/"
+        """HEAD = liveness headers only (health checks, curl -I);
+        ingest health and active-bundle files answer HEAD too."""
+        raw_path = urlparse(self.path).path
+        if raw_path.startswith("/ingest/") and self._do_ingest_get(
+                raw_path, head_only=True):
+            return
+        path = raw_path.rstrip("/") or "/"
         code = 200 if path == f"{BASE}/health" else 404
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
