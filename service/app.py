@@ -87,6 +87,7 @@ from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
+import backup as backup_channel  # sibling: durable off-box backup
 import ingest as ingest_channel  # sibling module: phase 2 channel
 import toggle  # sibling module: prod/preview switch + ssr router
 
@@ -497,6 +498,8 @@ def budget_state(conn, at=None):
         "overdraft_count": overdraft,
         "deploy_tokens": tokens,
         "projects": projects,
+        "backup": backup_channel.backup_status(
+            meta_get(conn, "backup_status"), at),
         "reconciliation": {
             "last_at": last_recon,
             "source": meta_get(conn, "last_reconcile_source"),
@@ -645,7 +648,8 @@ def gate_decision(conn, fields, at):
     reserve-charged; it comes back needs_justification so oz's
     words land in the ledger before the reserve is spent.
     """
-    if fields["channel"] in ("ingest", "preview", "service"):
+    if fields["channel"] in ("ingest", "preview", "service",
+                             "backup", "switch"):
         return "approved", "approved", "unbudgeted", {}
     state = budget_state(conn, at)
     if state["hard_gated"]:
@@ -1197,6 +1201,61 @@ def flip_switch(conn, slug, payload, at=None):
             "ledger_id": entry_id}
 
 
+
+def run_backup_now(conn, payload=None, at=None):
+    """Run off-box backup to every configured destination.
+
+    oz dec 12 2026: boxes aren't permanent; ledger + bundles +
+    pointers + switches back up to s3 and r2 (either sufficient
+    to restore). the run lands in the ledger channel=backup and
+    status in meta, so GET /budget flags stale > 2h per
+    destination. a destination failing is reported, not hidden;
+    ok = at least one destination succeeded.
+    """
+    at = at or now_utc()
+    payload = payload or {}
+    db = db_path()
+    result = backup_channel.run_backup(
+        db, ingest_channel.ingest_root(db), at=at)
+    meta_set(conn, "backup_status", backup_channel.merge_status(
+        meta_get(conn, "backup_status"), result))
+    dests = result["destinations"]
+    ok_dests = sorted(n for n, r in dests.items() if r["ok"])
+    failed = sorted(n for n, r in dests.items() if not r["ok"])
+    entry_id = _insert_entry(conn, {
+        "project": "deploy-budget",
+        "requester": _clean(payload.get("requester"))
+                     or "backup",
+        "channel": "backup",
+        "reason_what": "off-box backup to "
+                       + (", ".join(ok_dests) or "no destination")
+                       + (f"; failed: {', '.join(failed)}"
+                          if failed else ""),
+        "reason_why_prod": _clean(payload.get("reason"))
+                           or "durable storage outside the "
+                              "cloud boxes (oz dec 12 2026)",
+        "reason_verified": "manifest + ledger snapshot head-"
+                           "verified per destination"
+                           if ok_dests else "no destination "
+                           "succeeded; see backup status",
+        "outcome": "deployed" if result["ok"] else "failed",
+    }, "deployed" if result["ok"] else "failed",
+        "unbudgeted", at)
+    conn.commit()
+    summary = {"ok": result["ok"], "at": result["at"],
+               "ledger_id": entry_id,
+               "counts": result.get("counts"),
+               "destinations": {
+                   n: {k: v for k, v in r.items()
+                       if k != "manifest"}
+                   for n, r in dests.items()},
+               "status": backup_channel.backup_status(
+                   meta_get(conn, "backup_status"), at)}
+    if result.get("error"):
+        summary["error"] = result["error"]
+    return summary
+
+
 class Handler(BaseHTTPRequestHandler):
     """HTTP routing. one handler, explicit routes, no magic.
 
@@ -1633,6 +1692,10 @@ class Handler(BaseHTTPRequestHandler):
                     "denominator": state["denominator"],
                     "denominator_source":
                         state["denominator_source"]})
+            if path == f"{BASE}/backup":
+                return self._send_json(200, {
+                    "backup": backup_channel.backup_status(
+                        meta_get(conn, "backup_status"))})
             if path == f"{BASE}/switch":
                 return self._send_json(200, {
                     "switches": toggle.list_switches(conn),
@@ -1696,6 +1759,10 @@ class Handler(BaseHTTPRequestHandler):
                         entry, decision, extra, code=200)
                 entry = record_outcome(conn, entry_id, payload)
                 return self._send_json(200, {"request": entry})
+            if path == f"{BASE}/backup":
+                result = run_backup_now(conn, payload)
+                return self._send_json(
+                    200 if result["ok"] else 502, result)
             if path == f"{BASE}/reconcile":
                 if isinstance(payload.get("deployments"), list):
                     result = reconcile(
