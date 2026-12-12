@@ -17,7 +17,11 @@ usage:
 the bundle is the standard form (docs/ingest.md): tar.gz with
 manifest.json at the root, files hashed into the manifest,
 provenance (requester + reason fields + test results) part of
-the form. `bundle` walks --dir recursively, skipping .git,
+the form. every bundle mints a deploy token
+(`<project>-<128-bit base32>`, oz dec 11 2026): provenance
+carries it, `.deploy-token` in the bundle serves it at
+/ingest/<project>/active/.deploy-token, and activation records
+it verified in the ledger. public nonce, not a credential. `bundle` walks --dir recursively, skipping .git,
 __pycache__, and .harness; --exclude adds fnmatch globs over
 relative paths. a root manifest.json in --dir is refused (the
 generated manifest owns that name) unless excluded.
@@ -31,19 +35,21 @@ failed (validation rejected, verify failed + rolled back),
 """
 
 import argparse
+import base64
 import fnmatch
 import gzip
 import hashlib
 import io
 import json
 import os
+import secrets
 import subprocess
 import sys
 import tarfile
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 DEFAULT_API_URL = "https://api.casuconsulto.click/ingest"
@@ -185,10 +191,16 @@ def git_commit(directory):
     return out.stdout.strip() or None if out.returncode == 0 else None
 
 
+def mint_token(project):
+    raw = base64.b32encode(secrets.token_bytes(16)).decode()
+    return f"{project}-{raw.rstrip('=').lower()}"
+
+
 def build_manifest(files, project, kinds, requester, what, why_now,
                    tests_suite, tests_passed, tests_failed,
                    commit=None, parity_passed=False, verify=(),
-                   entrypoints=None, built_at=None):
+                   entrypoints=None, built_at=None,
+                   deploy_token=None, token_minted_at=None):
     """The form-1 manifest over {path: bytes} (docs/ingest.md)."""
     kinds = sorted({k.strip() for kind in kinds
                     for k in str(kind).split(",") if k.strip()})
@@ -198,6 +210,8 @@ def build_manifest(files, project, kinds, requester, what, why_now,
             f"--kind must name one or more of {', '.join(KINDS)}"
             + (f"; got {bad}" if bad else ""))
     provenance = {
+        "deploy_token": deploy_token,
+        "token_minted_at": token_minted_at,
         "requester": requester,
         "reason_what": what,
         "reason_why_now": why_now,
@@ -268,6 +282,19 @@ def build_bundle(directory, out=None, excludes=(), **manifest_kw):
     files = collect_files(directory, excludes)
     if not manifest_kw.get("commit"):
         manifest_kw["commit"] = git_commit(directory)
+    if not manifest_kw.get("deploy_token"):
+        manifest_kw["deploy_token"] = mint_token(
+            manifest_kw["project"])
+        manifest_kw["token_minted_at"] = datetime.now(
+            timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    token = manifest_kw["deploy_token"]
+    files[".deploy-token"] = (
+        f"token={token}\nproject={manifest_kw['project']}\n"
+        f"channel=ingest\n"
+        f"minted_at={manifest_kw.get('token_minted_at')}\n"
+        f"commit={manifest_kw.get('commit')}\n"
+        "proof-of-deployment nonce minted by the deployment "
+        "driver; grants no access\n").encode()
     manifest = build_manifest(files, **manifest_kw)
     raw = pack_bundle(files, manifest)
     summary = {
@@ -276,6 +303,7 @@ def build_bundle(directory, out=None, excludes=(), **manifest_kw):
         "project": manifest["project"],
         "kinds": manifest.get("kinds") or [manifest["kind"]],
         "commit": manifest["commit"],
+        "deploy_token": manifest["provenance"].get("deploy_token"),
         "file_count": len(files),
         "total_bytes": sum(len(d) for d in files.values()),
         "bundle_bytes": len(raw),

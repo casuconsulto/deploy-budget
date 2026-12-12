@@ -546,12 +546,16 @@ class TestDriver(IngestHttp):
             kinds=["data"], requester="test-chat", what="w",
             why_now="n", tests_suite="unit", tests_passed=9,
             tests_failed=0, commit="def5678")
-        self.assertEqual(summary["file_count"], 2)
+        self.assertEqual(summary["file_count"], 3)  # + .deploy-token
         manifest = summary["manifest"]
         self.assertEqual(manifest["form"], 1)
         self.assertEqual(
             [f["path"] for f in manifest["files"]],
-            ["registry.json", "sub/page.html"])
+            [".deploy-token", "registry.json", "sub/page.html"])
+        self.assertRegex(summary["deploy_token"],
+                         r"^driverproj-[a-z2-7]{26}$")
+        self.assertEqual(manifest["provenance"]["deploy_token"],
+                         summary["deploy_token"])
         # the service accepts exactly what the client builds, and
         # both sides agree on the bundle id
         code, body = self.call_json("POST", "/ingest/driverproj",

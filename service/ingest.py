@@ -320,6 +320,11 @@ def _validate_manifest(manifest, project):
         raise IngestError(
             "provenance is part of the form: requester, reason "
             "fields, and test results are required", missing=missing)
+    token = _clean(provenance.get("deploy_token"))
+    if token and not re.fullmatch(
+            r"[a-z0-9][a-z0-9-]*-[a-z2-7]{16,64}", token):
+        raise IngestError("provenance.deploy_token must look like "
+                          "<label>-<base32 random>")
     if "template" in kinds:
         parity = provenance.get("parity")
         parity_ok = (isinstance(parity, dict)
@@ -421,6 +426,15 @@ def parse_bundle(raw, project):
                 f"{spec['sha256'][:12]}…, actual {digest[:12]}…)")
         _scan_secrets(path, data)
         files[path] = data
+    token = _clean(manifest["provenance"].get("deploy_token"))
+    if token:
+        served = files.get(".deploy-token", b"").decode(
+            errors="replace")
+        if f"token={token}" not in served:
+            raise IngestError(
+                "provenance carries a deploy_token but the bundle "
+                "has no .deploy-token file serving it; a shipment "
+                "is only successful when its token is observable")
     return manifest, kinds, files
 
 
@@ -684,6 +698,17 @@ def _activate(conn, root, project, bundle_id, action, ledger_insert,
             "deployment_url": None,
             "outcome": "ready",
             "verified_live": 1 if verify_results else 0,
+            "deploy_token": provenance.get("deploy_token"),
+            "token_minted_at": provenance.get("token_minted_at"),
+            # activation flipped the pointer and verify passed:
+            # the bundle's .deploy-token is now the live one at
+            # the active-file surface.
+            "token_verified_at": iso(at)
+                if provenance.get("deploy_token") else None,
+            "token_verify_url":
+                f"/ingest/{project}/active/.deploy-token"
+                if provenance.get("deploy_token") else None,
+            "token_observed": provenance.get("deploy_token"),
         }, at)
     _record_activation(conn, project, bundle_id, previous, action,
                        ok=True, rolled_back=False,
@@ -694,6 +719,8 @@ def _activate(conn, root, project, bundle_id, action, ledger_insert,
         "action": action, "rolled_back": False,
         "active": bundle_id, "previous": previous,
         "verify": verify_results, "ledger_id": ledger_id,
+        "deploy_token": provenance.get("deploy_token"),
+        "token_verified": bool(provenance.get("deploy_token")),
     }
 
 
