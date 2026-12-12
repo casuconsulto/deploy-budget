@@ -1,0 +1,1076 @@
+#!/usr/bin/env python3
+"""deployment budget api — phase 1 (shadow mode), dec 11 2026.
+
+why this exists: vercel's free tier allows 100 deployments per
+rolling 24h across every project, and dec 11 2026 we made 103.
+the scarcity is real, shared, and invisible until it bites. this
+service makes it legible: per-project allotments over an
+allocatable pool of 90, borrowing only from unused allotment with
+oz's confirmation + written justification, defect fixes drawing
+the reserve, every deployment a tracked ledger request with a
+three-field reason from the requesting agent, and reconciliation
+against vercel's deployment list so a deployment with no ledger
+request is a charged, flagged bypass — not a hope. contract:
+../SPEC.md (defaults accepted by oz dec 11 2026: denominator =
+distinct projects deployed in trailing 30d, allocatable 90 /
+reserve 10+, shadow mode first).
+
+shadow mode (BUDGET_SHADOW, default on): the api records every
+request and reports the gate decision it *would* make; it never
+blocks. blocking is the driver's phase-2 behavior. an outcome
+reported for a gated/requested entry (deployed anyway, shadow)
+is accepted and charged allotment -> reserve (defect) ->
+overdraft, so the ledger stays true while enforcement is off.
+
+channels: `vercel` deployments are budgeted; `ingest` entries
+(the companion ingest/ssr channel, INGEST-SPEC.md) are recorded
+in the same ledger with charge `unbudgeted` and never consume
+vercel slots.
+
+stdlib only, sqlite ledger, bearer auth on everything except
+GET /budget/health (liveness only, no data — the ledger carries
+internal deliberation and is never public). caddy terminates tls
+in front on api.casuconsulto.click; this binds 127.0.0.1.
+
+env: BUDGET_PORT (8008), BUDGET_DB (./data/budget.db),
+BUDGET_TOKEN (bearer; unset = everything authed fails closed),
+VERCEL_TOKEN (reconciliation reads; absent = reconciliation
+reports labeled stale/error and manual import still works),
+VERCEL_TEAM_ID (optional teamId on vercel api calls),
+BUDGET_SHADOW (default "1").
+"""
+
+import hmac
+import json
+import os
+import re
+import sqlite3
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+BASE = "/budget"
+LIMIT = 100            # vercel physics: deployments / rolling 24h
+ALLOCATABLE = 90       # pool split into per-project allotments
+WINDOW = timedelta(hours=24)
+DENOM_WINDOW = timedelta(days=30)
+RECONCILE_EVERY = 15 * 60  # seconds; timer + lazy-on-read staleness
+REASON_FIELDS = ("reason_what", "reason_why_prod", "reason_verified")
+CHARGED_STATUSES = ("approved", "deployed", "failed", "bypass")
+STATUSES = ("requested", "gated", "approved", "deployed",
+            "failed", "bypass")
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS ledger (
+    id TEXT PRIMARY KEY,
+    requested_at TEXT NOT NULL,
+    requester TEXT,
+    project TEXT NOT NULL,
+    vercel_project TEXT,
+    environment TEXT NOT NULL DEFAULT 'production',
+    channel TEXT NOT NULL DEFAULT 'vercel',
+    reason_what TEXT, reason_why_prod TEXT, reason_verified TEXT,
+    status TEXT NOT NULL,
+    charge TEXT,
+    justification TEXT,
+    confirmed_by TEXT,
+    deployment_id TEXT,
+    deployment_url TEXT,
+    outcome TEXT,
+    verified_live INTEGER,
+    defect INTEGER NOT NULL DEFAULT 0,
+    emergency INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ledger_requested ON ledger(requested_at);
+CREATE INDEX IF NOT EXISTS ledger_project ON ledger(project);
+CREATE UNIQUE INDEX IF NOT EXISTS ledger_deployment
+    ON ledger(deployment_id) WHERE deployment_id IS NOT NULL;
+CREATE TABLE IF NOT EXISTS deployments_seen (
+    deployment_id TEXT PRIMARY KEY,
+    project TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    url TEXT, state TEXT, target TEXT,
+    source TEXT NOT NULL,
+    first_seen_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS seen_created ON deployments_seen(created_at);
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+"""
+
+
+# ---------------------------------------------------------------- time
+
+def now_utc():
+    """Current time, tz-aware utc. all stored timestamps are utc iso."""
+    return datetime.now(timezone.utc)
+
+
+def iso(dt):
+    """Serialize a datetime as utc iso with a Z suffix."""
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse_ts(value):
+    """Parse iso / epoch-ms / epoch-s into an aware utc datetime.
+
+    vercel's api speaks epoch milliseconds (`created`); humans and
+    manual imports speak iso. both land here. raises ValueError on
+    anything else — a deployment with no usable time cannot be
+    windowed, so it cannot be silently accepted.
+    """
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        seconds = value / 1000.0 if value > 1e11 else float(value)
+        return datetime.fromtimestamp(seconds, timezone.utc)
+    if isinstance(value, str) and value.strip():
+        text = value.strip()
+        if re.fullmatch(r"\d+(\.\d+)?", text):
+            return parse_ts(float(text))
+        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    raise ValueError(f"unparseable timestamp: {value!r}")
+
+
+# ---------------------------------------------------------------- store
+
+def db_path():
+    """Where the sqlite ledger lives (env BUDGET_DB)."""
+    return os.environ.get("BUDGET_DB", os.path.join(HERE, "data",
+                                                    "budget.db"))
+
+
+def connect(path=None):
+    """Open the ledger db, creating schema if needed."""
+    path = path or db_path()
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    conn = sqlite3.connect(path)
+    conn.row_factory = sqlite3.Row
+    conn.executescript(SCHEMA)
+    conn.commit()
+    return conn
+
+
+def seed_projects():
+    """The 28 known vercel projects (projects.json) — denominator
+    fallback until reconciliation supplies trailing-30d data."""
+    with open(os.path.join(HERE, "projects.json")) as fh:
+        return list(json.load(fh)["projects"])
+
+
+def meta_get(conn, key):
+    """Read one meta value (reconciliation bookkeeping), or None."""
+    row = conn.execute("SELECT value FROM meta WHERE key=?",
+                       (key,)).fetchone()
+    return row["value"] if row else None
+
+
+def meta_set(conn, key, value):
+    """Write one meta value."""
+    conn.execute("INSERT INTO meta VALUES (?,?) "
+                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                 (key, value))
+
+
+def entry_dict(row):
+    """Shape one ledger row as the api's entry object."""
+    out = dict(row)
+    for flag in ("verified_live", "defect", "emergency"):
+        out[flag] = None if out[flag] is None else bool(out[flag])
+    return out
+
+
+def get_entry(conn, entry_id):
+    """One ledger entry by id, or None."""
+    row = conn.execute("SELECT * FROM ledger WHERE id=?",
+                       (entry_id,)).fetchone()
+    return entry_dict(row) if row else None
+
+
+# ---------------------------------------------------------------- math
+
+def allotment_for(denominator):
+    """floor(90 / denominator); 3 at the dec 11 denominator of 28."""
+    return ALLOCATABLE // denominator if denominator > 0 else 0
+
+
+def reserve_for(denominator):
+    """100 - allotment*denominator (16 at 28: 6 remainder + 10 held)."""
+    return LIMIT - allotment_for(denominator) * denominator
+
+
+def denominator_at(conn, at):
+    """(count, source, projects) for the trailing-30d denominator.
+
+    distinct projects with a seen deployment in [at-30d, at]. no
+    deployment data at all -> the seed list, labeled `seed`, so a
+    fresh ledger still gates sensibly instead of dividing by a
+    partial import's accident. a partial manual import *does*
+    count as data and will shrink the denominator — labeled
+    `deployments` so the state says where the number came from.
+    """
+    rows = conn.execute(
+        "SELECT DISTINCT project FROM deployments_seen "
+        "WHERE created_at > ? AND created_at <= ?",
+        (iso(at - DENOM_WINDOW), iso(at))).fetchall()
+    projects = sorted(r["project"] for r in rows)
+    if projects:
+        return len(projects), "deployments", projects
+    seed = seed_projects()
+    return len(seed), "seed", seed
+
+
+def window_charges(conn, at):
+    """Charge tallies over the rolling window ending at `at`.
+
+    counts charged ledger entries (approved/deployed/failed/bypass,
+    channel=vercel) with requested_at in (at-24h, at]. returns
+    per-project used/borrowed/lent/reserve/overdraft plus the
+    global reserve/overdraft totals. approved counts: the slot is
+    spoken for from approval, not from vercel's say-so.
+    """
+    rows = conn.execute(
+        "SELECT project, charge FROM ledger WHERE channel='vercel' "
+        "AND status IN (%s) AND charge IS NOT NULL "
+        "AND requested_at > ? AND requested_at <= ?"
+        % ",".join("?" * len(CHARGED_STATUSES)),
+        (*CHARGED_STATUSES, iso(at - WINDOW), iso(at))).fetchall()
+    per = {}
+
+    def slot(project):
+        return per.setdefault(project, {"used": 0, "borrowed": 0,
+                                        "lent": 0, "reserve": 0,
+                                        "overdraft": 0})
+    reserve_used = overdraft = 0
+    for row in rows:
+        charge, project = row["charge"], row["project"]
+        if charge == "allotment":
+            slot(project)["used"] += 1
+        elif charge.startswith("borrowed:"):
+            slot(project)["borrowed"] += 1
+            slot(charge.split(":", 1)[1])["lent"] += 1
+        elif charge == "reserve":
+            slot(project)["reserve"] += 1
+            reserve_used += 1
+        elif charge == "overdraft":
+            slot(project)["overdraft"] += 1
+            overdraft += 1
+    return per, reserve_used, overdraft
+
+
+def rolling_count(conn, at):
+    """(count, oldest_in_window) — vercel deployments in (at-24h, at].
+
+    union of seen vercel deployments and charged ledger entries,
+    deduped by deployment_id: an approved entry with no deployment
+    yet still holds a slot (last-known + ledger charges since,
+    per spec failure modes), and once its outcome lands with the
+    deployment id the pair counts once. bypass entries carry
+    their deployment id, so they dedupe against the seen row.
+    """
+    seen = conn.execute(
+        "SELECT deployment_id, created_at FROM deployments_seen "
+        "WHERE created_at > ? AND created_at <= ?",
+        (iso(at - WINDOW), iso(at))).fetchall()
+    keys = {r["deployment_id"]: r["created_at"] for r in seen}
+    rows = conn.execute(
+        "SELECT id, deployment_id, requested_at FROM ledger "
+        "WHERE channel='vercel' AND status IN (%s) "
+        "AND charge IS NOT NULL AND requested_at > ? "
+        "AND requested_at <= ?"
+        % ",".join("?" * len(CHARGED_STATUSES)),
+        (*CHARGED_STATUSES, iso(at - WINDOW), iso(at))).fetchall()
+    for row in rows:
+        key = row["deployment_id"] or f"ledger:{row['id']}"
+        keys.setdefault(key, row["requested_at"])
+    oldest = min(keys.values()) if keys else None
+    return len(keys), (parse_ts(oldest) if oldest else None)
+
+
+def unused_allotment(per, allotment, project):
+    """A project's giveable headroom: allotment - used - lent."""
+    slot = per.get(project, {})
+    return allotment - slot.get("used", 0) - slot.get("lent", 0)
+
+
+def propose_donor(per, allotment, borrower, candidates):
+    """Donor with the largest unused allotment, or None.
+
+    only projects actually holding unused allotment can lend —
+    the donor gives something up. ties break alphabetically so
+    the proposal is deterministic and testable.
+    """
+    best = None
+    for project in sorted(candidates):
+        if project == borrower:
+            continue
+        unused = unused_allotment(per, allotment, project)
+        if unused > 0 and (best is None or unused > best[1]):
+            best = (project, unused)
+    return best[0] if best else None
+
+
+def budget_state(conn, at=None):
+    """The GET /budget object: physics + policy + per-project bars."""
+    at = at or now_utc()
+    denom, source, denom_projects = denominator_at(conn, at)
+    allotment = allotment_for(denom)
+    reserve_total = reserve_for(denom)
+    per, reserve_used, overdraft = window_charges(conn, at)
+    rolling, oldest = rolling_count(conn, at)
+    projects = {}
+    for project in sorted(set(denom_projects) | set(per)):
+        slot = per.get(project, {"used": 0, "borrowed": 0, "lent": 0,
+                                 "reserve": 0, "overdraft": 0})
+        projects[project] = {
+            **slot,
+            "allotment": allotment,
+            "headroom": unused_allotment(per, allotment, project),
+            "total": (slot["used"] + slot["borrowed"]
+                      + slot["reserve"] + slot["overdraft"]),
+        }
+    last_recon = meta_get(conn, "last_reconcile_at")
+    recon_error = meta_get(conn, "last_reconcile_error")
+    stale = True
+    if last_recon:
+        stale = (at - parse_ts(last_recon)).total_seconds() \
+            > RECONCILE_EVERY
+    return {
+        "generated_at": iso(at),
+        "shadow": shadow_mode(),
+        "rolling_count": rolling,
+        "limit": LIMIT,
+        "hard_gated": rolling >= LIMIT,
+        "next_slot_free_at": (iso(oldest + WINDOW)
+                              if rolling >= LIMIT and oldest else None),
+        "denominator": denom,
+        "denominator_source": source,
+        "allotment": allotment,
+        "allocatable": ALLOCATABLE,
+        "reserve_total": reserve_total,
+        "reserve_used": reserve_used,
+        "reserve_remaining": reserve_total - reserve_used,
+        "overdraft_count": overdraft,
+        "projects": projects,
+        "reconciliation": {
+            "last_at": last_recon,
+            "source": meta_get(conn, "last_reconcile_source"),
+            "stale": stale,
+            "error": recon_error,
+        },
+    }
+
+
+def shadow_mode():
+    """Shadow unless BUDGET_SHADOW says otherwise (default on)."""
+    return os.environ.get("BUDGET_SHADOW", "1") not in ("0", "false", "")
+
+
+def charge_for(conn, project, at, defect=False):
+    """Charge a deployment landing at `at` would take, in spec order.
+
+    allotment -> reserve (defect/emergency only) -> overdraft.
+    borrowing is never assigned here: it needs oz's confirmation,
+    so it only happens through the borrow endpoint. used for
+    bypass charging (window ending at the deployment's own time)
+    and for shadow-mode outcomes on gated/requested entries.
+    """
+    denom, _, _ = denominator_at(conn, at)
+    allotment = allotment_for(denom)
+    per, reserve_used, _ = window_charges(conn, at)
+    if unused_allotment(per, allotment, project) > 0:
+        return "allotment"
+    if defect and reserve_used < reserve_for(denom):
+        return "reserve"
+    return "overdraft"
+
+
+# ---------------------------------------------------------------- requests
+
+class BadRequest(Exception):
+    """Validation failure carrying the missing-field list for 400s."""
+
+    def __init__(self, message, missing=None):
+        super().__init__(message)
+        self.missing = missing or []
+
+
+def _clean(value):
+    """Strip a string field; empty/absent/non-string -> None."""
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return None
+
+
+def validate_request(payload):
+    """Validate a POST /budget/requests body; return normalized fields.
+
+    the three reason fields are mandatory for every channel: a
+    request that cannot say what ships, why production now, and
+    what was verified is a deploy that should not happen, and the
+    400 names the empty fields so the requester sees which.
+    """
+    if not isinstance(payload, dict):
+        raise BadRequest("body must be a json object")
+    fields = {
+        "project": _clean(payload.get("project")),
+        "requester": _clean(payload.get("requester")),
+        "vercel_project": _clean(payload.get("vercel_project")),
+        "environment": _clean(payload.get("environment"))
+                       or "production",
+        "channel": _clean(payload.get("channel")) or "vercel",
+        "justification": _clean(payload.get("justification")),
+        "confirmed_by": _clean(payload.get("confirmed_by")),
+        "defect": bool(payload.get("defect")),
+        "emergency": bool(payload.get("emergency")),
+    }
+    for name in REASON_FIELDS:
+        fields[name] = _clean(payload.get(name))
+    missing = [n for n in ("project", "requester", *REASON_FIELDS)
+               if not fields[n]]
+    if missing:
+        raise BadRequest("missing required fields", missing)
+    if fields["channel"] not in ("vercel", "ingest"):
+        raise BadRequest("channel must be vercel or ingest")
+    if fields["environment"] not in ("production", "preview"):
+        raise BadRequest("environment must be production or preview")
+    fields["vercel_project"] = fields["vercel_project"] \
+        or fields["project"]
+    return fields
+
+
+def _insert_entry(conn, fields, status, charge, at,
+                  requester=None, requested_at=None):
+    """Insert one ledger row; return its id."""
+    entry_id = str(uuid.uuid4())
+    conn.execute(
+        "INSERT INTO ledger (id, requested_at, requester, project,"
+        " vercel_project, environment, channel, reason_what,"
+        " reason_why_prod, reason_verified, status, charge,"
+        " justification, confirmed_by, deployment_id,"
+        " deployment_url, outcome, verified_live, defect, emergency,"
+        " created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,"
+        "?,?,?,?,?,?,?,?,?,?)",
+        (entry_id, iso(requested_at or at),
+         requester or fields.get("requester"), fields["project"],
+         fields.get("vercel_project") or fields["project"],
+         fields.get("environment") or "production",
+         fields.get("channel") or "vercel",
+         fields.get("reason_what"), fields.get("reason_why_prod"),
+         fields.get("reason_verified"), status, charge,
+         fields.get("justification"), fields.get("confirmed_by"),
+         fields.get("deployment_id"), fields.get("deployment_url"),
+         fields.get("outcome"), fields.get("verified_live"),
+         1 if fields.get("defect") else 0,
+         1 if fields.get("emergency") else 0, iso(at), iso(at)))
+    return entry_id
+
+
+def gate_decision(conn, fields, at):
+    """(decision, status, charge, extra) for a fresh request.
+
+    order: ingest is unbudgeted -> hard gate (physics beats
+    policy) -> own allotment -> reserve for defect/emergency
+    with justification -> needs_borrow with a proposed donor.
+    a defect fix without a justification is not silently
+    reserve-charged; it comes back needs_justification so oz's
+    words land in the ledger before the reserve is spent.
+    """
+    if fields["channel"] == "ingest":
+        return "approved", "approved", "unbudgeted", {}
+    state = budget_state(conn, at)
+    if state["hard_gated"]:
+        return "hard_gated", "gated", None, {
+            "next_slot_free_at": state["next_slot_free_at"],
+            "rolling_count": state["rolling_count"]}
+    per, reserve_used, _ = window_charges(conn, at)
+    allotment = state["allotment"]
+    if unused_allotment(per, allotment, fields["project"]) > 0:
+        return "approved", "approved", "allotment", {}
+    if fields["defect"] or fields["emergency"]:
+        if reserve_used >= state["reserve_total"]:
+            return "needs_borrow", "requested", None, {
+                "proposed_donor": propose_donor(
+                    per, allotment, fields["project"],
+                    state["projects"].keys()),
+                "reserve_exhausted": True,
+                "prompt": "reserve is exhausted; borrowing needs a "
+                          "donor, oz's confirmation, and oz's "
+                          "justification"}
+        if not fields["justification"]:
+            return "needs_justification", "requested", None, {
+                "prompt": "defect/emergency reserve draw needs oz's "
+                          "justification, verbatim"}
+        return "approved", "approved", "reserve", {}
+    donor = propose_donor(per, allotment, fields["project"],
+                          state["projects"].keys())
+    return "needs_borrow", "requested", None, {
+        "proposed_donor": donor,
+        "prompt": "allotment exhausted; borrowing needs oz's "
+                  "confirmation naming the donor and oz's written "
+                  "justification"}
+
+
+def create_request(conn, payload, at=None):
+    """Create a ledger request and return (entry, decision, extra).
+
+    every request is retained, gated and denied included — how
+    often the gate bites is a stat. in shadow mode the decision
+    is reported, never enforced here.
+    """
+    at = at or now_utc()
+    fields = validate_request(payload)
+    decision, status, charge, extra = gate_decision(conn, fields, at)
+    entry_id = _insert_entry(conn, fields, status, charge, at)
+    conn.commit()
+    return get_entry(conn, entry_id), decision, extra
+
+
+def borrow(conn, entry_id, payload, at=None):
+    """Attach donor + justification + confirmation; re-run the gate.
+
+    borrowing is argued, not taken: justification (oz's words,
+    verbatim) and confirmation are both required, the donor must
+    actually hold unused allotment right now, and the hard gate
+    still applies. a defect/emergency entry may instead draw
+    reserve with justification and no donor. returns
+    (entry, decision, extra); raises BadRequest / LookupError.
+    """
+    at = at or now_utc()
+    entry = get_entry(conn, entry_id)
+    if entry is None:
+        raise LookupError("no such request")
+    if entry["status"] not in ("requested", "gated"):
+        raise BadRequest(f"request is {entry['status']}, "
+                         "not awaiting a borrow")
+    if not isinstance(payload, dict):
+        raise BadRequest("body must be a json object")
+    justification = _clean(payload.get("justification"))
+    donor = _clean(payload.get("donor")) \
+        or _clean(payload.get("borrow_from"))
+    confirmed_by = _clean(payload.get("confirmed_by")) \
+        or ("oz" if payload.get("confirmed") else None)
+    missing = [n for n, v in (("justification", justification),
+                              ("confirmed_by", confirmed_by))
+               if not v]
+    if missing:
+        raise BadRequest("borrow needs oz's justification and "
+                         "confirmation", missing)
+    state = budget_state(conn, at)
+    if state["hard_gated"]:
+        conn.execute("UPDATE ledger SET status='gated',"
+                     " justification=?, confirmed_by=?,"
+                     " updated_at=? WHERE id=?",
+                     (justification, confirmed_by, iso(at), entry_id))
+        conn.commit()
+        return get_entry(conn, entry_id), "hard_gated", {
+            "next_slot_free_at": state["next_slot_free_at"],
+            "rolling_count": state["rolling_count"]}
+    per, reserve_used, _ = window_charges(conn, at)
+    allotment = state["allotment"]
+    if donor is None and (entry["defect"] or entry["emergency"]):
+        if reserve_used >= state["reserve_total"]:
+            raise BadRequest("reserve is exhausted")
+        charge = "reserve"
+    elif donor is None:
+        raise BadRequest("donor required", ["donor"])
+    elif donor == entry["project"]:
+        raise BadRequest("a project cannot borrow from itself")
+    elif unused_allotment(per, allotment, donor) <= 0:
+        proposal = propose_donor(per, allotment, entry["project"],
+                                 state["projects"].keys())
+        conn.execute("UPDATE ledger SET justification=?,"
+                     " confirmed_by=?, updated_at=? WHERE id=?",
+                     (justification, confirmed_by, iso(at), entry_id))
+        conn.commit()
+        return get_entry(conn, entry_id), "needs_borrow", {
+            "proposed_donor": proposal,
+            "prompt": f"{donor} has no unused allotment in this "
+                      "window"}
+    else:
+        charge = f"borrowed:{donor}"
+    conn.execute("UPDATE ledger SET status='approved', charge=?,"
+                 " justification=?, confirmed_by=?, updated_at=? "
+                 "WHERE id=?",
+                 (charge, justification, confirmed_by, iso(at),
+                  entry_id))
+    conn.commit()
+    return get_entry(conn, entry_id), "approved", {}
+
+
+def record_outcome(conn, entry_id, payload, at=None):
+    """Record deployment id/url, ready/error, verified-live.
+
+    status becomes deployed (ready) or failed (error) — the
+    attempt consumed the slot either way. an entry that was
+    gated/requested and deployed anyway (shadow mode, or an
+    emergency) gets charged here, allotment -> reserve (defect)
+    -> overdraft, so the ledger never undercounts reality.
+    """
+    at = at or now_utc()
+    entry = get_entry(conn, entry_id)
+    if entry is None:
+        raise LookupError("no such request")
+    if not isinstance(payload, dict):
+        raise BadRequest("body must be a json object")
+    outcome = _clean(payload.get("outcome"))
+    if outcome is not None and outcome not in ("ready", "error"):
+        raise BadRequest("outcome must be ready or error")
+    deployment_id = _clean(payload.get("deployment_id"))
+    deployment_url = _clean(payload.get("deployment_url"))
+    verified = payload.get("verified_live")
+    charge = entry["charge"]
+    if entry["channel"] == "vercel" and charge is None:
+        charge = charge_for(conn, entry["project"], at,
+                            defect=bool(entry["defect"]
+                                        or entry["emergency"]))
+    status = "failed" if outcome == "error" else "deployed"
+    conn.execute(
+        "UPDATE ledger SET status=?, charge=?,"
+        " deployment_id=COALESCE(?, deployment_id),"
+        " deployment_url=COALESCE(?, deployment_url),"
+        " outcome=COALESCE(?, outcome),"
+        " verified_live=COALESCE(?, verified_live), updated_at=? "
+        "WHERE id=?",
+        (status, charge, deployment_id, deployment_url, outcome,
+         None if verified is None else (1 if verified else 0),
+         iso(at), entry_id))
+    if deployment_id and entry["channel"] == "vercel":
+        _upsert_seen(conn, {
+            "deployment_id": deployment_id,
+            "project": entry["vercel_project"] or entry["project"],
+            "created_at": at, "url": deployment_url,
+            "state": outcome, "target": entry["environment"]},
+            source="outcome", at=at)
+    conn.commit()
+    return get_entry(conn, entry_id)
+
+
+def ledger_query(conn, filters):
+    """Ledger entries, newest first, filterable per spec.
+
+    filters: project, requester, status, channel, window
+    (hours as a number, or `24h`/`7d`), since (iso), limit
+    (default 200, cap 1000). reasons + justifications inline —
+    this is the authed reporting surface.
+    """
+    clauses, params = [], []
+    for key in ("project", "requester", "status", "channel"):
+        if filters.get(key):
+            clauses.append(f"{key}=?")
+            params.append(filters[key])
+    since = None
+    if filters.get("since"):
+        since = parse_ts(filters["since"])
+    elif filters.get("window"):
+        raw = str(filters["window"]).strip().lower()
+        match = re.fullmatch(r"(\d+(?:\.\d+)?)([hd])?", raw)
+        if not match:
+            raise BadRequest("window must be hours, 24h, or 7d")
+        hours = float(match.group(1)) \
+            * (24 if match.group(2) == "d" else 1)
+        since = now_utc() - timedelta(hours=hours)
+    if since is not None:
+        clauses.append("requested_at > ?")
+        params.append(iso(since))
+    try:
+        limit = min(int(filters.get("limit") or 200), 1000)
+    except (TypeError, ValueError):
+        raise BadRequest("limit must be an integer")
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    rows = conn.execute(
+        f"SELECT * FROM ledger{where} "
+        "ORDER BY requested_at DESC, created_at DESC LIMIT ?",
+        (*params, limit)).fetchall()
+    return [entry_dict(r) for r in rows]
+
+
+# ---------------------------------------------------------------- reconcile
+
+def normalize_deployment(raw):
+    """Normalize one vercel deployment object; None if unusable.
+
+    accepts vercel api shape (uid, name, created epoch-ms, url,
+    state/readyState, target) and the manual-import shape
+    (id/deployment_id, project, created_at iso, ...). a record
+    with no id, project, or time is skipped and counted, never
+    guessed at.
+    """
+    if not isinstance(raw, dict):
+        return None
+    deployment_id = _clean(raw.get("uid")) or _clean(raw.get("id")) \
+        or _clean(raw.get("deployment_id"))
+    project = _clean(raw.get("name")) or _clean(raw.get("project")) \
+        or _clean(raw.get("vercel_project"))
+    created_raw = raw.get("created", raw.get("createdAt",
+                                             raw.get("created_at")))
+    if not deployment_id or not project or created_raw is None:
+        return None
+    try:
+        created = parse_ts(created_raw)
+    except (ValueError, OverflowError, OSError):
+        return None
+    url = _clean(raw.get("url")) or _clean(raw.get("deployment_url"))
+    if url and not url.startswith("http"):
+        url = "https://" + url
+    return {
+        "deployment_id": deployment_id, "project": project,
+        "created_at": created, "url": url,
+        "state": _clean(raw.get("state"))
+                 or _clean(raw.get("readyState"))
+                 or _clean(raw.get("outcome")),
+        "target": _clean(raw.get("target"))
+                  or _clean(raw.get("environment")),
+    }
+
+
+def _upsert_seen(conn, dep, source, at):
+    """Record a seen deployment; True if it is newly seen."""
+    cur = conn.execute(
+        "INSERT OR IGNORE INTO deployments_seen (deployment_id,"
+        " project, created_at, url, state, target, source,"
+        " first_seen_at) VALUES (?,?,?,?,?,?,?,?)",
+        (dep["deployment_id"], dep["project"], iso(dep["created_at"]),
+         dep.get("url"), dep.get("state"), dep.get("target"),
+         source, iso(at)))
+    return cur.rowcount > 0
+
+
+def reconcile(conn, deployments, source="manual", at=None):
+    """Match a deployment list against the ledger; charge bypasses.
+
+    unmatched deployments become bypass entries (requester
+    `unaccounted`, no reason) charged allotment -> reserve ->
+    overdraft in window order: processed oldest first, each
+    charge computed against the 24h window ending at that
+    deployment's own time, so a burst reconciled late charges
+    the way it would have live. idempotent: seen deployments
+    and ledger deployment_ids are unique, re-running creates
+    nothing and reports the matches. matched entries get their
+    url filled in if the outcome report never landed.
+    """
+    at = at or now_utc()
+    normalized, skipped = [], 0
+    for raw in deployments or []:
+        dep = normalize_deployment(raw)
+        if dep is None:
+            skipped += 1
+        else:
+            normalized.append(dep)
+    normalized.sort(key=lambda d: d["created_at"])
+    matched = bypass_created = newly_seen = 0
+    for dep in normalized:
+        if _upsert_seen(conn, dep, source, at):
+            newly_seen += 1
+        row = conn.execute(
+            "SELECT id, deployment_url FROM ledger "
+            "WHERE deployment_id=?", (dep["deployment_id"],)).fetchone()
+        if row:
+            matched += 1
+            if dep["url"] and not row["deployment_url"]:
+                conn.execute(
+                    "UPDATE ledger SET deployment_url=?, updated_at=? "
+                    "WHERE id=?", (dep["url"], iso(at), row["id"]))
+            continue
+        # reserve-eligible: spec charges bypasses allotment ->
+        # reserve -> overdraft (no donor hunt for the unaccounted)
+        charge = charge_for(conn, dep["project"], dep["created_at"],
+                            defect=True)
+        _insert_entry(conn, {
+            "project": dep["project"],
+            "vercel_project": dep["project"],
+            "environment": dep["target"]
+                           if dep["target"] in ("production",
+                                                 "preview")
+                           else "production",
+            "channel": "vercel",
+            "deployment_id": dep["deployment_id"],
+            "deployment_url": dep["url"],
+            "outcome": ("error" if dep["state"] in ("ERROR", "error")
+                        else "ready" if dep["state"] else None),
+        }, status="bypass", charge=charge, at=at,
+            requester="unaccounted", requested_at=dep["created_at"])
+        bypass_created += 1
+    meta_set(conn, "last_reconcile_at", iso(at))
+    meta_set(conn, "last_reconcile_source", source)
+    meta_set(conn, "last_reconcile_error", None)
+    conn.commit()
+    state = budget_state(conn, at)
+    return {
+        "ok": True, "source": source, "stale": False, "error": None,
+        "received": len(deployments or []), "skipped": skipped,
+        "newly_seen": newly_seen, "matched": matched,
+        "bypass_created": bypass_created,
+        "rolling_count": state["rolling_count"],
+        "denominator": state["denominator"],
+        "denominator_source": state["denominator_source"],
+        "reconciled_at": iso(at),
+    }
+
+
+def fetch_vercel_deployments(since, cap_pages=10, token=None,
+                             team_id=None, opener=None):
+    """GET vercel's deployment list since `since`, paginated.
+
+    GET https://api.vercel.com/v6/deployments?limit=100&since=<ms>
+    (+teamId when configured), bearer VERCEL_TOKEN, following
+    pagination.next up to `cap_pages` (10 for the 30d denominator
+    sweep, 5 would cover the 24h window alone). read-only: this
+    service never deploys in v1. raises on http/network failure;
+    callers label the state stale rather than trusting silence.
+    """
+    token = token if token is not None \
+        else os.environ.get("VERCEL_TOKEN", "")
+    if not token:
+        raise RuntimeError("VERCEL_TOKEN not configured")
+    team_id = team_id if team_id is not None \
+        else os.environ.get("VERCEL_TEAM_ID", "")
+    open_url = opener or urllib.request.urlopen
+    deployments, next_cursor = [], None
+    for _ in range(cap_pages):
+        params = {"limit": "100",
+                  "since": str(int(since.timestamp() * 1000))}
+        if team_id:
+            params["teamId"] = team_id
+        if next_cursor:
+            params["until"] = str(next_cursor)
+        url = "https://api.vercel.com/v6/deployments?" \
+            + urllib.parse.urlencode(params)
+        request = urllib.request.Request(
+            url, headers={"Authorization": f"Bearer {token}"})
+        with open_url(request, timeout=30) as response:
+            payload = json.loads(response.read().decode())
+        deployments.extend(payload.get("deployments") or [])
+        next_cursor = (payload.get("pagination") or {}).get("next")
+        if not next_cursor:
+            break
+    return deployments
+
+
+def reconcile_from_vercel(conn, at=None, fetcher=None):
+    """Fetch trailing-30d deployments and reconcile; label failures.
+
+    no token or a vercel api failure returns ok:false with the
+    error named and stale:true — stale data is labeled, never
+    silently trusted (spec failure modes). the last good
+    reconciliation timestamp is preserved on failure.
+    """
+    at = at or now_utc()
+    try:
+        deployments = (fetcher or fetch_vercel_deployments)(
+            at - DENOM_WINDOW, cap_pages=10)
+    except Exception as exc:  # labeled below, not swallowed
+        meta_set(conn, "last_reconcile_error", str(exc))
+        conn.commit()
+        state = budget_state(conn, at)
+        return {"ok": False, "source": "vercel", "stale": True,
+                "error": str(exc),
+                "rolling_count": state["rolling_count"],
+                "denominator": state["denominator"],
+                "denominator_source": state["denominator_source"],
+                "last_reconcile_at":
+                    meta_get(conn, "last_reconcile_at")}
+    return reconcile(conn, deployments, source="vercel", at=at)
+
+
+def maybe_lazy_reconcile(conn, at=None):
+    """Reconcile on read when stale (>15m) and a token is set.
+
+    spec: reconciliation runs on a timer and lazily on
+    GET /budget if stale. without a token there is nothing to
+    fetch; the state already labels itself stale.
+    """
+    at = at or now_utc()
+    if not os.environ.get("VERCEL_TOKEN"):
+        return
+    last = meta_get(conn, "last_reconcile_at")
+    if last and (at - parse_ts(last)).total_seconds() \
+            <= RECONCILE_EVERY:
+        return
+    reconcile_from_vercel(conn, at=at)
+
+
+def reconcile_timer():
+    """Background 15-minute reconciliation loop (token permitting)."""
+    while True:
+        time.sleep(RECONCILE_EVERY)
+        try:
+            conn = connect()
+            try:
+                reconcile_from_vercel(conn)
+            finally:
+                conn.close()
+        except Exception as exc:  # keep the loop alive, say why
+            import sys
+            sys.stderr.write(f"reconcile timer: {exc}\n")
+
+
+# ---------------------------------------------------------------- http
+
+class Handler(BaseHTTPRequestHandler):
+    """HTTP routing. one handler, explicit routes, no magic.
+
+    auth: bearer BUDGET_TOKEN on everything except
+    GET /budget/health (public liveness only, no data). no token
+    configured = fail closed with 401, never open.
+    """
+
+    server_version = "deploy-budget/1.0"
+    # HTTP/1.1 + explicit Content-Length: the vm egress proxy
+    # truncates HTTP/1.0 close-delimited bodies (cads-api, dec 11).
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, fmt, *args):  # keep journald readable
+        import sys
+        sys.stderr.write("%s %s\n" % (self.command, self.path))
+
+    def _send_json(self, code, obj):
+        data = json.dumps(obj, ensure_ascii=False,
+                          indent=1).encode()
+        self.send_response(code)
+        self.send_header("Content-Type",
+                         "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _authed(self):
+        """Bearer check against env BUDGET_TOKEN (fail closed)."""
+        token = os.environ.get("BUDGET_TOKEN", "")
+        if not token:
+            return False
+        auth = self.headers.get("Authorization", "")
+        supplied = auth[7:] if auth.startswith("Bearer ") else ""
+        return hmac.compare_digest(supplied, token)
+
+    def _body(self):
+        """Parse the json request body; {} when empty."""
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length) if length else b""
+        if not raw:
+            return {}
+        payload = json.loads(raw.decode())
+        if not isinstance(payload, dict):
+            raise BadRequest("body must be a json object")
+        return payload
+
+    def _decision_response(self, entry, decision, extra, code=201):
+        """Uniform gate-decision envelope for request/borrow."""
+        return self._send_json(code, {
+            "decision": decision, "shadow": shadow_mode(),
+            "request": entry, **extra})
+
+    def do_GET(self):
+        parsed = urlparse(self.path)
+        path = parsed.path.rstrip("/") or "/"
+        if path == f"{BASE}/health":
+            return self._send_json(200, {"ok": True,
+                                         "service": "deploy-budget"})
+        if not self._authed():
+            return self._send_json(401, {"error": "bearer token "
+                                                  "required"})
+        conn = connect()
+        try:
+            if path == BASE:
+                maybe_lazy_reconcile(conn)
+                return self._send_json(200, budget_state(conn))
+            if path == f"{BASE}/ledger":
+                filters = {k: v[0] for k, v in
+                           parse_qs(parsed.query).items()}
+                return self._send_json(
+                    200, {"entries": ledger_query(conn, filters)})
+            if path == f"{BASE}/reconcile":
+                state = budget_state(conn)
+                return self._send_json(200, {
+                    "reconciliation": state["reconciliation"],
+                    "rolling_count": state["rolling_count"],
+                    "denominator": state["denominator"],
+                    "denominator_source":
+                        state["denominator_source"]})
+            match = re.fullmatch(rf"{BASE}/requests/([^/]+)", path)
+            if match:
+                entry = get_entry(conn, match.group(1))
+                if entry is None:
+                    return self._send_json(
+                        404, {"error": "no such request"})
+                return self._send_json(200, {"request": entry})
+            return self._send_json(404, {"error": "no such route"})
+        except BadRequest as exc:
+            return self._send_json(400, {"error": str(exc),
+                                         "missing": exc.missing})
+        finally:
+            conn.close()
+
+    def do_POST(self):
+        path = urlparse(self.path).path.rstrip("/") or "/"
+        if not self._authed():
+            return self._send_json(401, {"error": "bearer token "
+                                                  "required"})
+        conn = connect()
+        try:
+            try:
+                payload = self._body()
+            except (ValueError, UnicodeDecodeError) as exc:
+                return self._send_json(400, {"error": str(exc)})
+            if path == f"{BASE}/requests":
+                entry, decision, extra = create_request(conn, payload)
+                return self._decision_response(entry, decision, extra)
+            match = re.fullmatch(
+                rf"{BASE}/requests/([^/]+)/(borrow|outcome)", path)
+            if match:
+                entry_id, action = match.groups()
+                if action == "borrow":
+                    entry, decision, extra = borrow(
+                        conn, entry_id, payload)
+                    return self._decision_response(
+                        entry, decision, extra, code=200)
+                entry = record_outcome(conn, entry_id, payload)
+                return self._send_json(200, {"request": entry})
+            if path == f"{BASE}/reconcile":
+                if isinstance(payload.get("deployments"), list):
+                    result = reconcile(
+                        conn, payload["deployments"], source="manual")
+                else:
+                    result = reconcile_from_vercel(conn)
+                return self._send_json(200, result)
+            return self._send_json(404, {"error": "no such route"})
+        except BadRequest as exc:
+            return self._send_json(400, {"error": str(exc),
+                                         "missing": exc.missing})
+        except LookupError as exc:
+            return self._send_json(404, {"error": str(exc)})
+        finally:
+            conn.close()
+
+    def do_HEAD(self):
+        """HEAD = liveness headers only (health checks, curl -I)."""
+        path = urlparse(self.path).path.rstrip("/") or "/"
+        code = 200 if path == f"{BASE}/health" else 404
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+
+def main():
+    """Serve on 127.0.0.1:BUDGET_PORT (caddy terminates tls)."""
+    port = int(os.environ.get("BUDGET_PORT", "8008"))
+    connect().close()  # create schema before first request
+    if os.environ.get("VERCEL_TOKEN"):
+        threading.Thread(target=reconcile_timer, daemon=True,
+                         name="reconcile-timer").start()
+    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

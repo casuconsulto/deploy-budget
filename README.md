@@ -10,4 +10,156 @@ bypasses.
 api served at `api.casuconsulto.click/budget`; dashboard module
 and driver script are clients.
 
-status: spec draft, dec 11 2026. see [SPEC.md](SPEC.md).
+status: phase 1 budget api built dec 11 2026, shadow mode.
+contract: [SPEC.md](SPEC.md); companion ingest channel:
+[INGEST-SPEC.md](INGEST-SPEC.md). defaults oz accepted dec 11
+2026 (21:52 cst, "both, budget first then ingest"): denominator
+= distinct projects deployed in trailing 30 days, allocatable
+90 / reserve 10+, shadow mode first.
+
+## shadow mode
+
+phase 1 records and reports; it never blocks. every request
+lands in the ledger with the gate decision it *would* get
+(`approved` / `needs_borrow` / `needs_justification` /
+`hard_gated`), and an outcome reported for a gated or
+still-requested entry (deployed anyway) is accepted and charged
+allotment -> reserve (defect) -> overdraft, so the ledger stays
+true while enforcement is off. exit criterion per spec: ledger
+matches vercel's count for three consecutive days, then the
+driver starts blocking. `BUDGET_SHADOW=0` flips the reported
+flag when that day comes; the api itself never deploys.
+
+## budget math
+
+- period: rolling 24h, mirroring vercel. no calendar reset.
+- denominator: distinct projects with a seen deployment in the
+  trailing 30 days; until reconciliation has data, the seed
+  list in `service/projects.json` (the 28 known vercel projects,
+  dec 11 2026). state labels which source produced the number.
+- allotment: `floor(90 / denominator)` per project per window
+  (3 at 28). reserve: `100 - allotment * denominator` (16 at 28).
+- charge order: own unused allotment -> borrowed slot (donor
+  with unused allotment, oz's confirmation + justification) ->
+  reserve (defect fixes / emergencies, justification, no donor
+  hunt) -> overdraft (bypasses and shadow deployments only;
+  reported, never silent).
+- hard gate: rolling vercel count at 100 gates everything,
+  budget-legal or not; the api reports `next_slot_free_at`
+  (oldest deployment in window + 24h).
+- channels: `vercel` is budgeted; `ingest` entries share the
+  ledger with charge `unbudgeted` and consume no vercel slots.
+
+## api reference
+
+base: `https://api.casuconsulto.click/budget` (service binds
+127.0.0.1:8008 on the ec2 box, caddy in front). bearer token
+(`BUDGET_TOKEN`) on everything except health. the ledger is
+never public: reasons and justifications are internal
+deliberation.
+
+### `GET /budget/health` — public
+
+liveness only, no data: `{"ok": true, "service": "deploy-budget"}`.
+
+### `GET /budget` — authed
+
+current state: `rolling_count` vs `limit`, `hard_gated`,
+`next_slot_free_at`, `denominator` + `denominator_source`
+(`seed` | `deployments`), `allotment`, `reserve_total` /
+`reserve_used` / `reserve_remaining`, `overdraft_count`,
+`shadow`, per-project `used` / `borrowed` / `lent` / `reserve` /
+`overdraft` / `allotment` / `headroom` / `total`, and
+`reconciliation` (`last_at`, `source`, `stale`, `error`).
+lazily reconciles first when stale (>15m) and a vercel token is
+configured; stale data is labeled, never silently trusted.
+
+### `POST /budget/requests` — authed
+
+create a request. required: `project`, `requester`,
+`reason_what` (what ships, concretely), `reason_why_prod` (why
+production now; why not batch/preview), `reason_verified` (what
+was actually checked). missing fields -> `400` with `missing`
+listing them. optional: `vercel_project` (defaults to project),
+`environment` (`production` | `preview`), `channel`
+(`vercel` | `ingest`), `defect`, `emergency`, `justification`,
+`confirmed_by`.
+
+returns `201 {decision, shadow, request, ...}` where decision
+is `approved` (charge on the entry: `allotment` / `reserve` /
+`unbudgeted`), `needs_borrow` (with `proposed_donor`, largest
+unused allotment, and the justification prompt),
+`needs_justification` (defect reserve draw awaiting oz's
+words), or `hard_gated` (with `next_slot_free_at`). every
+request is retained, gated included.
+
+### `POST /budget/requests/:id/borrow` — authed
+
+attach `donor`, `justification` (oz's words, verbatim), and
+confirmation (`confirmed_by`, or `confirmed: true` = oz).
+re-runs the gate: donor must hold unused allotment right now
+(else `needs_borrow` again with a fresh proposal), hard gate
+still applies. a defect/emergency entry may omit `donor` to
+draw reserve. approval sets charge `borrowed:<donor>` (or
+`reserve`).
+
+### `POST /budget/requests/:id/outcome` — authed
+
+record `deployment_id`, `deployment_url`, `outcome`
+(`ready` | `error`), `verified_live`. status becomes `deployed`
+or `failed` — the attempt consumed the slot either way.
+
+### `GET /budget/ledger` — authed
+
+entries newest first, reasons + justifications inline.
+filters: `project`, `requester`, `status`, `channel`,
+`window` (hours, `24h`, `7d`), `since` (iso), `limit`
+(default 200, cap 1000). statuses: `requested` / `gated` /
+`approved` / `deployed` / `failed` / `bypass`. charges:
+`allotment` / `borrowed:<donor>` / `reserve` / `overdraft` /
+`unbudgeted`.
+
+### `GET /budget/requests/:id` — authed
+
+one entry.
+
+### `POST /budget/reconcile` — authed
+
+with `{"deployments": [...]}`: manual import (vercel api shape
+`uid`/`name`/`created` epoch-ms, or `id`/`project`/`created_at`
+iso). without a body list: fetch vercel's deployment list
+(trailing 30d, `GET api.vercel.com/v6/deployments?limit=100`,
+paginated, cap 10 pages; `VERCEL_TEAM_ID` adds `teamId`).
+unmatched deployments become `bypass` entries (requester
+`unaccounted`, charged allotment -> reserve -> overdraft in
+window order); matching is by deployment id and idempotent.
+no `VERCEL_TOKEN` or a vercel failure returns `ok: false`,
+`stale: true`, and the named `error` — never a silent pass.
+also runs on a 15-minute timer when a token is configured.
+`GET /budget/reconcile` reports reconciliation status.
+
+## runbook
+
+env (box `.env`, mode 600, never in git): `BUDGET_TOKEN`
+(bearer; unset fails closed), `VERCEL_TOKEN` (reconciliation
+reads only — this service never deploys), optional
+`VERCEL_TEAM_ID`, `BUDGET_PORT` (8008), `BUDGET_DB`,
+`BUDGET_SHADOW` (default on).
+
+run locally: `python3 service/app.py` (stdlib only). tests:
+`python3 -m unittest discover -s tests -v`.
+
+deploy: `./deploy.sh` from the vm — rsyncs `service/` to
+`/home/ubuntu/deploy-budget` on the ec2 box, installs
+`budget.service`, routes caddy `/budget*` and `/ingest*` to
+127.0.0.1:8008 ahead of the gigglebitch fallback, smoke-tests
+health + authed state. the box db is the store once live;
+redeploys never overwrite it. token lives vm-side at
+`~/.config/deploy-budget/token` (mode 600, generated if absent)
+and reaches the box `.env` without ever being printed.
+
+if the api is down, preview work on the box is unaffected —
+only vercel deploys gate (driver fails closed, emergency path
+logs locally and syncs after). if reconciliation goes stale,
+check `GET /budget` -> `reconciliation.error` first: usually
+the vercel token.

@@ -1,0 +1,9 @@
+# secrets + local state never enter git
+.env
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+data/
+__pycache__/
+*.pyc
