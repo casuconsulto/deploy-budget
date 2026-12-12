@@ -467,6 +467,37 @@ class DriverTest(unittest.TestCase):
         self.assertIsNone(out["deploy_token"])
         self.assertEqual(self.api.posts("/requests"), [])
 
+    # ------------------------------------------------------ bootstrap
+    def test_new_project_dry_run_and_local_bootstrap(self):
+        bootstrap = DRIVER.parent / "new-project.py"
+        env = {**self.env}
+        proc = subprocess.run(
+            [sys.executable, str(bootstrap), "newthing", "--dry-run"],
+            capture_output=True, text=True, env=env, timeout=60)
+        out = json.loads(proc.stdout)
+        self.assertEqual(proc.returncode, 0)
+        self.assertEqual(out["preview_host"],
+                         "newthing.preview.casuconsulto.click")
+        registry = json.loads(Path(env["DEPLOY_BUDGET_REGISTRY"])
+                              .read_text())
+        self.assertNotIn("newthing", registry["projects"])
+        root = Path(self.tmp.name) / "preview-root"
+        env["DEPLOY_BUDGET_PREVIEW_TARGET_ROOT"] = str(root)
+        proc = subprocess.run(
+            [sys.executable, str(bootstrap), "newthing",
+             "--source-dir", "~/workspace/vercel-apps/newthing"],
+            capture_output=True, text=True, env=env, timeout=60)
+        out = json.loads(proc.stdout)
+        self.assertEqual(proc.returncode, 0, out)
+        self.assertTrue((root / "newthing" / "dist").is_dir())
+        registry = json.loads(Path(env["DEPLOY_BUDGET_REGISTRY"])
+                              .read_text())
+        entry = registry["projects"]["newthing"]
+        self.assertEqual(entry["preview_label"], "newthing")
+        self.assertEqual(entry["preview_mode"], "generic")
+        self.assertEqual(entry["canonical_host"],
+                         "newthing.casuconsulto.click")
+
 
 if __name__ == "__main__":
     unittest.main()
