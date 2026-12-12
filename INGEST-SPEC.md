@@ -1,8 +1,18 @@
 # deployment as ingest — ssr, ci, cd spec
 
-status: draft for oz's review, dec 11 2026. companion to
-[SPEC.md](SPEC.md) (deployment budget). the budget governs the
-scarce channel; this spec shrinks how much traffic needs it.
+status: phase 2 built dec 11 2026 (oz: "both, budget first then
+ingest") — bundle store/validation/activation/rollback/serving,
+client, and ci runner in this repo; contract as implemented in
+docs/ingest.md. deviations from the draft below: bundle transport
+is tarball (open question 1, as proposed); template-kind gate is
+the parity requirement (open question 3, as proposed); ci webhook
+is a recording stub with shared-secret auth, not yet a
+github-hmac executor (open question 2 unresolved — poll vs
+webhook executor remains); canonical ssr/middleware cutover per
+project is not done, active bundles serve from the api origin
+until then. companion to [SPEC.md](SPEC.md) (deployment budget).
+the budget governs the scarce channel; this spec shrinks how
+much traffic needs it.
 
 ## the idea in one paragraph
 

@@ -255,3 +255,59 @@ routes to automatic:
 either way the executor is a later, separately-verified step;
 the stub endpoint exists so the event shape and auth seam are
 recorded now, not so anything can claim ci is wired.
+
+## runbook
+
+ship content (the normal path):
+
+```sh
+driver/ingest.py ship --dir <content-dir> --project <slug> \
+  --kind data --requester "<chat>" --what "..." --why-now "..." \
+  --tests-suite "<suite>" --tests-passed N --tests-failed 0 \
+  --verify-url https://api.casuconsulto.click/ingest/<slug>/active/<file> \
+  --verify-contains "<expected substring>"
+```
+
+- verify red on activate: the pointer already flipped back;
+  read the `verify` array in the 409 report, fix the bundle or
+  the check, ship again. nothing is half-live.
+- bad bundle live (verify passed, eyeballs say no):
+  `driver/ingest.py rollback <slug>` — one flip, verified, no
+  rebuild. rolling forward again is the same call.
+- what is live: `driver/ingest.py status [<slug>]`; ledger view:
+  `GET /budget/ledger?channel=ingest` (authed).
+- rejected submit: the 400 names the reason (form, hash,
+  provenance field, secret-shaped file, template parity). fix
+  the bundle; a rejected bundle stores nothing.
+- ingest api down: shipping pauses, sites unaffected. channel-1
+  vercel deploys remain available under budget for emergencies.
+- store on the box: `INGEST_ROOT` (unit:
+  `/home/ubuntu/deploy-budget/data/ingest`) — `objects/` by
+  sha256, `pointers/<project>.json`; bundle/activation history
+  in the budget sqlite db. redeploys never overwrite either.
+  backup = db + that directory together.
+
+## canonical cutover: remaining steps
+
+what exists is the channel and the api-origin proof surface
+(`/ingest/<project>/active/<path>`). what does not exist yet is
+any canonical site reading from it. per project, in the spec's
+migration order (hub, dashboard data, player data, themes, then
+the no-js family by evidence):
+
+1. extract the project's content into a bundle-shaped source
+   (registry/data files) with a parity check against live.
+2. ssr origin reads the active bundle (per request, or cached
+   keyed by bundle id so activation is invalidation); last-good
+   snapshot policy decided per consumer (open question 4).
+3. vercel middleware rewrites the dynamic routes to the ssr
+   origin — channel-1 code, deployed rarely, through the budget
+   driver. canonical url never changes.
+4. verify checks in the manifest point at the canonical urls,
+   not just the api origin.
+5. done when the project's vercel deployments drop to code-only
+   cadence and its content updates show in the ledger as ingest.
+
+also remaining, channel-level: ci trigger executor (webhook hmac
++ repo checkouts on the box, or poll — above), and the
+preview/prod toggle reading the same pointer machinery.

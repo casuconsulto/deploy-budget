@@ -4,10 +4,12 @@
 # router; /ingest* routes to the same service for the companion
 # ingest channel). modeled on cads-api/deploy.sh. run from the vm.
 #
-# steps: rsync code -> .env (bearer token from
-# ~/.config/deploy-budget/token on the vm, mode 600, generated if
-# absent; optional vercel token/team id from sibling files;
-# assembled on the box, mode 600, never printed) -> systemd
+# steps: rsync code (service/app.py + service/ingest.py +
+# projects.json; driver/ stays vm-side, the box never runs it)
+# -> .env (bearer token from ~/.config/deploy-budget/token on
+# the vm, mode 600, generated if absent; optional vercel
+# token/team id + ingest ci secret from sibling files; assembled
+# on the box, mode 600, never printed) -> systemd
 # install/enable/restart -> caddy: /budget* + /ingest* handles
 # ahead of the gigglebitch fallback (backup, validate, reload)
 # -> smoke test. does NOT touch gigglebitch (:8000), kinesys,
@@ -32,17 +34,17 @@ if [ ! -f "$HOME/.config/deploy-budget/token" ]; then
 else
   echo "bearer token exists, reusing"
 fi
-for optional in vercel-token vercel-team-id; do
+for optional in vercel-token vercel-team-id ingest-ci-secret; do
   if [ -f "$HOME/.config/deploy-budget/$optional" ]; then
     chmod 600 "$HOME/.config/deploy-budget/$optional"
     echo "$optional present, will include in .env"
   else
-    echo "$optional absent (reconciliation will report stale)"
+    echo "$optional absent (optional; see README runbook)"
   fi
 done
 
 echo "== rsync code =="
-$SSH "$BOX" "mkdir -p $REMOTE/service $REMOTE/data"
+$SSH "$BOX" "mkdir -p $REMOTE/service $REMOTE/data/ingest"
 rsync -az --delete --exclude __pycache__/ \
   -e "$SSH" "$HERE/service/" "$BOX:$REMOTE/service/"
 rsync -az -e "$SSH" \
@@ -51,7 +53,7 @@ rsync -az -e "$SSH" \
 echo "== .env (assembled on the box, nothing printed) =="
 scp -i "$KEY" -o StrictHostKeyChecking=accept-new \
   "$HOME/.config/deploy-budget/token" "$BOX:$REMOTE/.token-pending"
-for optional in vercel-token vercel-team-id; do
+for optional in vercel-token vercel-team-id ingest-ci-secret; do
   if [ -f "$HOME/.config/deploy-budget/$optional" ]; then
     scp -i "$KEY" -o StrictHostKeyChecking=accept-new \
       "$HOME/.config/deploy-budget/$optional" \
@@ -85,6 +87,9 @@ if vercel_token:
 team_id = take("vercel-team-id")
 if team_id:
     lines.append("VERCEL_TEAM_ID=%s" % team_id)
+ci_secret = take("ingest-ci-secret")
+if ci_secret:
+    lines.append("INGEST_CI_SECRET=%s" % ci_secret)
 open(".env", "w").write("\n".join(lines) + "\n")
 os.chmod(".env", 0o600)
 print(".env written, mode 600; pending secret files removed")
@@ -102,6 +107,7 @@ sudo systemctl restart budget.service
 sleep 2
 sudo systemctl status budget.service --no-pager | head -8
 curl -s http://127.0.0.1:8008/budget/health; echo
+curl -s http://127.0.0.1:8008/ingest/health; echo
 REMOTE_EOF
 
 echo "== caddy: /budget + /ingest on api.casuconsulto.click =="
@@ -160,4 +166,9 @@ print('rolling', s['rolling_count'], '/', s['limit'], \
 'denominator', s['denominator'], s['denominator_source'], \
 'allotment', s['allotment'], 'reserve', s['reserve_remaining'], \
 'shadow', s['shadow'])"
-echo "deploy done: https://api.casuconsulto.click/budget"
+curl -s https://api.casuconsulto.click/ingest/health; echo
+code=$(curl -s -o /dev/null -w '%{http_code}' \
+  https://api.casuconsulto.click/ingest)
+echo "unauthed GET /ingest -> $code (want 401)"
+[ "$code" = "401" ]
+echo "deploy done: https://api.casuconsulto.click/budget + /ingest"
