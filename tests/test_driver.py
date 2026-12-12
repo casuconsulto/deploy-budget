@@ -875,6 +875,38 @@ class DriverTest(unittest.TestCase):
         self.assertEqual(len(self.api.posts("/requests")), before)
         self.assertFalse(self.pending.exists())
 
+    def test_api_truncated_response_is_unreachable_not_crash(self):
+        # proven live dec 12 2026: IncompleteRead on ledger
+        # lookup escaped Api.call as a traceback
+        import http.client
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "deploy_driver", DRIVER)
+        driver = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(driver)
+
+        class Resp:
+            status = 200
+
+            def read(self):
+                raise http.client.IncompleteRead(b"{}", 100)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        real = driver.urllib.request.urlopen
+        driver.urllib.request.urlopen = lambda *a, **k: Resp()
+        try:
+            api = driver.Api("http://127.0.0.1:1/budget",
+                             "t", 1)
+            with self.assertRaises(driver.ApiUnreachable):
+                api.call("GET", "/ledger?project=x&limit=50")
+        finally:
+            driver.urllib.request.urlopen = real
+
     def test_service_dry_run_and_borrow_refused(self):
         self.write_registry({"testproj": self.service_entry()})
         code, out, _ = self.run_driver(

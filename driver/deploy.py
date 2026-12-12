@@ -60,6 +60,7 @@ import argparse
 import json
 import os
 import base64
+import http.client
 import re
 import secrets
 import shutil
@@ -135,7 +136,8 @@ class Api:
             if e.code in (401, 403) or e.code >= 500:
                 raise ApiUnreachable(f"api http {e.code} on {method} {path}: {body}")
             return e.code, body
-        except (urllib.error.URLError, OSError, TimeoutError) as e:
+        except (urllib.error.URLError, OSError, TimeoutError,
+                http.client.HTTPException) as e:
             raise ApiUnreachable(f"api unreachable on {method} {path}: {e}")
 
 
