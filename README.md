@@ -51,9 +51,17 @@ flag when that day comes; the api itself never deploys.
 - hard gate: rolling vercel count at 100 gates everything,
   budget-legal or not; the api reports `next_slot_free_at`
   (oldest deployment in window + 24h).
-- channels: `vercel` is budgeted; `ingest` and `preview`
-  entries share the ledger with charge `unbudgeted` and consume
-  no vercel slots.
+- channels: `vercel` is budgeted; `ingest`, `preview`, and
+  `service` (systemd services, incl. this one) entries share
+  the ledger with charge `unbudgeted` and consume no vercel
+  slots.
+- manifest-only (oz, dec 11 2026 ~23:54 cst): no per-project
+  deployment scripts, just deployment manifests in
+  `registry.json` (`manifest_version: 1`). the driver refuses
+  `*_script` keys, shell-string build commands, and unknown
+  channel/mode exit 6. this service's `deploy.sh` is retired
+  to `archive/`; it deploys via the driver service channel
+  from its own manifest. schema: [docs/driver.md](docs/driver.md).
 - deploy tokens (oz, dec 11 2026 ~23:25 cst): the driver mints
   `<label>-<128-bit base32>` per deployment, records it at
   request time, injects `/.deploy-token` into the artifact, and
@@ -66,13 +74,23 @@ flag when that day comes; the api itself never deploys.
 
 base: `https://api.casuconsulto.click/budget` (service binds
 127.0.0.1:8008 on the ec2 box, caddy in front). bearer token
-(`BUDGET_TOKEN`) on everything except health. the ledger is
+(`BUDGET_TOKEN`) on everything except health and the deploy
+token. the ledger is
 never public: reasons and justifications are internal
 deliberation.
 
 ### `GET /budget/health` — public
 
 liveness only, no data: `{"ok": true, "service": "deploy-budget"}`.
+
+### `GET /budget/.deploy-token` — public
+
+the driver-minted token of the deployment currently running
+(`token=<label>-<base32>` plus project/channel/commit lines),
+served from `DEPLOY_TOKEN_FILE` or `.deploy-token` beside the
+service dir (`/home/ubuntu/deploy-budget/.deploy-token` on the
+box, written by the driver service channel). public nonce, not
+a credential. `404` when no token file exists.
 
 ### `GET /budget` — authed
 
@@ -104,7 +122,8 @@ production now; why not batch/preview), `reason_verified` (what
 was actually checked). missing fields -> `400` with `missing`
 listing them. optional: `vercel_project` (defaults to project),
 `environment` (`production` | `preview`), `channel`
-(`vercel` | `ingest`), `defect`, `emergency`, `justification`,
+(`vercel` | `ingest` | `preview` | `service`), `defect`,
+`emergency`, `justification`,
 `confirmed_by`.
 
 optional `deploy_token` + `token_minted_at` (driver-minted;
@@ -183,14 +202,33 @@ unit sets `/home/ubuntu/deploy-budget/data/ingest`), optional
 run locally: `python3 service/app.py` (stdlib only). tests:
 `python3 -m unittest discover -s tests -v`.
 
-deploy: `./deploy.sh` from the vm — rsyncs `service/` to
-`/home/ubuntu/deploy-budget` on the ec2 box, installs
-`budget.service`, routes caddy `/budget*` and `/ingest*` to
-127.0.0.1:8008 ahead of the gigglebitch fallback, smoke-tests
-health + authed state. the box db is the store once live;
-redeploys never overwrite it. token lives vm-side at
-`~/.config/deploy-budget/token` (mode 600, generated if absent)
-and reaches the box `.env` without ever being printed.
+deploy (manifest-only, dec 11 2026 — `deploy.sh` retired to
+`archive/`, do not run):
+
+    driver/deploy.py deploy-budget --channel service \
+      --what "what ships, concretely" \
+      --why-prod "why production now" \
+      --verified "what was actually checked"
+
+the `deploy-budget` manifest in `registry.json` carries every
+step the old script did: rsync `service/` (delete, no
+`__pycache__`) + `budget.service`/`README.md` to
+`/home/ubuntu/deploy-budget` on the ec2 box, assemble `.env`
+mode 600 on the box from `~/.config/deploy-budget/` files
+(token required + generated if absent, vercel-token /
+vercel-team-id / ingest-ci-secret optional; values never
+printed), install/enable/restart `budget.service`, insert
+caddy `/budget*` + `/ingest*` handles ahead of the fallback
+(backup + validate + reload), smoke health + unauthed 401 +
+authed state, write the deploy token to
+`/home/ubuntu/deploy-budget/.deploy-token` and verify it live
+at `https://api.casuconsulto.click/budget/.deploy-token` —
+success only when observed. the box db is the store once
+live; `data/` is never in a sync set, so redeploys never
+overwrite it. first service-channel deploy bootstraps: the
+old live api rejects `channel=service`, so the driver logs
+pending, deploys, retries ledger creation once, and labels
+it bootstrap (docs/driver.md).
 
 if the api is down, preview work on the box is unaffected —
 only vercel deploys gate (driver fails closed, emergency path

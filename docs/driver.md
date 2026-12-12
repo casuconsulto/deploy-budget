@@ -1,43 +1,129 @@
 # deployment driver
 
-`driver/deploy.py` is the only sanctioned deploy path — prod
-and preview alike (oz, dec 11 2026 ~23:25 cst): chats, scripts,
-and crons alike route through it, every deployment is a ledger
-request with a reason and a driver-minted deploy token, and
-reconciliation against vercel's deployment list catches
-anything that didn't. stdlib python, no dependencies.
+`driver/deploy.py` is the only sanctioned deploy path — prod,
+preview, and service alike (oz, dec 11 2026 ~23:25 cst):
+chats, crons, and agents alike route through it, every
+deployment is a ledger request with a reason and a
+driver-minted deploy token, and reconciliation against
+vercel's deployment list catches anything that didn't.
+stdlib python, no dependencies.
+
+## manifest-only: no per-project deployment scripts
+
+oz, dec 11 2026 ~23:54 cst: "no per project deployment
+scripts, just deployment manifests" and "deploy.sh should be
+retired, archive it somewhere and enforce the new deployment
+modality."
+
+- registry entries are declarative deployment manifests
+  (`manifest_version: 1` in `registry.json` `_meta`). they say
+  what to stage/sync, where it goes, which unit and caddy
+  handles it needs, and how to verify it. they never say how
+  to execute; the driver is the only executor.
+- enforcement is in the driver, not in convention:
+  `validate_manifest()` refuses, with exit 6 naming the field,
+  any `*_script` key with a non-null value at any depth, any
+  shell-string build command, unknown channels, unknown
+  preview modes, unknown schema keys, and a legacy
+  `preview_mode: "shim"` without a `preview_service` spec.
+  there is no script execution path left in the driver.
+- build steps are argv lists: `"build": [["python3",
+  "build.py"]]`. a build command may be a project's own build
+  tool; it is named as argv in the manifest, never a shell
+  string and never a deployment script.
+- the budget service's own `deploy.sh` is retired to
+  `archive/deploy.sh.retired-2026-12-11` (not executable, do
+  not run). it deploys through the driver service channel
+  from its registry manifest like everything else.
+- scripts still sitting in other project repos
+  (`deploy-hub.sh`, `deploy-daily.sh`, `tools/deploy-preview.sh`)
+  are no longer callees. their facts were extracted into
+  manifests dec 11 2026; archiving the files themselves is
+  those repos' chats' work, flagged by the parent.
+
+## manifest schema (manifest_version 1)
+
+top-level entry fields; anything else is refused:
+
+| field | meaning |
+|---|---|
+| `manifest_version` | optional per entry; must be 1 when present |
+| `label` | token label (root subdomain; `budget` for deploy-budget) |
+| `channels` | non-empty subset of `prod`, `preview`, `service`; a channel outside it is refused |
+| `vercel_project`, `source_dir`, `vercel_link_dir` | prod identity/source/linkage |
+| `build` | argv-list build steps run in `source_dir` |
+| `deploy_set` | items staged for prod (and generic preview) |
+| `forbidden_items` | items whose presence in source aborts before deploy (daily `index.html`) |
+| `verify_urls`, `verify_checks` | prod/service verification (below) |
+| `canonical_host` | prod token-verify host |
+| `preview_label`, `preview_host`, `preview_mode` | preview identity; mode `generic`, `service`, `manual`, or legacy `shim` (spec required) |
+| `preview_verify_urls`, `preview_verify_checks` | preview verification |
+| `preview_service` | preview service spec (below) |
+| `service` | service channel spec (below) |
+| `notes` | human notes; never executed |
+
+`preview_service` spec: `ssh_host`, `ssh_key`, `ssh_options`
+(argv fragments), `remote_dir`, `dist_subdir` (default
+`dist`), `build`, `stage_mode` (`items`, `source`, or
+`deploy_set`), `stage_items`, `stage_excludes` (basename
+patterns, rsync-style), `server_file`, `server_dst`, `unit`,
+`caddy`, `verify_urls`, `verify_checks`.
+
+`service` spec: `ssh_host`, `ssh_key`, `ssh_options`,
+`remote_dir` (absolute), `mkdirs`, `build`, `sync_sets`
+(`{src, dst, delete, excludes}`; `src` is a path or list of
+paths relative to `source_dir`, trailing slash = contents),
+`env_files` (`{local, env_var, required,
+generate_if_absent}`), `env_header`, `unit` or `unit_file`,
+`caddy`, `health_urls`, `health_checks`, `verify_urls`,
+`verify_checks`, `token_verify_base`, `token_path`.
+
+`unit` spec: `name`, `description`, `user`,
+`working_directory`, `exec_start` (argv list), `restart`,
+`restart_sec`, `environment`, `environment_file`, `after`,
+`wanted_by`, `install`, `enable`, `restart_service`, `sudo`.
+`install: false` is a restart-only unit (player preview).
+
+`caddy` spec: `site` + `handles` (`{path, upstream,
+comment}`, inserted directly under the site anchor, ahead of
+any fallback) and/or `snippets` (`{marker, anchor, position,
+text}`, marker-checked), `path` (default
+`/etc/caddy/Caddyfile`), `validate`/`reload` argv
+(`{caddy_path}` substitutes), `sudo`, `validate_sudo`,
+`reload_sudo`. edits are backup-first; a failed validate
+restores the backup and fails the deploy.
+
+verify checks are `{url, expect_status, contains, auth}`:
+status must match (redirects are not followed for 3xx
+expectations), every `contains` substring must appear in the
+body, `auth: true` sends the budget bearer token. plain
+`verify_urls` are 200 checks.
 
 ## deploy tokens: success means observed live
 
 every deployment mints a unique token, `<label>-<128-bit
-base32>` (label = root subdomain), recorded in the ledger at
-request time and injected into the artifact as `/.deploy-token`
-(plain text: token, project, channel, commit, minted_at). after
-deploying, the driver fetches `https://<canonical>/.deploy-token`
-(prod) or `https://<label>.preview.casuconsulto.click/.deploy-token`
-(preview), cache-busted with no-cache headers, and compares.
-**a deployment is successful only when its minted token is
-observed live.** mismatch or absence: outcome `unverified` in
-the ledger, exit 7, however green the deploy command looked.
-edge caches can serve a stale token briefly; the driver retries
-for propagation, and a persistent mismatch is reported
-unverified, never assumed. projects whose deploy script drops
-`.deploy-token` will read unverified until the script ships it
-(the driver puts the file in the script's cwd and the token in
-`$DEPLOY_TOKEN`).
-
-the token is a proof-of-deployment nonce, publicly fetchable by
-design — not a credential, grants no api access — so the ledger
-stores it in full, which makes verification and reporting
-simple. bypass entries have no token; that absence is exactly
-how a non-driver deployment stays distinguishable. ingest
-bundles carry the same contract: provenance token +
-`.deploy-token` file, verified at activation
+base32>`, recorded in the ledger at request time and injected
+as `/.deploy-token` (plain text: token, project, channel,
+commit, minted_at). after deploying, the driver fetches the
+token back cache-busted — `https://<canonical>/.deploy-token`
+(prod), `https://<label>.preview.casuconsulto.click/.deploy-token`
+(preview), or `<token_verify_base>/.deploy-token` (service;
+for deploy-budget that is
+`https://api.casuconsulto.click/budget/.deploy-token`, served
+publicly by the service itself from
+`<remote_dir>/.deploy-token`) — and compares. **a deployment
+is successful only when its minted token is observed live.**
+mismatch or absence: outcome `unverified`, exit 7, however
+green the deploy looked. the token is a public
+proof-of-deployment nonce, not a credential; it grants
+nothing, so the ledger stores it in full. bypass entries have
+no token; that absence is exactly how a non-driver deployment
+stays distinguishable. ingest bundles carry the same contract
 (docs/ingest.md).
 
 ## usage
 
-    driver/deploy.py <project> [--channel prod|preview] \
+    driver/deploy.py <project> [--channel prod|preview|service] \
       --what "what ships, concretely (feature/commit)" \
       --why-prod "why production now; why not batch/preview" \
       --verified "what was actually checked before asking" \
@@ -46,205 +132,181 @@ bundles carry the same contract: provenance token +
       [--dry-run] [--emergency --justification "oz's words"] \
       [--shadow | --gate] [--no-deploy]
 
-the leading word `deploy` is accepted and ignored, so
-`deploy.py deploy <project> ...` works too. stdout is one json
-object (decision, request id, charge, proposed donor,
-next-slot-free, deployment url/id, verify results, warnings,
-exit code); human notes and the deploy command's own output go
-to stderr.
+the leading word `deploy` is accepted and ignored. stdout is
+one json object; human notes and command output go to stderr.
+the three reason fields are mandatory for every channel.
+borrow flags are prod-only and all-or-nothing, because the
+justification is oz's, verbatim, and the driver never invents
+one or self-confirms.
 
-the three reason fields are mandatory and non-empty — a request
-that cannot fill all three is a deploy that should not happen,
-and the driver refuses it (exit 6) before touching the api.
-borrow flags are all-or-nothing: `--borrow-from` requires
-`--justification` and `--confirmed`, because the justification
-is oz's, verbatim, and the driver never invents one or
-self-confirms. `--emergency` likewise requires a justification.
+## channels
+
+**prod** (default, budgeted): build argv, `forbidden_items`
+check, clean copy of `deploy_set` plus `.vercel` linkage
+staged in a temp dir named exactly the project under
+`~/workspace/deploy-tmp/`, token injected, deployed with
+`~/workspace/vercel-cli/node_modules/.bin/vercel deploy
+--prod --yes --scope ozmos` (`$VERCEL_CLI` overrides). a
+missing deploy_set item aborts before the cli runs; the set
+is the contract. projects-hub and daily deploy this way now;
+their old scripts' required sets and verify urls live in
+their manifests.
+
+**preview** (unbudgeted): generic mode stages the deploy set
+(source-copy fallback) + token and rsyncs `--delete` to
+`/srv/preview/<label>/dist/` on cloudzy. service mode
+(trackist/tunes/docs) executes the `preview_service` spec:
+build argv, stage `stage_items` or whole source minus
+`stage_excludes`, token injected into dist, rsync dist +
+`server_file`, unit rendered/installed/enabled/restarted,
+caddy snippets applied, verify urls/checks run. manual mode
+refuses clearly. label = root subdomain (tunes, glitch,
+barback, hub for the apex).
+
+**service** (unbudgeted, environment production): executes
+the `service` spec on its box — sync sets rsynced (box data
+such as the ledger db is never in a sync set, so redeploys
+cannot overwrite it), `.env` assembled on the box from
+pending secret files (scp'd beside the target, read,
+overwritten, removed; `.env` mode 600; values never printed;
+`generate_if_absent` mints a local secret file mode 600 when
+missing), unit installed/enabled/restarted (rendered from
+the unit spec or copied from the synced `unit_file`), caddy
+handles inserted idempotently, token written to
+`remote_dir/.deploy-token`, health urls/checks run. the
+remote half is one generic driver payload fed over ssh stdin
+with a json config carrying no secrets — driver code, not a
+per-project script.
+
+deploying deploy-budget itself:
+
+    driver/deploy.py deploy-budget --channel service \
+      --what "..." --why-prod "..." --verified "..."
+
+bootstrap honesty: the first such deploy hits the old live
+api, which rejects `channel=service`. the driver labels it
+`bootstrap` in the result and warnings, logs the request in
+the pending log, deploys from the manifest, then retries
+ledger request creation exactly once against the new api and
+records the outcome, removing the pending entry. if the
+retry still fails, the request stays pending for later sync
+and the result says so. any other api rejection still exits
+6. nothing about the bootstrap is silent or relabeled as a
+normal approved request.
 
 ## modes: shadow first
 
 shadow is the default (`DEPLOY_BUDGET_MODE=shadow`, or
 `--shadow`): the driver creates the request, reports the gate
 decision, and **does not block** — `needs_borrow` and
-`hard_gated` deploy anyway with a loud warning, and the borrow
-need / hard gate is recorded in the outcome note. api
-unreachable in shadow also deploys, logging the request locally
-(see below). this is rollout step 1: ledger + reconciliation
-prove themselves against vercel's count before the gate bites.
-
-gate mode (`DEPLOY_BUDGET_MODE=gate` or `--gate`) blocks:
+`hard_gated` deploy anyway with a loud warning, recorded in
+the outcome note. api unreachable in shadow also deploys,
+logging the request locally (below). gate mode
+(`DEPLOY_BUDGET_MODE=gate` or `--gate`) blocks:
 
 | exit | meaning |
 |---|---|
 | 0 | deployed (or `--dry-run` / `--no-deploy` completed) |
-| 2 | `needs_borrow`: out of allotment; json names the proposed donor. bring the justification prompt to oz, resubmit with `--borrow-from --justification --confirmed` |
+| 2 | `needs_borrow`: out of allotment; json names the proposed donor |
 | 3 | `hard_gated`: rolling vercel count at 100; json carries next-slot-free |
-| 4 | api unreachable (or its response carried no decision): fail closed, unless `--emergency` with a justification |
-| 5 | deploy command failed; failure recorded as the outcome |
-| 6 | usage error: missing reason fields, unknown project, partial borrow flags, emergency without justification |
-| 7 | deployed but token not observed live: outcome `unverified`, not a successful deployment |
+| 4 | api unreachable (or no decision): fail closed, unless `--emergency` |
+| 5 | deploy failed; failure recorded as the outcome |
+| 6 | usage error: missing reasons, unknown project, invalid manifest (script key, shell-string build, unknown channel/mode), partial borrow flags |
+| 7 | deployed but token not observed live: outcome `unverified`, not successful |
 
-a deploy whose verify urls don't all return 200 records
-`verified_live: false` — liveness is a separate fact. but the
-token is the success criterion: not observed live means exit 7
-and status `unverified`, full stop.
+a deploy whose verify urls/checks don't all pass records
+`verified_live: false` — liveness is a separate fact. the
+token is the success criterion: not observed live means exit
+7 and status `unverified`, full stop.
 
-## preview channel
+`--dry-run` creates no request and deploys nothing: prod
+reports the would-be decision from `GET /budget` state;
+preview/service report approved/unbudgeted with the manifest
+facts. `--no-deploy` records the request and a
+`requested-only` outcome without executing anything.
 
-`--channel preview` (prod is the default, for backward compat):
-stage the deploy set (source-copy fallback for script projects),
-inject the token, rsync `--delete` to
-`tacitus@cloud.casuconsulto.click:/srv/preview/<label>/dist/`,
-verify the preview vhost + token, record ledger
-channel `preview`, charge `unbudgeted`. reason fields are still
-mandatory; borrow flags are refused (nothing to borrow).
-registry `preview_mode`: `generic` (driver rsync), `shim`
-(trackist/tunes/docs own their preview service: driver runs
-their `tools/deploy-preview.sh` with token in env/cwd, or
-refuses clearly — it never clobbers a shim), `manual` (no
-source yet: refuses). label = root subdomain (tunes, glitch,
-barback, hub for the apex); wildcard dns + generic preview-host
-(port 8013) mean the vhost is ready before the first deploy.
+## api unreachable, emergencies, pending sync
+
+when the api can't be reached and the deploy proceeds anyway
+— shadow mode, gate mode with `--emergency` +
+justification, or the service bootstrap above — the request
+is appended to `~/.local/state/deploy-budget/pending.jsonl`
+before deploying and its outcome written back after. at the
+start of every later non-dry-run invocation the driver syncs
+pending entries as emergency requests (plus outcome) and
+removes the synced ones. entries that still can't reach the
+api stay put.
 
 ## new projects start here
 
     driver/new-project.py <label> [--canonical <host>] \
         [--slug <slug>] [--source-dir <dir>] [--dry-run]
 
-registry entry + `/srv/preview/<label>/dist/` + caddy vhost
-block (backup/validate/reload, neighbors verified) + printed
-next steps. this is the standing start shape: preview vhost
-ready before first deploy, deploys through the driver from day
-one.
-
-## what a run does
-
-1. validates reasons/flags, loads `registry.json` (repo root;
-   `$DEPLOY_BUDGET_REGISTRY` or `--registry` overrides), refuses
-   unknown projects.
-2. syncs any pending local requests (below) — skipped on
-   `--dry-run`, which creates no requests at all.
-3. `POST /budget/requests` with project, vercel project,
-   environment, requester, and the three reason fields
-   (`reason_what` / `reason_why_prod` / `reason_verified`). if
-   the decision is `needs_borrow` and borrow flags were given,
-   `POST /budget/requests/:id/borrow` attaches donor,
-   justification, and oz's confirmation, and the gate re-runs.
-4. applies the mode's gating (table above).
-5. deploys: the registry entry's `deploy_script` if it has one
-   (projects-hub's `deploy-hub.sh`, daily's `deploy-daily.sh` —
-   existing scripts are callees, run with cwd = source dir),
-   else a clean copy of `deploy_set` plus `.vercel` linkage
-   staged in a temp dir named exactly the project under
-   `~/workspace/deploy-tmp/` (not `/tmp` — tmpfs filled
-   mid-deploy on dec 11), deployed with
-   `~/workspace/vercel-cli/node_modules/.bin/vercel deploy
-   --prod --yes --scope ozmos` (`$VERCEL_CLI` overrides). a
-   missing deploy_set item aborts before the cli runs; the set
-   is the contract. deployment url/id are parsed from output.
-6. curl-checks the entry's `verify_urls` (GET, 200 = live, a
-   few retries for propagation).
-7. `POST /budget/requests/:id/outcome` with status
-   (`deployed` / `failed` / `requested-only` for `--no-deploy`),
-   deployment id/url, `verified_live`, and a note carrying any
-   shadow-mode warnings.
-
-`--dry-run` does none of that: it `GET`s `/budget`, computes
-the would-be decision locally from the state (hard gate at the
-rolling limit, approved with headroom, `needs_borrow` with the
-largest-headroom donor proposed), prints it with the state, and
-exits 0. if the state doesn't carry enough to decide — or the
-api is down — the decision is `unknown` and the state (or the
-error) is reported; still exit 0, still no request created.
-
-`--no-deploy` records the request and a `requested-only`
-outcome without executing anything: the shadow-mode round-trip
-test, and the safe way to check token/api wiring.
-
-## api unreachable, emergencies, pending sync
-
-when the api can't be reached (transport failure, auth failure,
-5xx) and the deploy proceeds anyway — shadow mode, or gate mode
-with `--emergency` + justification — the request is appended to
-`~/.local/state/deploy-budget/pending.jsonl`
-(`$DEPLOY_BUDGET_PENDING_FILE` overrides) before deploying, and
-its outcome is written back into the same entry after. at the
-start of every later non-dry-run invocation the driver syncs
-pending entries to the api as requests with `emergency: true`
-(plus their outcome, once the ledger id exists) and removes the
-synced ones. a decision response counts as synced even if it's
-`needs_borrow`/`hard_gated` — the deploy already happened; the
-point is the ledger entry exists. entries that still can't
-reach the api stay put. emergencies are visible in reporting as
-emergencies.
+manifest entry (manifest_version 1, prod+preview channels),
+`/srv/preview/<label>/dist/` on cloudzy, caddy vhost block
+for `<label>.preview.casuconsulto.click`, printed next steps.
+fill in `source_dir`/`deploy_set` in the manifest; there is
+no deploy script to write, ever.
 
 ## configuration
 
 | env | default | meaning |
 |---|---|---|
 | `DEPLOY_BUDGET_MODE` | `shadow` | `shadow` or `gate` |
-| `BUDGET_API_URL` | `https://api.casuconsulto.click/budget` | api base; endpoints are `/requests`, `/requests/:id/borrow`, `/requests/:id/outcome` under it, state is the base itself |
+| `BUDGET_API_URL` | `https://api.casuconsulto.click/budget` | api base |
 | `BUDGET_TOKEN` | — | bearer token |
-| `DEPLOY_BUDGET_TOKEN_FILE` | `~/.config/deploy-budget/token` | token file when the env var is unset |
-| `DEPLOY_BUDGET_REGISTRY` | repo-root `registry.json` | registry path |
-| `DEPLOY_BUDGET_PENDING_FILE` | `~/.local/state/deploy-budget/pending.jsonl` | local emergency log |
+| `DEPLOY_BUDGET_TOKEN_FILE` | `~/.config/deploy-budget/token` | token file |
+| `DEPLOY_BUDGET_REGISTRY` | repo-root `registry.json` | manifest registry |
+| `DEPLOY_BUDGET_PENDING_FILE` | `~/.local/state/deploy-budget/pending.jsonl` | local emergency/bootstrap log |
 | `DEPLOY_BUDGET_REQUESTER` | `tacitus` | default `--requester` |
-| `VERCEL_CLI` | `~/workspace/vercel-cli/node_modules/.bin/vercel` | cli for deploy_set deploys |
+| `VERCEL_CLI` | `~/workspace/vercel-cli/node_modules/.bin/vercel` | prod cli |
 | `BUDGET_API_TIMEOUT` | `10` | api timeout, seconds |
+| `DEPLOY_BUDGET_PREVIEW_TARGET` | — | local mirror instead of ssh: generic = dist dir, service = remote_dir |
+| `DEPLOY_BUDGET_SERVICE_TARGET` | — | local mirror of service remote_dir (tests) |
 
 ## registry
 
-`registry.json` maps slug → `{vercel_project, source_dir,
-deploy_script, deploy_set, verify_urls}` (plus optional
-`vercel_link_dir` / `notes`). seeded dec 11 2026 with all 28
-vercel projects: source dirs and deploy sets read off
-`~/workspace/vercel-apps` on disk, verify urls from each
-project's own `og:url` (daily: its deploy script). deploy sets
-exclude `.git`, `.vercel` (the driver adds linkage itself),
-`.env*`, `node_modules`, `__pycache__`, `tests`, `*.log`, and
-`.passcode-hash`. four projects had no source dir on disk —
-retention-pond-page, wiki, docs, baph — and carry nulls rather
-than inventions; fill them in before deploying those through
-the driver (it refuses with exit 5 and records why).
-renoise-tracker's source is the trackist build dir, which has
-no `.vercel` linkage; `vercel_link_dir` points at
-`~/workspace/vercel-apps/renoise-tracker` for the linkage copy.
+`registry.json` maps slug → manifest, 29 entries: 28 vercel
+projects seeded dec 11 2026 from disk plus deploy-budget
+itself (service channel). deploy sets exclude `.git`,
+`.vercel` (driver adds linkage), `.env*`, `node_modules`,
+`__pycache__`, `tests`, `*.log`, `.passcode-hash`.
+retention-pond-page and baph have no source dir on disk and
+carry nulls rather than inventions; preview manual, prod
+refuses until filled in. renoise-tracker's `vercel_link_dir`
+points at its linkage copy. wiki/docs share the docs-site
+repo; wiki's `site.json` mode flip is not in its manifest
+yet, so wiki prod still needs care until that is expressed
+declaratively — named here rather than smuggled into a
+script.
 
 seeded deploy sets are a starting point, not gospel: before
 gate mode, each project's set deserves one reviewed deploy
-through the driver (that's what shadow mode is for), because a
-set that's missing a directory deploys a site missing routes.
+through the driver (that's what shadow mode is for), because
+a set missing a directory deploys a site missing routes.
 
 ## shadow-mode operating notes
 
-- run everything through the driver now, even though it doesn't
-  block: the ledger matching vercel's count for three
-  consecutive days is the exit criterion for gate mode, and it
-  can't match if deploys bypass the driver. bypasses reconcile
-  as unaccounted — that's the visible to-do list, not a
-  failure of shadow mode.
+- run everything through the driver now, even though it
+  doesn't block: the ledger matching vercel's count for three
+  consecutive days is the exit criterion for gate mode.
+  bypasses reconcile as unaccounted — the visible to-do list.
 - `needs_borrow` / `hard_gated` warnings in shadow are the
-  rehearsal for gate mode: if they'd bite constantly, the
-  allotment formula is wrong, not oz (spec, failure modes).
-  report borrow frequency; revisit the formula on evidence.
-- sweep the existing callers (deploy-hub.sh invocations,
-  dashboard sync cron, dash refresh) to call the driver with
-  their requester name and a reason template, per rollout
-  step 3. until swept, their deploys show as bypasses.
-- `--no-deploy` is the smoke test after token or api changes:
-  a real ledger entry, no deployment spent.
-- flipping to gate is one env var (`DEPLOY_BUDGET_MODE=gate`)
-  plus the AGENTS.md standing rule; nothing in the driver
-  changes. do it on oz's word, after the shadow exit criterion.
+  rehearsal for gate mode; report borrow frequency, revisit
+  the allotment formula on evidence.
+- flipping to gate is one env var plus the standing rule;
+  do it on oz's word, after the shadow exit criterion.
 
 ## tests
 
     python3 -m unittest discover -s tests -v
 
-fake api stub (serves `/.deploy-token` like a live surface) +
-fake deploy script/vercel cli, driver run as a subprocess. exit
-codes 0/2/3/4/5/6/7 in gate and shadow, token mint/inject/
-verify + mismatch-unverified, preview channel staging/rsync
-target, shim refusal, new-project bootstrap dry-run + local,
-dry-run purity, missing reasons, borrow flow, emergency log +
-sync, `--no-deploy`, clean-copy deploy_set staging.
+fake api stub (serves `/.deploy-token` like a live surface,
+can reject `channel=service` once for the bootstrap test) +
+fake vercel cli, driver run as a subprocess. manifest
+validation rejections, forbidden_items, build argv, preview
+generic/service local mirrors, service channel local mirror
+(env assembly, caddy handles, token, health checks, secrets
+never printed), bootstrap retry, exit codes, token
+mint/inject/verify, dry-run purity, borrow flow, emergency
+log + sync, real-registry manifest validation.

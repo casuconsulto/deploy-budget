@@ -315,3 +315,38 @@ api like every other wired-in module:
 - per-person budgets. there is one person; the projects are
   the spenders, tacitus is the requester, oz is the approver
   of overspend.
+
+## amendment — manifest-only deployment (dec 11, 2026 ~23:54 cst)
+
+oz: "deploy.sh should be retired, archive it somewhere and
+enforce the new deployment modality" and "no per project
+deployment scripts, just deployment manifests." this supersedes
+the amendment above wherever it describes per-project scripts as
+driver callees (including shim `tools/deploy-preview.sh` runs
+and prod `deploy_script` delegation):
+
+- registry entries are declarative deployment manifests
+  (`manifest_version: 1`; schema in docs/driver.md). build steps
+  are argv lists, never shell strings.
+- the driver refuses `*_script` manifest keys, shell-string
+  build commands, unknown channels/modes/schema keys (exit 6
+  naming the field). no script execution path remains.
+- preview shim mode is renamed preview service mode, executed
+  from a `preview_service` manifest spec; legacy `"shim"` is
+  accepted only when the spec is present.
+- a service channel (`--channel service`, unbudgeted,
+  environment production) deploys systemd services from a
+  `service` manifest spec — sync sets, env files assembled on
+  the box mode 600 without printing secrets, unit
+  install/enable/restart, caddy handles, health checks, token
+  written to `remote_dir/.deploy-token` and verified live at
+  `token_verify_base + /.deploy-token`.
+- the budget service itself is a service-channel manifest
+  (`deploy-budget`, label `budget`, token verified at
+  `api.casuconsulto.click/budget/.deploy-token`, served publicly
+  like health). its `deploy.sh` is archived at
+  `archive/deploy.sh.retired-2026-12-11`, not executable.
+- bootstrap: the first service deploy hits the old api
+  rejecting `channel=service`; the driver logs pending,
+  deploys, retries ledger creation once after deploy, and
+  labels the result bootstrap. honesty over tidiness.
