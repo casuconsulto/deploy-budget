@@ -43,6 +43,7 @@ class FakeApi:
         self.serve_token = True  # False -> /.deploy-token 404s
         self.token_file_serve = None  # serve token= from this file
         self.reject_service_once = False  # old-api bootstrap sim
+        self.drop_first_request = False  # flaky api: close conn
         self.token_capture = None  # file fake deploy writes token to
         outer = self
 
@@ -88,6 +89,8 @@ class FakeApi:
                     return self._send(200, {"ok": True})
                 if self.path == "/budget":
                     return self._send(200, outer.state)
+                if self.path.startswith("/budget/ledger"):
+                    return self._send(200, {"entries": []})
                 return self._send(404, {"error": "nope"})
 
             def do_POST(self):
@@ -95,6 +98,10 @@ class FakeApi:
                 payload = json.loads(self.rfile.read(length) or b"{}")
                 outer.requests.append(("POST", self.path, payload))
                 if self.path == "/budget/requests":
+                    if outer.drop_first_request:
+                        outer.drop_first_request = False
+                        self.connection.close()
+                        return
                     if outer.reject_service_once and \
                             payload.get("channel") == "service":
                         outer.reject_service_once = False
@@ -783,6 +790,60 @@ class DriverTest(unittest.TestCase):
         self.assertEqual(self.api.posts("/outcome")[0]["status"],
                          "deployed")
         self.assertFalse(self.pending.exists())
+
+    def test_service_ledger_retry_after_dropped_request(self):
+        # proven live dec 12 2026: api closed the first request
+        # connection; deploy proceeds (shadow), ledger creation
+        # is retried once after deploy, outcome recorded
+        self.write_registry({"testproj": self.service_entry()})
+        self.api.drop_first_request = True
+        target = Path(self.tmp.name) / "service-flaky"
+        code, out, _ = self.run_service(target)
+        self.assertEqual(code, 0, out)
+        self.assertTrue(out["token_verified"])
+        self.assertTrue(out["ledger_retry_created"])
+        self.assertTrue(out["outcome_recorded"])
+        self.assertEqual(len(self.api.posts("/requests")), 2)
+        self.assertEqual(self.api.posts("/outcome")[0]["status"],
+                         "deployed")
+        self.assertFalse(self.pending.exists())
+
+    def test_remote_payload_config_survives_ssh_shell(self):
+        # regression: raw json as an ssh argument is word-split
+        # by the remote shell; config must travel base64
+        import base64 as b64
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "deploy_driver", DRIVER)
+        driver = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(driver)
+        captured = {}
+
+        class FakeProc:
+            returncode = 0
+            stdout = "remote payload ok\n"
+
+        real_run = driver.subprocess.run
+
+        def fake_run(cmd, **kw):
+            captured["cmd"] = cmd
+            captured["input"] = kw.get("input")
+            return FakeProc()
+
+        driver.subprocess.run = fake_run
+        try:
+            config = {"remote_dir": "/srv/x y",
+                      "note": "spaces and {braces} \"quotes\""}
+            ok, error = driver.run_remote_payload(
+                config, spec={"ssh_host": "box.example"})
+        finally:
+            driver.subprocess.run = real_run
+        self.assertTrue(ok, error)
+        arg = captured["cmd"][-1]
+        self.assertNotIn(" ", arg)
+        self.assertEqual(
+            json.loads(b64.b64decode(arg)), config)
+        self.assertIn("b64decode", captured["input"])
 
     def test_service_dry_run_and_borrow_refused(self):
         self.write_registry({"testproj": self.service_entry()})

@@ -1329,9 +1329,13 @@ def apply_caddy(text, caddy):
 
 
 _REMOTE_MAIN = r'''
-import json, os, shutil, subprocess, sys, time
+import base64, json, os, shutil, subprocess, sys, time
 
-config = json.loads(sys.argv[1])
+# config arrives base64-encoded: raw json as an ssh argument gets
+# word-split by the remote shell (proven live dec 12 2026, first
+# service deploy: argv[1] was a json fragment). base64 has no
+# shell-significant characters, local and ssh paths identical.
+config = json.loads(base64.b64decode(sys.argv[1]))
 
 def run(cmd, sudo=False, check=True):
     argv = (["sudo"] + cmd) if sudo else cmd
@@ -1497,11 +1501,12 @@ def run_remote_payload(config, spec=None, local=False):
     """Run the generic remote payload. local=True runs it here
     with local paths (tests / local target mirrors)."""
     payload = _remote_payload()
-    config_json = json.dumps(config)
+    config_arg = base64.b64encode(
+        json.dumps(config).encode()).decode()
     if local:
-        cmd = [sys.executable, "-", config_json]
+        cmd = [sys.executable, "-", config_arg]
     else:
-        cmd = ssh_argv(spec) + ["python3", "-", config_json]
+        cmd = ssh_argv(spec) + ["python3", "-", config_arg]
     try:
         proc = subprocess.run(cmd, input=payload,
                               stdout=subprocess.PIPE,
@@ -2156,35 +2161,83 @@ def main(argv=None):
     result["outcome"] = outcome
 
     # ------------------------------------------------------ record outcome
-    if bootstrap and pending_id and not args.no_deploy:
-        # new code should be live now: retry request creation
-        # exactly once, then record the outcome against it
+    ledger_retry = bootstrap or (
+        api_down and args.channel == "service")
+    if ledger_retry and pending_id and not args.no_deploy:
+        # new code should be live now (bootstrap), or the api was
+        # unreachable/flaky before the deploy (proven live dec 12
+        # 2026: remote closed the first request connection).
+        # retry request creation exactly once, then record the
+        # outcome against it. first check the ledger by deploy
+        # token: if the original request actually landed and only
+        # its response was lost, reuse that entry instead of
+        # double-recording.
+        label_retry = "bootstrap" if bootstrap else "ledger retry"
         try:
-            status, body = api.call("POST", "/requests", payload)
-            bdecision, bid, bdetails = extract_decision(body)
-            if bid and bdecision is not None:
-                request_id = bid
-                decision = bdecision
+            existing_id = None
+            try:
+                _, ledger_body = api.call(
+                    "GET", f"/ledger?project={args.project}"
+                           f"&limit=50")
+                for entry_row in ledger_body.get("entries") or []:
+                    if entry_row.get("deploy_token") == token:
+                        existing_id = entry_row.get("id")
+                        break
+            except ApiUnreachable:
+                pass  # fall through to the create retry
+            if existing_id:
+                request_id = existing_id
+                decision = decision or "approved"
                 result.update(decision=decision,
                               request_id=request_id,
-                              charge=bdetails.get("charge"),
-                              bootstrap_ledgered=True)
+                              bootstrap_ledgered=bootstrap,
+                              ledger_retry_reused=True)
                 pending.remove(pending_id)
                 pending_id = None
                 warnings.append(
-                    "bootstrap: ledger request created after "
-                    "deploy against the new api")
-                note("bootstrap: " + warnings[-1])
+                    f"{label_retry}: original ledger request "
+                    f"had landed (found by deploy token); "
+                    f"reused, not double-recorded")
+                note(warnings[-1])
             else:
-                warnings.append(
-                    f"bootstrap: ledger retry still refused "
-                    f"(http {status}): {body}; request stays "
-                    f"in the pending log")
-                note("warning: " + warnings[-1])
+                status, body = api.call(
+                    "POST", "/requests", payload)
+                bdecision, bid, bdetails = extract_decision(body)
+                if bid and bdecision is not None:
+                    request_id = bid
+                    decision = bdecision
+                    result.update(
+                        decision=decision,
+                        request_id=request_id,
+                        charge=bdetails.get("charge"),
+                        bootstrap_ledgered=bootstrap,
+                        ledger_retry_created=True)
+                    pending.remove(pending_id)
+                    pending_id = None
+                    warnings.append(
+                        f"{label_retry}: ledger request created "
+                        f"after deploy against the live api")
+                    note(warnings[-1])
+                else:
+                    warnings.append(
+                        f"{label_retry}: ledger retry still "
+                        f"refused (http {status}): {body}; "
+                        f"request stays in the pending log")
+                    note("warning: " + warnings[-1])
+            if pending_id is None:
+                # flush any older pending entries (e.g. a prior
+                # failed attempt) now that the api answers
+                try:
+                    flushed = pending.sync(api)
+                    if flushed:
+                        result["pending_synced_after"] = flushed
+                except Exception as e:
+                    warnings.append(
+                        f"pending sync after deploy failed: {e}")
         except ApiUnreachable as e:
             warnings.append(
-                f"bootstrap: ledger retry unreachable ({e}); "
-                f"request stays in the pending log")
+                f"{label_retry}: ledger retry unreachable "
+                f"({e}); request stays in the pending log")
             note("warning: " + warnings[-1])
         outcome["note"] = "; ".join(warnings) or None
         result["outcome"] = outcome
