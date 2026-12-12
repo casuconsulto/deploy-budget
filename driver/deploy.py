@@ -189,6 +189,24 @@ def extract_decision(body):
     return decision, request_id, details
 
 
+def find_ledger_by_token(api, project, token):
+    """request id of the ledger entry carrying this deploy token,
+    or None. a lost response (proven live dec 12 2026: caddy
+    pooled connection to the pre-restart process closed the
+    retry) must not double-record: the token is the identity."""
+    if not token:
+        return None
+    try:
+        _, body = api.call(
+            "GET", f"/ledger?project={project}&limit=50")
+    except ApiUnreachable:
+        return None
+    for row in body.get("entries") or []:
+        if row.get("deploy_token") == token:
+            return row.get("id")
+    return None
+
+
 # ------------------------------------------------------------------- pending
 
 class PendingLog:
@@ -261,16 +279,32 @@ class PendingLog:
                 continue
             payload = dict(entry["payload"])
             payload["emergency"] = True
-            try:
-                status, body = api.call("POST", "/requests", payload)
-            except ApiUnreachable:
-                kept.extend(entries[i:])
-                break
-            if status >= 400 and extract_decision(body)[0] is None:
-                kept.append(entry)
-                continue
-            synced += 1
-            _, request_id, _ = extract_decision(body)
+            request_id = find_ledger_by_token(
+                api, payload.get("project"),
+                payload.get("deploy_token"))
+            if request_id:
+                synced += 1
+            else:
+                try:
+                    status, body = api.call(
+                        "POST", "/requests", payload)
+                except ApiUnreachable:
+                    # response may be lost while the entry
+                    # landed; check by token before keeping
+                    request_id = find_ledger_by_token(
+                        api, payload.get("project"),
+                        payload.get("deploy_token"))
+                    if not request_id:
+                        kept.extend(entries[i:])
+                        break
+                    synced += 1
+                else:
+                    if status >= 400 and \
+                            extract_decision(body)[0] is None:
+                        kept.append(entry)
+                        continue
+                    synced += 1
+                    _, request_id, _ = extract_decision(body)
             if entry.get("outcome") and request_id:
                 try:
                     api.call("POST", f"/requests/{request_id}/outcome", entry["outcome"])
@@ -1832,6 +1866,21 @@ def load_token():
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == "sync-pending":
+        api = Api(os.environ.get("BUDGET_API_URL",
+                                 DEFAULT_API_URL), load_token(),
+                  float(os.environ.get("BUDGET_API_TIMEOUT",
+                                       "10")))
+        pending = PendingLog(os.environ.get(
+            "DEPLOY_BUDGET_PENDING_FILE",
+            "~/.local/state/deploy-budget/pending.jsonl"))
+        synced = pending.sync(api)
+        remaining = len(pending._read())
+        emit({"ok": remaining == 0, "synced": synced,
+              "remaining": remaining,
+              "exit_code": EXIT_OK if remaining == 0
+              else EXIT_API})
+        return EXIT_OK if remaining == 0 else EXIT_API
     if argv and argv[0] == "deploy":
         argv = argv[1:]
     args = build_parser().parse_args(argv)
@@ -2235,10 +2284,35 @@ def main(argv=None):
                     warnings.append(
                         f"pending sync after deploy failed: {e}")
         except ApiUnreachable as e:
-            warnings.append(
-                f"{label_retry}: ledger retry unreachable "
-                f"({e}); request stays in the pending log")
-            note("warning: " + warnings[-1])
+            existing_id = find_ledger_by_token(
+                api, args.project, token)
+            if existing_id:
+                request_id = existing_id
+                decision = decision or "approved"
+                result.update(decision=decision,
+                              request_id=request_id,
+                              bootstrap_ledgered=bootstrap,
+                              ledger_retry_reused=True)
+                pending.remove(pending_id)
+                pending_id = None
+                warnings.append(
+                    f"{label_retry}: retry response lost "
+                    f"({e}) but the ledger entry landed "
+                    f"(found by deploy token); reused")
+                note(warnings[-1])
+                try:
+                    flushed = pending.sync(api)
+                    if flushed:
+                        result["pending_synced_after"] = flushed
+                except Exception as flush_error:
+                    warnings.append(
+                        "pending sync after deploy failed: "
+                        f"{flush_error}")
+            else:
+                warnings.append(
+                    f"{label_retry}: ledger retry unreachable "
+                    f"({e}); request stays in the pending log")
+                note("warning: " + warnings[-1])
         outcome["note"] = "; ".join(warnings) or None
         result["outcome"] = outcome
     if pending_id:

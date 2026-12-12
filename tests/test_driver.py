@@ -44,6 +44,7 @@ class FakeApi:
         self.token_file_serve = None  # serve token= from this file
         self.reject_service_once = False  # old-api bootstrap sim
         self.drop_first_request = False  # flaky api: close conn
+        self.ledger_entries = []
         self.token_capture = None  # file fake deploy writes token to
         outer = self
 
@@ -90,7 +91,8 @@ class FakeApi:
                 if self.path == "/budget":
                     return self._send(200, outer.state)
                 if self.path.startswith("/budget/ledger"):
-                    return self._send(200, {"entries": []})
+                    return self._send(
+                        200, {"entries": outer.ledger_entries})
                 return self._send(404, {"error": "nope"})
 
             def do_POST(self):
@@ -109,6 +111,10 @@ class FakeApi:
                             "error": "channel must be vercel, "
                                      "ingest, or preview"})
                     outer.counter += 1
+                    outer.ledger_entries.append({
+                        "id": f"req-{outer.counter}",
+                        "deploy_token":
+                            payload.get("deploy_token")})
                     outer.minted_token = payload.get("deploy_token")
                     return self._send(201, outer._decision_body(outer.decision,
                                                                 f"req-{outer.counter}"))
@@ -844,6 +850,30 @@ class DriverTest(unittest.TestCase):
         self.assertEqual(
             json.loads(b64.b64decode(arg)), config)
         self.assertIn("b64decode", captured["input"])
+
+    def test_sync_pending_dedupes_by_deploy_token(self):
+        # pending entry whose ledger request already landed
+        # (lost response) syncs by token: outcome recorded,
+        # no second request created
+        self.write_registry({"testproj": self.service_entry()})
+        target = Path(self.tmp.name) / "service-sync"
+        code, out, _ = self.run_service(target)
+        self.assertEqual(code, 0, out)
+        token = out["deploy_token"]
+        self.pending.write_text(json.dumps({
+            "client_id": "x", "mode": "shadow",
+            "payload": {"project": "testproj",
+                        "channel": "service",
+                        "deploy_token": token},
+            "outcome": {"status": "deployed",
+                        "outcome": "ready"}}) + "\n")
+        before = len(self.api.posts("/requests"))
+        code, out, _ = self.run_driver("sync-pending")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["synced"], 1)
+        self.assertEqual(out["remaining"], 0)
+        self.assertEqual(len(self.api.posts("/requests")), before)
+        self.assertFalse(self.pending.exists())
 
     def test_service_dry_run_and_borrow_refused(self):
         self.write_registry({"testproj": self.service_entry()})
