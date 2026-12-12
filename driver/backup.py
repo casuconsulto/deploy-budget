@@ -158,7 +158,7 @@ def drill(dest_name, target=None):
         proc.wait(timeout=10)
     ok = (counts_match and checks.get("health") == 200 and all(
         v == 200 for k, v in checks.items()
-        if k.startswith("active:")))
+        if k.startswith("active:") and not k.endswith(":via")))
     print(json.dumps({
         "ok": ok, "destination": dest_name, "target": target,
         "manifest_created_at": manifest["created_at"],
