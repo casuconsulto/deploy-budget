@@ -14,7 +14,12 @@ canonical url
               badge injected, noindex stripped
 ```
 
-first project: **rng**. trackist (shim origin) is second.
+first project: **rng** (canonical dec 12 ~14:54 cst).
+second: **trackist** (shim origin, canonical dec 12 ~15:14 cst
+on oz's "gogogogo" rollout approval). docs chapter prod live
+same batch. next candidates in order: wordspace (generic
+static), hub (apex, registry consumer), tunes (shim, player
+chat coordination), dashboard (switch consumer itself).
 
 ## the switch
 
@@ -134,3 +139,29 @@ extensionless paths fall back to the bundle's `index.html`
   rewrite wins over the filesystem, and live in the prod
   bundle instead. rollback = redeploy the pre-shell manifest
   set (git history of registry.json + rng vercel.json).
+
+## trackist notes (second project, dec 12 2026)
+
+- preview origin is the shim service
+  (`trackist.preview.casuconsulto.click`, port 8010); preview
+  deploys go through the driver preview-service manifest and
+  ship `/.deploy-token` into the shim dist.
+- prod bundle = html/css/js/assets/manifests/chiptunes.json
+  (2.3mb). fonts (35mb) + chiptunes (47mb) stay vercel shell
+  static — filesystem wins over the rewrite, so they serve in
+  both modes; preview changes to those trees do not toggle.
+- player/tracker/song-id routes stay vercel `api/song` for
+  per-song og injection (verified canonical after shell:
+  title/og:url canonical short). those pages do not toggle;
+  page shell + assets do.
+- vercel project rootDirectory is `dist`: manifest
+  `root_directory: "dist"` stages the shell under `dist/`
+  with `vercel.json` at both levels (driver support added
+  dec 12 after the first shell attempt failed on exactly
+  this; tests cover staging + rejection).
+- canonical `/.deploy-token` serves the shell token in both
+  modes (vercel static shadows the ssr token path, same as
+  rng); preview token verifies at the preview vhost.
+- rollback = redeploy pre-shell manifest set (registry +
+  vercel.json git history) or flip switch prod (content
+  level only).
