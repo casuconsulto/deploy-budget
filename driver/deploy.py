@@ -339,11 +339,11 @@ UNIT_KEYS = frozenset({
     "name", "description", "user", "working_directory",
     "exec_start", "restart", "environment", "environment_file",
     "after", "wanted_by", "install", "enable", "restart_service",
-    "sudo",
+    "restart_sec", "sudo",
 })
 CADDY_KEYS = frozenset({
     "site", "handles", "snippets", "path", "validate", "reload",
-    "sudo",
+    "sudo", "validate_sudo", "reload_sudo",
 })
 
 
@@ -859,31 +859,6 @@ def _stage(project, entry, warnings, token_text=None,
     return stage, stage_parent
 
 
-def _run_script(script_path, cwd, token_info=None):
-    """Run a project deploy/preview script with the token in env
-    and as .deploy-token in cwd (restored after). whether the
-    script ships the file is verified afterwards by fetching it
-    live — a script that drops it yields unverified, honestly."""
-    cmd = [str(script_path)] if os.access(script_path, os.X_OK) \
-        else ["bash", str(script_path)]
-    env = dict(os.environ)
-    token_path = Path(cwd) / ".deploy-token"
-    prior = token_path.read_bytes() if token_path.is_file() else None
-    if token_info:
-        env["DEPLOY_TOKEN"] = token_info["token"]
-        env["DEPLOY_CHANNEL"] = token_info["channel"]
-        token_path.write_text(token_info["text"])
-    note(f"running script {script_path} (cwd {cwd})")
-    try:
-        return _run(cmd, cwd, env=env)
-    finally:
-        if token_info:
-            if prior is None:
-                token_path.unlink(missing_ok=True)
-            else:
-                token_path.write_bytes(prior)
-
-
 def run_deploy(project, entry, environment, warnings, token_info=None):
     """prod vercel deploy from the manifest. returns
     (ok, url, id, error). build steps (argv) run first,
@@ -914,36 +889,124 @@ def run_deploy(project, entry, environment, warnings, token_info=None):
     finally:
         shutil.rmtree(stage_parent, ignore_errors=True)
 
-def run_preview_deploy(project, entry, warnings, token_info):
-    """preview deploy: stage + token + rsync to
-    /srv/preview/<label>/dist/ on cloudzy (generic mode).
-    shim projects run their own tools/deploy-preview.sh with the
-    token in env/cwd; manual projects refuse clearly.
+def _preview_spec(entry, label):
+    """preview_service spec with cloudzy defaults filled in."""
+    spec = dict(entry.get("preview_service") or {})
+    spec.setdefault("ssh_host", os.environ.get(
+        "DEPLOY_BUDGET_PREVIEW_HOST", PREVIEW_SSH_HOST))
+    spec.setdefault("ssh_key", os.environ.get(
+        "DEPLOY_BUDGET_PREVIEW_SSH_KEY", PREVIEW_SSH_KEY))
+    spec.setdefault("ssh_options",
+                    ["-o", "ProxyCommand=none", "-p", "22"])
+    spec.setdefault("remote_dir", f"/srv/preview/{label}")
+    spec.setdefault("dist_subdir", "dist")
+    return spec
+
+
+def run_preview_service(project, entry, warnings, token_info):
+    """preview_mode=service (legacy shim with a manifest spec):
+    build argv, stage manifest items/excludes + token, rsync
+    dist + server file, install/restart the unit, apply caddy
+    snippets — all from the manifest, no project script.
+    DEPLOY_BUDGET_PREVIEW_TARGET=<dir> mirrors remote_dir
+    locally (tests): dist/, server file, rendered unit, and
+    Caddyfile land under it; no ssh/systemctl.
     returns (ok, preview_url, None, error)."""
     label = preview_label(entry, project)
     preview_url = f"https://{label}.preview.casuconsulto.click/"
+    spec = _preview_spec(entry, label)
+    error = check_forbidden(project, entry)
+    if error:
+        return False, preview_url, None, error
+    ok, error = run_build_steps(project, entry, spec, warnings)
+    if not ok:
+        return False, preview_url, None, error
+    try:
+        source_dir = _source_dir(project, entry)
+        stage, stage_parent = _stage(
+            project, entry, warnings, token_text=token_info["text"],
+            include_vercel=False, fallback_source=True,
+            items_override=spec.get("stage_items"),
+            excludes=spec.get("stage_excludes"))
+    except ValueError as e:
+        return False, preview_url, None, str(e)
+    try:
+        local_target = os.environ.get(
+            "DEPLOY_BUDGET_PREVIEW_TARGET")
+        local_root = (Path(local_target).expanduser()
+                      if local_target else None)
+        remote_dir = spec["remote_dir"]
+        dist_remote = f"{remote_dir}/{spec['dist_subdir']}"
+        if local_root is not None:
+            dist_dst = str(local_root / spec["dist_subdir"]) + "/"
+            (local_root / spec["dist_subdir"]).mkdir(
+                parents=True, exist_ok=True)
+        else:
+            ok, error = _remote_mkdir(spec, dist_remote)
+            if not ok:
+                return False, preview_url, None, error
+            dist_dst = f"{spec['ssh_host']}:{dist_remote}/"
+        ok, error = _rsync(spec, [f"{stage}/"], dist_dst,
+                           delete=True,
+                           local=local_root is not None)
+        if not ok:
+            return False, preview_url, None, error
+        if spec.get("server_file"):
+            server_src = source_dir / spec["server_file"]
+            if not server_src.is_file():
+                return False, preview_url, None, (
+                    f"preview_service.server_file not found: "
+                    f"{server_src}")
+            server_dst_name = spec.get("server_dst") or \
+                Path(spec["server_file"]).name
+            if local_root is not None:
+                server_dst = str(local_root / server_dst_name)
+            else:
+                server_dst = (f"{spec['ssh_host']}:"
+                              f"{remote_dir}/{server_dst_name}")
+            ok, error = _rsync(spec, [server_src], server_dst,
+                               local=local_root is not None)
+            if not ok:
+                return False, preview_url, None, error
+        config = {
+            "remote_dir": str(local_root or remote_dir),
+            "mkdirs": [str(local_root / spec["dist_subdir"])
+                       if local_root is not None else dist_remote],
+            "unit": _unit_config(spec.get("unit"), local_root),
+            "caddy": _caddy_config(spec.get("caddy"), local_root),
+        }
+        if config["unit"] or config["caddy"]:
+            ok, error = run_remote_payload(
+                config, spec, local=local_root is not None)
+            if not ok:
+                return False, preview_url, None, error
+        return True, preview_url, None, None
+    finally:
+        shutil.rmtree(stage_parent, ignore_errors=True)
+
+
+def run_preview_deploy(project, entry, warnings, token_info):
+    """preview deploy from the manifest. generic: stage + token
+    + rsync to /srv/preview/<label>/dist/ on cloudzy. service
+    (legacy shim with spec): run_preview_service. manual:
+    refuse clearly. returns (ok, preview_url, None, error)."""
+    label = preview_label(entry, project)
+    preview_url = f"https://{label}.preview.casuconsulto.click/"
     mode = entry.get("preview_mode") or "generic"
-    source = entry.get("source_dir")
-    source_dir = Path(source).expanduser() if source else None
     if mode == "manual":
         return False, preview_url, None, (
             f"{project} is preview_mode=manual (no source in "
-            f"registry); fill in source_dir/deploy_set or deploy "
-            f"its preview by hand and record it — driver will not "
-            f"guess")
-    if mode == "shim":
-        script = (source_dir / "tools" / "deploy-preview.sh"
-                  if source_dir else None)
-        if script and script.is_file():
-            ok, _, _, error = _run_script(script, source_dir,
-                                          token_info)
-            return ok, preview_url, None, error
-        return False, preview_url, None, (
-            f"{project} owns its preview shim ({label}.preview) "
-            f"and has no tools/deploy-preview.sh the driver can "
-            f"run; deploy via the project's own preview path and "
-            f"place .deploy-token (token in env DEPLOY_TOKEN) — "
-            f"driver refuses to clobber the shim")
+            f"manifest); fill in source_dir/deploy_set — driver "
+            f"will not guess")
+    if mode in ("service", "shim"):
+        return run_preview_service(project, entry, warnings,
+                                   token_info)
+    error = check_forbidden(project, entry)
+    if error:
+        return False, preview_url, None, error
+    ok, error = run_build_steps(project, entry, None, warnings)
+    if not ok:
+        return False, preview_url, None, error
     try:
         stage, stage_parent = _stage(
             project, entry, warnings, token_text=token_info["text"],
@@ -953,7 +1016,8 @@ def run_preview_deploy(project, entry, warnings, token_info):
     try:
         local_target = os.environ.get("DEPLOY_BUDGET_PREVIEW_TARGET")
         if local_target:
-            # test/local override: copy instead of rsync-over-ssh
+            # test/local override: copy instead of rsync-over-ssh;
+            # generic mode target is the dist dir itself
             target = Path(local_target).expanduser()
             if target.exists():
                 shutil.rmtree(target)
@@ -961,28 +1025,17 @@ def run_preview_deploy(project, entry, warnings, token_info):
             note(f"preview staged to local target {target} "
                  f"(DEPLOY_BUDGET_PREVIEW_TARGET)")
             return True, preview_url, None, None
-        host = os.environ.get("DEPLOY_BUDGET_PREVIEW_HOST",
-                              PREVIEW_SSH_HOST)
-        key = os.environ.get("DEPLOY_BUDGET_PREVIEW_SSH_KEY",
-                             PREVIEW_SSH_KEY)
-        ssh = (f"ssh -i {key} -o IdentitiesOnly=yes "
-               f"-o StrictHostKeyChecking=accept-new "
-               f"-o ProxyCommand=none -p 22")
+        spec = _preview_spec(entry, label)
         remote_dir = f"/srv/preview/{label}/dist"
-        mkdir = subprocess.run(
-            ssh.split() + [host, f"mkdir -p {remote_dir}"],
-            capture_output=True, text=True)
-        if mkdir.returncode != 0:
-            return False, preview_url, None, (
-                f"preview mkdir on box failed: {mkdir.stderr.strip()}")
-        cmd = ["rsync", "-az", "--delete", "-e", ssh,
-               f"{stage}/", f"{host}:{remote_dir}/"]
-        note(f"preview rsync {project} -> {host}:{remote_dir}/")
-        ok, _, _, error = _run(cmd, stage)
+        ok, error = _remote_mkdir(spec, remote_dir)
+        if not ok:
+            return False, preview_url, None, error
+        ok, error = _rsync(
+            spec, [f"{stage}/"],
+            f"{spec['ssh_host']}:{remote_dir}/", delete=True)
         return ok, preview_url, None, error
     finally:
         shutil.rmtree(stage_parent, ignore_errors=True)
-
 
 def _run(cmd, cwd, env=None):
     try:
@@ -997,6 +1050,349 @@ def _run(cmd, cwd, env=None):
     if proc.returncode != 0:
         return False, url, dep_id, f"deploy command exited {proc.returncode}: {' '.join(cmd)}"
     return True, url, dep_id, None
+
+# ------------------------------------------------- generic remote executor
+#
+# preview-service and service channels share one executor driven
+# entirely by manifest data: rsync sync sets, env-file assembly
+# from pending secret files (never printed), systemd unit
+# install/enable/restart, idempotent caddy handle/snippet
+# insertion (backup, validate, reload; restore on validate
+# failure), and the deploy-token file. the remote half is a
+# small generic python payload generated by this driver and fed
+# over ssh stdin with a json config — it is driver code, not a
+# per-project script, and the config carries no secrets (env
+# values travel as pending files and are assembled on the box).
+
+def render_unit(unit):
+    """Render a systemd unit from its manifest spec."""
+    lines = ["[Unit]",
+             f"Description={unit.get('description') or unit['name']}",
+             f"After={unit.get('after') or 'network.target'}",
+             "", "[Service]"]
+    if unit.get("user"):
+        lines.append(f"User={unit['user']}")
+    if unit.get("working_directory"):
+        lines.append(
+            f"WorkingDirectory={unit['working_directory']}")
+    env = unit.get("environment") or {}
+    if isinstance(env, dict):
+        env = [f"{k}={env[k]}" for k in sorted(env)]
+    for item in env:
+        lines.append(f"Environment={item}")
+    if unit.get("environment_file"):
+        lines.append(
+            f"EnvironmentFile={unit['environment_file']}")
+    lines.append("ExecStart=" + " ".join(unit["exec_start"]))
+    lines.append(f"Restart={unit.get('restart') or 'on-failure'}")
+    if unit.get("restart_sec"):
+        lines.append(f"RestartSec={unit['restart_sec']}")
+    lines += ["", "[Install]",
+              f"WantedBy={unit.get('wanted_by') or 'multi-user.target'}"]
+    return "\n".join(lines) + "\n"
+
+
+def apply_caddy(text, caddy):
+    """Idempotent caddy edit from manifest data. pure function:
+    (new_text, changed). handles are inserted directly under the
+    site anchor (ahead of any fallback); snippets are inserted
+    before/after their anchor; marker presence means already
+    done. raises ValueError when an anchor is missing — a caddy
+    shape the manifest does not understand is refused, not
+    guessed at."""
+    orig = text
+    missing = [h for h in caddy.get("handles") or []
+               if f"handle {h['path']}" not in text]
+    if missing:
+        anchor = f"{caddy['site']} {{\n"
+        if anchor not in text:
+            raise ValueError(
+                f"caddy site anchor {anchor.strip()!r} not found")
+        block = ""
+        for handle in missing:
+            if handle.get("comment"):
+                block += f"\t# {handle['comment']}\n"
+            block += (f"\thandle {handle['path']} {{\n"
+                      f"\t\treverse_proxy {handle['upstream']}\n"
+                      f"\t}}\n\n")
+        text = text.replace(anchor, anchor + block, 1)
+    for snippet in caddy.get("snippets") or []:
+        if snippet["marker"] in text:
+            continue
+        anchor = snippet["anchor"]
+        if anchor not in text:
+            raise ValueError(
+                f"caddy snippet anchor {anchor!r} not found "
+                f"(marker {snippet['marker']!r})")
+        if snippet.get("position", "before") == "before":
+            text = text.replace(
+                anchor, snippet["text"] + anchor, 1)
+        else:
+            text = text.replace(
+                anchor, anchor + snippet["text"], 1)
+    return text, text != orig
+
+
+_REMOTE_MAIN = r'''
+import json, os, shutil, subprocess, sys, time
+
+config = json.loads(sys.argv[1])
+
+def run(cmd, sudo=False, check=True):
+    argv = (["sudo"] + cmd) if sudo else cmd
+    proc = subprocess.run(argv, capture_output=True, text=True)
+    if proc.stdout:
+        sys.stderr.write(proc.stdout)
+    if check and proc.returncode != 0:
+        raise RuntimeError(
+            "command failed (%d): %s: %s" % (
+                proc.returncode, " ".join(argv),
+                proc.stderr.strip()))
+    return proc
+
+def write_file(path, text, sudo=False, mode=None):
+    parent = os.path.dirname(path)
+    if parent:
+        run(["mkdir", "-p", parent], sudo=sudo)
+    if sudo:
+        tmp = os.path.join(config["remote_dir"],
+                           ".driver-write.tmp")
+        with open(tmp, "w") as fh:
+            fh.write(text)
+        run(["cp", tmp, path], sudo=True)
+        os.unlink(tmp)
+    else:
+        with open(path, "w") as fh:
+            fh.write(text)
+    if mode is not None:
+        run(["chmod", oct(mode)[2:], path], sudo=sudo)
+
+for path in config.get("mkdirs") or []:
+    os.makedirs(path, exist_ok=True)
+
+env = config.get("env")
+if env:
+    lines = list(env.get("header") or [])
+    for item in env["files"]:
+        pending = os.path.join(env["pending_dir"],
+                               item["pending"])
+        value = None
+        if os.path.exists(pending):
+            with open(pending) as fh:
+                value = fh.read().strip()
+            with open(pending, "w") as fh:
+                fh.write("x" * 64)
+            os.unlink(pending)
+        if not value:
+            if item.get("required"):
+                raise RuntimeError(
+                    "required env file %s missing/empty "
+                    "(pending %s)" % (item["env_var"],
+                                      item["pending"]))
+            continue
+        lines.append("%s=%s" % (item["env_var"], value))
+    write_file(env["env_path"], "\n".join(lines) + "\n",
+               mode=0o600)
+    print("env assembled at %s (mode 600, values not printed)"
+          % env["env_path"])
+
+token = config.get("token")
+if token:
+    write_file(token["path"], token["text"])
+    print("deploy token written to %s" % token["path"])
+
+unit = config.get("unit")
+if unit:
+    sudo = bool(unit.get("sudo"))
+    if unit.get("install", True):
+        dest = os.path.join(unit["install_dir"],
+                            unit["name"] + ".service")
+        if unit.get("text"):
+            write_file(dest, unit["text"], sudo=sudo)
+        else:
+            run(["cp", unit["source_path"], dest], sudo=sudo)
+        if unit.get("skip_systemctl"):
+            print("unit %s rendered (systemctl skipped: "
+                  "local mirror)" % unit["name"])
+            unit = dict(unit, restart_service=False)
+        else:
+            run(["systemctl", "daemon-reload"], sudo=sudo)
+        if unit.get("enable", True) and \
+                not unit.get("skip_systemctl"):
+            run(["systemctl", "enable", unit["name"]],
+                sudo=sudo)
+        print("unit %s installed" % unit["name"])
+    if unit.get("restart_service", True):
+        run(["systemctl", "restart", unit["name"]], sudo=sudo)
+        proc = run(["systemctl", "is-active", unit["name"]],
+                   sudo=sudo, check=False)
+        state = proc.stdout.strip()
+        print("unit %s restarted, is-active: %s"
+              % (unit["name"], state))
+        if state != "active":
+            raise RuntimeError(
+                "unit %s not active after restart (%s)"
+                % (unit["name"], state))
+
+caddy = config.get("caddy")
+if caddy:
+    sudo = bool(caddy.get("sudo"))
+    path = caddy["path"]
+    if sudo:
+        text = run(["cat", path], sudo=True).stdout
+    else:
+        with open(path) as fh:
+            text = fh.read()
+    new_text, changed = apply_caddy(text, caddy)
+    if not changed:
+        print("caddy: handles already present, unchanged")
+    else:
+        backup = "%s.bak-%s" % (
+            path, time.strftime("%Y%m%d%H%M%S"))
+        run(["cp", "-a", path, backup], sudo=sudo)
+        write_file(path, new_text, sudo=sudo)
+        try:
+            run(caddy.get("validate") or
+                ["caddy", "validate", "--config", path,
+                 "--adapter", "caddyfile"],
+                sudo=bool(caddy.get("validate_sudo")))
+        except RuntimeError:
+            run(["cp", "-a", backup, path], sudo=sudo)
+            raise RuntimeError(
+                "caddy validate failed; restored backup %s"
+                % backup)
+        run(caddy.get("reload") or
+            ["systemctl", "reload", "caddy"],
+            sudo=bool(caddy.get("reload_sudo", sudo)))
+        print("caddy updated, validated, reloaded; backup %s"
+              % backup)
+print("remote payload ok")
+'''
+
+
+def _remote_payload():
+    import inspect as _inspect
+    return ("import sys\n" + _inspect.getsource(apply_caddy)
+            + _REMOTE_MAIN)
+
+
+def ssh_argv(spec):
+    argv = ["ssh"]
+    if spec.get("ssh_key"):
+        argv += ["-i", str(Path(spec["ssh_key"]).expanduser()),
+                 "-o", "IdentitiesOnly=yes"]
+    argv += ["-o", "StrictHostKeyChecking=accept-new"]
+    argv += list(spec.get("ssh_options") or [])
+    argv.append(spec["ssh_host"])
+    return argv
+
+
+def _scp_argv(spec):
+    argv = ["scp"]
+    if spec.get("ssh_key"):
+        argv += ["-i", str(Path(spec["ssh_key"]).expanduser()),
+                 "-o", "IdentitiesOnly=yes"]
+    argv += ["-o", "StrictHostKeyChecking=accept-new"]
+    argv += list(spec.get("ssh_options") or [])
+    return argv
+
+
+def run_remote_payload(config, spec=None, local=False):
+    """Run the generic remote payload. local=True runs it here
+    with local paths (tests / local target mirrors)."""
+    payload = _remote_payload()
+    config_json = json.dumps(config)
+    if local:
+        cmd = [sys.executable, "-", config_json]
+    else:
+        cmd = ssh_argv(spec) + ["python3", "-", config_json]
+    try:
+        proc = subprocess.run(cmd, input=payload,
+                              stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True,
+                              timeout=300)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return False, f"remote payload could not run: {e}"
+    if proc.stdout:
+        print(proc.stdout, file=sys.stderr,
+              end="" if proc.stdout.endswith("\n") else "\n")
+    if proc.returncode != 0:
+        return False, (f"remote payload exited "
+                       f"{proc.returncode} (see stderr above)")
+    return True, None
+
+
+def _rsync(spec, srcs, dst, delete=False, excludes=None,
+           local=False):
+    cmd = ["rsync", "-az"]
+    if delete:
+        cmd.append("--delete")
+    for pattern in excludes or []:
+        cmd += ["--exclude", pattern]
+    if not local:
+        ssh = " ".join(ssh_argv(spec)[:-1])  # minus host
+        cmd += ["-e", ssh]
+    cmd += [str(s) for s in srcs] + [dst]
+    note(f"rsync {' '.join(str(s) for s in srcs)} -> {dst}")
+    ok, _, _, error = _run(cmd, Path.cwd())
+    return ok, error
+
+
+def _remote_mkdir(spec, path, local_root=None):
+    if local_root is not None:
+        Path(local_root).mkdir(parents=True, exist_ok=True)
+        return True, None
+    proc = subprocess.run(
+        ssh_argv(spec) + [f"mkdir -p {path}"],
+        capture_output=True, text=True)
+    if proc.returncode != 0:
+        return False, (f"mkdir {path} on {spec['ssh_host']} "
+                       f"failed: {proc.stderr.strip()}")
+    return True, None
+
+
+def _unit_config(unit, local_root=None):
+    if not unit:
+        return None
+    config = {
+        "name": unit["name"],
+        "install": unit.get("install", True),
+        "enable": unit.get("enable", True),
+        "restart_service": unit.get("restart_service", True),
+        "sudo": False if local_root is not None
+                else unit.get("sudo", True),
+        "skip_systemctl": local_root is not None,
+        "install_dir": (str(local_root) if local_root is not None
+                        else "/etc/systemd/system"),
+    }
+    if config["install"] and unit.get("exec_start"):
+        config["text"] = render_unit(unit)
+    return config
+
+
+def _caddy_config(caddy, local_root=None):
+    if not caddy:
+        return None
+    config = dict(caddy)
+    if local_root is not None:
+        config["path"] = str(Path(local_root) / "Caddyfile")
+        config["sudo"] = False
+        config["validate_sudo"] = False
+        config["reload_sudo"] = False
+        for key in ("validate", "reload"):
+            argv = config.get(key)
+            if not argv or argv[0] in ("caddy", "systemctl"):
+                config[key] = ["true"]
+    else:
+        config.setdefault("path", "/etc/caddy/Caddyfile")
+        config.setdefault("sudo", True)
+    for key in ("validate", "reload"):
+        if config.get(key):
+            config[key] = [a.replace("{caddy_path}",
+                                     config["path"])
+                           for a in config[key]]
+    return config
+
 
 def verify_urls(urls):
     """curl-check equivalent: GET each url, 200 is live. retries a
@@ -1023,6 +1419,63 @@ def verify_urls(urls):
                 break
         results.append({"url": url, "status": status, "ok": status == 200})
         note(f"verify {url} -> {status}")
+    return results
+
+
+def verify_checks(checks, auth_token=None):
+    """Manifest verify checks: GET url, expect_status (default
+    200), optional contains substrings, optional auth (bearer
+    budget token). retries for propagation like verify_urls.
+    redirects are not followed when expect_status is 3xx, so a
+    manifest can assert a redirect instead of its target."""
+    attempts = max(1, int(os.environ.get(
+        "DEPLOY_BUDGET_VERIFY_ATTEMPTS", "3")))
+    delay = float(os.environ.get("DEPLOY_BUDGET_VERIFY_DELAY", "2"))
+    results = []
+
+    class _NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):
+            return None
+
+    for check in checks or []:
+        url = check["url"]
+        expect = int(check.get("expect_status") or 200)
+        contains = check.get("contains") or []
+        status, body, ok = None, "", False
+        for attempt in range(attempts):
+            if attempt:
+                time.sleep(delay)
+            req = urllib.request.Request(url, method="GET")
+            req.add_header("user-agent",
+                           "deploy-budget-driver verify")
+            if check.get("auth") and auth_token:
+                req.add_header("authorization",
+                               f"Bearer {auth_token}")
+            opener = urllib.request.build_opener(
+                _NoRedirect) if 300 <= expect < 400 \
+                else urllib.request.build_opener()
+            try:
+                with opener.open(req, timeout=15) as resp:
+                    status = resp.status
+                    body = resp.read(262144).decode(
+                        errors="replace")
+            except urllib.error.HTTPError as e:
+                status = e.code
+                try:
+                    body = e.read(262144).decode(errors="replace")
+                except Exception:
+                    body = ""
+            except (urllib.error.URLError, OSError,
+                    TimeoutError):
+                status, body = None, ""
+            ok = status == expect and all(
+                needle in body for needle in contains)
+            if ok:
+                break
+        results.append({"url": url, "status": status,
+                        "expect_status": expect, "ok": ok})
+        note(f"verify-check {url} -> {status} "
+             f"(expect {expect}) ok={ok}")
     return results
 
 
@@ -1385,21 +1838,28 @@ def main(argv=None):
         result.update(deployed=ok, deployment_url=url, deployment_id=dep_id)
         if ok:
             if args.channel == "preview":
-                check_urls = entry.get("preview_verify_urls") or [
+                spec = entry.get("preview_service") or {}
+                check_urls = entry.get("preview_verify_urls") \
+                    or spec.get("verify_urls") or [
                     f"https://{label}.preview.casuconsulto.click/"]
+                manifest_checks = (
+                    list(entry.get("preview_verify_checks") or [])
+                    + list(spec.get("verify_checks") or []))
                 token_base = (f"https://{label}.preview."
                               f"casuconsulto.click")
             else:
                 check_urls = entry.get("verify_urls")
+                manifest_checks = entry.get("verify_checks") or []
                 host = canonical_host(entry)
                 token_base = f"https://{host}" if host else None
-            checks = verify_urls(check_urls)
+            checks = verify_urls(check_urls) + verify_checks(
+                manifest_checks, auth_token=load_token())
             result["verify"] = checks
             verified = bool(checks) and all(c["ok"] for c in checks)
             result["verified_live"] = verified
             if checks and not verified:
                 warnings.append("deploy succeeded but verify checks did not all "
-                                "return 200; verified_live=false")
+                                "pass; verified_live=false")
                 note("warning: " + warnings[-1])
             # success = minted token observed live (oz dec 11)
             override = os.environ.get(

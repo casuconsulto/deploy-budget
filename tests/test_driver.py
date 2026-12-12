@@ -136,6 +136,10 @@ class DriverTest(unittest.TestCase):
         (src / "index.html").write_text("<h1>hi</h1>")
         (src / "assets").mkdir()
         (src / "assets" / "site.css").write_text("body{}")
+        (src / "tools").mkdir()
+        (src / "tools" / "preview-server.py").write_text(
+            "# preview shim server\n")
+        (src / "secret-notes.txt").write_text("not for preview")
         (src / ".vercel").mkdir()
         (src / ".vercel" / "project.json").write_text('{"projectName":"testproj"}')
         # fake vercel cli for the deploy_set path: records its cwd
@@ -449,6 +453,92 @@ class DriverTest(unittest.TestCase):
         self.assertEqual(code, 6)
         self.assertIn("preview_service", out["error"])
         self.assertEqual(self.api.posts("/requests"), [])
+
+    def preview_service_entry(self, mode="service"):
+        return self.base_entry(
+            preview_mode=mode,
+            preview_service={
+                "remote_dir": "/srv/preview/testproj",
+                "build": [["python3", "-c",
+                           "open('built.txt', 'w')"
+                           ".write('built')"]],
+                "stage_items": ["index.html", "assets",
+                                "built.txt"],
+                "stage_excludes": ["secret-notes.txt"],
+                "server_file": "tools/preview-server.py",
+                "unit": {
+                    "name": "preview-testproj",
+                    "description": "testproj preview",
+                    "user": "tacitus",
+                    "working_directory":
+                        "/srv/preview/testproj",
+                    "exec_start": [
+                        "/usr/bin/python3",
+                        "/srv/preview/testproj/"
+                        "preview-server.py",
+                        "--root", "/srv/preview/testproj/dist",
+                        "--port", "8010",
+                        "--prefix", "/testproj"],
+                    "restart": "on-failure"},
+                "caddy": {"snippets": [{
+                    "marker": "preview-testproj",
+                    "anchor": "\t@trackist path",
+                    "position": "before",
+                    "text": "\t# preview-testproj\n"
+                            "\t@testproj path /testproj\n"
+                            "\thandle @testproj {\n"
+                            "\t\treverse_proxy "
+                            "127.0.0.1:8010\n\t}\n"}]},
+                "verify_urls":
+                    [f"http://127.0.0.1:{self.api.port}/ok"],
+                "verify_checks": [{
+                    "url":
+                        f"http://127.0.0.1:{self.api.port}/ok",
+                    "contains": ['"ok": true']}]})
+
+    def test_preview_service_executor_local_mirror(self):
+        self.write_registry(
+            {"testproj": self.preview_service_entry()})
+        target = Path(self.tmp.name) / "preview-remote"
+        target.mkdir()
+        (target / "Caddyfile").write_text(
+            "preview.example {\n\t@trackist path /trackist\n}\n")
+        code, out, _ = self.run_driver(
+            "testproj", *REASONS, "--channel", "preview",
+            env_extra={"DEPLOY_BUDGET_PREVIEW_TARGET": str(target)})
+        self.assertEqual(code, 0, out)
+        self.assertTrue(out["token_verified"])
+        dist = target / "dist"
+        self.assertTrue((dist / "index.html").is_file())
+        self.assertEqual((dist / "built.txt").read_text(), "built")
+        self.assertFalse((dist / "secret-notes.txt").exists())
+        self.assertIn(f"token={out['deploy_token']}",
+                      (dist / ".deploy-token").read_text())
+        self.assertTrue((target / "preview-server.py").is_file())
+        unit = (target / "preview-testproj.service").read_text()
+        self.assertIn("ExecStart=/usr/bin/python3 "
+                      "/srv/preview/testproj/preview-server.py",
+                      unit)
+        caddy = (target / "Caddyfile").read_text()
+        self.assertIn("# preview-testproj", caddy)
+        self.assertLess(caddy.index("@testproj"),
+                        caddy.index("@trackist"))
+        self.assertTrue(any(c["ok"] for c in out["verify"]))
+        req = self.api.posts("/requests")[0]
+        self.assertEqual(req["channel"], "preview")
+
+    def test_preview_legacy_shim_with_spec_accepted(self):
+        self.write_registry(
+            {"testproj": self.preview_service_entry(mode="shim")})
+        target = Path(self.tmp.name) / "preview-remote-shim"
+        target.mkdir()
+        (target / "Caddyfile").write_text(
+            "preview.example {\n\t@trackist path /trackist\n}\n")
+        code, out, _ = self.run_driver(
+            "testproj", *REASONS, "--channel", "preview",
+            env_extra={"DEPLOY_BUDGET_PREVIEW_TARGET": str(target)})
+        self.assertEqual(code, 0, out)
+        self.assertTrue((target / "dist" / "index.html").is_file())
 
     def test_preview_borrow_flags_refused_and_dry_run(self):
         code, out, _ = self.run_driver(
