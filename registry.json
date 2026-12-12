@@ -1072,6 +1072,90 @@
         ],
         "token_verify_base": "https://api.casuconsulto.click/digest"
       }
+    },
+    "agenda": {
+      "label": "agenda",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/agenda-api",
+      "verify_urls": [
+        "https://api.casuconsulto.click/agenda/health"
+      ],
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "agenda",
+      "preview_host": "agenda.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "calendar extras api (dec 12, 2026): birthdays + one-off events, title/time only, bearer-gated reads; dedicated google oauth refresh token in box data/ (never in sync set), client id/secret optional env_files until oz provisions the oauth client; dashboard _sections-live fetches /agenda/extras.json server-side, snapshot fallback stale-marked.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/agenda",
+        "mkdirs": [
+          "data"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "app.py",
+              "provision.py",
+              "agenda.service",
+              "README.md"
+            ],
+            "dst": ""
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/agenda/read-token",
+            "env_var": "AGENDA_READ_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/agenda/google-client-id",
+            "env_var": "GOOGLE_CLIENT_ID"
+          },
+          {
+            "local": "~/.config/agenda/google-client-secret",
+            "env_var": "GOOGLE_CLIENT_SECRET"
+          }
+        ],
+        "env_header": [
+          "# agenda api secrets - mode 600, never in git.",
+          "# written by the deployment driver from the manifest."
+        ],
+        "unit_file": "agenda.service",
+        "caddy": {
+          "site": "api.casuconsulto.click",
+          "handles": [
+            {
+              "path": "/agenda*",
+              "upstream": "127.0.0.1:8012",
+              "comment": "agenda api (dec 12, 2026) - calendar extras, backend on :8012. no prefix strip."
+            }
+          ]
+        },
+        "health_urls": [
+          "https://api.casuconsulto.click/agenda/health"
+        ],
+        "health_checks": [
+          {
+            "url": "https://api.casuconsulto.click/agenda/extras.json",
+            "expect_status": 401
+          },
+          {
+            "url": "https://api.casuconsulto.click/agenda/health",
+            "contains": [
+              "googleProvisioned"
+            ]
+          }
+        ],
+        "verify_urls": [
+          "https://api.casuconsulto.click/agenda/health"
+        ],
+        "token_verify_base": "https://api.casuconsulto.click/agenda"
+      }
     }
   }
 }
