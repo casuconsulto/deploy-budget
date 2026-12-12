@@ -204,3 +204,54 @@ order; `--entrypoint name=path` repeats. a root `manifest.json`
 in `--dir` is refused (the generated manifest owns that name)
 and symlinks are refused rather than followed — bundles carry
 bytes, not links.
+
+## ci: driver/ci.py
+
+tests live in repos; ci is the mechanism that runs them before
+anything ships. the runner is ours, on our box/vm — github
+actions minutes are another band limit with a friendlier name.
+
+```sh
+driver/ci.py --project projects-hub --dir ~/workspace/projects-hub \
+  --test-cmd "python3 -m unittest discover -s tests" \
+  --kind data --tests-suite "hub parity" \
+  --tests-passed 47 --tests-failed 0 --ship
+```
+
+- runs `--test-cmd` in `--dir` (shell string; output to stderr,
+  stdout stays one json object).
+- green: builds the bundle with provenance (requester `ci`
+  unless `--requester`; `--what`/`--why-now` default to the ci
+  shipment wording, override with the concrete reason). `--out`
+  writes the tarball; `--ship` submits + activates.
+- red: exit 5, a report and nothing else — no bundle file even
+  when `--out` was given, no ingest, no deploy request.
+- test counts come from `--tests-passed`/`--tests-failed` when
+  the caller measured them; otherwise the exit code is the whole
+  result (passed 1, failed 0, suite = `--tests-suite` or the
+  command). the runner does not parse suite output — invented
+  counts would poison the provenance.
+
+### trigger: webhook vs poll, honestly
+
+nothing invokes ci automatically yet. `POST /ingest/ci/webhook`
+records events into `ingest_ci_events` and returns 202 queued,
+but executes nothing, and its auth (bearer, or `X-CI-Secret`
+shared-secret header when `INGEST_CI_SECRET` is set) is not
+github's hmac payload signing. so today ci runs where a
+human/agent/cron invokes `driver/ci.py` directly. the two honest
+routes to automatic:
+
+- **webhook executor**: verify github's `X-Hub-Signature-256`
+  hmac, map repo+ref to a project config (dir, test cmd, kind),
+  check out/pull, run ci.py. needs the repo checked out on the
+  box and a per-project ci registry.
+- **poll**: a cron on the box/vm watches repos for new commits
+  and runs ci.py when HEAD moves. dumber, no inbound surface,
+  latency = poll interval; also the reconciliation backstop if
+  webhooks are ever added (spec proposal: webhook, poll as
+  reconciliation).
+
+either way the executor is a later, separately-verified step;
+the stub endpoint exists so the event shape and auth seam are
+recorded now, not so anything can claim ci is wired.

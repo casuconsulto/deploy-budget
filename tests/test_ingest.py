@@ -616,5 +616,76 @@ class TestDriver(IngestHttp):
         self.assertFalse(result["activated"])
 
 
+class TestCi(IngestHttp):
+    """driver/ci.py: green bundles, red produces nothing."""
+
+    def run_ci(self, argv, env_extra=None):
+        env = {**os.environ,
+               "INGEST_API_URL": self.base + "/ingest",
+               "BUDGET_TOKEN": TOKEN, **(env_extra or {})}
+        proc = subprocess.run(
+            [sys.executable, os.path.join(ROOT, "driver", "ci.py"),
+             *argv], capture_output=True, text=True, env=env)
+        return proc.returncode, json.loads(proc.stdout)
+
+    def make_dir(self, files):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        for rel, data in files.items():
+            path = os.path.join(tmp.name, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as fh:
+                fh.write(data)
+        return tmp.name
+
+    def test_green_bundles_with_exit_code_counts(self):
+        directory = self.make_dir({"data.json": b"{}"})
+        out = os.path.join(directory, "bundle.tar.gz")
+        code, result = self.run_ci([
+            "--project", "ciproj", "--dir", directory,
+            "--test-cmd", "true", "--kind", "data",
+            "--exclude", "bundle.tar.gz", "--out", out])
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["bundled"])
+        self.assertFalse(result["shipped"])
+        self.assertEqual(result["tests"]["passed"], 1)
+        self.assertEqual(result["tests"]["suite"], "true")
+        self.assertTrue(os.path.isfile(out))
+
+    def test_red_exits_5_no_bundle(self):
+        directory = self.make_dir({"data.json": b"{}"})
+        out = os.path.join(directory, "bundle.tar.gz")
+        code, result = self.run_ci([
+            "--project", "ciproj", "--dir", directory,
+            "--test-cmd", "false", "--kind", "data",
+            "--out", out, "--ship"])
+        self.assertEqual(code, 5)
+        self.assertFalse(result["bundled"])
+        self.assertFalse(os.path.exists(out))
+        code, _ = self.call_json("GET", "/ingest/ciproj")
+        # ciproj may exist from the green test; either way the red
+        # run added no activation
+        if code == 200:
+            _, state = self.call_json("GET", "/ingest/ciproj")
+            self.assertEqual(state["history"], [])
+
+    def test_green_ship_activates_with_measured_counts(self):
+        directory = self.make_dir({"data.json": b'{"ci": true}'})
+        code, result = self.run_ci([
+            "--project", "cishipproj", "--dir", directory,
+            "--test-cmd", "python3 -c 'print(1)'", "--kind", "data",
+            "--tests-suite", "unit", "--tests-passed", "12",
+            "--tests-failed", "0", "--ship"])
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["shipped"])
+        code, payload, _ = self.call(
+            "GET", "/ingest/cishipproj/active/data.json", token=None)
+        self.assertEqual(payload, b'{"ci": true}')
+        code, state = self.call_json("GET", "/ingest/cishipproj")
+        provenance = state["active"]["provenance"]
+        self.assertEqual(provenance["requester"], "ci")
+        self.assertEqual(provenance["tests"]["passed"], 12)
+
+
 if __name__ == "__main__":
     unittest.main()
