@@ -281,6 +281,108 @@ class TestLifecycle(BudgetCase):
             0)
 
 
+
+class TestDeployTokens(BudgetCase):
+    """per-deploy tokens: stored at request, outcome gated on them."""
+
+    TOKEN = "rng-abcdefghijklmnopqrstuvwxyz"
+
+    def test_token_stored_and_verified_outcome_deploys(self):
+        entry, decision, _ = self.create(
+            deploy_token=self.TOKEN,
+            token_minted_at="2026-12-11T23:25:00Z")
+        self.assertEqual(entry["deploy_token"], self.TOKEN)
+        out = app.record_outcome(self.conn, entry["id"], {
+            "outcome": "ready", "verified_live": True,
+            "token_verified": True, "token_observed": self.TOKEN,
+            "token_verify_url":
+                "https://rng.casuconsulto.click/.deploy-token"}, at=NOW)
+        self.assertEqual(out["status"], "deployed")
+        self.assertIsNotNone(out["token_verified_at"])
+        state = app.budget_state(self.conn, NOW)
+        self.assertEqual(state["deploy_tokens"]["verified"], 1)
+
+    def test_token_mismatch_is_unverified_not_deployed(self):
+        entry, _, _ = self.create(deploy_token=self.TOKEN)
+        out = app.record_outcome(self.conn, entry["id"], {
+            "outcome": "ready", "verified_live": True,
+            "token_verified": False,
+            "token_observed": "rng-zzzzzzzzzzzzzzzzzzzzzzzzzz",
+            "verification_note": "observed token is not the minted one",
+        }, at=NOW)
+        self.assertEqual(out["status"], "unverified")
+        self.assertIsNone(out["token_verified_at"])
+        # slot still charged: the deployment happened, it just is
+        # not a successful sanctioned deploy
+        self.assertIsNotNone(out["charge"])
+        state = app.budget_state(self.conn, NOW)
+        self.assertEqual(state["deploy_tokens"]["unverified"], 1)
+
+    def test_bad_token_shape_refused(self):
+        with self.assertRaises(app.BadRequest):
+            self.create(deploy_token="not a token!!")
+
+    def test_preview_channel_unbudgeted_with_token(self):
+        entry, decision, _ = self.create(
+            channel="preview", environment="preview",
+            deploy_token=self.TOKEN)
+        self.assertEqual((decision, entry["charge"]),
+                         ("approved", "unbudgeted"))
+        out = app.record_outcome(self.conn, entry["id"], {
+            "outcome": "ready", "token_verified": True,
+            "token_observed": self.TOKEN}, at=NOW)
+        self.assertEqual(out["status"], "deployed")
+        self.assertEqual(app.budget_state(self.conn, NOW)
+                         ["rolling_count"], 0)
+
+    def test_bypass_has_no_token(self):
+        app.reconcile(self.conn, [{
+            "uid": "dpl_bypass1", "name": "rng",
+            "created": int(NOW.timestamp() * 1000)}],
+            source="manual", at=NOW)
+        entries = app.ledger_query(self.conn, {"status": "bypass"})
+        self.assertEqual(len(entries), 1)
+        self.assertIsNone(entries[0]["deploy_token"])
+        state = app.budget_state(self.conn, NOW)
+        self.assertEqual(
+            state["deploy_tokens"]["bypass_without_token"], 1)
+
+    def test_migration_preserves_old_ledger(self):
+        # a pre-token db: old schema, one row, then connect()
+        import sqlite3
+        path = os.path.join(self.tmp.name, "old.db")
+        raw = sqlite3.connect(path)
+        raw.executescript("""
+        CREATE TABLE ledger (
+            id TEXT PRIMARY KEY, requested_at TEXT NOT NULL,
+            requester TEXT, project TEXT NOT NULL,
+            vercel_project TEXT,
+            environment TEXT NOT NULL DEFAULT 'production',
+            channel TEXT NOT NULL DEFAULT 'vercel',
+            reason_what TEXT, reason_why_prod TEXT,
+            reason_verified TEXT, status TEXT NOT NULL, charge TEXT,
+            justification TEXT, confirmed_by TEXT,
+            deployment_id TEXT, deployment_url TEXT, outcome TEXT,
+            verified_live INTEGER, defect INTEGER NOT NULL DEFAULT 0,
+            emergency INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+        INSERT INTO ledger VALUES ('old-1','2026-12-11T20:00:00Z',
+          'chat','rng','rng','production','vercel','x','y','z',
+          'deployed','allotment',NULL,NULL,'dpl_old',NULL,'ready',
+          1,0,0,'2026-12-11T20:00:00Z','2026-12-11T20:00:00Z');
+        """)
+        raw.commit(); raw.close()
+        conn = app.connect(path)
+        try:
+            entry = app.get_entry(conn, "old-1")
+            self.assertEqual(entry["status"], "deployed")
+            self.assertIsNone(entry["deploy_token"])
+            cols = {r["name"] for r in
+                    conn.execute("PRAGMA table_info(ledger)")}
+            self.assertTrue(set(app.TOKEN_COLUMNS) <= cols)
+        finally:
+            conn.close()
+
 class TestReconcile(BudgetCase):
     """matching, bypass flagging, idempotency, stale labeling."""
 

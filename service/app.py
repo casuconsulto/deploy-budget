@@ -23,9 +23,23 @@ is accepted and charged allotment -> reserve (defect) ->
 overdraft, so the ledger stays true while enforcement is off.
 
 channels: `vercel` deployments are budgeted; `ingest` entries
-(the companion ingest/ssr channel, INGEST-SPEC.md) are recorded
-in the same ledger with charge `unbudgeted` and never consume
-vercel slots. phase 2 (same process, same port): the ingest
+(the companion ingest/ssr channel, INGEST-SPEC.md) and
+`preview` entries (rsync to <label>.preview.casuconsulto.click
+on the cloudzy box) are recorded in the same ledger with charge
+`unbudgeted` and never consume vercel slots.
+
+deploy tokens (oz, dec 11 2026 ~23:25 cst): the driver mints a
+unique token per deployment (`<label>-<128-bit random>`),
+records it here at request time, injects it into the artifact
+as `/.deploy-token`, and a deployment is only successful when
+that exact token is fetched back from the live surface. the
+token is a proof-of-deployment nonce, publicly fetchable by
+design — not a credential, grants no api access — so the ledger
+stores it in full. bypass entries have no token; that absence
+is exactly what keeps them distinguishable. outcome with
+token_verified=false lands status `unverified`, not deployed.
+
+phase 2 (same process, same port): the ingest
 channel itself lives in ingest.py beside this file — bundle
 submit/activate/rollback/status under /ingest, active-bundle
 files served public under /ingest/<project>/active/<path>
@@ -71,9 +85,21 @@ WINDOW = timedelta(hours=24)
 DENOM_WINDOW = timedelta(days=30)
 RECONCILE_EVERY = 15 * 60  # seconds; timer + lazy-on-read staleness
 REASON_FIELDS = ("reason_what", "reason_why_prod", "reason_verified")
-CHARGED_STATUSES = ("approved", "deployed", "failed", "bypass")
+CHARGED_STATUSES = ("approved", "deployed", "failed", "bypass",
+                    "unverified")
 STATUSES = ("requested", "gated", "approved", "deployed",
-            "failed", "bypass")
+            "failed", "bypass", "unverified")
+TOKEN_RE = re.compile(r"^[a-z0-9][a-z0-9-]*-[a-z2-7]{16,64}$")
+# columns added after first deploy; connect() migrates in place
+# so the live ec2 ledger keeps its history.
+TOKEN_COLUMNS = {
+    "deploy_token": "TEXT",
+    "token_minted_at": "TEXT",
+    "token_verified_at": "TEXT",
+    "token_verify_url": "TEXT",
+    "token_observed": "TEXT",
+    "verification_note": "TEXT",
+}
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 SCHEMA = """
@@ -165,6 +191,11 @@ def connect(path=None):
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    existing = {r["name"] for r in
+                conn.execute("PRAGMA table_info(ledger)")}
+    for name, decl in TOKEN_COLUMNS.items():
+        if name not in existing:
+            conn.execute(f"ALTER TABLE ledger ADD COLUMN {name} {decl}")
     conn.commit()
     # ingest tables + store dirs ride the same db/process; root is
     # INGEST_ROOT or data/ingest beside this db file.
@@ -350,6 +381,19 @@ def budget_state(conn, at=None):
             "total": (slot["used"] + slot["borrowed"]
                       + slot["reserve"] + slot["overdraft"]),
         }
+    token_rows = conn.execute(
+        "SELECT status, deploy_token, token_verified_at FROM ledger "
+        "WHERE requested_at > ? AND requested_at <= ?",
+        (iso(at - WINDOW), iso(at))).fetchall()
+    tokens = {
+        "verified": sum(1 for r in token_rows
+                        if r["token_verified_at"]),
+        "unverified": sum(1 for r in token_rows
+                          if r["status"] == "unverified"),
+        "bypass_without_token": sum(
+            1 for r in token_rows
+            if r["status"] == "bypass" and not r["deploy_token"]),
+    }
     last_recon = meta_get(conn, "last_reconcile_at")
     recon_error = meta_get(conn, "last_reconcile_error")
     stale = True
@@ -372,6 +416,7 @@ def budget_state(conn, at=None):
         "reserve_used": reserve_used,
         "reserve_remaining": reserve_total - reserve_used,
         "overdraft_count": overdraft,
+        "deploy_tokens": tokens,
         "projects": projects,
         "reconciliation": {
             "last_at": last_recon,
@@ -444,15 +489,21 @@ def validate_request(payload):
         "confirmed_by": _clean(payload.get("confirmed_by")),
         "defect": bool(payload.get("defect")),
         "emergency": bool(payload.get("emergency")),
+        "deploy_token": _clean(payload.get("deploy_token")),
+        "token_minted_at": _clean(payload.get("token_minted_at")),
     }
+    if fields["deploy_token"] and not TOKEN_RE.match(
+            fields["deploy_token"]):
+        raise BadRequest("deploy_token must look like "
+                         "<label>-<base32 random>")
     for name in REASON_FIELDS:
         fields[name] = _clean(payload.get(name))
     missing = [n for n in ("project", "requester", *REASON_FIELDS)
                if not fields[n]]
     if missing:
         raise BadRequest("missing required fields", missing)
-    if fields["channel"] not in ("vercel", "ingest"):
-        raise BadRequest("channel must be vercel or ingest")
+    if fields["channel"] not in ("vercel", "ingest", "preview"):
+        raise BadRequest("channel must be vercel, ingest, or preview")
     if fields["environment"] not in ("production", "preview"):
         raise BadRequest("environment must be production or preview")
     fields["vercel_project"] = fields["vercel_project"] \
@@ -464,26 +515,38 @@ def _insert_entry(conn, fields, status, charge, at,
                   requester=None, requested_at=None):
     """Insert one ledger row; return its id."""
     entry_id = str(uuid.uuid4())
+    columns = [
+        "id", "requested_at", "requester", "project",
+        "vercel_project", "environment", "channel", "reason_what",
+        "reason_why_prod", "reason_verified", "status", "charge",
+        "justification", "confirmed_by", "deployment_id",
+        "deployment_url", "outcome", "verified_live", "defect",
+        "emergency", "deploy_token", "token_minted_at",
+        "token_verified_at", "token_verify_url", "token_observed",
+        "verification_note", "created_at", "updated_at",
+    ]
+    values = [
+        entry_id, iso(requested_at or at),
+        requester or fields.get("requester"), fields["project"],
+        fields.get("vercel_project") or fields["project"],
+        fields.get("environment") or "production",
+        fields.get("channel") or "vercel",
+        fields.get("reason_what"), fields.get("reason_why_prod"),
+        fields.get("reason_verified"), status, charge,
+        fields.get("justification"), fields.get("confirmed_by"),
+        fields.get("deployment_id"), fields.get("deployment_url"),
+        fields.get("outcome"), fields.get("verified_live"),
+        1 if fields.get("defect") else 0,
+        1 if fields.get("emergency") else 0,
+        fields.get("deploy_token"), fields.get("token_minted_at"),
+        fields.get("token_verified_at"),
+        fields.get("token_verify_url"),
+        fields.get("token_observed"),
+        fields.get("verification_note"), iso(at), iso(at),
+    ]
     conn.execute(
-        "INSERT INTO ledger (id, requested_at, requester, project,"
-        " vercel_project, environment, channel, reason_what,"
-        " reason_why_prod, reason_verified, status, charge,"
-        " justification, confirmed_by, deployment_id,"
-        " deployment_url, outcome, verified_live, defect, emergency,"
-        " created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,"
-        "?,?,?,?,?,?,?,?,?,?)",
-        (entry_id, iso(requested_at or at),
-         requester or fields.get("requester"), fields["project"],
-         fields.get("vercel_project") or fields["project"],
-         fields.get("environment") or "production",
-         fields.get("channel") or "vercel",
-         fields.get("reason_what"), fields.get("reason_why_prod"),
-         fields.get("reason_verified"), status, charge,
-         fields.get("justification"), fields.get("confirmed_by"),
-         fields.get("deployment_id"), fields.get("deployment_url"),
-         fields.get("outcome"), fields.get("verified_live"),
-         1 if fields.get("defect") else 0,
-         1 if fields.get("emergency") else 0, iso(at), iso(at)))
+        f"INSERT INTO ledger ({', '.join(columns)}) "
+        f"VALUES ({', '.join('?' * len(columns))})", values)
     return entry_id
 
 
@@ -497,7 +560,7 @@ def gate_decision(conn, fields, at):
     reserve-charged; it comes back needs_justification so oz's
     words land in the ledger before the reserve is spent.
     """
-    if fields["channel"] == "ingest":
+    if fields["channel"] in ("ingest", "preview"):
         return "approved", "approved", "unbudgeted", {}
     state = budget_state(conn, at)
     if state["hard_gated"]:
@@ -620,7 +683,8 @@ def borrow(conn, entry_id, payload, at=None):
 
 
 def record_outcome(conn, entry_id, payload, at=None):
-    """Record deployment id/url, ready/error, verified-live.
+    """Record deployment id/url, ready/error, verified-live, and
+    deploy-token verification evidence.
 
     status becomes deployed (ready) or failed (error) — the
     attempt consumed the slot either way. an entry that was
@@ -640,21 +704,50 @@ def record_outcome(conn, entry_id, payload, at=None):
     deployment_id = _clean(payload.get("deployment_id"))
     deployment_url = _clean(payload.get("deployment_url"))
     verified = payload.get("verified_live")
+    # deploy-token verification evidence (oz dec 11 2026): the
+    # driver fetches /.deploy-token from the live surface and
+    # reports what it observed. token_verified=false, or an
+    # observed token that is not the minted one, means the
+    # deployment is NOT successful: status unverified, however
+    # green the deploy command looked.
+    token_verified = payload.get("token_verified")
+    token_observed = _clean(payload.get("token_observed"))
+    token_verify_url = _clean(payload.get("token_verify_url"))
+    verification_note = _clean(payload.get("verification_note")) \
+        or _clean(payload.get("note"))
+    token_ok = token_verified is True and (
+        token_observed is None
+        or token_observed == entry["deploy_token"])
+    token_bad = token_verified is False or (
+        token_observed is not None
+        and entry["deploy_token"]
+        and token_observed != entry["deploy_token"])
     charge = entry["charge"]
     if entry["channel"] == "vercel" and charge is None:
         charge = charge_for(conn, entry["project"], at,
                             defect=bool(entry["defect"]
                                         or entry["emergency"]))
-    status = "failed" if outcome == "error" else "deployed"
+    if outcome == "error":
+        status = "failed"
+    elif token_bad:
+        status = "unverified"
+    else:
+        status = "deployed"
     conn.execute(
         "UPDATE ledger SET status=?, charge=?,"
         " deployment_id=COALESCE(?, deployment_id),"
         " deployment_url=COALESCE(?, deployment_url),"
         " outcome=COALESCE(?, outcome),"
-        " verified_live=COALESCE(?, verified_live), updated_at=? "
-        "WHERE id=?",
+        " verified_live=COALESCE(?, verified_live),"
+        " token_verified_at=COALESCE(?, token_verified_at),"
+        " token_verify_url=COALESCE(?, token_verify_url),"
+        " token_observed=COALESCE(?, token_observed),"
+        " verification_note=COALESCE(?, verification_note),"
+        " updated_at=? WHERE id=?",
         (status, charge, deployment_id, deployment_url, outcome,
          None if verified is None else (1 if verified else 0),
+         iso(at) if token_ok else None,
+         token_verify_url, token_observed, verification_note,
          iso(at), entry_id))
     if deployment_id and entry["channel"] == "vercel":
         _upsert_seen(conn, {
