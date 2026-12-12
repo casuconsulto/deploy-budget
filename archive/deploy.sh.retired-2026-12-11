@@ -1,3 +1,21 @@
+# RETIRED 2026-12-11 — DO NOT RUN.
+#
+# oz, dec 11 2026 ~23:54 cst: "deploy.sh should be retired,
+# archive it somewhere and enforce the new deployment modality"
+# and "no per project deployment scripts, just deployment
+# manifests". this file is kept only as a record of what the
+# old path did. the budget+ingest service now deploys through
+# the deployment driver from its registry manifest:
+#
+#   driver/deploy.py deploy-budget --channel service \
+#     --what "..." --why-prod "..." --verified "..."
+#
+# every step below (rsync sets, .env assembly, systemd unit,
+# caddy handles, smoke checks) is expressed declaratively in
+# registry.json projects.deploy-budget.service and executed by
+# driver/deploy.py. if something here is not in the manifest,
+# fix the manifest — do not resurrect this script.
+#
 #!/usr/bin/env bash
 # deploy the deployment budget api to the ec2 box (mounted under
 # /budget on api.casuconsulto.click, the general-purpose api
