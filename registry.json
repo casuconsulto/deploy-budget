@@ -215,13 +215,13 @@
           {
             "url": "https://preview.casuconsulto.click/trackist/player/carter-dead-feelings",
             "contains": [
-              "dead feelings — carter · trackist player"
+              "dead feelings \u2014 carter \u00b7 trackist player"
             ]
           },
           {
             "url": "https://trackist.preview.casuconsulto.click/player/carter-dead-feelings",
             "contains": [
-              "dead feelings — carter · trackist player",
+              "dead feelings \u2014 carter \u00b7 trackist player",
               "<base href=\"/\">"
             ]
           }
@@ -483,7 +483,7 @@
       "verify_urls": [
         "https://wiki.casuconsulto.click/"
       ],
-      "notes": "docs-site repo, one codebase two faces; wiki copy needs site.json mode=wiki (driver does not flip it yet — deploy wiki manually until then)",
+      "notes": "docs-site repo, one codebase two faces; wiki copy needs site.json mode=wiki (driver does not flip it yet \u2014 deploy wiki manually until then)",
       "vercel_link_dir": "~/workspace/docs-site/.vercel-wiki",
       "canonical_host": "wiki.casuconsulto.click",
       "preview_label": "wiki",
@@ -976,6 +976,23 @@
         ],
         "token_verify_base": "https://api.casuconsulto.click/budget"
       }
+    },
+    "game": {
+      "manifest_version": 1,
+      "channels": [
+        "prod",
+        "preview"
+      ],
+      "vercel_project": "game",
+      "source_dir": "/home/hatch/workspace/incremental-game",
+      "deploy_set": null,
+      "verify_urls": [
+        "https://game.casuconsulto.click/"
+      ],
+      "canonical_host": "game.casuconsulto.click",
+      "preview_label": "game",
+      "preview_host": "game.preview.casuconsulto.click",
+      "preview_mode": "generic"
     }
   }
 }
