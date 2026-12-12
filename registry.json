@@ -985,7 +985,10 @@
       ],
       "vercel_project": "game",
       "source_dir": "/home/hatch/workspace/incremental-game",
-      "deploy_set": null,
+      "deploy_set": [
+        "index.html",
+        "assets"
+      ],
       "verify_urls": [
         "https://game.casuconsulto.click/"
       ],
