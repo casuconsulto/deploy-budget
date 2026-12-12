@@ -264,23 +264,39 @@
     },
     "wiki": {
       "vercel_project": "wiki",
-      "source_dir": null,
+      "source_dir": "~/workspace/docs-site",
       "deploy_script": null,
-      "deploy_set": null,
-      "verify_urls": [
-        "https://wiki.vercel.app/"
+      "deploy_set": [
+        "api",
+        "assets",
+        "content",
+        "manifest.json",
+        "site.json",
+        "vercel.json"
       ],
-      "notes": "no source dir found under ~/workspace/vercel-apps dec 11 2026; fill in before deploying through the driver"
+      "verify_urls": [
+        "https://wiki.casuconsulto.click/"
+      ],
+      "notes": "docs-site repo, one codebase two faces; wiki copy needs site.json mode=wiki (driver does not flip it yet \u2014 deploy wiki manually until then)",
+      "vercel_link_dir": "~/workspace/docs-site/.vercel-wiki"
     },
     "docs": {
       "vercel_project": "docs",
-      "source_dir": null,
+      "source_dir": "~/workspace/docs-site",
       "deploy_script": null,
-      "deploy_set": null,
-      "verify_urls": [
-        "https://docs.vercel.app/"
+      "deploy_set": [
+        "api",
+        "assets",
+        "content",
+        "manifest.json",
+        "site.json",
+        "vercel.json"
       ],
-      "notes": "no source dir found under ~/workspace/vercel-apps dec 11 2026; fill in before deploying through the driver"
+      "verify_urls": [
+        "https://docs.casuconsulto.click/projects/deployment-budget/"
+      ],
+      "notes": "docs-site repo; deploy set per its README",
+      "vercel_link_dir": "~/workspace/docs-site/.vercel-docs"
     },
     "ozmos-343": {
       "vercel_project": "ozmos-343",
