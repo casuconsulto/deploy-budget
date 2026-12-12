@@ -1,11 +1,14 @@
 # deploy-budget
 
-a deployment budget over vercel's 100-per-rolling-24h free-tier
-limit: per-project allotments, borrowing with oz's written
-justification, every deployment a tracked request with a reason
-from tacitus, all deployments routed through one driver script,
-reconciliation against vercel's deployment list to catch
-bypasses.
+vercel's free tier allows 100 deployments per rolling 24h, total,
+across everything, and we were spending them like a raccoon with a
+stolen credit card. this is the adult in the room: a deployment
+budget over that limit — per-project allotments, borrowing with
+oz's written justification, every deployment a tracked request
+with a reason from tacitus, all deployments routed through one
+driver script, reconciliation against vercel's deployment list to
+catch bypasses. yes, a whole service, because apparently "just
+deploy less" was not a control surface.
 
 api served at `api.casuconsulto.click/budget`; dashboard module
 and driver script are clients.
@@ -21,54 +24,71 @@ contract: [SPEC.md](SPEC.md); companion ingest channel:
 
 ## shadow mode
 
-phase 1 records and reports; it never blocks. every request
-lands in the ledger with the gate decision it *would* get
+phase 1 records and reports; it never blocks. it is a bouncer
+with a clipboard and no arms. every request lands in the ledger
+with the gate decision it *would* get
 (`approved` / `needs_borrow` / `needs_justification` /
 `hard_gated`), and an outcome reported for a gated or
 still-requested entry (deployed anyway) is accepted and charged
 allotment -> reserve (defect) -> overdraft, so the ledger stays
-true while enforcement is off. exit criterion per spec: ledger
-matches vercel's count for three consecutive days, then the
-driver starts blocking. `BUDGET_SHADOW=0` flips the reported
-flag when that day comes; the api itself never deploys.
+true while enforcement is off. the ledger does not lie to spare
+your feelings; that is the whole point of a ledger. exit
+criterion per spec: ledger matches vercel's count for three
+consecutive days, then the driver starts blocking.
+`BUDGET_SHADOW=0` flips the reported flag when that day comes;
+the api itself never deploys. it judges. deploying is someone
+else's job, and that someone has to ask first.
 
 ## budget math
 
-- period: rolling 24h, mirroring vercel. no calendar reset.
+the arithmetic of scarcity, performed in public so nobody has to
+trust anybody's vibes:
+
+- period: rolling 24h, mirroring vercel. no calendar reset. the
+  window slides; midnight saves no one.
 - denominator: distinct projects deployed in the trailing 30
   days, set by each full vercel reconciliation sweep; until the
   first sweep, the seed list in `service/projects.json` (the 28
   known vercel projects, dec 11 2026). manual imports are
   partial by nature and never move the denominator. state
-  labels which source produced the number.
+  labels which source produced the number, because a number
+  without provenance is just a rumor with decimals.
 - allotment: `floor(90 / denominator)` per project per window
   (3 at 28). reserve: `100 - allotment * denominator` (16 at 28).
+  three deploys a day per project. choose wisely; the fourth one
+  is a negotiation.
 - charge order: own unused allotment -> borrowed slot (donor
   with unused allotment, oz's confirmation + justification) ->
   reserve (defect fixes / emergencies, justification, no donor
   hunt) -> overdraft (bypasses and shadow deployments only;
-  reported, never silent).
+  reported, never silent). overdraft is not a feature, it is a
+  confession with a timestamp.
 - hard gate: rolling vercel count at 100 gates everything,
   budget-legal or not; the api reports `next_slot_free_at`
-  (oldest deployment in window + 24h).
+  (oldest deployment in window + 24h). physics does not accept
+  justifications.
 - channels: `vercel` is budgeted; `ingest`, `preview`, and
   `service` (systemd services, incl. this one) entries share
   the ledger with charge `unbudgeted` and consume no vercel
-  slots.
+  slots. they still get written down. everything gets written
+  down. that is the deal.
 - manifest-only (oz, dec 11 2026 ~23:54 cst): no per-project
   deployment scripts, just deployment manifests in
   `registry.json` (`manifest_version: 1`). the driver refuses
   `*_script` keys, shell-string build commands, and unknown
   channel/mode exit 6. this service's `deploy.sh` is retired
   to `archive/`; it deploys via the driver service channel
-  from its own manifest. schema: [docs/driver.md](docs/driver.md).
+  from its own manifest. the budget service budgets itself.
+  schema: [docs/driver.md](docs/driver.md).
 - deploy tokens (oz, dec 11 2026 ~23:25 cst): the driver mints
   `<label>-<128-bit base32>` per deployment, records it at
   request time, injects `/.deploy-token` into the artifact, and
   the deployment is successful only when that token is fetched
   back live (canonical host / preview vhost / ingest active
   surface). mismatch = status `unverified`, driver exit 7.
-  public nonce, not a credential; bypasses have no token.
+  "the command exited zero" is not evidence; the token on the
+  live surface is evidence. public nonce, not a credential;
+  bypasses have no token, which is how you can tell.
 
 ## api reference
 
@@ -77,11 +97,13 @@ base: `https://api.casuconsulto.click/budget` (service binds
 (`BUDGET_TOKEN`) on everything except health and the deploy
 token. the ledger is
 never public: reasons and justifications are internal
-deliberation.
+deliberation. the shame is ours alone.
 
 ### `GET /budget/health` — public
 
 liveness only, no data: `{"ok": true, "service": "deploy-budget"}`.
+it is alive. that is all it will say, and honestly that is all
+anyone needs from a health check.
 
 ### `GET /budget/.deploy-token` — public
 
@@ -90,7 +112,8 @@ the driver-minted token of the deployment currently running
 served from `DEPLOY_TOKEN_FILE` or `.deploy-token` beside the
 service dir (`/home/ubuntu/deploy-budget/.deploy-token` on the
 box, written by the driver service channel). public nonce, not
-a credential. `404` when no token file exists.
+a credential. `404` when no token file exists. no token, no
+claim that anything deployed; the absence is also information.
 
 ### `GET /budget` — authed
 
@@ -112,7 +135,9 @@ fetch captures the allowlisted `x-ratelimit-*` / `ratelimit-*` /
 `retry-after` headers if vercel sends them. `headers: {}` is a
 real observation (vercel sent none on that sweep), `null` means
 no sweep has captured yet. nothing else from the response is
-stored.
+stored. we keep the headers and throw away the rest, like a
+raccoon keeping only the shiny part, except the shiny part here
+is rate-limit telemetry.
 
 ### `POST /budget/requests` — authed
 
@@ -120,7 +145,7 @@ create a request. required: `project`, `requester`,
 `reason_what` (what ships, concretely), `reason_why_prod` (why
 production now; why not batch/preview), `reason_verified` (what
 was actually checked). missing fields -> `400` with `missing`
-listing them. optional: `vercel_project` (defaults to project),
+listing them. "trust me" is not a field. optional: `vercel_project` (defaults to project),
 `environment` (`production` | `preview`), `channel`
 (`vercel` | `ingest` | `preview` | `service`), `defect`,
 `emergency`, `justification`,
@@ -133,7 +158,8 @@ is `approved` (charge on the entry: `allotment` / `reserve` /
 unused allotment, and the justification prompt),
 `needs_justification` (defect reserve draw awaiting oz's
 words), or `hard_gated` (with `next_slot_free_at`). every
-request is retained, gated included.
+request is retained, gated included. the ledger remembers the
+asks you were denied, too. especially those.
 
 ### `POST /budget/requests/:id/borrow` — authed
 
@@ -143,7 +169,8 @@ re-runs the gate: donor must hold unused allotment right now
 (else `needs_borrow` again with a fresh proposal), hard gate
 still applies. a defect/emergency entry may omit `donor` to
 draw reserve. approval sets charge `borrowed:<donor>` (or
-`reserve`).
+`reserve`). borrowing is fine. borrowing silently is how we got
+a budget service.
 
 ### `POST /budget/requests/:id/outcome` — authed
 
@@ -152,7 +179,8 @@ record `deployment_id`, `deployment_url`, `outcome`
 (`token_verified`, `token_observed`, `token_verify_url`,
 `verification_note`). status becomes `deployed`, `failed`, or
 `unverified` (token not observed live / observed mismatch) —
-the attempt consumed the slot either way.
+the attempt consumed the slot either way. vercel charges for
+the swing, not the hit.
 
 ### `GET /budget/ledger` — authed
 
@@ -165,11 +193,13 @@ entries carry deploy-token fields; `GET /budget` reports
 `deploy_tokens` window counts (verified / unverified /
 bypass_without_token). charges:
 `allotment` / `borrowed:<donor>` / `reserve` / `overdraft` /
-`unbudgeted`.
+`unbudgeted`. this is the book. the book does not forget, and
+the book does not editorialize; the reasons are right there in
+your own words.
 
 ### `GET /budget/requests/:id` — authed
 
-one entry.
+one entry. sometimes you only need the one receipt.
 
 ### `POST /budget/reconcile` — authed
 
@@ -187,6 +217,8 @@ also runs on a 15-minute timer when a token is configured.
 a vercel sweep's result carries `vercel_rate_limit` (above),
 including on http failure, so a 429's headers survive the error.
 `GET /budget/reconcile` reports reconciliation status.
+reconciliation is where bypasses go to become entries with
+their names spelled correctly.
 
 ## runbook
 
@@ -200,10 +232,13 @@ unit sets `/home/ubuntu/deploy-budget/data/ingest`), optional
 `INGEST_PUBLIC_ORIGIN` (relative verify urls).
 
 run locally: `python3 service/app.py` (stdlib only). tests:
-`python3 -m unittest discover -s tests -v`.
+`python3 -m unittest discover -s tests -v`. stdlib only, because
+the thing that guards the deploy budget should not itself need a
+dependency tree and a prayer.
 
 deploy (manifest-only, dec 11 2026 — `deploy.sh` retired to
-`archive/`, do not run):
+`archive/`, do not run; it is in the archive because it is
+history, and history is not a deploy path):
 
     driver/deploy.py deploy-budget --channel service \
       --what "what ships, concretely" \
@@ -228,13 +263,16 @@ live; `data/` is never in a sync set, so redeploys never
 overwrite it. first service-channel deploy bootstraps: the
 old live api rejects `channel=service`, so the driver logs
 pending, deploys, retries ledger creation once, and labels
-it bootstrap (docs/driver.md).
+it bootstrap (docs/driver.md). yes, the budget service had to
+bootstrap its own first entry in the ledger. the bouncer had to
+check its own id at the door.
 
 if the api is down, preview work on the box is unaffected —
 only vercel deploys gate (driver fails closed, emergency path
 logs locally and syncs after). if reconciliation goes stale,
 check `GET /budget` -> `reconciliation.error` first: usually
-the vercel token.
+the vercel token. it is usually the token. it is always,
+somehow, the token.
 
 driver (`driver/deploy.py`) + project registry (`registry.json`):
 see [docs/driver.md](docs/driver.md).
@@ -255,7 +293,10 @@ client `driver/ingest.py` (bundle/submit/activate/rollback/
 status/ship), ci runner `driver/ci.py` (green bundles, red
 exits 5 with nothing; webhook endpoint records events but
 executes nothing yet). full contract, cli, ci honesty, and
-runbook: [docs/ingest.md](docs/ingest.md).
+runbook: [docs/ingest.md](docs/ingest.md). the insight, if you
+can call it that: most "deploys" were just content wearing a
+trench coat, and content does not need to spend a deployment to
+move.
 
 ## prod/preview toggle (dec 12 2026)
 
@@ -272,6 +313,8 @@ with cookie stickiness, `?env=clear` drops it;
 `x-served-from: prod|preview|prod-fallback` always; preview
 outage fails open to prod. cli: `driver/switch.py`. first
 project rng; contract + onboarding: [docs/toggle.md](docs/toggle.md).
+one switch, per project, recorded in the ledger, because a
+toggle nobody can audit is just a rumor with a ui.
 
 ## durable backup (dec 12 2026)
 
@@ -283,4 +326,6 @@ runs it, `GET /budget` flags per-destination staleness > 2h,
 runs are ledger entries channel=backup. cli + restore drill:
 `driver/backup.py run|status|drill --dest s3`. runbook,
 restore-for-real sequence, preview rebuild, gaps:
-[docs/backup.md](docs/backup.md).
+[docs/backup.md](docs/backup.md). a ledger that dies with its
+box is just a diary. this one gets copied off the premises
+hourly, like it matters, because it does.
