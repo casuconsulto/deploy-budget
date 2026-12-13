@@ -208,6 +208,26 @@ preview shells render no dispatch box (banner: development —
 dispatch disabled), detected by preview hostname, env cookie,
 or `?env=preview`.
 
+## hub notes (apex, dec 13 2026)
+
+oz confirmed onboarding dec 13 ~15:32 cst with the switch
+already flipped to development. shell+ssr shape: prod
+deploy_set is the shell only (`api`, `vercel.json`,
+`hardchats/fonts`, `assets/fonts`, `iop`, cad-pems statics —
+filesystem wins, both modes); page surface (index,
+hardchats, assets, subdirs, fonts excluded) lives in the
+prod ingest bundle + `preview_set`. rewrites sit after the
+api/cad-pems/iop-host rules, so `/api/*`, the api-rendered
+`/cad-pems/`, and iop.casuconsulto.click never toggle.
+multi-page bundles needed a router fix: directory paths
+serve their own `index.html` before the root spa fallback
+(test in test_toggle). `api/hub-preview` template rides as
+`api/_hub-shell.html` (build refreshes it from the rendered
+index). canonical `/.deploy-token` is the shell token in
+both modes. rollback = flip switch prod (content) or
+redeploy pre-shell manifest set (registry + vercel.json git
+history).
+
 ## design note: preview function runtime (oz aside, dec 12 2026)
 
 "if only we could clone the serverless functions of vercel and

@@ -76,13 +76,18 @@
       "verify_urls": [
         "https://casuconsulto.click/",
         "https://casuconsulto.click/hardchats/",
-        "https://casuconsulto.click/api/bouncer/outbox",
         "https://casuconsulto.click/cad-pems/",
         "https://casuconsulto.click/bidipoqo/",
         "https://casuconsulto.click/socials/",
         "https://casuconsulto.click/iop/",
         "https://casuconsulto.click/privacy/",
         "https://casuconsulto.click/api/iop/state"
+      ],
+      "verify_checks": [
+        {
+          "url": "https://casuconsulto.click/api/bouncer/outbox",
+          "expect_status": 401
+        }
       ],
       "canonical_host": "casuconsulto.click",
       "preview_label": "hub",
