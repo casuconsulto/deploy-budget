@@ -152,6 +152,11 @@
    "prod_bundle": null,
    "prod_fallback_url": "https://game.casuconsulto.click",
    "mechanism": "middleware"
+  },
+  "roland-rack": {
+   "canonical_host": "roland-rack.casuconsulto.click",
+   "preview_origin": "https://roland-rack.preview.casuconsulto.click",
+   "prod_bundle": "roland-rack"
   }
  }
 }
