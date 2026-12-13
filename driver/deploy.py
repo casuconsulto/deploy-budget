@@ -383,7 +383,8 @@ PREVIEW_SERVICE_KEYS = frozenset({
 })
 SERVICE_KEYS = frozenset({
     "ssh_host", "ssh_key", "ssh_options", "remote_dir", "mkdirs",
-    "build", "sync_sets", "env_files", "env_header", "unit",
+    "build", "sync_sets", "env_files", "env_from_remote",
+    "env_header", "remote_steps", "cron", "unit",
     "unit_file", "caddy", "health_urls", "health_checks",
     "verify_urls", "verify_checks", "token_verify_base",
     "token_path",
@@ -688,6 +689,46 @@ def validate_manifest(project, entry, channel=None):
                     project, f"service.env_files[{i}]",
                     "has keys outside {local, env_var, "
                     "required, generate_if_absent}")
+        for i, remote_env in enumerate(
+                service.get("env_from_remote") or []):
+            if not isinstance(remote_env, dict) \
+                    or not remote_env.get("remote_env_file") \
+                    or not isinstance(remote_env.get("vars"), dict) \
+                    or not remote_env["vars"] or not all(
+                        isinstance(k, str) and k and
+                        isinstance(v, str) and v
+                        for k, v in remote_env["vars"].items()):
+                _manifest_error(
+                    project, f"service.env_from_remote[{i}]",
+                    "needs remote_env_file and a non-empty vars "
+                    "rename map {target: source}")
+            if set(remote_env) - {"remote_env_file", "vars",
+                                  "required"}:
+                _manifest_error(
+                    project, f"service.env_from_remote[{i}]",
+                    "has keys outside {remote_env_file, vars, "
+                    "required}")
+            required = remote_env.get("required") or []
+            _check_str_list(
+                project, remote_env,
+                f"service.env_from_remote[{i}].required", required)
+            if not set(required) <= set(remote_env["vars"]):
+                _manifest_error(
+                    project, f"service.env_from_remote[{i}].required",
+                    "must name vars from the rename map")
+        _check_argv_list(project, "service.remote_steps",
+                         service.get("remote_steps"))
+        for i, cron_entry in enumerate(service.get("cron") or []):
+            if not isinstance(cron_entry, dict) \
+                    or not cron_entry.get("marker") \
+                    or not cron_entry.get("line"):
+                _manifest_error(
+                    project, f"service.cron[{i}]",
+                    "needs marker and line")
+            if set(cron_entry) - {"marker", "match", "line"}:
+                _manifest_error(
+                    project, f"service.cron[{i}]",
+                    "has keys outside {marker, match, line}")
         _validate_unit(project, "service.unit",
                        service.get("unit"))
         _validate_caddy(project, "service.caddy",
@@ -1251,7 +1292,7 @@ def run_service_deploy(project, entry, warnings, token_info):
     # pending secret files: scp/copy beside the env assembly,
     # payload reads + overwrites + removes them on the box
     env_config = None
-    if spec.get("env_files"):
+    if spec.get("env_files") or spec.get("env_from_remote"):
         files = []
         for env_file, local_path in env_present:
             pending_name = f".{local_path.name}-pending"
@@ -1273,6 +1314,20 @@ def run_service_deploy(project, entry, warnings, token_info):
                               env_file.get("required"))})
         # required-but-absent already refused above; optional
         # absent files are simply not in the assembly list
+        from_remote = []
+        for remote_env in spec.get("env_from_remote") or []:
+            source_path = remote_env["remote_env_file"]
+            if local_root is not None and \
+                    source_path.startswith("/") and \
+                    not Path(source_path).exists():
+                # local mirror: box paths land under the target
+                source_path = str(
+                    local_root / source_path.lstrip("/"))
+            from_remote.append({
+                "remote_env_file": source_path,
+                "vars": dict(remote_env["vars"]),
+                "required": list(remote_env.get("required") or []),
+            })
         env_config = {
             "pending_dir": root,
             "env_path": str(Path(root) / ".env"),
@@ -1280,6 +1335,7 @@ def run_service_deploy(project, entry, warnings, token_info):
                 "# secrets assembled by the deployment driver "
                 "from the manifest; mode 600, never in git."],
             "files": files,
+            "from_remote": from_remote,
         }
 
     unit_config = _unit_config(spec.get("unit"), local_root)
@@ -1307,6 +1363,12 @@ def run_service_deploy(project, entry, warnings, token_info):
         "remote_dir": root,
         "mkdirs": mkdirs,
         "env": env_config,
+        "remote_steps": spec.get("remote_steps") or [],
+        "cron": ({"entries": spec["cron"],
+                  "cron_file": (str(local_root / "crontab")
+                                if local_root is not None
+                                else None)}
+                 if spec.get("cron") else None),
         "token": {"path": token_path,
                   "text": token_info["text"]},
         "unit": unit_config,
@@ -1487,6 +1549,31 @@ if env:
                                       item["pending"]))
             continue
         lines.append("%s=%s" % (item["env_var"], value))
+    for remote_env in env.get("from_remote") or []:
+        # vars copied from another service's .env ON THE BOX:
+        # values never leave it and are never printed
+        source = {}
+        source_path = remote_env["remote_env_file"]
+        if os.path.exists(source_path):
+            with open(source_path) as fh:
+                for raw in fh:
+                    raw = raw.strip()
+                    if not raw or raw.startswith("#") \
+                            or "=" not in raw:
+                        continue
+                    key, val = raw.split("=", 1)
+                    source[key.strip()] = val.strip()
+        for target_var, source_var in remote_env["vars"].items():
+            value = source.get(source_var)
+            if not value:
+                if target_var in (remote_env.get("required")
+                                  or []):
+                    raise RuntimeError(
+                        "required env var %s missing: %s not "
+                        "set in %s" % (target_var, source_var,
+                                       source_path))
+                continue
+            lines.append("%s=%s" % (target_var, value))
     write_file(env["env_path"], "\n".join(lines) + "\n",
                mode=0o600)
     print("env assembled at %s (mode 600, values not printed)"
@@ -1496,6 +1583,55 @@ token = config.get("token")
 if token:
     write_file(token["path"], token["text"])
     print("deploy token written to %s" % token["path"])
+
+for argv in config.get("remote_steps") or []:
+    # argv lists in remote_dir, after sync, before unit restart:
+    # venv create + pip install shape. never shell strings.
+    proc = subprocess.run(argv, cwd=config["remote_dir"],
+                          capture_output=True, text=True)
+    if proc.stdout:
+        sys.stderr.write(proc.stdout)
+    if proc.returncode != 0:
+        raise RuntimeError(
+            "remote step failed (%d): %s: %s" % (
+                proc.returncode, " ".join(argv),
+                proc.stderr.strip()[-500:]))
+    print("remote step ok: %s" % " ".join(argv))
+
+cron = config.get("cron")
+if cron:
+    cron_file = cron.get("cron_file")
+    if cron_file:
+        text = ""
+        if os.path.exists(cron_file):
+            with open(cron_file) as fh:
+                text = fh.read()
+    else:
+        proc = subprocess.run(["crontab", "-l"],
+                              capture_output=True, text=True)
+        text = proc.stdout if proc.returncode == 0 else ""
+    lines = [l for l in text.splitlines() if l.strip()]
+    for entry in cron["entries"]:
+        marker = "# " + entry["marker"]
+        lines = [l for l in lines
+                 if entry["marker"] not in l
+                 and not (entry.get("match")
+                          and entry["match"] in l)]
+        lines.append(entry["line"] + " " + marker)
+    new_text = "\n".join(lines) + "\n"
+    if cron_file:
+        with open(cron_file, "w") as fh:
+            fh.write(new_text)
+    else:
+        proc = subprocess.run(["crontab", "-"], input=new_text,
+                              capture_output=True, text=True)
+        if proc.returncode != 0:
+            raise RuntimeError(
+                "crontab install failed: %s"
+                % proc.stderr.strip())
+    print("cron: %d entr%s installed (replace by marker)"
+          % (len(cron["entries"]),
+             "y" if len(cron["entries"]) == 1 else "ies"))
 
 unit = config.get("unit")
 if unit:
@@ -1615,8 +1751,10 @@ def run_remote_payload(config, spec=None, local=False):
         print(proc.stdout, file=sys.stderr,
               end="" if proc.stdout.endswith("\n") else "\n")
     if proc.returncode != 0:
+        tail = (proc.stdout or "").strip().splitlines()
+        detail = tail[-1] if tail else "no output"
         return False, (f"remote payload exited "
-                       f"{proc.returncode} (see stderr above)")
+                       f"{proc.returncode}: {detail}")
     return True, None
 
 

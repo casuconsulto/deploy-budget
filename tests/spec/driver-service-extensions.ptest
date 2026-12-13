@@ -1,0 +1,58 @@
+subject: deployment driver service channel, manifest extensions
+author: tacitus (dec 13, 2026; features captured from tasks-api
+  deploy.sh, the service the channel cannot yet express)
+source: proactivity/tasks-api-driver-onboarding/PREP.md, oz ruling
+  "driver slice first, then hotfix through it"
+
+feature list:
+- env_from_remote: copy named vars, with rename map, from a named
+  .env file on the box into the assembled .env; values never leave
+  the box, never print
+- remote_steps: argv lists run in remote_dir after sync, before
+  unit restart (venv create + pip install shape)
+- cron: declarative crontab lines, idempotent replace by marker,
+  legacy unmarked lines matched and replaced too
+- tasks-api onboarding: public deploy-token route, tasks +
+  tasks-preview manifests, preview then prod through the driver
+
+case: env_from_remote copies and renames vars [contract]
+given a source env file on the box with BIDIPOQO_UI_PASSCODE_HASH set
+when the service deploys with env_from_remote mapping it to TASKS_UI_PASSCODE_HASH
+expect the assembled .env contains TASKS_UI_PASSCODE_HASH with that value
+expect the value never appears in driver output
+
+case: required remote var missing fails the deploy [contract]
+given a source env file without the required var
+when the service deploys
+expect failure naming the missing var
+expect no .env written from a partial assembly
+
+case: env_files and env_from_remote merge [contract]
+given a local token file and a remote source env file
+when the service deploys with both
+expect the assembled .env contains both vars, mode 600
+
+case: remote_steps run in remote_dir after sync [contract]
+given a remote step that writes a marker file
+when the service deploys
+expect the marker exists in remote_dir
+
+case: remote_steps are argv, never shell strings [contract]
+when a manifest gives remote_steps as a shell string
+expect manifest validation refuses it
+
+case: cron lines install idempotently [contract]
+given a crontab with an unrelated line and a legacy export line
+when the service deploys twice with a marked cron entry
+expect exactly one marked export line
+expect the unrelated line preserved
+expect the legacy unmarked export line replaced, not duplicated
+
+case: new fields validate strictly [contract]
+when env_from_remote has an unknown key
+expect manifest validation refuses it
+when cron entry has no line
+expect manifest validation refuses it
+
+never: a secret value from env_from_remote is printed or leaves the box
+pending: casu-mcp onboarding on the same extensions

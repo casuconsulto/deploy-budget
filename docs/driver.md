@@ -76,7 +76,16 @@ patterns, rsync-style), `server_file`, `server_dst`, `unit`,
 (`{src, dst, delete, excludes}`; `src` is a path or list of
 paths relative to `source_dir`, trailing slash = contents),
 `env_files` (`{local, env_var, required,
-generate_if_absent}`), `env_header`, `unit` or `unit_file`,
+generate_if_absent}`), `env_from_remote`
+(`{remote_env_file, vars: {target: source}, required}` — vars
+copied from another service's `.env` on the box during assembly;
+values never leave the box or print; a missing required var
+fails the deploy before `.env` is written), `env_header`,
+`remote_steps` (argv lists run in `remote_dir` after sync,
+before unit restart — venv create + pip install shape), `cron`
+(`{marker, match, line}` — idempotent crontab replace by
+marker; `match` also drops legacy unmarked lines), `unit` or
+`unit_file`,
 `caddy`, `health_urls`, `health_checks`, `verify_urls`,
 `verify_checks`, `token_verify_base`, `token_path`.
 
