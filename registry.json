@@ -2345,14 +2345,20 @@
         ],
         "env_from_remote": [
           {
-            "remote_env_file": "/home/ubuntu/bidipoqo/.env",
+            "remote_env_file": "/home/ubuntu/tunes-add/.env",
             "vars": {
-              "PLAYER_OZ_PASSCODE_HASH": "BIDIPOQO_UI_PASSCODE_HASH",
-              "BIDIPOQO_SUBMIT_TOKEN": "BIDIPOQO_SUBMIT_TOKEN"
+              "PLAYER_OZ_PASSCODE_HASH": "PASSCODE_SHA256"
             },
             "required": [
               "PLAYER_OZ_PASSCODE_HASH"
             ]
+          },
+          {
+            "remote_env_file": "/home/ubuntu/bidipoqo/.env",
+            "vars": {
+              "BIDIPOQO_SUBMIT_TOKEN": "BIDIPOQO_SUBMIT_TOKEN"
+            },
+            "required": []
           },
           {
             "remote_env_file": "/home/ubuntu/casu-mcp/.env",
@@ -2364,7 +2370,7 @@
         ],
         "env_header": [
           "# player api secrets - mode 600, never in git.",
-          "# assembled by driver from bidipoqo/casu-mcp env on box."
+          "# assembled by driver from tunes-add/bidipoqo/casu-mcp env on box. player passcode = /add passcode (tunes-add PASSCODE_SHA256), NOT bidipoqo ui passcode."
         ],
         "unit": {
           "name": "player-api",
@@ -2441,14 +2447,20 @@
         ],
         "env_from_remote": [
           {
-            "remote_env_file": "/home/ubuntu/bidipoqo/.env",
+            "remote_env_file": "/home/ubuntu/tunes-add/.env",
             "vars": {
-              "PLAYER_OZ_PASSCODE_HASH": "BIDIPOQO_UI_PASSCODE_HASH",
-              "BIDIPOQO_SUBMIT_TOKEN": "BIDIPOQO_SUBMIT_TOKEN"
+              "PLAYER_OZ_PASSCODE_HASH": "PASSCODE_SHA256"
             },
             "required": [
               "PLAYER_OZ_PASSCODE_HASH"
             ]
+          },
+          {
+            "remote_env_file": "/home/ubuntu/bidipoqo/.env",
+            "vars": {
+              "BIDIPOQO_SUBMIT_TOKEN": "BIDIPOQO_SUBMIT_TOKEN"
+            },
+            "required": []
           },
           {
             "remote_env_file": "/home/ubuntu/casu-mcp/.env",
@@ -2460,7 +2472,7 @@
         ],
         "env_header": [
           "# player api secrets - mode 600, never in git.",
-          "# assembled by driver from bidipoqo/casu-mcp env on box."
+          "# assembled by driver from tunes-add/bidipoqo/casu-mcp env on box. player passcode = /add passcode (tunes-add PASSCODE_SHA256), NOT bidipoqo ui passcode."
         ],
         "unit": {
           "name": "player-api-preview",
