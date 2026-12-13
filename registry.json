@@ -135,6 +135,7 @@
       ],
       "canonical_host": "glitch.casuconsulto.click",
       "preview_label": "glitch",
+      "switch_slug": "glitch",
       "preview_host": "glitch.preview.casuconsulto.click",
       "preview_mode": "generic",
       "preview_set": [
@@ -193,6 +194,7 @@
       "notes": "toggle shell project (dec 12 2026, second after rng): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/trackist/, player/tracker/song-id stay api/song for og injection, fonts/chiptunes shell static); html/css/js/assets live in prod ingest bundle (project trackist) + preview_set. source build dir has no .vercel linkage; driver copies it from vercel_link_dir. switch slug trackist via driver/switch.py. docs/toggle.md",
       "canonical_host": "trackist.casuconsulto.click",
       "preview_label": "trackist",
+      "switch_slug": "trackist",
       "preview_host": "trackist.preview.casuconsulto.click",
       "preview_mode": "service",
       "preview_service": {
@@ -331,6 +333,7 @@
       ],
       "canonical_host": "tunes.casuconsulto.click",
       "preview_label": "tunes",
+      "switch_slug": "tunes",
       "preview_host": "tunes.preview.casuconsulto.click",
       "preview_mode": "service",
       "preview_service": {
@@ -405,6 +408,7 @@
       ],
       "canonical_host": "barback.casuconsulto.click",
       "preview_label": "barback",
+      "switch_slug": "barback",
       "preview_host": "barback.preview.casuconsulto.click",
       "preview_mode": "generic",
       "preview_set": [
@@ -504,6 +508,7 @@
       ],
       "canonical_host": "markus.casuconsulto.click",
       "preview_label": "markus",
+      "switch_slug": "markus",
       "preview_host": "markus.preview.casuconsulto.click",
       "preview_mode": "generic",
       "preview_set": [
@@ -742,6 +747,7 @@
       ],
       "canonical_host": "suno.casuconsulto.click",
       "preview_label": "suno",
+      "switch_slug": "suno",
       "preview_host": "suno.preview.casuconsulto.click",
       "preview_mode": "generic",
       "preview_set": [
@@ -817,6 +823,7 @@
       ],
       "canonical_host": "plates.casuconsulto.click",
       "preview_label": "plates",
+      "switch_slug": "plates",
       "preview_host": "plates.preview.casuconsulto.click",
       "preview_mode": "generic",
       "preview_set": [
@@ -839,6 +846,7 @@
       ],
       "canonical_host": "lyrics.casuconsulto.click",
       "preview_label": "lyrics",
+      "switch_slug": "lyrics",
       "preview_host": "lyrics.preview.casuconsulto.click",
       "preview_mode": "generic",
       "preview_set": [
@@ -873,6 +881,7 @@
       ],
       "canonical_host": "journal.casuconsulto.click",
       "preview_label": "journal",
+      "switch_slug": "journal",
       "preview_host": "journal.preview.casuconsulto.click",
       "preview_mode": "generic",
       "notes": "toggle middleware project (dec 13 2026, phase 4 batch, oz approved ~04:11 cst): middleware.js asks budget service mode; prod pass-through, preview detours page requests to ssr router. switch slug journal via driver/switch.py. docs/toggle.md"
@@ -921,6 +930,7 @@
       ],
       "canonical_host": "essays.casuconsulto.click",
       "preview_label": "essays",
+      "switch_slug": "essays",
       "preview_host": "essays.preview.casuconsulto.click",
       "preview_mode": "generic",
       "notes": "toggle middleware project (dec 13 2026, phase 4 batch, oz approved ~04:11 cst): middleware.js asks budget service mode; prod pass-through, preview detours page requests to ssr router. switch slug essays via driver/switch.py. docs/toggle.md"
@@ -936,6 +946,7 @@
       ],
       "canonical_host": "ipa.casuconsulto.click",
       "preview_label": "ipa",
+      "switch_slug": "ipa",
       "preview_host": "ipa.preview.casuconsulto.click",
       "preview_mode": "generic",
       "preview_set": [

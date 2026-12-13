@@ -11,7 +11,9 @@ spec = importlib.util.spec_from_file_location(
 deploy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(deploy)
 
-REG = {"ransom": {}, "ransom-preview": {}, "hub": {}}
+REG = {"ransom": {}, "ransom-preview": {}, "hub": {},
+       "renoise-tracker": {"switch_slug": "trackist"},
+       "player": {"switch_slug": "tunes"}}
 
 
 def check(project, channel, mode):
@@ -53,6 +55,26 @@ class TestSwitchTarget(unittest.TestCase):
     def test_no_sibling_suggests_preview_channel(self):
         c = check("hub", "prod", "preview")
         self.assertEqual(c["suggestion"], ("hub", "preview"))
+
+    def test_manifest_switch_slug_overrides_project_name(self):
+        # registry name != switch slug (renoise-tracker/trackist,
+        # player/tunes): checking the project name asks the switch
+        # api about a slug that isn't the canonical switch, so
+        # wrong-target protection silently checks the wrong thing
+        # and deploys needed --force-target (dec 13 batch).
+        self.assertEqual(
+            deploy.switch_slug_for("renoise-tracker", REG), "trackist")
+        self.assertEqual(deploy.switch_slug_for("player", REG), "tunes")
+
+    def test_suggestion_uses_project_name_not_switch_slug(self):
+        c = deploy.switch_target_check(
+            "renoise-tracker", "prod", REG, fetch=lambda slug: "preview")
+        self.assertEqual(c["switch_slug"], "trackist")
+        self.assertFalse(c["match"])
+        self.assertEqual(c["suggestion"], ("renoise-tracker", "preview"))
+        c = deploy.switch_target_check(
+            "player", "preview", REG, fetch=lambda slug: "prod")
+        self.assertEqual(c["suggestion"], ("player", "prod"))
 
     def test_unreachable_switch_fails_open(self):
         c = check("ransom", "service", None)

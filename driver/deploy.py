@@ -110,11 +110,17 @@ def deploy_target_env(project, channel):
 
 
 def switch_slug_for(project, registry):
-    """budget switch slug: preview sibling instances (ransom-preview)
-    map to their canonical slug (ransom)."""
+    """budget switch slug: explicit manifest switch_slug wins
+    (registry name != switch slug for renoise-tracker/trackist,
+    player/tunes, gigglebitch/glitch, ...); preview sibling
+    instances (ransom-preview) map to their canonical slug."""
+    entry = registry.get(project) or {}
+    if entry.get("switch_slug"):
+        return entry["switch_slug"]
     if project.endswith("-preview") and \
             project[:-len("-preview")] in registry:
-        return project[:-len("-preview")]
+        base = project[:-len("-preview")]
+        return (registry.get(base) or {}).get("switch_slug") or base
     return project
 
 
@@ -144,12 +150,19 @@ def switch_target_check(project, channel, registry, fetch=None):
         return out
     out["match"] = (mode == target)
     if not out["match"]:
+        # suggestion names a registry project, never the switch
+        # slug (they differ: renoise-tracker vs trackist)
         if mode == "preview":
-            sib = slug + "-preview"
+            sib = project + "-preview"
             out["suggestion"] = ((sib, "service") if sib in registry
-                                 else (slug, "preview"))
+                                 else (project, "preview"))
         else:
-            out["suggestion"] = (slug, "service" if channel == "service"
+            base = (project[:-len("-preview")]
+                    if project.endswith("-preview")
+                    and project[:-len("-preview")] in registry
+                    else project)
+            out["suggestion"] = (base,
+                                 "service" if channel == "service"
                                  else "prod")
     return out
 
@@ -430,7 +443,7 @@ ENTRY_KEYS = frozenset({
     "source_dir", "vercel_link_dir", "build", "deploy_set",
     "preview_set", "root_directory",
     "forbidden_items", "verify_urls", "verify_checks",
-    "canonical_host", "preview_label", "preview_host",
+    "canonical_host", "preview_label", "preview_host", "switch_slug",
     "preview_mode", "preview_verify_urls",
     "preview_verify_checks", "preview_service", "service",
     "notes",
