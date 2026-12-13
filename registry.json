@@ -1295,6 +1295,141 @@
         ],
         "token_verify_base": "https://ransom.preview.casuconsulto.click"
       }
+    },
+    "aohell": {
+      "manifest_version": 1,
+      "label": "aohell",
+      "channels": [
+        "prod",
+        "preview",
+        "service"
+      ],
+      "vercel_project": "aohell",
+      "source_dir": "~/workspace/aohell",
+      "deploy_set": [
+        "middleware.js",
+        "vercel.json"
+      ],
+      "verify_urls": [
+        "https://aohell.casuconsulto.click/"
+      ],
+      "canonical_host": "aohell.casuconsulto.click",
+      "preview_label": "aohell",
+      "preview_host": "aohell.preview.casuconsulto.click",
+      "preview_mode": "service",
+      "preview_verify_urls": [
+        "https://aohell.preview.casuconsulto.click/health",
+        "https://aohell.preview.casuconsulto.click/"
+      ],
+      "notes": "aohell slice 0+1 (oz dec 13 2026): canonical vercel middleware front asks ssr/budget switch; prod rewrites to aohell-prod.preview origin service :8078, preview detours via ssr router to preview service :8079. separate sqlite canon per instance under data/ (never in sync sets). .env on box pre-created from existing provider key, mode 600, never in git; manifest carries no env_files so driver leaves it alone.",
+      "preview_service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/projects/aohell-preview",
+        "dist_subdir": "app",
+        "stage_items": [
+          "aohell"
+        ],
+        "stage_excludes": [
+          "__pycache__"
+        ],
+        "unit": {
+          "name": "aohell-preview",
+          "description": "aohell preview service (dial-up hallucinated web)",
+          "user": "tacitus",
+          "working_directory": "/srv/projects/aohell-preview/app",
+          "exec_start": [
+            "/usr/bin/python3",
+            "-m",
+            "aohell.run"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "environment": {
+            "AOHELL_ENV": "preview",
+            "AOHELL_PORT": "8079",
+            "AOHELL_DB": "/srv/projects/aohell-preview/data/aohell.db",
+            "AOHELL_TOKEN_FILE": "/srv/projects/aohell-preview/app/.deploy-token"
+          },
+          "environment_file": "/srv/projects/aohell-preview/.env"
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "aohell.preview.casuconsulto.click",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# aohell preview (dec 13, 2026)\naohell.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8079\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "verify_urls": [
+          "https://aohell.preview.casuconsulto.click/health",
+          "https://aohell.preview.casuconsulto.click/"
+        ]
+      },
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/projects/aohell",
+        "mkdirs": [
+          "data"
+        ],
+        "sync_sets": [
+          {
+            "src": "aohell/",
+            "dst": "aohell/",
+            "delete": true,
+            "excludes": [
+              "__pycache__/"
+            ]
+          },
+          {
+            "src": [
+              "aohell.service",
+              "README.md"
+            ],
+            "dst": ""
+          }
+        ],
+        "unit_file": "aohell.service",
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "aohell-prod.preview.casuconsulto.click",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# aohell prod origin (dec 13, 2026)\naohell-prod.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8078\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "health_urls": [
+          "https://aohell-prod.preview.casuconsulto.click/health"
+        ],
+        "verify_urls": [
+          "https://aohell-prod.preview.casuconsulto.click/health",
+          "https://aohell-prod.preview.casuconsulto.click/"
+        ],
+        "token_verify_base": "https://aohell-prod.preview.casuconsulto.click"
+      }
     }
   }
 }

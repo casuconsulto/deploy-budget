@@ -117,6 +117,13 @@
    "prod_bundle": null,
    "prod_fallback_url": "https://essays.casuconsulto.click",
    "mechanism": "middleware"
+  },
+  "aohell": {
+   "canonical_host": "aohell.casuconsulto.click",
+   "preview_origin": "https://aohell.preview.casuconsulto.click",
+   "prod_bundle": null,
+   "prod_fallback_url": "https://aohell.casuconsulto.click",
+   "mechanism": "middleware"
   }
  }
 }
