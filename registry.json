@@ -2292,6 +2292,198 @@
         "https://hardchats.preview.casuconsulto.click/app.js"
       ],
       "notes": "extracted from projects-hub dec 13 2026 (oz: own subdomain so it can have a preview sub). middleware toggle project: prod pass-through (static ui + /api/bouncer functions), dev detours page/assets to ssr router -> hardchats.preview origin; /api/* and /fonts/* (35mb) never toggle. switch defaults dev. daemon (cloudzy bownser) + kv unchanged. docs/toggle.md"
+    },
+    "player-api": {
+      "label": "player-api",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/vercel-apps/player",
+      "verify_urls": [
+        "https://api.casuconsulto.click/player/health"
+      ],
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "player",
+      "preview_host": "player.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "la.playa api on api box (oz dec 13 2026): node zero-dep adapter over player handler modules, file store, docs/api-box-migration.md in player repo.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/player-api",
+        "mkdirs": [
+          "data"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "service/player-api.js",
+              "service/migrate-kv.js"
+            ],
+            "dst": "service"
+          },
+          {
+            "src": [
+              "api/player/"
+            ],
+            "dst": "api/player"
+          }
+        ],
+        "env_from_remote": [
+          {
+            "remote_env_file": "/home/ubuntu/bidipoqo/.env",
+            "vars": {
+              "PLAYER_OZ_PASSCODE_HASH": "BIDIPOQO_UI_PASSCODE_HASH",
+              "BIDIPOQO_SUBMIT_TOKEN": "BIDIPOQO_SUBMIT_TOKEN"
+            },
+            "required": [
+              "PLAYER_OZ_PASSCODE_HASH"
+            ]
+          },
+          {
+            "remote_env_file": "/home/ubuntu/casu-mcp/.env",
+            "vars": {
+              "PLAYER_COMMAND_KEY": "PLAYER_COMMAND_KEY"
+            },
+            "required": []
+          }
+        ],
+        "env_header": [
+          "# player api secrets - mode 600, never in git.",
+          "# assembled by driver from bidipoqo/casu-mcp env on box."
+        ],
+        "unit": {
+          "name": "player-api",
+          "description": "la.playa api player-api :8019",
+          "user": "ubuntu",
+          "working_directory": "/home/ubuntu/player-api",
+          "environment": {
+            "PORT": "8019",
+            "PLAYER_STORE_FILE": "/home/ubuntu/player-api/data/store.json",
+            "ADD_SERVICE_URL": "https://add.casuconsulto.click"
+          },
+          "environment_file": "-/home/ubuntu/player-api/.env",
+          "exec_start": [
+            "/usr/bin/node",
+            "service/player-api.js"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 5
+        },
+        "health_urls": [
+          "https://api.casuconsulto.click/player/health"
+        ],
+        "verify_urls": [
+          "https://api.casuconsulto.click/player/health"
+        ],
+        "token_verify_base": "https://api.casuconsulto.click/player",
+        "caddy": {
+          "site": "api.casuconsulto.click",
+          "handles": [
+            {
+              "path": "/player*",
+              "upstream": "127.0.0.1:8019",
+              "comment": "la.playa api (dec 13 2026) - player api on api box, backend :8019. no prefix strip."
+            }
+          ]
+        }
+      }
+    },
+    "player-api-preview": {
+      "label": "player-api-preview",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/vercel-apps/player",
+      "verify_urls": [
+        "https://api.casuconsulto.click/player-preview/health"
+      ],
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "player",
+      "preview_host": "api.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "la.playa api on api box (oz dec 13 2026): node zero-dep adapter over player handler modules, file store, docs/api-box-migration.md in player repo. preview mounts api.casuconsulto.click/player-preview (player.preview dns points at cloudzy wildcard; explicit record owed if subdomain wanted).",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/player-api-preview",
+        "mkdirs": [
+          "data"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "service/player-api.js",
+              "service/migrate-kv.js"
+            ],
+            "dst": "service"
+          },
+          {
+            "src": [
+              "api/player/"
+            ],
+            "dst": "api/player"
+          }
+        ],
+        "env_from_remote": [
+          {
+            "remote_env_file": "/home/ubuntu/bidipoqo/.env",
+            "vars": {
+              "PLAYER_OZ_PASSCODE_HASH": "BIDIPOQO_UI_PASSCODE_HASH",
+              "BIDIPOQO_SUBMIT_TOKEN": "BIDIPOQO_SUBMIT_TOKEN"
+            },
+            "required": [
+              "PLAYER_OZ_PASSCODE_HASH"
+            ]
+          },
+          {
+            "remote_env_file": "/home/ubuntu/casu-mcp/.env",
+            "vars": {
+              "PLAYER_COMMAND_KEY": "PLAYER_COMMAND_KEY"
+            },
+            "required": []
+          }
+        ],
+        "env_header": [
+          "# player api secrets - mode 600, never in git.",
+          "# assembled by driver from bidipoqo/casu-mcp env on box."
+        ],
+        "unit": {
+          "name": "player-api-preview",
+          "description": "la.playa api player-api-preview :8020",
+          "user": "ubuntu",
+          "working_directory": "/home/ubuntu/player-api-preview",
+          "environment": {
+            "PORT": "8020",
+            "PLAYER_STORE_FILE": "/home/ubuntu/player-api-preview/data/store.json",
+            "ADD_SERVICE_URL": "https://add.casuconsulto.click"
+          },
+          "environment_file": "-/home/ubuntu/player-api-preview/.env",
+          "exec_start": [
+            "/usr/bin/node",
+            "service/player-api.js"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 5
+        },
+        "health_urls": [
+          "https://api.casuconsulto.click/player-preview/health"
+        ],
+        "verify_urls": [
+          "https://api.casuconsulto.click/player-preview/health"
+        ],
+        "token_verify_base": "https://api.casuconsulto.click/player-preview",
+        "caddy": {
+          "site": "api.casuconsulto.click",
+          "handles": [
+            {
+              "path": "/player-preview*",
+              "upstream": "127.0.0.1:8020",
+              "comment": "la.playa api preview (dec 13 2026) - separate store, backend :8020. no prefix strip."
+            }
+          ]
+        }
+      }
     }
   }
 }
