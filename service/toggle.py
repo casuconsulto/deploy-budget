@@ -48,7 +48,9 @@ CREATE TABLE IF NOT EXISTS env_switches (
 );
 """
 
-# shared preview badge: fixed bottom-left, small, high contrast,
+# shared preview badge: fixed bottom-right (oz dec 13 2026:
+# always visible regardless of scroll, out of document flow so
+# it never adds scroll height), small, high contrast,
 # lowercase, mobile-safe (safe-area inset, max-width), tap clears
 # the visitor override (?env=clear) — when the switch itself is
 # preview, clearing just drops any cookie and the badge returns,
@@ -59,7 +61,7 @@ BADGE_HTML = (
     '<a id="casu-preview-badge" href="?env=clear" '
     'title="development build serving on the canonical url — '
     'tap to clear your env override" '
-    'style="position:fixed;left:max(10px,env(safe-area-inset-left));'
+    'style="position:fixed;right:max(10px,env(safe-area-inset-right));'
     'bottom:max(10px,env(safe-area-inset-bottom));z-index:2147483647;'
     'background:#ff2e88;color:#fff;font:600 12px/1 ui-monospace,'
     'monospace;letter-spacing:.08em;padding:6px 10px;'

@@ -208,6 +208,15 @@ class TestModeResolution(unittest.TestCase):
         self.assertEqual((mode, cookie, source),
                          ("prod", None, "switch"))
 
+    def test_badge_fixed_bottom_right_out_of_flow(self):
+        # oz dec 13 2026: pill always visible, never adds scroll
+        self.assertIn(b"position:fixed", toggle.BADGE_HTML.encode())
+        self.assertIn(b"right:max(10px,env(safe-area-inset-right))",
+                      toggle.BADGE_HTML.encode())
+        self.assertIn(b"bottom:max(10px,env(safe-area-inset-bottom))",
+                      toggle.BADGE_HTML.encode())
+        self.assertNotIn(b"left:", toggle.BADGE_HTML.encode())
+
     def test_badge_injection_idempotent(self):
         html = b"<html><body>x</body></html>"
         once = toggle.inject_badge(html)

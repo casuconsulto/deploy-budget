@@ -102,7 +102,7 @@ driver/switch.py flip rng prod --reason "verified, back to prod"
 - `x-served-from: prod|preview|prod-fallback` on **every**
   router response.
 - preview html gets the shared badge injected before
-  `</body>`: fixed bottom-left pill, lowercase
+  `</body>`: fixed bottom-right pill (always visible regardless of scroll, out of document flow — oz dec 13 2026), lowercase
   "(under development)",
   pink on white text, safe-area aware, tap = `?env=clear`
   (drops a visitor override; if the switch itself is preview
