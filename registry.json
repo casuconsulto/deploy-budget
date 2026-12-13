@@ -2033,6 +2033,168 @@
         ],
         "token_verify_base": "https://ransom.preview.casuconsulto.click"
       }
+    },
+    "registry": {
+      "label": "registry",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/registry-api",
+      "verify_urls": [
+        "https://api.casuconsulto.click/registry/health",
+        "https://api.casuconsulto.click/registry/manifest.json"
+      ],
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "registry",
+      "preview_host": "registry.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "site-wide registry service (oz dec 13, 2026): one record per project plus categories/stats/now, readable by every property, computed github rows, hub bundle + hub-cards fragment. api-path service exception like discourse (no subdomain/middleware front: no canonical page to flip, consumers address it by api path); preview instance is the separate registry-preview entry (ec2 :8018, /registry-preview). box db data/registry.db never in a sync set; seed.json seeds first boot only.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/registry",
+        "mkdirs": [
+          "data"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "app.py",
+              "seed.json",
+              "registry.service",
+              "README.md",
+              "SPEC.md"
+            ],
+            "dst": ""
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/registry/write-token",
+            "env_var": "REGISTRY_WRITE_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "env_header": [
+          "# registry api secrets - mode 600, never in git.",
+          "# written by the deployment driver from the manifest."
+        ],
+        "unit_file": "registry.service",
+        "caddy": {
+          "site": "api.casuconsulto.click",
+          "handles": [
+            {
+              "path": "/registry*",
+              "upstream": "127.0.0.1:8017",
+              "comment": "registry api (dec 13, 2026) - site-wide project registry, backend on :8017. no prefix strip."
+            }
+          ]
+        },
+        "health_urls": [
+          "https://api.casuconsulto.click/registry/health"
+        ],
+        "health_checks": [
+          {
+            "url": "https://api.casuconsulto.click/registry/projects.json",
+            "contains": [
+              "orchestration-system"
+            ]
+          },
+          {
+            "url": "https://api.casuconsulto.click/registry/manifest.json",
+            "contains": [
+              "registry"
+            ]
+          }
+        ],
+        "verify_urls": [
+          "https://api.casuconsulto.click/registry/health",
+          "https://api.casuconsulto.click/registry/manifest.json"
+        ],
+        "token_verify_base": "https://api.casuconsulto.click/registry"
+      }
+    },
+    "registry-preview": {
+      "label": "registry-preview",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/registry-api",
+      "verify_urls": [
+        "https://api.casuconsulto.click/registry-preview/health",
+        "https://api.casuconsulto.click/registry-preview/manifest.json"
+      ],
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "registry-preview",
+      "preview_host": "registry-preview.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "preview instance of registry (dec 13, 2026): same code, separate db/unit/port (:8018), mounted /registry-preview via REGISTRY_BASE. preview-first verification surface for the registry service; box db never in a sync set.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/registry-preview",
+        "mkdirs": [
+          "data"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "app.py",
+              "seed.json",
+              "registry-preview.service",
+              "README.md",
+              "SPEC.md"
+            ],
+            "dst": ""
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/registry/write-token",
+            "env_var": "REGISTRY_WRITE_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "env_header": [
+          "# registry api secrets - mode 600, never in git.",
+          "# written by the deployment driver from the manifest."
+        ],
+        "unit_file": "registry-preview.service",
+        "caddy": {
+          "site": "api.casuconsulto.click",
+          "handles": [
+            {
+              "path": "/registry-preview*",
+              "upstream": "127.0.0.1:8018",
+              "comment": "registry api preview (dec 13, 2026) - site-wide project registry, backend on :8018. no prefix strip."
+            }
+          ]
+        },
+        "health_urls": [
+          "https://api.casuconsulto.click/registry-preview/health"
+        ],
+        "health_checks": [
+          {
+            "url": "https://api.casuconsulto.click/registry-preview/projects.json",
+            "contains": [
+              "orchestration-system"
+            ]
+          },
+          {
+            "url": "https://api.casuconsulto.click/registry-preview/manifest.json",
+            "contains": [
+              "registry"
+            ]
+          }
+        ],
+        "verify_urls": [
+          "https://api.casuconsulto.click/registry-preview/health",
+          "https://api.casuconsulto.click/registry-preview/manifest.json"
+        ],
+        "token_verify_base": "https://api.casuconsulto.click/registry-preview"
+      }
     }
   }
 }
