@@ -1371,6 +1371,11 @@
             "local": "~/.config/ransom/guest-passcode-hash",
             "env_var": "RANSOM_GUEST_PASSCODE_HASH",
             "required": false
+          },
+          {
+            "local": "~/.config/ransom/guest2-passcode-hash",
+            "env_var": "RANSOM_GUEST2_PASSCODE_HASH",
+            "required": false
           }
         ],
         "env_header": [
@@ -1993,6 +1998,11 @@
           {
             "local": "~/.config/ransom/guest-passcode-hash",
             "env_var": "RANSOM_GUEST_PASSCODE_HASH",
+            "required": false
+          },
+          {
+            "local": "~/.config/ransom/guest2-passcode-hash",
+            "env_var": "RANSOM_GUEST2_PASSCODE_HASH",
             "required": false
           }
         ],
