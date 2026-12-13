@@ -98,12 +98,7 @@
       "vercel_project": "gigglebitch",
       "source_dir": "~/workspace/vercel-apps/gigglebitch",
       "deploy_set": [
-        "assets",
-        "build-presets.py",
-        "build-themes.py",
-        "index.html",
-        "presets",
-        "test-frontend-dsl.mjs"
+        "vercel.json"
       ],
       "verify_urls": [
         "https://glitch.casuconsulto.click/"
@@ -111,7 +106,17 @@
       "canonical_host": "glitch.casuconsulto.click",
       "preview_label": "glitch",
       "preview_host": "glitch.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "preview_mode": "generic",
+      "preview_set": [
+        "assets",
+        "build-presets.py",
+        "build-themes.py",
+        "index.html",
+        "presets",
+        "test-frontend-dsl.mjs",
+        "vercel.json"
+      ],
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/glitch/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug glitch via driver/switch.py. docs/toggle.md"
     },
     "rng": {
       "vercel_project": "rng",
@@ -356,6 +361,20 @@
       "vercel_project": "rhymecrafter",
       "source_dir": "~/workspace/vercel-apps/rhymecrafter",
       "deploy_set": [
+        "vercel.json",
+        "analogy-index.json",
+        "g2p-model.json",
+        "lexicon-de.json",
+        "lexicon.json"
+      ],
+      "verify_urls": [
+        "https://barback.casuconsulto.click/"
+      ],
+      "canonical_host": "barback.casuconsulto.click",
+      "preview_label": "barback",
+      "preview_host": "barback.preview.casuconsulto.click",
+      "preview_mode": "generic",
+      "preview_set": [
         "analogy-index.json",
         "app.js",
         "assets",
@@ -365,15 +384,10 @@
         "index.html",
         "lexicon-de.json",
         "lexicon.json",
-        "rhyme.js"
+        "rhyme.js",
+        "vercel.json"
       ],
-      "verify_urls": [
-        "https://barback.casuconsulto.click/"
-      ],
-      "canonical_host": "barback.casuconsulto.click",
-      "preview_label": "barback",
-      "preview_host": "barback.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/barback/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug barback via driver/switch.py. docs/toggle.md"
     },
     "retention-pond-page": {
       "vercel_project": "retention-pond-page",
@@ -406,7 +420,8 @@
         "selector",
         "themes",
         "themes-all.css",
-        "vercel.json"
+        "vercel.json",
+        "middleware.js"
       ],
       "verify_urls": [
         "https://themes.casuconsulto.click/"
@@ -414,12 +429,24 @@
       "canonical_host": "themes.casuconsulto.click",
       "preview_label": "themes",
       "preview_host": "themes.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "preview_mode": "generic",
+      "notes": "toggle middleware project (dec 13 2026, phase 4 batch, oz approved ~04:11 cst): middleware.js asks budget service mode; prod pass-through, preview detours page requests to ssr router. switch slug themes via driver/switch.py. docs/toggle.md"
     },
     "music": {
       "vercel_project": "music",
       "source_dir": "~/workspace/vercel-apps/music",
       "deploy_set": [
+        "vercel.json",
+        "api"
+      ],
+      "verify_urls": [
+        "https://music.casuconsulto.click/"
+      ],
+      "canonical_host": "music.casuconsulto.click",
+      "preview_label": "music",
+      "preview_host": "music.preview.casuconsulto.click",
+      "preview_mode": "generic",
+      "preview_set": [
         "api",
         "assets",
         "build.py",
@@ -429,18 +456,23 @@
         "track",
         "vercel.json"
       ],
-      "verify_urls": [
-        "https://music.casuconsulto.click/"
-      ],
-      "canonical_host": "music.casuconsulto.click",
-      "preview_label": "music",
-      "preview_host": "music.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/music/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug music via driver/switch.py. docs/toggle.md"
     },
     "markus-mirror": {
       "vercel_project": "markus-mirror",
       "source_dir": "~/workspace/vercel-apps/markus-mirror",
       "deploy_set": [
+        "vercel.json",
+        "api"
+      ],
+      "verify_urls": [
+        "https://markus.casuconsulto.click/"
+      ],
+      "canonical_host": "markus.casuconsulto.click",
+      "preview_label": "markus",
+      "preview_host": "markus.preview.casuconsulto.click",
+      "preview_mode": "generic",
+      "preview_set": [
         "MARKUS_SYSTEM_SPEC.md",
         "README.md",
         "api",
@@ -451,15 +483,10 @@
         "positioning",
         "probes",
         "spec",
-        "subsystems"
+        "subsystems",
+        "vercel.json"
       ],
-      "verify_urls": [
-        "https://markus.casuconsulto.click/"
-      ],
-      "canonical_host": "markus.casuconsulto.click",
-      "preview_label": "markus",
-      "preview_host": "markus.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/markus/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug markus via driver/switch.py. docs/toggle.md"
     },
     "daily": {
       "vercel_project": "daily",
@@ -662,9 +689,8 @@
       "vercel_project": "suno-explorer",
       "source_dir": "~/workspace/vercel-apps/suno-explorer",
       "deploy_set": [
+        "vercel.json",
         "assets",
-        "index.html",
-        "static.css",
         "tracks"
       ],
       "verify_urls": [
@@ -673,12 +699,32 @@
       "canonical_host": "suno.casuconsulto.click",
       "preview_label": "suno",
       "preview_host": "suno.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "preview_mode": "generic",
+      "preview_set": [
+        "assets",
+        "index.html",
+        "static.css",
+        "tracks",
+        "vercel.json"
+      ],
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/suno/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug suno via driver/switch.py. docs/toggle.md"
     },
     "kinesys": {
       "vercel_project": "kinesys",
       "source_dir": "~/workspace/vercel-apps/kinesys",
       "deploy_set": [
+        "vercel.json",
+        "api",
+        "package.json"
+      ],
+      "verify_urls": [
+        "https://kinesys.casuconsulto.click/"
+      ],
+      "canonical_host": "kinesys.casuconsulto.click",
+      "preview_label": "kinesys",
+      "preview_host": "kinesys.preview.casuconsulto.click",
+      "preview_mode": "generic",
+      "preview_set": [
         "README.md",
         "api",
         "apple-touch-icon.png",
@@ -693,13 +739,7 @@
         "tsconfig.json",
         "vercel.json"
       ],
-      "verify_urls": [
-        "https://kinesys.casuconsulto.click/"
-      ],
-      "canonical_host": "kinesys.casuconsulto.click",
-      "preview_label": "kinesys",
-      "preview_host": "kinesys.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/kinesys/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug kinesys via driver/switch.py. docs/toggle.md"
     },
     "living-wiki-explorer": {
       "vercel_project": "living-wiki-explorer",
@@ -726,10 +766,7 @@
       "vercel_project": "art-plates",
       "source_dir": "~/workspace/vercel-apps/art-plates",
       "deploy_set": [
-        "assets",
-        "build",
-        "index.html",
-        "plates"
+        "vercel.json"
       ],
       "verify_urls": [
         "https://plates.casuconsulto.click/"
@@ -737,20 +774,21 @@
       "canonical_host": "plates.casuconsulto.click",
       "preview_label": "plates",
       "preview_host": "plates.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "preview_mode": "generic",
+      "preview_set": [
+        "assets",
+        "build",
+        "index.html",
+        "plates",
+        "vercel.json"
+      ],
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/plates/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug plates via driver/switch.py. docs/toggle.md"
     },
     "lyrics-database": {
       "vercel_project": "lyrics-database",
       "source_dir": "~/workspace/vercel-apps/lyrics-database",
       "deploy_set": [
-        "app.js",
-        "assets",
-        "audio",
-        "build",
-        "data.json",
-        "index.html",
-        "lyrics",
-        "media-generation-lyrics-og-1796537102.json"
+        "vercel.json"
       ],
       "verify_urls": [
         "https://lyrics.casuconsulto.click/"
@@ -758,7 +796,19 @@
       "canonical_host": "lyrics.casuconsulto.click",
       "preview_label": "lyrics",
       "preview_host": "lyrics.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "preview_mode": "generic",
+      "preview_set": [
+        "app.js",
+        "assets",
+        "audio",
+        "build",
+        "data.json",
+        "index.html",
+        "lyrics",
+        "media-generation-lyrics-og-1796537102.json",
+        "vercel.json"
+      ],
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/lyrics/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug lyrics via driver/switch.py. docs/toggle.md"
     },
     "journal-reader": {
       "vercel_project": "journal-reader",
@@ -771,7 +821,8 @@
         "index.html",
         "populate-search.js",
         "scans",
-        "search-source.json"
+        "search-source.json",
+        "middleware.js"
       ],
       "verify_urls": [
         "https://journal.casuconsulto.click/"
@@ -779,17 +830,13 @@
       "canonical_host": "journal.casuconsulto.click",
       "preview_label": "journal",
       "preview_host": "journal.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "preview_mode": "generic",
+      "notes": "toggle middleware project (dec 13 2026, phase 4 batch, oz approved ~04:11 cst): middleware.js asks budget service mode; prod pass-through, preview detours page requests to ssr router. switch slug journal via driver/switch.py. docs/toggle.md"
     },
     "recomp-launcher": {
       "vercel_project": "recomp-launcher",
       "source_dir": "~/workspace/vercel-apps/recomp-launcher",
       "deploy_set": [
-        "app.js",
-        "assets",
-        "catalog.json",
-        "index.html",
-        "style.css",
         "vercel.json"
       ],
       "verify_urls": [
@@ -798,7 +845,16 @@
       "canonical_host": "recomp.casuconsulto.click",
       "preview_label": "recomp",
       "preview_host": "recomp.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "preview_mode": "generic",
+      "preview_set": [
+        "app.js",
+        "assets",
+        "catalog.json",
+        "index.html",
+        "style.css",
+        "vercel.json"
+      ],
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/recomp/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug recomp via driver/switch.py. docs/toggle.md"
     },
     "essays-reader": {
       "vercel_project": "essays-reader",
@@ -813,7 +869,8 @@
         "populate-search.js",
         "render.js",
         "summaries-draft.json",
-        "template.html"
+        "template.html",
+        "middleware.js"
       ],
       "verify_urls": [
         "https://essays.casuconsulto.click/"
@@ -821,18 +878,14 @@
       "canonical_host": "essays.casuconsulto.click",
       "preview_label": "essays",
       "preview_host": "essays.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "preview_mode": "generic",
+      "notes": "toggle middleware project (dec 13 2026, phase 4 batch, oz approved ~04:11 cst): middleware.js asks budget service mode; prod pass-through, preview detours page requests to ssr router. switch slug essays via driver/switch.py. docs/toggle.md"
     },
     "ipa-playground": {
       "vercel_project": "ipa-playground",
       "source_dir": "~/workspace/vercel-apps/ipa-playground",
       "deploy_set": [
-        "app.js",
-        "assets",
-        "fonts",
-        "index.html",
-        "ipa-core.js",
-        "lexicon.json"
+        "vercel.json"
       ],
       "verify_urls": [
         "https://ipa.casuconsulto.click/"
@@ -840,14 +893,23 @@
       "canonical_host": "ipa.casuconsulto.click",
       "preview_label": "ipa",
       "preview_host": "ipa.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "preview_mode": "generic",
+      "preview_set": [
+        "app.js",
+        "assets",
+        "fonts",
+        "index.html",
+        "ipa-core.js",
+        "lexicon.json",
+        "vercel.json"
+      ],
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/ipa/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug ipa via driver/switch.py. docs/toggle.md"
     },
     "orchestration": {
       "vercel_project": "orchestration",
       "source_dir": "~/workspace/vercel-apps/orchestration",
       "deploy_set": [
-        "assets",
-        "index.html"
+        "vercel.json"
       ],
       "verify_urls": [
         "https://orchestration.casuconsulto.click/"
@@ -855,18 +917,18 @@
       "canonical_host": "orchestration.casuconsulto.click",
       "preview_label": "orchestration",
       "preview_host": "orchestration.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "preview_mode": "generic",
+      "preview_set": [
+        "assets",
+        "index.html",
+        "vercel.json"
+      ],
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/orchestration/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug orchestration via driver/switch.py. docs/toggle.md"
     },
     "cybergnosis": {
       "vercel_project": "cybergnosis",
       "source_dir": "~/workspace/vercel-apps/cybergnosis",
       "deploy_set": [
-        "assets",
-        "icons",
-        "index.html",
-        "manifest.webmanifest",
-        "pwa.js",
-        "sw.js",
         "vercel.json"
       ],
       "verify_urls": [
@@ -875,7 +937,17 @@
       "canonical_host": "cybergnosis.casuconsulto.click",
       "preview_label": "cybergnosis",
       "preview_host": "cybergnosis.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "preview_mode": "generic",
+      "preview_set": [
+        "assets",
+        "icons",
+        "index.html",
+        "manifest.webmanifest",
+        "pwa.js",
+        "sw.js",
+        "vercel.json"
+      ],
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/cybergnosis/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug cybergnosis via driver/switch.py. docs/toggle.md"
     },
     "baph": {
       "vercel_project": "baph",

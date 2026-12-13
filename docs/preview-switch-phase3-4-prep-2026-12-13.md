@@ -137,3 +137,43 @@ open oz calls inside the batch: barback/suno big-tree
 treatment (shell-static vs bundle vs blob host), themes
 never-default-preview or not, journal/essays middleware vs
 reconcile-source-then-shell, ozmos-343 source truth.
+
+## shipped — dec 13 2026 ~04:11–04:35 cst
+
+oz approved the 15 prod deploys + proof-flips (~04:11 cst).
+all 15 deployed through the driver, token verified live at
+canonical, proof-flipped to preview (canonical served preview
++ badge, x-served-from: preview) and back; every switch left
+on prod. 15 budgeted prod deploys used.
+
+concurrent theme rollout (finished ~04:22 cst) moved canonical
+for 8 projects between prep and batch (barback, plates, recomp,
+ipa, orchestration, cybergnosis, markus, kinesys): executor
+stopped each on baseline mismatch, fresh prod bundles +
+preview deploys were shipped against the new canonical
+(source == canonical verified, router prod hash == canonical),
+then shell deploys proceeded against the new baselines.
+those 8 + glitch, suno, lyrics, music, themes: canonical
+byte-identical before/after, hash-verified.
+
+journal/essays exception, stated plainly: middleware matcher
+`/((?!api/).*)` works (prod pass-through, preview detour +
+badge, /api/search 200 both), BUT the prod deploy uploaded the
+full deploy_set including source-ahead index.html, so canonical
+now serves the source build (lowercase titles + theme selector)
+instead of the prep baseline. content shipped that prep meant
+to hold. not rolled back: theme rollout held journal/essays
+prod for this batch decision, and reverting would fight that
+work; oz to confirm the shipped content is welcome.
+
+api checks after: music counts 200, themes selector.js 200
+(shared assets unaffected by homepage-only middleware),
+journal/essays search api 200.
+
+still open: ozmos-343 source truth, hub, daily, wiki,
+game, no-real-preview class (ransom second instance etc),
+themes never-default-preview question (undecided, switch
+left prod), suno track-page theme generator pass (theme
+rollout note). future prod content deploys for shell
+projects must ship a fresh ingest bundle first — registry
+notes say so per project.
