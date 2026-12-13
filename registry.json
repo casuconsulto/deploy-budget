@@ -2498,6 +2498,36 @@
           ]
         }
       }
+    },
+    "roland-rack": {
+      "manifest_version": 1,
+      "channels": [
+        "prod",
+        "preview"
+      ],
+      "vercel_project": "roland-rack",
+      "source_dir": "/home/hatch/workspace/roland-in-the-deep/rack",
+      "deploy_set": [
+        "vercel.json"
+      ],
+      "verify_urls": [
+        "https://roland-rack.casuconsulto.click/"
+      ],
+      "canonical_host": "roland-rack.casuconsulto.click",
+      "preview_label": "roland-rack",
+      "preview_host": "roland-rack.preview.casuconsulto.click",
+      "preview_mode": "generic",
+      "label": "roland-rack",
+      "preview_set": [
+        "index.html",
+        "js",
+        "vercel.json"
+      ],
+      "preview_verify_urls": [
+        "https://roland-rack.preview.casuconsulto.click/",
+        "https://roland-rack.preview.casuconsulto.click/js/app.js"
+      ],
+      "notes": "toggle shell project (dec 13 2026, oz: slice 1 on preview to poke, then slice 2): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/roland-rack/); rack index/js live in the prod ingest bundle + preview_set. switch defaults to preview/development for a new project; flip to prod is oz call. source is rack/ inside roland-in-the-deep repo; data/renders/python never in any set. docs/toggle.md"
     }
   }
 }
