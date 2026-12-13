@@ -1294,7 +1294,7 @@
       "preview_label": "ransom",
       "preview_host": "ransom.preview.casuconsulto.click",
       "preview_mode": "manual",
-      "notes": "audio ransom note say-driver (oz dec 12-13 2026): prod service on cloudzy :8077, preview is separate ransom-preview instance :8078 sharing corpus via symlinks (blobs 5.7g, no second copy). content served via api.casuconsulto.click/ransom (+/ransom-preview); canonical page is a shell calling the api host. ?env=preview|prod|clear override per toggle contract. passcode+guest gated, private_only corpus. db/blobs/renders data never in sync sets.",
+      "notes": "audio ransom note say-driver (oz dec 12-13 2026): prod service on cloudzy :8077, preview is separate ransom-preview instance :8086 sharing corpus via symlinks (blobs 5.7g, no second copy). content served via api.casuconsulto.click/ransom (+/ransom-preview); canonical page is a shell calling the api host. ?env=preview|prod|clear override per toggle contract. passcode+guest gated, private_only corpus. db/blobs/renders data never in sync sets.",
       "service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -1356,7 +1356,7 @@
               "marker": "ransom.casuconsulto.click {",
               "anchor": "up.casuconsulto.click {",
               "position": "before",
-              "text": "# ransom \u2014 audio ransom note say-driver (dec 12, 2026). prod\n# instance; preview is ransom-preview.service on :8078 (dec 13).\nransom.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8077\n}\n\n"
+              "text": "# ransom \u2014 audio ransom note say-driver (dec 12, 2026). prod\n# instance; preview is ransom-preview.service on :8086 (dec 13).\nransom.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8077\n}\n\n"
             }
           ],
           "sudo": true,
@@ -1398,7 +1398,7 @@
         "https://aohell.preview.casuconsulto.click/health",
         "https://aohell.preview.casuconsulto.click/"
       ],
-      "notes": "aohell slice 0+1 (oz dec 13 2026): canonical vercel middleware front asks ssr/budget switch; prod rewrites to aohell-prod.preview origin service :8078, preview rewrites direct to preview service :8079 (ssr router detour broke POST/streaming; badge via shell cookie, noindex skipped on canonical-preview). separate sqlite canon per instance under data/ (never in sync sets). .env on box pre-created from existing provider key, mode 600, never in git; manifest carries no env_files so driver leaves it alone.",
+      "notes": "aohell slice 0+1 (oz dec 13 2026): canonical vercel middleware front asks ssr/budget switch; prod rewrites to aohell-prod.preview origin service :8086, preview rewrites direct to preview service :8079 (ssr router detour broke POST/streaming; badge via shell cookie, noindex skipped on canonical-preview). separate sqlite canon per instance under data/ (never in sync sets). .env on box pre-created from existing provider key, mode 600, never in git; manifest carries no env_files so driver leaves it alone.",
       "preview_service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -1491,7 +1491,7 @@
               "marker": "aohell-prod.preview.casuconsulto.click",
               "anchor": "up.casuconsulto.click {",
               "position": "before",
-              "text": "# aohell prod origin (dec 13, 2026)\naohell-prod.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8078\n}\n\n"
+              "text": "# aohell prod origin (dec 13, 2026)\naohell-prod.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8086\n}\n\n"
             }
           ],
           "sudo": true,
@@ -1917,7 +1917,7 @@
       "preview_label": "ransom",
       "preview_host": "ransom.preview.casuconsulto.click",
       "preview_mode": "manual",
-      "notes": "ransom preview instance (oz dec 13 2026, phase 5): second service :8078, own code/renders/env/token, corpus shared read-mostly via symlinks to /srv/projects/ransom (ransom.db, blobs). deploy here first, verify, then prod. api route api.casuconsulto.click/ransom-preview.",
+      "notes": "ransom preview instance (oz dec 13 2026, phase 5): second service :8086, own code/renders/env/token, corpus shared read-mostly via symlinks to /srv/projects/ransom (ransom.db, blobs). deploy here first, verify, then prod. api route api.casuconsulto.click/ransom-preview.",
       "service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -1979,7 +1979,7 @@
               "marker": "ransom.preview.casuconsulto.click {",
               "anchor": "up.casuconsulto.click {",
               "position": "before",
-              "text": "# ransom preview instance (dec 13, 2026) - second service,\n# shared corpus via symlinks, own renders.\nransom.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8078\n}\n\n"
+              "text": "# ransom preview instance (dec 13, 2026) - second service,\n# shared corpus via symlinks, own renders.\nransom.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8086\n}\n\n"
             }
           ],
           "sudo": true,
