@@ -64,20 +64,14 @@
       "vercel_project": "projects-hub",
       "source_dir": "~/workspace/vercel-apps/projects-hub",
       "deploy_set": [
-        "index.html",
-        "assets",
-        "how-i-use-ai",
-        "infra",
-        "hardchats",
         "api",
-        "cad-pems",
-        "bidipoqo",
-        "socials",
-        "iop",
-        "privacy",
         "vercel.json",
-        "hub.json",
-        "hub.txt"
+        "hardchats/fonts",
+        "assets/fonts",
+        "iop",
+        "cad-pems/assets",
+        "cad-pems/data.json",
+        "cad-pems/lifelog.json"
       ],
       "verify_urls": [
         "https://casuconsulto.click/",
@@ -94,11 +88,16 @@
       "preview_label": "hub",
       "preview_host": "hub.preview.casuconsulto.click",
       "preview_mode": "generic",
-      "notes": "deploy set + verify urls extracted from deploy-hub.sh dec 11 2026 manifest conversion; the set is the contract (every served dir must be in it); driver adds .vercel linkage; dec 13 2026 programmatic hub: build re-renders index.html from registry-seed.json (render-hub.js); preview_set excludes cad-pems while another chat's cad-pems migration is dirty in the shared tree (index.html deleted, index-static.html untracked) \u2014 restore cad-pems to preview_set when that lands",
+      "notes": "toggle shell project (dec 13 2026, oz confirmed onboarding; switch already dev): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/projects-hub/ after api/cad-pems/iop-host rules; api + fonts + iop + cad-pems statics stay vercel filesystem in both modes); index/hardchats/assets/subdirs live in the prod ingest bundle (driver/ingest.py ship, kind assets, fonts excluded) + preview_set for dev deploys. build renders index.html then refreshes api/_hub-shell.html (hub-preview template). shell prod deploy needs oz approval + --force-target while switch is preview. cad-pems page is api-rendered; preview_set still excludes cad-pems dir while its migration is dirty in the shared tree. docs/toggle.md",
       "build": [
         [
           "node",
           "render-hub.js"
+        ],
+        [
+          "cp",
+          "index.html",
+          "api/_hub-shell.html"
         ]
       ],
       "preview_set": [
