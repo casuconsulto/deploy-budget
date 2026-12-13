@@ -1321,7 +1321,7 @@
         "https://aohell.preview.casuconsulto.click/health",
         "https://aohell.preview.casuconsulto.click/"
       ],
-      "notes": "aohell slice 0+1 (oz dec 13 2026): canonical vercel middleware front asks ssr/budget switch; prod rewrites to aohell-prod.preview origin service :8078, preview detours via ssr router to preview service :8079. separate sqlite canon per instance under data/ (never in sync sets). .env on box pre-created from existing provider key, mode 600, never in git; manifest carries no env_files so driver leaves it alone.",
+      "notes": "aohell slice 0+1 (oz dec 13 2026): canonical vercel middleware front asks ssr/budget switch; prod rewrites to aohell-prod.preview origin service :8078, preview rewrites direct to preview service :8079 (ssr router detour broke POST/streaming; badge via shell cookie, noindex skipped on canonical-preview). separate sqlite canon per instance under data/ (never in sync sets). .env on box pre-created from existing provider key, mode 600, never in git; manifest carries no env_files so driver leaves it alone.",
       "preview_service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
