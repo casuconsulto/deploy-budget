@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""switch autodetect (oz dec 13 2026): deploy target must match the
+mode canonical is switched to; wrong target offers/refuses."""
+import importlib.util
+import unittest
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location(
+    "deploy", Path(__file__).resolve().parent.parent
+    / "driver" / "deploy.py")
+deploy = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(deploy)
+
+REG = {"ransom": {}, "ransom-preview": {}, "hub": {}}
+
+
+def check(project, channel, mode):
+    return deploy.switch_target_check(
+        project, channel, REG, fetch=lambda slug: mode)
+
+
+class TestSwitchTarget(unittest.TestCase):
+    def test_target_env(self):
+        self.assertEqual(deploy.deploy_target_env("ransom", "service"),
+                         "prod")
+        self.assertEqual(
+            deploy.deploy_target_env("ransom-preview", "service"),
+            "preview")
+        self.assertEqual(deploy.deploy_target_env("hub", "preview"),
+                         "preview")
+        self.assertEqual(deploy.deploy_target_env("hub", "prod"),
+                         "prod")
+
+    def test_preview_sibling_maps_to_canonical_slug(self):
+        self.assertEqual(deploy.switch_slug_for("ransom-preview", REG),
+                         "ransom")
+        self.assertEqual(deploy.switch_slug_for("hub", REG), "hub")
+
+    def test_prod_deploy_while_switch_preview_is_wrong(self):
+        c = check("ransom", "service", "preview")
+        self.assertFalse(c["match"])
+        self.assertEqual(c["suggestion"], ("ransom-preview", "service"))
+
+    def test_preview_deploy_while_switch_preview_matches(self):
+        self.assertTrue(check("ransom-preview", "service",
+                              "preview")["match"])
+
+    def test_preview_deploy_while_switch_prod_is_wrong(self):
+        c = check("ransom-preview", "service", "prod")
+        self.assertFalse(c["match"])
+        self.assertEqual(c["suggestion"], ("ransom", "service"))
+
+    def test_no_sibling_suggests_preview_channel(self):
+        c = check("hub", "prod", "preview")
+        self.assertEqual(c["suggestion"], ("hub", "preview"))
+
+    def test_unreachable_switch_fails_open(self):
+        c = check("ransom", "service", None)
+        self.assertIsNone(c["match"])
+        self.assertIsNone(c["suggestion"])
+
+
+if __name__ == "__main__":
+    unittest.main()

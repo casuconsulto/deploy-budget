@@ -93,6 +93,67 @@ class UsageError(Exception):
     pass
 
 
+# ------------------------------------------------- switch target check
+# oz dec 13 2026: before deploying, check which mode canonical is
+# switched to and deploy to that one. wrong-target deploys (prod
+# while switch=preview, or preview while switch=prod) warn loudly;
+# interactive runs get offered the correct target, agent/non-tty
+# runs refuse unless --force-target (or --hotfix/--emergency).
+
+def deploy_target_env(project, channel):
+    """which environment this deploy actually lands on."""
+    if channel == "preview":
+        return "preview"
+    if channel == "service" and project.endswith("-preview"):
+        return "preview"
+    return "prod"
+
+
+def switch_slug_for(project, registry):
+    """budget switch slug: preview sibling instances (ransom-preview)
+    map to their canonical slug (ransom)."""
+    if project.endswith("-preview") and \
+            project[:-len("-preview")] in registry:
+        return project[:-len("-preview")]
+    return project
+
+
+def fetch_switch_mode(slug, api_base=None):
+    """GET /switch/<slug>/mode; None when unreachable (fail-open)."""
+    base = (api_base or os.environ.get("BUDGET_API_URL")
+            or DEFAULT_API_URL).rstrip("/")
+    try:
+        with urllib.request.urlopen(
+                f"{base}/switch/{slug}/mode", timeout=5) as r:
+            mode = json.loads(r.read()).get("mode")
+        return mode if mode in ("prod", "preview") else None
+    except Exception:
+        return None
+
+
+def switch_target_check(project, channel, registry, fetch=None):
+    """returns dict: {switch_slug, switch_mode, target_env, match,
+    suggestion} — suggestion is (project, channel) for correct
+    target when mismatched, else None."""
+    slug = switch_slug_for(project, registry)
+    mode = (fetch or fetch_switch_mode)(slug)
+    target = deploy_target_env(project, channel)
+    out = {"switch_slug": slug, "switch_mode": mode,
+           "target_env": target, "match": None, "suggestion": None}
+    if mode is None:
+        return out
+    out["match"] = (mode == target)
+    if not out["match"]:
+        if mode == "preview":
+            sib = slug + "-preview"
+            out["suggestion"] = ((sib, "service") if sib in registry
+                                 else (slug, "preview"))
+        else:
+            out["suggestion"] = (slug, "service" if channel == "service"
+                                 else "prod")
+    return out
+
+
 class ApiUnreachable(Exception):
     """transport failure, auth failure, or 5xx: no decision was made."""
 
@@ -2007,6 +2068,10 @@ def build_parser():
                    help="deploy even if the api is unreachable (needs --justification)")
     p.add_argument("--no-deploy", action="store_true",
                    help="record the request only; do not execute the deploy")
+    p.add_argument("--force-target", action="store_true",
+                   help="deploy even though target env != budget "
+                        "switch mode (oz dec 13: driver autodetects "
+                        "and refuses wrong-target by default)")
     p.add_argument("--hotfix", action="store_true",
                    help="prod defect fix shipped immediately; "
                         "declared exception to preview-first/"
@@ -2107,6 +2172,52 @@ def main(argv=None):
             raise UsageError(f"unknown project {args.project!r}; registry has "
                              f"{len(registry)} projects: {', '.join(sorted(registry))}")
         validate_manifest(args.project, entry, channel=args.channel)
+        # switch autodetect (oz dec 13): deploy to the mode canonical
+        # is switched to; wrong target = offer (tty) or refuse.
+        chk = switch_target_check(args.project, args.channel, registry)
+        result["switch_check"] = {k: (list(v) if isinstance(v, tuple)
+                                      else v)
+                                  for k, v in chk.items()}
+        if chk["switch_mode"] is None:
+            result["warnings"].append(
+                "switch mode unreachable; target check skipped "
+                "(fail-open)")
+        elif not chk["match"]:
+            sug_p, sug_c = chk["suggestion"]
+            msg = (f"wrong target: {args.project} --channel "
+                   f"{args.channel} deploys to {chk['target_env']}, "
+                   f"but canonical {chk['switch_slug']} is switched "
+                   f"to {chk['switch_mode']}. correct target: "
+                   f"{sug_p} --channel {sug_c}")
+            if args.force_target or args.hotfix or args.emergency \
+                    or args.dry_run:
+                result["warnings"].append(
+                    msg + " (proceeding: force/hotfix/emergency/"
+                    "dry-run)")
+            elif sys.stdin.isatty():
+                note("WARNING: " + msg)
+                ans = input(f"deploy to {sug_p} --channel {sug_c} "
+                            f"instead? [y/N] ").strip().lower()
+                if ans in ("y", "yes"):
+                    args.project, args.channel = sug_p, sug_c
+                    result.update(project=sug_p, channel=sug_c)
+                    entry = registry.get(sug_p)
+                    if entry is None:
+                        raise UsageError(
+                            f"suggested project {sug_p!r} not in "
+                            f"registry")
+                    validate_manifest(sug_p, entry, channel=sug_c)
+                    result["warnings"].append(
+                        "redirected to switch-matching target: "
+                        + msg)
+                else:
+                    raise UsageError(msg + " (declined redirect; "
+                                     "use --force-target to "
+                                     "override)")
+            else:
+                raise UsageError(msg + " (refusing non-interactive "
+                                 "wrong-target deploy; use the "
+                                 "correct target or --force-target)")
     except UsageError as e:
         result.update(ok=False, error=str(e), exit_code=EXIT_USAGE)
         emit(result)

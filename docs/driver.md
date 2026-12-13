@@ -337,3 +337,19 @@ generic/service local mirrors, service channel local mirror
 never printed), bootstrap retry, exit codes, token
 mint/inject/verify, dry-run purity, borrow flow, emergency
 log + sync, real-registry manifest validation.
+
+## switch target autodetect (oz dec 13 2026)
+
+before deploying, the driver checks the budget switch mode for the
+project (preview sibling slugs like `ransom-preview` map to the
+canonical slug `ransom`) and compares it with the environment the
+deploy actually lands on (`--channel preview` or a `-preview`
+service instance = preview; otherwise prod). canonical switched to
+preview + prod deploy (or vice versa) is a wrong-target deploy:
+interactive runs are offered the correct target and can redirect;
+non-interactive/agent runs refuse with exit 6 naming the correct
+target. `--force-target` overrides; `--hotfix`, `--emergency`, and
+`--dry-run` proceed with a loud warning. switch api unreachable =
+fail-open with a warning, never a blocked deploy. result json
+carries `switch_check`. ransom is the motivating case: preview-only
+deploys, prod batched on oz's word, switch flipped to preview.
