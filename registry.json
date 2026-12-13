@@ -75,7 +75,9 @@
         "socials",
         "iop",
         "privacy",
-        "vercel.json"
+        "vercel.json",
+        "hub.json",
+        "hub.txt"
       ],
       "verify_urls": [
         "https://casuconsulto.click/",
@@ -92,7 +94,33 @@
       "preview_label": "hub",
       "preview_host": "hub.preview.casuconsulto.click",
       "preview_mode": "generic",
-      "notes": "deploy set + verify urls extracted from deploy-hub.sh dec 11 2026 manifest conversion; the set is the contract (every served dir must be in it); driver adds .vercel linkage"
+      "notes": "deploy set + verify urls extracted from deploy-hub.sh dec 11 2026 manifest conversion; the set is the contract (every served dir must be in it); driver adds .vercel linkage; dec 13 2026 programmatic hub: build re-renders index.html from registry-seed.json (render-hub.js); preview_set excludes cad-pems while another chat's cad-pems migration is dirty in the shared tree (index.html deleted, index-static.html untracked) \u2014 restore cad-pems to preview_set when that lands",
+      "build": [
+        [
+          "node",
+          "render-hub.js"
+        ]
+      ],
+      "preview_set": [
+        "index.html",
+        "assets",
+        "how-i-use-ai",
+        "infra",
+        "hardchats",
+        "api",
+        "bidipoqo",
+        "socials",
+        "iop",
+        "privacy",
+        "vercel.json",
+        "hub.json",
+        "hub.txt"
+      ],
+      "preview_verify_urls": [
+        "https://hub.preview.casuconsulto.click/",
+        "https://hub.preview.casuconsulto.click/hub.json",
+        "https://hub.preview.casuconsulto.click/hub.txt"
+      ]
     },
     "gigglebitch": {
       "vercel_project": "gigglebitch",
