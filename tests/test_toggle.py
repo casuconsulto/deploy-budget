@@ -187,6 +187,20 @@ class TestModeResolution(unittest.TestCase):
         self.assertEqual(mode, "preview")
         self.assertIn("Max-Age=0", cookie)
 
+    def test_dev_aliases_mean_preview(self):
+        # oz dec 13 2026: ?env=preview|dev|development are the
+        # same override; cookie always stores canonical preview.
+        for spelling in ("preview", "dev", "development"):
+            mode, cookie, source = toggle.resolve_mode(
+                "rng", "prod", {"env": [spelling]}, "")
+            self.assertEqual((mode, source), ("preview", "query"))
+            self.assertIn("casu-env-rng=preview", cookie)
+        for spelling in ("dev", "development"):
+            mode, cookie, source = toggle.resolve_mode(
+                "rng", "prod", {}, f"casu-env-rng={spelling}")
+            self.assertEqual((mode, source, cookie),
+                             ("preview", "cookie", None))
+
     def test_invalid_env_ignored(self):
         mode, cookie, source = toggle.resolve_mode(
             "rng", "prod", {"env": ["staging"]}, "")
@@ -201,6 +215,10 @@ class TestModeResolution(unittest.TestCase):
         self.assertEqual(toggle.inject_badge(once), once)
         self.assertIn(b"casu-preview-badge",
                       toggle.inject_badge(b"no body tag"))
+        # user-facing wording is development, identifiers stay
+        # preview (oz dec 13 2026).
+        self.assertIn(b">(under development)</a>", once)
+        self.assertNotIn(b">preview</a>", once)
 
 
 class TestSsrRouter(ToggleCase):

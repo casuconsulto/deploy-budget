@@ -28,6 +28,14 @@ import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODES = ("prod", "preview")
+# visitor-override spellings for preview mode (oz dec 13 2026:
+# user-facing wording is development, so ?env=dev and
+# ?env=development mean preview). normalized to the canonical
+# "preview" everywhere downstream — cookie value, mode, headers
+# — so old cookies and new aliases interoperate. internal
+# identifiers (mode values, hostnames, cookie names) stay
+# preview; only visible wording says development.
+ENV_ALIASES = {"dev": "preview", "development": "preview"}
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 SCHEMA = """
@@ -49,14 +57,15 @@ CREATE TABLE IF NOT EXISTS env_switches (
 # consumers; keep them byte-identical.
 BADGE_HTML = (
     '<a id="casu-preview-badge" href="?env=clear" '
-    'title="preview build serving on the canonical url — '
+    'title="development build serving on the canonical url — '
     'tap to clear your env override" '
     'style="position:fixed;left:max(10px,env(safe-area-inset-left));'
     'bottom:max(10px,env(safe-area-inset-bottom));z-index:2147483647;'
     'background:#ff2e88;color:#fff;font:600 12px/1 ui-monospace,'
     'monospace;letter-spacing:.08em;padding:6px 10px;'
     'border-radius:999px;text-decoration:none;'
-    'box-shadow:0 2px 10px rgba(0,0,0,.45)">preview</a>'
+    'box-shadow:0 2px 10px rgba(0,0,0,.45)">'
+    '(under development)</a>'
 )
 
 
@@ -127,11 +136,14 @@ def resolve_mode(slug, switch_mode, query, cookie_header):
     query: parsed query dict (name -> [values]).
     returns (mode, set_cookie_header_or_None, source) where
     source is query|cookie|switch. ?env=preview|prod wins and
-    sticks via cookie (30d, SameSite=Lax, path=/); ?env=clear
+    sticks via cookie (30d, SameSite=Lax, path=/); dev and
+    development are preview aliases, normalized before the
+    cookie is written; ?env=clear
     drops the cookie and falls back to the switch. an invalid
     env value is ignored, never an error page.
     """
     env = (query.get("env") or [None])[0]
+    env = ENV_ALIASES.get(env, env)
     name = cookie_name(slug)
     if env in MODES:
         cookie = (f"{name}={env}; Path=/; Max-Age=2592000; "
@@ -141,6 +153,7 @@ def resolve_mode(slug, switch_mode, query, cookie_header):
         cookie = f"{name}=; Path=/; Max-Age=0; SameSite=Lax"
         return switch_mode, cookie, "query"
     stuck = parse_cookies(cookie_header).get(name)
+    stuck = ENV_ALIASES.get(stuck, stuck)
     if stuck in MODES:
         return stuck, None, "cookie"
     return switch_mode, None, "switch"

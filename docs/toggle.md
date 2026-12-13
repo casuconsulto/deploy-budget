@@ -1,4 +1,13 @@
-# prod/preview toggle — the ssr layer is the router
+# prod/development toggle — the ssr layer is the router
+
+wording (oz, dec 13 2026 ~14:40 cst): user-facing, the
+non-prod mode is **development** — the pill reads
+"(under development)". internal identifiers stay `preview`
+(mode values, `*.preview.casuconsulto.click` hosts, cookie
+names/values, `x-served-from` values, driver `--channel
+preview`, registry fields): renaming those breaks bookmarks,
+cookies, and tooling, so this doc says development for the
+human concept and `preview` where it names the identifier.
 
 correction (oz, dec 13 2026 ~02:17 cst): middleware was
 never banned. the ssr layer was built partly to make
@@ -76,7 +85,11 @@ driver/switch.py flip rng prod --reason "verified, back to prod"
 ## visitor override
 
 - `?env=preview` / `?env=prod` on any canonical url wins over
-  the switch for that visitor and sticks via cookie
+  the switch for that visitor and sticks via cookie.
+  `?env=dev` and `?env=development` are aliases for
+  `?env=preview` (oz dec 13 2026), normalized to the canonical
+  `preview` cookie value so old cookies and new spellings
+  interoperate; same precedence and `x-env-source` semantics
   `casu-env-<slug>` (30d, `SameSite=Lax`, `Path=/`, readable by
   js on purpose so pages can show their own env state).
 - `?env=clear` drops the cookie; the switch decides again.
@@ -89,7 +102,8 @@ driver/switch.py flip rng prod --reason "verified, back to prod"
 - `x-served-from: prod|preview|prod-fallback` on **every**
   router response.
 - preview html gets the shared badge injected before
-  `</body>`: fixed bottom-left pill, lowercase "preview",
+  `</body>`: fixed bottom-left pill, lowercase
+  "(under development)",
   pink on white text, safe-area aware, tap = `?env=clear`
   (drops a visitor override; if the switch itself is preview
   the badge honestly returns). snippet canonical in
@@ -190,7 +204,7 @@ on preview). kanban-board branch content is the preview surface;
 live same-origin api (api routes stay vercel in the shell).
 assets/ (fonts) stay shell static, trackist pattern. `/view`
 rewrites explicitly to `ssr/dashboard/view.html` in both modes.
-preview shells render no dispatch box (banner: preview —
+preview shells render no dispatch box (banner: development —
 dispatch disabled), detected by preview hostname, env cookie,
 or `?env=preview`.
 
