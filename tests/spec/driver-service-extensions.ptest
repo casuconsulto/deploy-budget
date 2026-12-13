@@ -56,3 +56,9 @@ expect manifest validation refuses it
 
 never: a secret value from env_from_remote is printed or leaves the box
 pending: casu-mcp onboarding on the same extensions
+
+case caddy-snippet-text-updates-in-place
+  given caddyfile already contains a snippet marker with stale upstream port
+  when driver applies manifest snippet with corrected port
+  expect existing block replaced in place, no duplicate block, changed=true
+  expect re-applying same snippet is a no-op

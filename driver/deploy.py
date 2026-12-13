@@ -1511,8 +1511,11 @@ def apply_caddy(text, caddy):
     """Idempotent caddy edit from manifest data. pure function:
     (new_text, changed). handles are inserted directly under the
     site anchor (ahead of any fallback); snippets are inserted
-    before/after their anchor; marker presence means already
-    done. raises ValueError when an anchor is missing — a caddy
+    before/after their anchor; marker presence with stale text
+    replaces the existing block in place (dec 13 2026: aohell
+    prod origin snippet carried ransom-preview's port and marker
+    presence alone kept it wrong forever). raises ValueError
+    when an anchor is missing — a caddy
     shape the manifest does not understand is refused, not
     guessed at."""
     orig = text
@@ -1533,6 +1536,36 @@ def apply_caddy(text, caddy):
         text = text.replace(anchor, anchor + block, 1)
     for snippet in caddy.get("snippets") or []:
         if snippet["marker"] in text:
+            if snippet["text"].strip() in text:
+                continue
+            # stale block: replace from the marker's line (plus a
+            # directly preceding comment line, matching snippet
+            # shape) through its closing brace, brace-counted.
+            start = text.index(snippet["marker"])
+            start = text.rfind("\n", 0, start) + 1
+            prev_end = start - 1
+            prev_start = text.rfind("\n", 0, prev_end) + 1
+            if text[prev_start:prev_end].strip().startswith("#"):
+                start = prev_start
+            brace = text.index("{", start)
+            depth = 0
+            end = brace
+            while end < len(text):
+                if text[end] == "{":
+                    depth += 1
+                elif text[end] == "}":
+                    depth -= 1
+                    if depth == 0:
+                        end += 1
+                        break
+                end += 1
+            if depth != 0:
+                raise ValueError(
+                    f"caddy snippet block for "
+                    f"{snippet['marker']!r} has unbalanced braces")
+            if end < len(text) and text[end] == "\n":
+                end += 1
+            text = text[:start] + snippet["text"] + text[end:]
             continue
         anchor = snippet["anchor"]
         if anchor not in text:

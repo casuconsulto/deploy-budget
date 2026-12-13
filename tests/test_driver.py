@@ -1109,5 +1109,31 @@ class DriverTest(unittest.TestCase):
                          "newthing.casuconsulto.click")
 
 
+class CaddySnippetUpdateTest(unittest.TestCase):
+    def test_snippet_text_updates_in_place(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("deploy", DRIVER)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        old = ("# aohell prod origin\n"
+               "aohell-prod.example {\n"
+               "\treverse_proxy 127.0.0.1:8086\n}\n\n"
+               "up.example {\n}\n")
+        snippet = {"marker": "aohell-prod.example",
+                   "anchor": "up.example {",
+                   "position": "before",
+                   "text": "# aohell prod origin\n"
+                           "aohell-prod.example {\n"
+                           "\treverse_proxy 127.0.0.1:8078\n}\n\n"}
+        new, changed = mod.apply_caddy(old, {"snippets": [snippet]})
+        self.assertTrue(changed)
+        self.assertIn("127.0.0.1:8078", new)
+        self.assertNotIn("8086", new)
+        self.assertEqual(new.count("aohell-prod.example {"), 1)
+        again, changed2 = mod.apply_caddy(new, {"snippets": [snippet]})
+        self.assertFalse(changed2)
+        self.assertEqual(again, new)
+
+
 if __name__ == "__main__":
     unittest.main()
