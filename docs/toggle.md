@@ -1,8 +1,23 @@
 # prod/preview toggle — the ssr layer is the router
 
-oz, dec 12 2026 (~14:42 cst correction, prototype picked
-~14:44): no vercel middleware flag-reading, no global config,
-no dns flip. the ssr layer routes.
+correction (oz, dec 13 2026 ~02:17 cst): middleware was
+never banned. the ssr layer was built partly to make
+middleware possible — it owns switch state, flip api,
+ledger, override semantics, badge, preview origins, so a
+project's middleware only asks it the mode. two mechanisms,
+one switch: static projects use the shell + ssr router
+below (prod = ingest bundle); function-rendered projects
+(tunes, docs) use vercel middleware — prod = pass through
+to the functions, preview = detour page requests to the ssr
+router, which fetches the preview origin. mode read:
+public `GET /budget/switch/<slug>/mode` (mode only; record
++ ledger stay bearer-gated). middleware projects carry
+`prod_bundle: null` + `prod_fallback_url` in ssr-projects;
+preview-origin failure bounces to canonical with `?env=prod`
+(loop breaker). an earlier version of this paragraph
+recorded a middleware ban oz never made; that misrecord
+steered a prod_origin detour on dec 13, superseded same
+night.
 
 ```
 canonical url

@@ -22,6 +22,20 @@
    "canonical_host": "wordspace.casuconsulto.click",
    "preview_origin": "https://wordspace.preview.casuconsulto.click",
    "prod_bundle": "wordspace"
+  },
+  "tunes": {
+   "canonical_host": "tunes.casuconsulto.click",
+   "preview_origin": "https://tunes.preview.casuconsulto.click",
+   "prod_bundle": null,
+   "prod_fallback_url": "https://tunes.casuconsulto.click",
+   "mechanism": "middleware"
+  },
+  "docs": {
+   "canonical_host": "docs.casuconsulto.click",
+   "preview_origin": "https://docs.preview.casuconsulto.click/docs",
+   "prod_bundle": null,
+   "prod_fallback_url": "https://docs.casuconsulto.click",
+   "mechanism": "middleware"
   }
  }
 }

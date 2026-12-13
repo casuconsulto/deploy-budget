@@ -1,5 +1,16 @@
 # preview-switch phase 2 prep — tunes (player) + docs
 
+**superseded dec 13 2026 ~02:17 cst:** oz corrected the
+record — middleware was never banned; ssr was built partly
+to enable it. phase 2 mechanism is vercel middleware (prod
+pass-through, preview detours to ssr router), not
+prod_origin. prep state: public mode endpoint + fallback
+redirect in budget service (tests green), tunes/docs in
+ssr-projects.json, middleware.js written in player +
+docs-site source (not in deploy sets; shipping = oz yes),
+logic verified under node mocks. the prod_origin design
+below is retained as the rejected alternative.
+
 oz approved prep dec 13 2026 02:08 cst, same arrangement as
 wordspace phase 1: reversible work done + reported, canonical-
 changing steps wait for his yes. finding: **neither project

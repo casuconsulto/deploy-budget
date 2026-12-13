@@ -103,7 +103,12 @@ class ToggleCase(unittest.TestCase):
                     "prod_bundle": "rng"},
             "dead": {"canonical_host": "dead.casuconsulto.click",
                      "preview_origin": "http://127.0.0.1:1",
-                     "prod_bundle": "rng"}}}
+                     "prod_bundle": "rng"},
+            "mw": {"canonical_host": "mw.casuconsulto.click",
+                   "preview_origin": "http://127.0.0.1:1",
+                   "prod_bundle": None,
+                   "prod_fallback_url":
+                       "https://mw.casuconsulto.click"}}}
         cls.config_path = os.path.join(cls.tmp, "ssr-projects.json")
         with open(cls.config_path, "w") as fh:
             json.dump(config, fh)
@@ -296,6 +301,38 @@ class TestSwitchApi(ToggleCase):
         switch = json.loads(body)["switch"]
         self.assertEqual(switch["mode"], "prod")
         self.assertEqual(switch["source"], "default")
+
+    def test_mode_endpoint_public_mode_only(self):
+        # middleware read: no bearer, mode only, no record leak
+        status, headers, body = self.get("/budget/switch/rng/mode")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body),
+                         {"slug": "rng", "mode": "prod"})
+        self.flip("rng", "preview")
+        status, headers, body = self.get("/budget/switch/rng/mode")
+        self.assertEqual(json.loads(body)["mode"], "preview")
+        status, headers, body = self.get(
+            "/budget/switch/..%2Fetc/mode")
+        self.assertEqual(status, 400)
+
+    def test_middleware_project_fallback_redirects(self):
+        # prod mode direct hit -> canonical; preview with dead
+        # origin -> canonical + ?env=prod (loop breaker)
+        class NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *args, **kwargs):
+                return None
+        opener = urllib.request.build_opener(NoRedirect)
+        for path, location in [
+                ("/ssr/mw/", "https://mw.casuconsulto.click/"),
+                ("/ssr/mw/page?env=preview",
+                 "https://mw.casuconsulto.click/page?env=prod")]:
+            try:
+                resp = opener.open(self.base + path)
+                status, headers = resp.status, resp.headers
+            except urllib.error.HTTPError as exc:
+                status, headers = exc.code, exc.headers
+            self.assertEqual(status, 302)
+            self.assertEqual(headers["Location"], location)
 
 
 if __name__ == "__main__":

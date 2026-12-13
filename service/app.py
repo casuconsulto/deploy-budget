@@ -1634,6 +1634,17 @@ class Handler(BaseHTTPRequestHandler):
                         set_cookie=set_cookie, head_only=head_only)
                 # fail open: preview origin down must never take
                 # the canonical url down with it.
+                if config.get("prod_fallback_url"):
+                    # middleware project (function-rendered prod,
+                    # no bundle): bounce to canonical with a prod
+                    # override so middleware passes through
+                    # instead of detouring back here in a loop.
+                    return self._send_bytes(
+                        302, b"", "text/html", "prod-fallback",
+                        source, set_cookie=set_cookie,
+                        extra_headers={"Location":
+                            config["prod_fallback_url"]
+                            + path + "?env=prod"})
                 status, ctype, body, bundle_id = \
                     self._serve_prod_bundle(conn, config, rest)
                 return self._send_bytes(
@@ -1641,6 +1652,15 @@ class Handler(BaseHTTPRequestHandler):
                     set_cookie=set_cookie, head_only=head_only,
                     extra_headers={"X-Ingest-Bundle": bundle_id}
                     if bundle_id else None)
+            if not config.get("prod_bundle") and \
+                    config.get("prod_fallback_url"):
+                # middleware project reached directly in prod
+                # mode: prod lives at canonical, not here.
+                return self._send_bytes(
+                    302, b"", "text/html", "prod", source,
+                    set_cookie=set_cookie,
+                    extra_headers={"Location":
+                        config["prod_fallback_url"] + path})
             status, ctype, body, bundle_id = \
                 self._serve_prod_bundle(conn, config, rest)
             return self._send_bytes(
@@ -1666,6 +1686,23 @@ class Handler(BaseHTTPRequestHandler):
                 return
             return self._send_json(404, {"error": "no such route"})
         path = parsed.path.rstrip("/") or "/"
+        mode_match = re.fullmatch(
+            rf"{BASE}/switch/([^/]+)/mode", path)
+        if mode_match:
+            # public mode read for vercel middleware (function-
+            # rendered projects: tunes/docs). mode only — the
+            # switch record + ledger stay bearer-gated.
+            slug = unquote(mode_match.group(1))
+            if not toggle.valid_slug(slug):
+                return self._send_json(
+                    400, {"error": "invalid slug"})
+            conn = connect()
+            try:
+                switch = toggle.get_switch(conn, slug)
+            finally:
+                conn.close()
+            return self._send_json(200, {
+                "slug": slug, "mode": switch["mode"]})
         if path == f"{BASE}/health":
             return self._send_json(200, {"ok": True,
                                          "service": "deploy-budget"})
