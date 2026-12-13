@@ -129,6 +129,13 @@
    "canonical_host": "casuconsulto.click",
    "preview_origin": "https://hub.preview.casuconsulto.click",
    "prod_bundle": "projects-hub"
+  },
+  "hardchats": {
+   "canonical_host": "hardchats.casuconsulto.click",
+   "preview_origin": "https://hardchats.preview.casuconsulto.click",
+   "prod_bundle": null,
+   "prod_fallback_url": "https://hardchats.casuconsulto.click",
+   "mechanism": "middleware"
   }
  }
 }

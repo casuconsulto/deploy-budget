@@ -2203,6 +2203,73 @@
         ],
         "token_verify_base": "https://api.casuconsulto.click/registry-preview"
       }
+    },
+    "hardchats": {
+      "manifest_version": 1,
+      "channels": [
+        "prod",
+        "preview"
+      ],
+      "vercel_project": "hardchats",
+      "source_dir": "~/workspace/hardchats",
+      "deploy_set": [
+        "index.html",
+        "app.js",
+        "appearance.js",
+        "style.css",
+        "fonts.css",
+        "themes.css",
+        "hub-bg.css",
+        "hub-bg.js",
+        "fonts",
+        "assets",
+        "api",
+        "middleware.js",
+        "vercel.json",
+        "manifest.webmanifest",
+        "sw.js",
+        "icon-180.png",
+        "icon-192.png",
+        "icon-512.png",
+        "og-image.png",
+        "README.md",
+        "package.json"
+      ],
+      "verify_urls": [
+        "https://hardchats.casuconsulto.click/"
+      ],
+      "verify_checks": [
+        {
+          "url": "https://hardchats.casuconsulto.click/api/bouncer/outbox",
+          "expect_status": 401
+        }
+      ],
+      "canonical_host": "hardchats.casuconsulto.click",
+      "preview_label": "hardchats",
+      "preview_host": "hardchats.preview.casuconsulto.click",
+      "preview_mode": "generic",
+      "preview_set": [
+        "index.html",
+        "app.js",
+        "appearance.js",
+        "style.css",
+        "fonts.css",
+        "themes.css",
+        "hub-bg.css",
+        "hub-bg.js",
+        "assets",
+        "manifest.webmanifest",
+        "sw.js",
+        "icon-180.png",
+        "icon-192.png",
+        "icon-512.png",
+        "og-image.png"
+      ],
+      "preview_verify_urls": [
+        "https://hardchats.preview.casuconsulto.click/",
+        "https://hardchats.preview.casuconsulto.click/app.js"
+      ],
+      "notes": "extracted from projects-hub dec 13 2026 (oz: own subdomain so it can have a preview sub). middleware toggle project: prod pass-through (static ui + /api/bouncer functions), dev detours page/assets to ssr router -> hardchats.preview origin; /api/* and /fonts/* (35mb) never toggle. switch defaults dev. daemon (cloudzy bownser) + kv unchanged. docs/toggle.md"
     }
   }
 }
