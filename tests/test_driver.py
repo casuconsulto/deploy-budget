@@ -1058,8 +1058,13 @@ class DriverTest(unittest.TestCase):
                 driver.validate_manifest(slug, entry,
                                          channel=channel)
         hub = registry["projects-hub"]
-        self.assertIn("hardchats", hub["deploy_set"])
-        self.assertIn("cad-pems", hub["deploy_set"])
+        # hardchats extracted to its own subdomain dec 13 2026:
+        # out of the hub shell set, registered as its own project
+        self.assertNotIn("hardchats", hub["deploy_set"])
+        self.assertEqual(
+            registry["hardchats"]["canonical_host"],
+            "hardchats.casuconsulto.click")
+        self.assertIn("cad-pems/assets", hub["deploy_set"])
         daily = registry["daily"]
         self.assertEqual(daily["forbidden_items"], ["index.html"])
         self.assertNotIn("index.html", daily["deploy_set"])
