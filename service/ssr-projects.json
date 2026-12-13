@@ -128,7 +128,16 @@
   "projects-hub": {
    "canonical_host": "casuconsulto.click",
    "preview_origin": "https://hub.preview.casuconsulto.click",
-   "prod_bundle": "projects-hub"
+   "prod_bundle": "projects-hub",
+   "runtime": {
+    "paths": [
+     "/",
+     "/hub.json",
+     "/hub.txt"
+    ],
+    "preview_url": "https://casuconsulto.click/api/hub-runtime?registry=preview",
+    "prod_url": "https://casuconsulto.click/api/hub-runtime?registry=prod"
+   }
   },
   "hardchats": {
    "canonical_host": "hardchats.casuconsulto.click",

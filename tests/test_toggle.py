@@ -72,6 +72,24 @@ class PreviewStub(BaseHTTPRequestHandler):
             "/assets/app.js": (200, "text/javascript",
                                b"console.log('preview')"),
         }
+        if self.path.startswith("/runtime"):
+            # runtime renderer stand-in: marker names the registry
+            # variant the router asked for; header must pass through
+            reg = "preview" if "registry=preview" in self.path else "prod"
+            fmt = "json" if "format=json" in self.path else "html"
+            body = (b'{"runtime": "' + reg.encode() + b'"}'
+                    if fmt == "json" else
+                    b"<html><body>runtime " + reg.encode()
+                    + b"</body></html>")
+            self.send_response(200)
+            self.send_header("Content-Type",
+                             "application/json" if fmt == "json"
+                             else "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Hub-Runtime", "registry")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         status, ctype, body = routes.get(
             self.path.split("?")[0],
             (404, "text/html", b"<html><body>nope</body></html>"))
@@ -104,6 +122,22 @@ class ToggleCase(unittest.TestCase):
             "dead": {"canonical_host": "dead.casuconsulto.click",
                      "preview_origin": "http://127.0.0.1:1",
                      "prod_bundle": "rng"},
+            "hubrt": {"canonical_host": "casuconsulto.click",
+                      "preview_origin": preview_origin,
+                      "prod_bundle": "rng",
+                      "runtime": {
+                          "paths": ["/", "/hub.json"],
+                          "preview_url": preview_origin
+                          + "/runtime?registry=preview",
+                          "prod_url": preview_origin
+                          + "/runtime?registry=prod"}},
+            "hubdead": {"canonical_host": "casuconsulto.click",
+                        "preview_origin": preview_origin,
+                        "prod_bundle": "rng",
+                        "runtime": {
+                            "paths": ["/"],
+                            "preview_url": "http://127.0.0.1:1/runtime",
+                            "prod_url": "http://127.0.0.1:1/runtime"}},
             "mw": {"canonical_host": "mw.casuconsulto.click",
                    "preview_origin": "http://127.0.0.1:1",
                    "prod_bundle": None,
@@ -292,6 +326,44 @@ class TestSsrRouter(ToggleCase):
         self.assertEqual(headers["X-Served-From"], "prod-fallback")
         self.assertIn(b"prod rng", body)
         self.assertNotIn(b"casu-preview-badge", body)
+
+    def test_runtime_path_both_modes(self):
+        # oz dec 13 17:12: hub runtime-rendered from registry.
+        # prod mode asks runtime for prod registry, no badge;
+        # dev asks preview registry, badge injected.
+        status, headers, body = self.get("/ssr/hubrt/")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["X-Served-From"], "prod")
+        self.assertEqual(headers.get("X-Hub-Runtime"), "registry")
+        self.assertIn(b"runtime prod", body)
+        self.assertNotIn(b"casu-preview-badge", body)
+        self.flip("hubrt", "preview")
+        status, headers, body = self.get("/ssr/hubrt/")
+        self.assertEqual(headers["X-Served-From"], "preview")
+        self.assertIn(b"runtime preview", body)
+        self.assertIn(b"casu-preview-badge", body)
+
+    def test_runtime_twin_format(self):
+        status, headers, body = self.get("/ssr/hubrt/hub.json")
+        self.assertEqual(status, 200)
+        self.assertIn(b'"runtime": "prod"', body)
+        self.assertIn("application/json", headers["Content-Type"])
+
+    def test_runtime_non_runtime_path_unchanged(self):
+        self.flip("hubrt", "preview")
+        _, _, body = self.get("/ssr/hubrt/assets/app.js")
+        self.assertIn(b"preview", body)
+        self.assertNotIn(b"runtime", body)
+
+    def test_runtime_dead_fails_open_static(self):
+        # renderer unreachable: existing surfaces, never blank
+        status, headers, body = self.get("/ssr/hubdead/")
+        self.assertEqual(status, 200)
+        self.assertIn(b"prod rng", body)
+        self.flip("hubdead", "preview")
+        status, headers, body = self.get("/ssr/hubdead/")
+        self.assertEqual(status, 200)
+        self.assertIn(b"preview build", body)
 
     def test_unknown_slug_404(self):
         status, headers, _ = self.get("/ssr/nope/")

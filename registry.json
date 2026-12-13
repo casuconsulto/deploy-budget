@@ -92,7 +92,7 @@
       "preview_label": "hub",
       "preview_host": "hub.preview.casuconsulto.click",
       "preview_mode": "generic",
-      "notes": "toggle shell project (dec 13 2026, oz confirmed onboarding; switch already dev): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/projects-hub/ after api/cad-pems/iop-host rules; api + fonts + iop + cad-pems statics stay vercel filesystem in both modes); index/hardchats/assets/subdirs live in the prod ingest bundle (driver/ingest.py ship, kind assets, fonts excluded) + preview_set for dev deploys. build renders index.html then refreshes api/_hub-shell.html (hub-preview template). shell prod deploy needs oz approval + --force-target while switch is preview. cad-pems page is api-rendered; preview_set still excludes cad-pems dir while its migration is dirty in the shared tree. docs/toggle.md. hardchats extracted dec 13 2026 to hardchats.casuconsulto.click (own project/repo/switch, dev default); /hardchats* 307-redirects there from shell vercel.json; ui+fonts removed from hub deploy/preview sets; hub api/bouncer functions kept as fallback (daemon + casu-mcp cut over to subdomain dec 13)",
+      "notes": "toggle shell project (dec 13 2026, oz confirmed onboarding; switch already dev): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/projects-hub/ after api/cad-pems/iop-host rules; api + fonts + iop + cad-pems statics stay vercel filesystem in both modes); index/hardchats/assets/subdirs live in the prod ingest bundle (driver/ingest.py ship, kind assets, fonts excluded) + preview_set for dev deploys. build renders index.html then refreshes api/_hub-shell.html (hub-preview template). shell prod deploy needs oz approval + --force-target while switch is preview. cad-pems page is api-rendered; preview_set still excludes cad-pems dir while its migration is dirty in the shared tree. docs/toggle.md. hardchats extracted dec 13 2026 to hardchats.casuconsulto.click (own project/repo/switch, dev default); /hardchats* 307-redirects there from shell vercel.json; ui+fonts removed from hub deploy/preview sets; hub api/bouncer functions kept as fallback (daemon + casu-mcp cut over to subdomain dec 13) runtime hub dec 13 17:12 (oz): /, /hub.json, /hub.txt render per request from registry via api/hub-runtime (ssr router runtime paths, preview->registry-preview, prod->registry, fail-open static); hub.preview direct stays deploy-time snapshot; switch stays dev, flip oz call.",
       "build": [
         [
           "node",
@@ -102,6 +102,11 @@
           "cp",
           "index.html",
           "api/_hub-shell.html"
+        ],
+        [
+          "cp",
+          "registry-snapshot.json",
+          "api/_hub-snapshot.json"
         ]
       ],
       "preview_set": [

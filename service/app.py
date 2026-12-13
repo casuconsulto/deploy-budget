@@ -1554,32 +1554,60 @@ class Handler(BaseHTTPRequestHandler):
         if not head_only:
             self.wfile.write(data)
 
-    def _fetch_preview(self, origin, path, query):
-        """GET preview origin server-side. (status, ctype, body)
-        or None on transport failure/timeout (caller fails open).
+    def _fetch_url(self, url):
+        """GET server-side. (status, ctype, body, headers) or
+        None on transport failure/timeout (caller fails open).
         http error statuses return their real status/body — a
-        preview 404 is content truth, not an outage."""
-        params = {k: v for k, v in query.items() if k != "env"}
-        qs = urllib.parse.urlencode(params, doseq=True)
-        url = origin.rstrip("/") + path + ("?" + qs if qs else "")
+        404 is content truth, not an outage."""
         req = urllib.request.Request(url, headers={
             "User-Agent": "casu-ssr-router/1.0",
             "Accept-Encoding": "identity",
             "X-Canonical-Preview": "1"})
         try:
-            with urllib.request.urlopen(req, timeout=4) as resp:
+            with urllib.request.urlopen(req, timeout=6) as resp:
                 return (resp.status,
                         resp.headers.get("Content-Type",
                                          "application/octet-stream"),
-                        resp.read())
+                        resp.read(), resp.headers)
         except urllib.error.HTTPError as exc:
             return (exc.code,
                     exc.headers.get("Content-Type",
                                     "application/octet-stream")
                     if exc.headers else "text/html; charset=utf-8",
-                    exc.read())
+                    exc.read(), exc.headers)
         except (urllib.error.URLError, TimeoutError, OSError):
             return None
+
+    def _fetch_preview(self, origin, path, query):
+        """GET preview origin server-side (see _fetch_url)."""
+        params = {k: v for k, v in query.items() if k != "env"}
+        qs = urllib.parse.urlencode(params, doseq=True)
+        url = origin.rstrip("/") + path + ("?" + qs if qs else "")
+        fetched = self._fetch_url(url)
+        return fetched[:3] if fetched is not None else None
+
+    def _fetch_runtime(self, config, mode, path):
+        """Runtime-rendered paths (oz dec 13 17:12, hub first):
+        config runtime {paths, preview_url, prod_url} — the
+        renderer answers per request from live data (registry),
+        mode picks the data variant. twins ride format=. any
+        failure returns None and the caller fails open to the
+        existing preview/bundle surface: never blank."""
+        runtime = config.get("runtime") or {}
+        if path not in (runtime.get("paths") or []):
+            return None
+        url = runtime.get("preview_url" if mode == "preview"
+                          else "prod_url")
+        if not url:
+            return None
+        if path.endswith(".json"):
+            url += ("&" if "?" in url else "?") + "format=json"
+        elif path.endswith(".txt"):
+            url += ("&" if "?" in url else "?") + "format=txt"
+        fetched = self._fetch_url(url)
+        if fetched is None or fetched[0] >= 500:
+            return None
+        return fetched
 
     def _serve_prod_bundle(self, conn, config, relpath):
         """(status, ctype, body, bundle_id) from the active ingest
@@ -1627,6 +1655,20 @@ class Handler(BaseHTTPRequestHandler):
                 slug, switch["mode"], query,
                 self.headers.get("Cookie", ""))
             path = "/" + rest if rest else "/"
+            runtime = self._fetch_runtime(config, mode, path)
+            if runtime is not None:
+                status, ctype, body, rheaders = runtime
+                if mode == "preview" and "text/html" in ctype:
+                    body = toggle.inject_badge(body)
+                extra = {}
+                if rheaders is not None and \
+                        rheaders.get("X-Hub-Runtime"):
+                    extra["X-Hub-Runtime"] = \
+                        rheaders.get("X-Hub-Runtime")
+                return self._send_bytes(
+                    status, body, ctype, mode, source,
+                    set_cookie=set_cookie, head_only=head_only,
+                    extra_headers=extra or None)
             if mode == "preview":
                 fetched = self._fetch_preview(
                     config["preview_origin"], path, query)
