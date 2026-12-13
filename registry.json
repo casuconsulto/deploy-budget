@@ -39,13 +39,7 @@
       "vercel_project": "wordspace",
       "source_dir": "~/workspace/vercel-apps/wordspace",
       "deploy_set": [
-        "apple-touch-icon.png",
-        "icon-192.png",
-        "icon-512.png",
-        "index.html",
-        "manifest.webmanifest",
-        "og-image.png",
-        "sw.js"
+        "vercel.json"
       ],
       "verify_urls": [
         "https://wordspace.casuconsulto.click/"
@@ -53,7 +47,18 @@
       "canonical_host": "wordspace.casuconsulto.click",
       "preview_label": "wordspace",
       "preview_host": "wordspace.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "preview_mode": "generic",
+      "preview_set": [
+        "apple-touch-icon.png",
+        "icon-192.png",
+        "icon-512.png",
+        "index.html",
+        "manifest.webmanifest",
+        "og-image.png",
+        "sw.js",
+        "vercel.json"
+      ],
+      "notes": "toggle shell project (dec 13 2026, phase 1 proof): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/wordspace/); index/assets/og/sw live in the prod ingest bundle + preview_set for preview deploys. shell prod deploy needs oz approval (daytime rule); switch flips via driver/switch.py. docs/toggle.md, docs/preview-switch-onboarding-checklist.md"
     },
     "projects-hub": {
       "vercel_project": "projects-hub",

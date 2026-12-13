@@ -17,6 +17,11 @@
    "canonical_host": "dashboard.casuconsulto.click",
    "preview_origin": "https://dashboard.preview.casuconsulto.click",
    "prod_bundle": "dashboard"
+  },
+  "wordspace": {
+   "canonical_host": "wordspace.casuconsulto.click",
+   "preview_origin": "https://wordspace.preview.casuconsulto.click",
+   "prod_bundle": "wordspace"
   }
  }
 }
