@@ -35,14 +35,14 @@ destinations:
 - **s3**: bucket `casuconsulto-deploy-backup-016650686221`,
   us-east-1, live dec 12 2026. cost at our size (single-digit
   mb, hourly small snapshots): pennies a month.
-- **r2**: code-complete, mock-tested, awaiting oz's cloudflare
-  account id + r2 api token (bucket write). lights up by
-  dropping four files in `~/.config/deploy-budget/`
-  (`backup-r2-bucket`, `backup-r2-endpoint` =
-  `https://<account-id>.r2.cloudflarestorage.com`,
-  `backup-r2-access-key-id`, `backup-r2-secret-access-key`)
-  and redeploying the service through the driver. free tier
-  covers our size entirely.
+- **r2**: live dec 13 2026 ~04:23 cst. oz minted the token
+  (bucket `casuconsulto-deploy-backup`, object read/write;
+  s3 key pair used, cf api token not needed), four files in
+  `~/.config/deploy-budget/` (`backup-r2-bucket`,
+  `backup-r2-endpoint`, `backup-r2-access-key-id`,
+  `backup-r2-secret-access-key`), service redeployed through
+  the driver token-verified, first backup landed both
+  destinations ok. free tier covers our size entirely.
 
 credentials: env files only (`~/.config/deploy-budget/backup-*`
 on the vm, assembled into the box `.env` mode 600 by the
@@ -134,6 +134,5 @@ is the durability strategy there. rebuild sequence:
   lost hour would need reshipping from its repo (provenance
   says from what). litestream-style replication is the upgrade
   if that hour ever matters.
-- r2 dark until oz supplies cloudflare credentials.
 - backup credentials are the general tacitus iam user until oz
   mints a bucket-scoped key (see above).
