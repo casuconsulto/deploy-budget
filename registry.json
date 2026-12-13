@@ -285,7 +285,8 @@
         "tunes-add",
         "tunes-add-rebuild.sh",
         "vercel.json",
-        "yung-innanet.json"
+        "yung-innanet.json",
+        "middleware.js"
       ],
       "verify_urls": [
         "https://tunes.casuconsulto.click/"
@@ -348,7 +349,8 @@
             "expect_status": 302
           }
         ]
-      }
+      },
+      "notes": "toggle middleware project (dec 13 2026): middleware.js asks budget service mode; prod pass-through to functions, preview detours page requests to ssr router. switch slug tunes via driver/switch.py. docs/toggle.md"
     },
     "rhymecrafter": {
       "vercel_project": "rhymecrafter",
@@ -517,12 +519,13 @@
         "content",
         "manifest.json",
         "site.json",
-        "vercel.json"
+        "vercel.json",
+        "middleware.js"
       ],
       "verify_urls": [
         "https://docs.casuconsulto.click/projects/deployment-budget/"
       ],
-      "notes": "docs-site repo; deploy set per its README",
+      "notes": "docs-site repo; deploy set per its README toggle middleware project (dec 13 2026): middleware.js asks budget service mode; prod pass-through to functions, preview detours page requests to ssr router. switch slug docs via driver/switch.py. docs/toggle.md",
       "vercel_link_dir": "~/workspace/docs-site/.vercel-docs",
       "canonical_host": "docs.casuconsulto.click",
       "preview_label": "docs",
