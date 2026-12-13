@@ -136,6 +136,13 @@
    "prod_bundle": null,
    "prod_fallback_url": "https://hardchats.casuconsulto.click",
    "mechanism": "middleware"
+  },
+  "game": {
+   "canonical_host": "game.casuconsulto.click",
+   "preview_origin": "https://game.preview.casuconsulto.click",
+   "prod_bundle": null,
+   "prod_fallback_url": "https://game.casuconsulto.click",
+   "mechanism": "middleware"
   }
  }
 }

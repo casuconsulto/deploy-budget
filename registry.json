@@ -1163,7 +1163,10 @@
       "source_dir": "/home/hatch/workspace/incremental-game",
       "deploy_set": [
         "index.html",
-        "assets"
+        "assets",
+        "middleware.js",
+        "vercel.json",
+        "package.json"
       ],
       "verify_urls": [
         "https://game.casuconsulto.click/"
@@ -1171,7 +1174,16 @@
       "canonical_host": "game.casuconsulto.click",
       "preview_label": "game",
       "preview_host": "game.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "preview_mode": "generic",
+      "preview_set": [
+        "index.html",
+        "assets"
+      ],
+      "preview_verify_urls": [
+        "https://game.preview.casuconsulto.click/",
+        "https://game.preview.casuconsulto.click/assets/game.js"
+      ],
+      "notes": "canonical onboarding dec 13 2026 (fix-everywhere audit: game.casuconsulto.click NXDOMAIN, no vercel project, no ssr entry; preview only). middleware toggle project: prod pass-through (vercel static), dev detours page/assets to ssr router -> game.preview origin; /assets/fonts/* (16mb) never toggles. switch=prod (oz-set). porkbun CNAME for game -> vercel target still owed by parent/browser. docs/toggle.md"
     },
     "digest-api": {
       "label": "digest",
