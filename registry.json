@@ -219,7 +219,10 @@
           "fonts",
           "js",
           "chiptunes",
-          "api"
+          "api",
+          "material.css",
+          "material-bindings.css",
+          "themes-material.css"
         ],
         "server_file": "tools/preview-server.py",
         "unit": {
@@ -448,7 +451,8 @@
         "themes",
         "themes-all.css",
         "vercel.json",
-        "middleware.js"
+        "middleware.js",
+        "material.css"
       ],
       "verify_urls": [
         "https://themes.casuconsulto.click/"
