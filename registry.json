@@ -1502,6 +1502,165 @@
         ],
         "token_verify_base": "https://aohell-prod.preview.casuconsulto.click"
       }
+    },
+    "discourse": {
+      "label": "discourse",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/discourse-api",
+      "verify_urls": [
+        "https://api.casuconsulto.click/discourse/health",
+        "https://api.casuconsulto.click/discourse/manifest.json"
+      ],
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "discourse",
+      "preview_host": "discourse.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "site-wide discourse layer (oz dec 13, 2026): living summaries + turn-by-turn dialectic history attachable to any property subject, annotation pins, visitor commentary retained raw/private and integrated by hand. private by default, serve-time redaction. preview instance is the separate discourse-preview service entry (ec2 :8015, /discourse-preview) because an api-path service has no cloudzy preview vhost shape; box db data/discourse.db never in a sync set.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/discourse",
+        "mkdirs": [
+          "data"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "app.py",
+              "redact.py",
+              "client.py",
+              "discourse.service",
+              "README.md",
+              "SPEC.md"
+            ],
+            "dst": ""
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/discourse/write-token",
+            "env_var": "DISCOURSE_WRITE_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "env_header": [
+          "# discourse api secrets - mode 600, never in git.",
+          "# written by the deployment driver from the manifest."
+        ],
+        "unit_file": "discourse.service",
+        "caddy": {
+          "site": "api.casuconsulto.click",
+          "handles": [
+            {
+              "path": "/discourse*",
+              "upstream": "127.0.0.1:8010",
+              "comment": "discourse api (dec 13, 2026) - living summaries + dialectic turns, backend on :8010. no prefix strip."
+            }
+          ]
+        },
+        "health_urls": [
+          "https://api.casuconsulto.click/discourse/health"
+        ],
+        "health_checks": [
+          {
+            "url": "https://api.casuconsulto.click/discourse/pins",
+            "expect_status": 401
+          },
+          {
+            "url": "https://api.casuconsulto.click/discourse/manifest.json",
+            "contains": [
+              "discourse"
+            ]
+          }
+        ],
+        "verify_urls": [
+          "https://api.casuconsulto.click/discourse/health",
+          "https://api.casuconsulto.click/discourse/manifest.json"
+        ],
+        "token_verify_base": "https://api.casuconsulto.click/discourse"
+      }
+    },
+    "discourse-preview": {
+      "label": "discourse-preview",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/discourse-api",
+      "verify_urls": [
+        "https://api.casuconsulto.click/discourse-preview/health"
+      ],
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "discourse-preview",
+      "preview_host": "discourse-preview.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "preview instance of discourse (dec 13, 2026): same code, separate db/unit/port (:8015), mounted /discourse-preview via DISCOURSE_BASE. preview-first verification surface for the discourse service; box db never in a sync set.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/discourse-preview",
+        "mkdirs": [
+          "data"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "app.py",
+              "redact.py",
+              "client.py",
+              "discourse-preview.service",
+              "README.md",
+              "SPEC.md"
+            ],
+            "dst": ""
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/discourse/write-token",
+            "env_var": "DISCOURSE_WRITE_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "env_header": [
+          "# discourse api secrets - mode 600, never in git.",
+          "# written by the deployment driver from the manifest."
+        ],
+        "unit_file": "discourse-preview.service",
+        "caddy": {
+          "site": "api.casuconsulto.click",
+          "handles": [
+            {
+              "path": "/discourse-preview*",
+              "upstream": "127.0.0.1:8015",
+              "comment": "discourse api preview (dec 13, 2026) - backend on :8015. no prefix strip."
+            }
+          ]
+        },
+        "health_urls": [
+          "https://api.casuconsulto.click/discourse-preview/health"
+        ],
+        "health_checks": [
+          {
+            "url": "https://api.casuconsulto.click/discourse-preview/pins",
+            "expect_status": 401
+          },
+          {
+            "url": "https://api.casuconsulto.click/discourse-preview/manifest.json",
+            "contains": [
+              "discourse"
+            ]
+          }
+        ],
+        "verify_urls": [
+          "https://api.casuconsulto.click/discourse-preview/health",
+          "https://api.casuconsulto.click/discourse-preview/manifest.json"
+        ],
+        "token_verify_base": "https://api.casuconsulto.click/discourse-preview"
+      }
     }
   }
 }
