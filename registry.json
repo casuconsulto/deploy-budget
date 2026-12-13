@@ -1338,6 +1338,11 @@
             "local": "~/.config/ransom/passcode-hash",
             "env_var": "RANSOM_PASSCODE_HASH",
             "required": true
+          },
+          {
+            "local": "~/.config/ransom/guest-passcode-hash",
+            "env_var": "RANSOM_GUEST_PASSCODE_HASH",
+            "required": false
           }
         ],
         "env_header": [
