@@ -118,6 +118,7 @@ class ToggleCase(unittest.TestCase):
         root = ingest.ingest_root(cls.db)
         result = ingest.submit(conn, root, "rng", bundle_bytes({
             "index.html": b"<html><body>prod rng</body></html>",
+            "sub/index.html": b"<html><body>prod sub</body></html>",
             ".deploy-token": b"token=rng-prodtoken\n",
             "assets/app.js": b"console.log('prod')"}))
         ingest.activate(conn, root, "rng", result["bundle_id"],
@@ -287,6 +288,19 @@ class TestSsrRouter(ToggleCase):
         status, headers, _ = self.get("/ssr/nope/")
         self.assertEqual(status, 404)
         self.assertEqual(headers["X-Served-From"], "prod")
+
+    def test_prod_subdir_index(self):
+        # multi-page static bundles (hub): /sub/ and /sub serve
+        # sub/index.html in prod mode, not the root spa fallback
+        for path in ("/ssr/rng/sub/", "/ssr/rng/sub"):
+            status, headers, body = self.get(path)
+            self.assertEqual(status, 200, path)
+            self.assertEqual(headers["X-Served-From"], "prod")
+            self.assertIn(b"prod sub", body, path)
+        # unknown extensionless path still falls back to root
+        status, _, body = self.get("/ssr/rng/no-such-page")
+        self.assertEqual(status, 200)
+        self.assertIn(b"prod rng", body)
 
 
 class TestSwitchApi(ToggleCase):

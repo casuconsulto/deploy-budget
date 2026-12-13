@@ -1583,10 +1583,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def _serve_prod_bundle(self, conn, config, relpath):
         """(status, ctype, body, bundle_id) from the active ingest
-        bundle; extensionless paths fall back to index.html."""
+        bundle; directory paths serve their own index.html,
+        other extensionless paths fall back to the root index
+        (spa shape)."""
         root = self._ingest_root()
         candidates = [relpath] if relpath else ["index.html"]
         if relpath and "." not in relpath.rsplit("/", 1)[-1]:
+            # multi-page static bundles (hub): /hardchats/ is
+            # hardchats/index.html, not the root page
+            candidates.append(relpath.rstrip("/") + "/index.html")
             candidates.append("index.html")
         for candidate in candidates:
             found = ingest_channel.active_file(
