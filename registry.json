@@ -595,6 +595,7 @@
       "preview_host": "docs.preview.casuconsulto.click",
       "preview_mode": "service",
       "preview_verify_urls": [
+        "https://docs.preview.casuconsulto.click/",
         "https://docs.preview.casuconsulto.click/docs/projects/deployment-budget/"
       ],
       "preview_service": {
@@ -631,7 +632,9 @@
             "--prefix",
             "/docs",
             "--prefix",
-            "/preview/docs"
+            "/preview/docs",
+            "--host-prefix",
+            "docs.preview.casuconsulto.click="
           ],
           "restart": "on-failure"
         },
@@ -663,11 +666,18 @@
           ]
         },
         "verify_urls": [
+          "https://docs.preview.casuconsulto.click/",
           "https://preview.casuconsulto.click/docs/projects/how-i-talk-to-the-machine/",
           "https://cloud.casuconsulto.click/preview/docs/projects/how-i-talk-to-the-machine/",
           "https://preview.casuconsulto.click/trackist/"
         ],
         "verify_checks": [
+          {
+            "url": "https://docs.preview.casuconsulto.click/",
+            "contains": [
+              "the operators manual"
+            ]
+          },
           {
             "url": "https://preview.casuconsulto.click/docs/projects/how-i-talk-to-the-machine/",
             "contains": [
