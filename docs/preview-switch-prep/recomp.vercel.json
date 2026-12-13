@@ -1,0 +1,33 @@
+{
+ "cleanUrls": true,
+ "headers": [
+  {
+   "source": "/(.*)",
+   "headers": [
+    {
+     "key": "Cache-Control",
+     "value": "public, max-age=3600"
+    }
+   ]
+  },
+  {
+   "source": "/catalog.json",
+   "headers": [
+    {
+     "key": "Cache-Control",
+     "value": "public, max-age=300, stale-while-revalidate=600"
+    }
+   ]
+  }
+ ],
+ "rewrites": [
+  {
+   "source": "/",
+   "destination": "https://api.casuconsulto.click/ssr/recomp/"
+  },
+  {
+   "source": "/:path(.*)",
+   "destination": "https://api.casuconsulto.click/ssr/recomp/:path"
+  }
+ ]
+}

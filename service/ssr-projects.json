@@ -36,6 +36,87 @@
    "prod_bundle": null,
    "prod_fallback_url": "https://docs.casuconsulto.click",
    "mechanism": "middleware"
+  },
+  "glitch": {
+   "canonical_host": "glitch.casuconsulto.click",
+   "preview_origin": "https://glitch.preview.casuconsulto.click",
+   "prod_bundle": "glitch"
+  },
+  "barback": {
+   "canonical_host": "barback.casuconsulto.click",
+   "preview_origin": "https://barback.preview.casuconsulto.click",
+   "prod_bundle": "barback"
+  },
+  "suno": {
+   "canonical_host": "suno.casuconsulto.click",
+   "preview_origin": "https://suno.preview.casuconsulto.click",
+   "prod_bundle": "suno"
+  },
+  "plates": {
+   "canonical_host": "plates.casuconsulto.click",
+   "preview_origin": "https://plates.preview.casuconsulto.click",
+   "prod_bundle": "plates"
+  },
+  "lyrics": {
+   "canonical_host": "lyrics.casuconsulto.click",
+   "preview_origin": "https://lyrics.preview.casuconsulto.click",
+   "prod_bundle": "lyrics"
+  },
+  "recomp": {
+   "canonical_host": "recomp.casuconsulto.click",
+   "preview_origin": "https://recomp.preview.casuconsulto.click",
+   "prod_bundle": "recomp"
+  },
+  "ipa": {
+   "canonical_host": "ipa.casuconsulto.click",
+   "preview_origin": "https://ipa.preview.casuconsulto.click",
+   "prod_bundle": "ipa"
+  },
+  "orchestration": {
+   "canonical_host": "orchestration.casuconsulto.click",
+   "preview_origin": "https://orchestration.preview.casuconsulto.click",
+   "prod_bundle": "orchestration"
+  },
+  "cybergnosis": {
+   "canonical_host": "cybergnosis.casuconsulto.click",
+   "preview_origin": "https://cybergnosis.preview.casuconsulto.click",
+   "prod_bundle": "cybergnosis"
+  },
+  "music": {
+   "canonical_host": "music.casuconsulto.click",
+   "preview_origin": "https://music.preview.casuconsulto.click",
+   "prod_bundle": "music"
+  },
+  "markus": {
+   "canonical_host": "markus.casuconsulto.click",
+   "preview_origin": "https://markus.preview.casuconsulto.click",
+   "prod_bundle": "markus"
+  },
+  "kinesys": {
+   "canonical_host": "kinesys.casuconsulto.click",
+   "preview_origin": "https://kinesys.preview.casuconsulto.click",
+   "prod_bundle": "kinesys"
+  },
+  "themes": {
+   "canonical_host": "themes.casuconsulto.click",
+   "preview_origin": "https://themes.preview.casuconsulto.click",
+   "prod_bundle": null,
+   "prod_fallback_url": "https://themes.casuconsulto.click",
+   "mechanism": "middleware"
+  },
+  "journal": {
+   "canonical_host": "journal.casuconsulto.click",
+   "preview_origin": "https://journal.preview.casuconsulto.click",
+   "prod_bundle": null,
+   "prod_fallback_url": "https://journal.casuconsulto.click",
+   "mechanism": "middleware"
+  },
+  "essays": {
+   "canonical_host": "essays.casuconsulto.click",
+   "preview_origin": "https://essays.preview.casuconsulto.click",
+   "prod_bundle": null,
+   "prod_fallback_url": "https://essays.casuconsulto.click",
+   "mechanism": "middleware"
   }
  }
 }

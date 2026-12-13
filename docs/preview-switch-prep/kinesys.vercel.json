@@ -1,0 +1,35 @@
+{
+ "$schema": "https://openapi.vercel.sh/vercel.json",
+ "buildCommand": null,
+ "headers": [
+  {
+   "headers": [
+    {
+     "key": "Cache-Control",
+     "value": "no-store"
+    }
+   ],
+   "source": "/api/(.*)"
+  },
+  {
+   "headers": [
+    {
+     "key": "Cache-Control",
+     "value": "public, max-age=31536000, immutable"
+    }
+   ],
+   "source": "/playground/assets/(.*)"
+  }
+ ],
+ "installCommand": "npm install --omit=dev --no-audit --no-fund",
+ "rewrites": [
+  {
+   "source": "/",
+   "destination": "https://api.casuconsulto.click/ssr/kinesys/"
+  },
+  {
+   "source": "/:path((?!api/).*)",
+   "destination": "https://api.casuconsulto.click/ssr/kinesys/:path"
+  }
+ ]
+}

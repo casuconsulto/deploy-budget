@@ -1,0 +1,40 @@
+{
+ "headers": [
+  {
+   "headers": [
+    {
+     "key": "Cache-Control",
+     "value": "public, max-age=0, must-revalidate"
+    },
+    {
+     "key": "Service-Worker-Allowed",
+     "value": "/"
+    }
+   ],
+   "source": "/sw.js"
+  },
+  {
+   "headers": [
+    {
+     "key": "Content-Type",
+     "value": "application/manifest+json"
+    },
+    {
+     "key": "Cache-Control",
+     "value": "public, max-age=3600"
+    }
+   ],
+   "source": "/manifest.webmanifest"
+  }
+ ],
+ "rewrites": [
+  {
+   "source": "/",
+   "destination": "https://api.casuconsulto.click/ssr/cybergnosis/"
+  },
+  {
+   "source": "/:path(.*)",
+   "destination": "https://api.casuconsulto.click/ssr/cybergnosis/:path"
+  }
+ ]
+}

@@ -1,0 +1,24 @@
+{
+ "rewrites": [
+  {
+   "source": "/api/music/auth",
+   "destination": "/api/music/router?route=auth"
+  },
+  {
+   "source": "/api/music/counts",
+   "destination": "/api/music/router?route=counts"
+  },
+  {
+   "source": "/api/music/notes",
+   "destination": "/api/music/router?route=notes"
+  },
+  {
+   "source": "/",
+   "destination": "https://api.casuconsulto.click/ssr/music/"
+  },
+  {
+   "source": "/:path((?!api/).*)",
+   "destination": "https://api.casuconsulto.click/ssr/music/:path"
+  }
+ ]
+}
