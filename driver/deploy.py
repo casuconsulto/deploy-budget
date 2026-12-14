@@ -76,7 +76,6 @@ import argparse
 import json
 import os
 import base64
-import http.client
 import re
 import secrets
 import shutil
@@ -291,6 +290,23 @@ class ApiRejected(Exception):
         self.body = body or {}
 
 
+def _api_transport():
+    """shared curl transport (driver/api_transport.py beside this
+    file), loaded by path under a stable name: driver scripts are
+    run/imported by file path, so a plain sibling import may not
+    resolve."""
+    import importlib.util
+    name = "deploy_budget_api_transport"
+    if name in sys.modules:
+        return sys.modules[name]
+    path = Path(__file__).resolve().parent / "api_transport.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
 # ---------------------------------------------------------------- api client
 
 class Api:
@@ -302,40 +318,41 @@ class Api:
     def call(self, method, path, payload=None):
         """returns (http_status, parsed_json_dict). raises ApiUnreachable
         on transport/auth/5xx failure; a 4xx with a json body is returned
-        to the caller, because needs_borrow may arrive as a 409."""
-        url = self.base + path
-        data = json.dumps(payload).encode() if payload is not None else None
-        # GETs retry on transport failure: the vm egress proxy
-        # intermittently truncates large urllib responses
-        # (IncompleteRead, proven live dec 12 2026; curl/http2
-        # clean). POSTs never blind-retry — a lost response may
-        # have landed; deploy-token dedupe handles those.
+        to the caller, because needs_borrow may arrive as a 409.
+
+        curl transport via driver/api_transport.py (shared with
+        ingest.py): the vm egress proxy intermittently truncates
+        large urllib responses (IncompleteRead, proven live dec 12
+        + dec 14 2026; curl clean). token rides stdin config, body
+        a temp file; neither ever argv. GETs retry on transport
+        failure; POSTs never blind-retry — a lost response may
+        have landed; deploy-token dedupe handles those."""
+        data = json.dumps(payload).encode() \
+            if payload is not None else None
+        headers = [("content-type", "application/json"),
+                   ("user-agent", "deploy-budget-driver")]
+        if self.token:
+            headers.append(("authorization",
+                            f"Bearer {self.token}"))
+        transport = _api_transport()
         attempts = 3 if method == "GET" else 1
         last_error = None
         for _ in range(attempts):
-            req = urllib.request.Request(url, data=data,
-                                         method=method)
-            req.add_header("content-type", "application/json")
-            req.add_header("user-agent", "deploy-budget-driver")
-            if self.token:
-                req.add_header("authorization",
-                               f"Bearer {self.token}")
             try:
-                with urllib.request.urlopen(
-                        req, timeout=self.timeout) as resp:
-                    return resp.status, _parse_json(resp.read())
-            except urllib.error.HTTPError as e:
-                body = _parse_json(e.read())
-                if e.code in (401, 403) or e.code >= 500:
-                    raise ApiUnreachable(
-                        f"api http {e.code} on {method} {path}: "
-                        f"{body}")
-                return e.code, body
-            except (urllib.error.URLError, OSError, TimeoutError,
-                    http.client.HTTPException) as e:
-                last_error = e
-        raise ApiUnreachable(
-            f"api unreachable on {method} {path}: {last_error}")
+                status, body = transport.curl_call(
+                    method, path, self.base + path, headers, data,
+                    self.timeout, redact=self.token or None,
+                    body_prefix="deploy-body-")
+            except transport.TransportError as exc:
+                last_error = exc
+                continue
+            parsed = _parse_json(body)
+            if status in (401, 403) or status >= 500:
+                raise ApiUnreachable(
+                    f"api http {status} on {method} {path}: "
+                    f"{parsed}")
+            return status, parsed
+        raise ApiUnreachable(str(last_error))
 
 
 def _parse_json(raw):

@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""deploy driver Api.call over shared curl transport
+(driver/api_transport.py, also used by ingest.py).
+
+dec 14 2026: the vm egress proxy truncates large urllib
+responses; ingest got curl first (@04d3225), deploy.py's Api was
+the same bug class. subprocess.run is mocked; live shape is
+covered by test_driver.py's fake-api subprocess runs.
+
+run: python3 -m unittest discover -s tests -v
+"""
+
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import unittest
+from unittest import mock
+
+ROOT = os.path.join(os.path.dirname(__file__), "..")
+TOKEN = "test-token-not-a-secret"
+
+
+def load_driver(name):
+    path = os.path.join(ROOT, "driver", f"{name}.py")
+    spec = importlib.util.spec_from_file_location(
+        f"driver_{name}_transport_test", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class TestDeployApiCurlTransport(unittest.TestCase):
+    def run_call(self, responses, *call_args, token=TOKEN,
+                 timeout=30):
+        """Api.call against fake curl. responses: list of
+        (stdout, returncode) consumed per attempt (last repeats).
+        returns (result_or_exc, captured list per attempt)."""
+        driver = load_driver("deploy")
+        api = driver.Api("https://api.example/budget", token,
+                         timeout)
+        captured = []
+        queue = list(responses)
+
+        def fake_run(argv, **kwargs):
+            stdout, returncode = queue.pop(0) if len(queue) > 1 \
+                else queue[0]
+            cap = {"argv": argv, "kwargs": kwargs,
+                   "config": kwargs["input"].decode()}
+            for line in cap["config"].splitlines():
+                if line.startswith('data-binary = "@'):
+                    path = line[len('data-binary = "@'):-1]
+                    cap["body_path"] = path
+                    with open(path, "rb") as fh:
+                        cap["body"] = fh.read()
+            captured.append(cap)
+            return subprocess.CompletedProcess(
+                argv, returncode, stdout=stdout, stderr=b"")
+
+        transport = driver._api_transport()
+        with mock.patch.object(transport.subprocess, "run",
+                               fake_run):
+            try:
+                result = api.call(*call_args)
+            except driver.ApiUnreachable as exc:
+                result = exc
+        return result, captured, driver
+
+    def test_success_status_json_and_token_not_argv(self):
+        result, caps, _ = self.run_call(
+            [(b'{"decision": "approved"}\n200', 0)],
+            "POST", "/requests", {"project": "hub"})
+        self.assertEqual(result, (200, {"decision": "approved"}))
+        cap = caps[0]
+        self.assertEqual(cap["argv"], ["curl", "-K", "-"])
+        self.assertIn('url = "https://api.example/budget/requests"',
+                      cap["config"])
+        self.assertIn("user-agent: deploy-budget-driver",
+                      cap["config"])
+        self.assertIn(f"authorization: Bearer {TOKEN}",
+                      cap["config"])
+        self.assertNotIn(TOKEN, " ".join(cap["argv"]))
+        self.assertEqual(json.loads(cap["body"]),
+                         {"project": "hub"})
+        self.assertFalse(os.path.exists(cap["body_path"]))
+
+    def test_409_needs_borrow_returned_not_raised(self):
+        result, _, _ = self.run_call(
+            [(b'{"decision": "needs_borrow"}\n409', 0)],
+            "POST", "/requests", {"project": "hub"})
+        self.assertEqual(result,
+                         (409, {"decision": "needs_borrow"}))
+
+    def test_401_403_5xx_raise(self):
+        for status in (401, 403, 500, 503):
+            result, _, driver = self.run_call(
+                [(b'{"error": "nope"}\n' + str(status).encode(), 0)],
+                "POST", "/requests", {"project": "hub"})
+            self.assertIsInstance(result, driver.ApiUnreachable,
+                                  status)
+            self.assertIn(f"http {status}", str(result))
+
+    def test_post_transport_failure_raises_no_retry(self):
+        # partial transfer: http code present, curl exit nonzero.
+        result, caps, driver = self.run_call(
+            [(b'{"decision": "approv\n200', 18)],
+            "POST", "/requests", {"project": "hub"})
+        self.assertIsInstance(result, driver.ApiUnreachable)
+        self.assertEqual(len(caps), 1)
+
+    def test_get_retries_transport_failure_then_succeeds(self):
+        result, caps, _ = self.run_call(
+            [(b"\n000", 7), (b'{"ok": true}\n200', 0)],
+            "GET", "/state")
+        self.assertEqual(result, (200, {"ok": True}))
+        self.assertEqual(len(caps), 2)
+
+    def test_get_gives_up_after_three_attempts(self):
+        result, caps, driver = self.run_call(
+            [(b"", 28)], "GET", "/state")
+        self.assertIsInstance(result, driver.ApiUnreachable)
+        self.assertEqual(len(caps), 3)
+
+    def test_timeout_and_config_injection(self):
+        _, caps, _ = self.run_call(
+            [(b'{"ok": true}\n200', 0)], "GET", "/state",
+            timeout=7)
+        self.assertIn("max-time = 7", caps[0]["config"])
+        self.assertGreater(caps[0]["kwargs"]["timeout"], 7)
+        # newline in token would inject a config directive:
+        # refused before curl runs (GET retries the refusal).
+        result, caps, driver = self.run_call(
+            [(b'{"ok": true}\n200', 0)], "GET", "/state",
+            token="bad\ninjected = true")
+        self.assertIsInstance(result, driver.ApiUnreachable)
+        self.assertEqual(caps, [])
+
+    def test_shared_transport_module_with_ingest(self):
+        deploy = load_driver("deploy")
+        ingest = load_driver("ingest")
+        self.assertIs(deploy._api_transport(),
+                      ingest._api_transport())
+        self.assertIs(sys.modules["deploy_budget_api_transport"],
+                      deploy._api_transport())
+
+
+if __name__ == "__main__":
+    unittest.main()

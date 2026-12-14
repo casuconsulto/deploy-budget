@@ -671,7 +671,8 @@ class TestApiCurlTransport(unittest.TestCase):
             return subprocess.CompletedProcess(
                 argv, returncode, stdout=stdout, stderr=stderr)
 
-        with mock.patch.object(driver.subprocess, "run", fake_run):
+        with mock.patch.object(driver._api_transport().subprocess,
+                               "run", fake_run):
             try:
                 result = api.call(*call_args, **call_kwargs)
             except driver.ApiUnreachable as exc:

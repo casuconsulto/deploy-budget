@@ -976,34 +976,25 @@ class DriverTest(unittest.TestCase):
 
     def test_api_truncated_response_is_unreachable_not_crash(self):
         # proven live dec 12 2026: IncompleteRead on ledger
-        # lookup escaped Api.call as a traceback
-        import http.client
+        # lookup escaped Api.call as a traceback. transport is
+        # curl now (dec 14): truncation = partial transfer,
+        # curl exit 18 with an http code present.
         import importlib.util
         spec = importlib.util.spec_from_file_location(
             "deploy_driver", DRIVER)
         driver = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(driver)
-
-        class Resp:
-            status = 200
-
-            def read(self):
-                raise http.client.IncompleteRead(b"{}", 100)
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *a):
-                return False
-
-        real = driver.urllib.request.urlopen
+        transport = driver._api_transport()
+        real = transport.subprocess.run
         calls = []
 
-        def flaky(*a, **k):
+        def flaky(argv, **kwargs):
             calls.append(1)
-            return Resp()
+            return subprocess.CompletedProcess(
+                argv, 18, stdout=b'{"entries": [\n200',
+                stderr=b"curl: (18) transfer closed")
 
-        driver.urllib.request.urlopen = flaky
+        transport.subprocess.run = flaky
         try:
             api = driver.Api("http://127.0.0.1:1/budget",
                              "t", 1)
@@ -1015,7 +1006,7 @@ class DriverTest(unittest.TestCase):
                 api.call("POST", "/requests", {"project": "x"})
             self.assertEqual(len(calls), 1)  # POST never blind
         finally:
-            driver.urllib.request.urlopen = real
+            transport.subprocess.run = real
 
     def test_service_dry_run_and_borrow_refused(self):
         self.write_registry({"testproj": self.service_entry()})
