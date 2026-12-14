@@ -164,6 +164,11 @@
    "preview_origin": "https://blog.preview.casuconsulto.click",
    "prod_bundle": null,
    "prod_fallback_url": "https://blog.casuconsulto.click"
+  },
+  "agent-onboarding": {
+   "canonical_host": "agent.casuconsulto.click",
+   "preview_origin": "https://agent.preview.casuconsulto.click",
+   "prod_bundle": "agent-onboarding"
   }
  }
 }
