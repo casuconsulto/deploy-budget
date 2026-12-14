@@ -13,7 +13,7 @@ build steps are argv lists, never shell strings.
 usage:
     deploy.py [deploy] <project> [--channel prod|preview|service] \
         --what "..." --why-prod "..." --verified "..." \
-        [--requester <name>] \
+        [--requester <name>] [--as <identity>] \
         [--borrow-from <project> --justification "..." --confirmed] \
         [--dry-run] [--emergency --justification "..."] \
         [--shadow | --gate] [--no-deploy]
@@ -54,6 +54,22 @@ notes go to stderr. see docs/driver.md.
 the driver never invents a justification and never self-confirms
 a borrow: --borrow-from/--justification/--confirmed are oz's
 words, passed through verbatim.
+
+acting-tier enforcement (agent-onboarding spec 9, oz dec 14 2026):
+--as <identity> declares who is acting (default tacitus). oz/tacitus
+are exempt by standing authority and the default path is unchanged.
+any other identity (agent:<name>, human:<name>, ...) deploying to
+preview must hold a live preview-deploy grant scoped to exactly
+that project slug, checked mechanically against the operator-repo
+grants log (agent-onboarding tools/authority_lib.enforce; logs via
+$AGENT_ONBOARDING_GRANTS_LOG / $AGENT_ONBOARDING_AUDIT_LOG /
+$AGENT_ONBOARDING_OPERATOR_DIR, default
+~/workspace/agent-onboarding-operator; tools dir via
+$AGENT_ONBOARDING_TOOLS). prod and service channels refuse
+non-operator identities always (oz-approved capabilities; the
+operator executes). refusals exit 8, deploy nothing, and are
+audit-logged; completed agent deploys audit-log ok/failed. logs or
+tooling unreachable for a non-operator identity fails closed.
 """
 
 import argparse
@@ -76,7 +92,7 @@ from pathlib import Path
 DEFAULT_API_URL = "https://api.casuconsulto.click/budget"
 DEFAULT_VERCEL_CLI = "~/workspace/vercel-cli/node_modules/.bin/vercel"
 EXIT_OK, EXIT_BORROW, EXIT_HARD, EXIT_API, EXIT_DEPLOY, EXIT_USAGE, \
-    EXIT_TOKEN = 0, 2, 3, 4, 5, 6, 7
+    EXIT_TOKEN, EXIT_AUTHORITY = 0, 2, 3, 4, 5, 6, 7, 8
 PREVIEW_SSH_HOST = "tacitus@cloud.casuconsulto.click"
 PREVIEW_SSH_KEY = "/home/hatch/.ssh/id_ed25519"
 
@@ -91,6 +107,98 @@ def emit(obj):
 
 class UsageError(Exception):
     pass
+
+
+# ------------------------------------------------- acting-tier enforcement
+# see docstring. default identity tacitus never touches this code
+# beyond the exempt check, so the standing deploy path is unchanged.
+
+OPERATOR_IDENTITIES = {"oz", "tacitus"}
+
+
+def _authority_lib():
+    """import agent-onboarding authority_lib, or raise."""
+    import importlib.util
+    tools = Path(os.environ.get(
+        "AGENT_ONBOARDING_TOOLS",
+        "~/workspace/agent-onboarding/tools")).expanduser()
+    spec = importlib.util.spec_from_file_location(
+        "agent_onboarding_authority_lib", tools / "authority_lib.py")
+    if spec is None or spec.loader is None:
+        raise ImportError(f"no authority_lib at {tools}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _audit_fallback(identity, capability, action, target, result,
+                    grant_id, detail):
+    """audit append without authority_lib (tooling unreachable).
+    best-effort: the refusal stands whether this lands or not."""
+    try:
+        base = Path(os.environ.get(
+            "AGENT_ONBOARDING_OPERATOR_DIR",
+            "~/workspace/agent-onboarding-operator")).expanduser()
+        path = Path(os.environ.get(
+            "AGENT_ONBOARDING_AUDIT_LOG",
+            base / "audit" / "audit.log")).expanduser()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        ev = {"at": datetime.now(timezone.utc).strftime(
+                  "%Y-%m-%dT%H:%M:%SZ"),
+              "agent": identity, "capability": capability,
+              "action": action, "target": target, "result": result,
+              "grant_id": grant_id, "detail": detail}
+        with path.open("a") as f:
+            f.write(json.dumps(ev, sort_keys=True) + "\n")
+    except Exception:
+        pass
+
+
+def enforce_agent_deploy(identity, channel, project):
+    """(ok, grant_id, reason). operators exempt; preview needs a
+    live preview-deploy grant for this slug; prod/service refuse
+    non-operators always. refusals audit-logged here."""
+    if identity in OPERATOR_IDENTITIES:
+        return True, None, f"{identity} exempt by standing authority"
+    capability = "preview-deploy" if channel == "preview" \
+        else "prod-deploy"
+    try:
+        al = _authority_lib()
+    except Exception as exc:
+        why = (f"authority tooling unreachable ({exc}); "
+               "failing closed for non-operator identity")
+        _audit_fallback(identity, capability, "deploy", project,
+                        "refused", None, why)
+        return False, None, why
+    if channel != "preview":
+        why = (f"{channel} channel is oz-approved; non-operator "
+               f"identity {identity} refused always (operator "
+               "executes when oz approves)")
+        try:
+            al.audit_outcome(identity, capability, "deploy", project,
+                             "refused", None, why)
+        except Exception as exc:
+            why = f"{why}; audit append also failed: {exc}"
+        return False, None, why
+    return al.enforce(identity, "preview-deploy", project, "deploy",
+                      project)
+
+
+def audit_agent_outcome(identity, channel, project, result,
+                        grant_id, detail):
+    """completion audit for an allowed non-operator deploy."""
+    if identity in OPERATOR_IDENTITIES:
+        return
+    capability = "preview-deploy" if channel == "preview" \
+        else "prod-deploy"
+    try:
+        _authority_lib().audit_outcome(
+            identity, capability, "deploy", project, result,
+            grant_id, detail)
+    except Exception as exc:
+        _audit_fallback(identity, capability, "deploy", project,
+                        result, grant_id,
+                        f"{detail}; audit via fallback ({exc})")
 
 
 # ------------------------------------------------- switch target check
@@ -2094,6 +2202,12 @@ def build_parser():
     p.add_argument("--verified", help="reason: what was actually checked before asking")
     p.add_argument("--requester", default=os.environ.get("DEPLOY_BUDGET_REQUESTER", "tacitus"),
                    help="chat/agent/cron name asking (default tacitus)")
+    p.add_argument("--as", dest="as_identity",
+                   default=os.environ.get("DEPLOY_BUDGET_AS", "tacitus"),
+                   help="acting identity for grant enforcement "
+                        "(default tacitus, exempt; agent:<name> needs "
+                        "a live preview-deploy grant for the project, "
+                        "prod/service refuse non-operators always)")
     p.add_argument("--channel",
                    choices=["prod", "preview", "service"],
                    default="prod",
@@ -2218,6 +2332,26 @@ def main(argv=None):
             raise UsageError(f"unknown project {args.project!r}; registry has "
                              f"{len(registry)} projects: {', '.join(sorted(registry))}")
         validate_manifest(args.project, entry, channel=args.channel)
+        # acting-tier enforcement (oz dec 14): non-operator identity
+        # needs a live preview-deploy grant; prod/service refuse.
+        # checked before anything deploys (dry-run included: it is
+        # the grant probe; an allowed dry-run audit-logs nothing).
+        auth_ok, auth_gid, auth_why = enforce_agent_deploy(
+            args.as_identity, args.channel, args.project)
+        if args.as_identity not in OPERATOR_IDENTITIES:
+            result["as"] = args.as_identity
+            result["authority"] = {"allowed": auth_ok,
+                                   "grant_id": auth_gid,
+                                   "reason": auth_why}
+            if args.requester == "tacitus":
+                args.requester = args.as_identity
+                result["requester"] = args.requester
+        if not auth_ok:
+            result.update(ok=False, deployed=False,
+                          error=f"authority refused: {auth_why}",
+                          exit_code=EXIT_AUTHORITY)
+            emit(result)
+            return EXIT_AUTHORITY
         # switch autodetect (oz dec 13): deploy to the mode canonical
         # is switched to; wrong target = offer (tty) or refuse.
         chk = switch_target_check(args.project, args.channel, registry)
@@ -2461,6 +2595,9 @@ def main(argv=None):
                 f"after deploy")
             note("warning: " + warnings[-1])
         else:
+            audit_agent_outcome(args.as_identity, args.channel,
+                                args.project, "failed", auth_gid,
+                                f"budget api rejected request: {e}")
             result.update(ok=False, error=str(e),
                           exit_code=EXIT_USAGE)
             emit(result)
@@ -2524,6 +2661,9 @@ def main(argv=None):
 
     if blocked:
         code, why = blocked
+        audit_agent_outcome(args.as_identity, args.channel,
+                            args.project, "refused", auth_gid,
+                            f"gate blocked deploy: {why}")
         result.update(ok=False, deployed=False, error=why, exit_code=code)
         emit(result)
         return code
@@ -2755,6 +2895,12 @@ def main(argv=None):
     else:
         result["outcome_recorded"] = False
 
+    audit_agent_outcome(
+        args.as_identity, args.channel, args.project,
+        "ok" if exit_code == EXIT_OK else "failed", auth_gid,
+        f"driver {args.channel} deploy exit {exit_code}, "
+        f"outcome {outcome.get('status')}, "
+        f"token_verified={outcome.get('token_verified')}")
     result.update(ok=exit_code == EXIT_OK, exit_code=exit_code)
     emit(result)
     return exit_code

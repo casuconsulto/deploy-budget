@@ -31,7 +31,15 @@ bearer token: $BUDGET_TOKEN or ~/.config/deploy-budget/token.
 stdout is one json object; human notes go to stderr. exit codes
 match driver/deploy.py: 0 ok, 4 api unreachable/auth, 5 shipment
 failed (validation rejected, verify failed + rolled back),
-6 usage error.
+6 usage error, 8 authority refused.
+
+acting-tier enforcement (agent-onboarding spec 9, oz dec 14 2026):
+ingest is a prod channel (oz-approved). --as <identity> defaults
+to tacitus; mutating commands (ship/submit/activate/rollback)
+refuse any non-operator identity always, exit 8, audit-logged to
+the operator-repo audit log. a bundle/ship --requester of
+agent:<name> is likewise refused at ship. local `bundle` builds
+are not gated. default tacitus path unchanged.
 """
 
 import argparse
@@ -55,7 +63,8 @@ from pathlib import Path
 DEFAULT_API_URL = "https://api.casuconsulto.click/ingest"
 KINDS = ("data", "template", "assets", "fragment")
 SKIP_DIRS = {".git", "__pycache__", ".harness"}
-EXIT_OK, EXIT_API, EXIT_SHIP, EXIT_USAGE = 0, 4, 5, 6
+EXIT_OK, EXIT_API, EXIT_SHIP, EXIT_USAGE, EXIT_AUTHORITY = 0, 4, 5, 6, 8
+OPERATOR_IDENTITIES = {"oz", "tacitus"}
 
 
 def note(msg):
@@ -436,7 +445,35 @@ def build_parser():
     status.add_argument("project", nargs="?")
     add_bundle_flags(sub.add_parser(
         "ship", help="bundle + submit + activate"))
+    for name, sp in sub.choices.items():
+        sp.add_argument("--as", dest="as_identity",
+                        default=os.environ.get("DEPLOY_BUDGET_AS",
+                                               "tacitus"),
+                        help="acting identity (default tacitus; "
+                             "mutating ingest commands refuse "
+                             "non-operator identities always)")
     return parser
+
+
+def _audit_refusal(identity, command, project, why):
+    """best-effort audit append; refusal stands regardless."""
+    try:
+        base = Path(os.environ.get(
+            "AGENT_ONBOARDING_OPERATOR_DIR",
+            "~/workspace/agent-onboarding-operator")).expanduser()
+        path = Path(os.environ.get(
+            "AGENT_ONBOARDING_AUDIT_LOG",
+            base / "audit" / "audit.log")).expanduser()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        ev = {"at": datetime.now(timezone.utc).strftime(
+                  "%Y-%m-%dT%H:%M:%SZ"),
+              "agent": identity, "capability": "prod-deploy",
+              "action": f"ingest-{command}", "target": project or "?",
+              "result": "refused", "grant_id": None, "detail": why}
+        with path.open("a") as f:
+            f.write(json.dumps(ev, sort_keys=True) + "\n")
+    except Exception:
+        pass
 
 
 def _api_result(status, body, ok_statuses=(200, 201)):
@@ -448,6 +485,24 @@ def _api_result(status, body, ok_statuses=(200, 201)):
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
+    # acting-tier enforcement: ingest mutates prod; non-operator
+    # identities refused always (see docstring).
+    if args.command in ("ship", "submit", "activate", "rollback"):
+        identity = args.as_identity
+        requester = getattr(args, "requester", None)
+        if identity in OPERATOR_IDENTITIES and \
+                (requester or "").startswith(("agent:", "human:")):
+            identity = requester
+        if identity not in OPERATOR_IDENTITIES:
+            why = (f"ingest {args.command} is a prod channel "
+                   f"(oz-approved); non-operator identity "
+                   f"{identity} refused always (operator executes "
+                   "when oz approves)")
+            _audit_refusal(identity, args.command,
+                           getattr(args, "project", None), why)
+            emit({"ok": False, "error": f"authority refused: {why}",
+                  "as": identity, "exit_code": EXIT_AUTHORITY})
+            return EXIT_AUTHORITY
     try:
         if args.command == "bundle":
             out = args.out or f"{args.project}-bundle.tar.gz"
