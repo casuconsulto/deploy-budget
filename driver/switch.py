@@ -20,11 +20,11 @@ exit codes: 0 ok, 4 api unreachable/auth, 6 usage.
 """
 
 import argparse
+import http.client
 import json
 import os
 import sys
-import urllib.error
-import urllib.request
+from pathlib import Path
 
 API = os.environ.get("BUDGET_API",
                      "https://api.casuconsulto.click/budget")
@@ -39,24 +39,54 @@ def token():
         return os.environ.get("BUDGET_TOKEN", "")
 
 
+def _api_transport():
+    """shared curl transport (driver/api_transport.py beside this
+    file), loaded by path under a stable name: driver scripts are
+    run/imported by file path, so a plain sibling import may not
+    resolve."""
+    import importlib.util
+    name = "deploy_budget_api_transport"
+    if name in sys.modules:
+        return sys.modules[name]
+    path = Path(__file__).resolve().parent / "api_transport.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def call(method, path, payload=None):
-    req = urllib.request.Request(
-        API + path, method=method,
-        data=json.dumps(payload).encode() if payload else None,
-        headers={"Authorization": f"Bearer {token()}",
-                 "Content-Type": "application/json"})
+    """(http_status, parsed_json) for any http response, error
+    statuses included — main maps non-200 to exit 4. transport
+    failure prints {ok: false, error} and exits 4. no retries:
+    a flip POST whose response was lost may have landed, and
+    status is cheap to re-run by hand.
+
+    curl transport via driver/api_transport.py (shared with
+    deploy.py + ingest.py): the vm egress proxy truncates large
+    urllib responses (proven dec 14 2026). token rides stdin
+    config, body a temp file; neither ever argv."""
+    tok = token()
+    transport = _api_transport()
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            return resp.status, json.loads(resp.read())
-    except urllib.error.HTTPError as exc:
-        try:
-            return exc.code, json.loads(exc.read())
-        except ValueError:
-            return exc.code, {"error": str(exc)}
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        print(json.dumps({"ok": False,
-                          "error": f"api unreachable: {exc}"}))
+        status, body = transport.curl_call(
+            method, path, API + path,
+            [("Authorization", f"Bearer {tok}"),
+             ("Content-Type", "application/json")],
+            json.dumps(payload).encode() if payload else None,
+            15, redact=tok or None, body_prefix="switch-body-")
+    except transport.TransportError as exc:
+        print(json.dumps({"ok": False, "error": str(exc)}))
         sys.exit(4)
+    if status >= 400:
+        try:
+            return status, json.loads(body)
+        except ValueError:
+            reason = http.client.responses.get(status, "")
+            return status, {
+                "error": f"HTTP Error {status}: {reason}"}
+    return status, json.loads(body)
 
 
 def main(argv=None):

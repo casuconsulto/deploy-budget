@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""shared curl transport for driver api clients (deploy + ingest).
+"""shared curl transport for driver api clients (deploy, ingest,
+switch).
 
 curl, not urllib: the vm egress proxy truncates/resets large
 urllib responses mid-body (proven dec 12 + dec 14 2026 — ingest

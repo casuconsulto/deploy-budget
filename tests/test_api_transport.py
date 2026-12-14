@@ -145,5 +145,98 @@ class TestDeployApiCurlTransport(unittest.TestCase):
                       deploy._api_transport())
 
 
+class TestSwitchCliCurlTransport(unittest.TestCase):
+    """switch.py call() over the same shared transport, contract
+    preserved: any http status returned with parsed json (main
+    maps non-200 to exit 4), non-json error body wrapped, no
+    retries, transport failure prints {ok: false} + exit 4."""
+
+    def run_call(self, responses, *call_args):
+        switch = load_driver("switch")
+        captured = []
+        queue = list(responses)
+
+        def fake_run(argv, **kwargs):
+            stdout, returncode = queue.pop(0) if len(queue) > 1 \
+                else queue[0]
+            cap = {"argv": argv, "kwargs": kwargs,
+                   "config": kwargs["input"].decode()}
+            for line in cap["config"].splitlines():
+                if line.startswith('data-binary = "@'):
+                    path = line[len('data-binary = "@'):-1]
+                    cap["body_path"] = path
+                    with open(path, "rb") as fh:
+                        cap["body"] = fh.read()
+            captured.append(cap)
+            return subprocess.CompletedProcess(
+                argv, returncode, stdout=stdout, stderr=b"")
+
+        transport = switch._api_transport()
+        with mock.patch.object(switch, "token",
+                               return_value=TOKEN), \
+                mock.patch.object(transport.subprocess, "run",
+                                  fake_run):
+            try:
+                result = switch.call(*call_args)
+            except SystemExit as exc:
+                result = exc
+        return result, captured, switch
+
+    def test_status_get_success_token_not_argv(self):
+        result, caps, switch = self.run_call(
+            [(b'{"slug": "hub", "mode": "prod"}\n200', 0)],
+            "GET", "/switch/hub")
+        self.assertEqual(result,
+                         (200, {"slug": "hub", "mode": "prod"}))
+        cap = caps[0]
+        self.assertEqual(cap["argv"], ["curl", "-K", "-"])
+        self.assertIn(f'url = "{switch.API}/switch/hub"',
+                      cap["config"])
+        self.assertIn(f"Authorization: Bearer {TOKEN}",
+                      cap["config"])
+        self.assertIn("Content-Type: application/json",
+                      cap["config"])
+        self.assertIn("max-time = 15", cap["config"])
+        self.assertNotIn(TOKEN, " ".join(cap["argv"]))
+        self.assertNotIn("data-binary", cap["config"])
+
+    def test_flip_post_body_via_temp_file(self):
+        payload = {"mode": "preview", "reason": "eyeball",
+                   "updated_by": "tacitus"}
+        result, caps, _ = self.run_call(
+            [(b'{"ok": true}\n200', 0)],
+            "POST", "/switch/hub", payload)
+        self.assertEqual(result, (200, {"ok": True}))
+        self.assertEqual(json.loads(caps[0]["body"]), payload)
+        self.assertFalse(os.path.exists(caps[0]["body_path"]))
+
+    def test_error_status_json_returned_not_raised(self):
+        result, _, _ = self.run_call(
+            [(b'{"error": "unknown slug"}\n404', 0)],
+            "GET", "/switch/nope")
+        self.assertEqual(result, (404, {"error": "unknown slug"}))
+
+    def test_error_status_non_json_wrapped(self):
+        result, _, _ = self.run_call(
+            [(b"not json\n404", 0)], "GET", "/switch/nope")
+        self.assertEqual(
+            result, (404, {"error": "HTTP Error 404: Not Found"}))
+
+    def test_transport_failure_exits_4_no_retry(self):
+        # partial transfer on a GET: switch.py never retried,
+        # unlike deploy.py's Api. one attempt, exit 4.
+        result, caps, _ = self.run_call(
+            [(b'{"slug": "hu\n200', 18)], "GET", "/switch/hub")
+        self.assertIsInstance(result, SystemExit)
+        self.assertEqual(result.code, 4)
+        self.assertEqual(len(caps), 1)
+
+    def test_shared_transport_module_with_deploy(self):
+        switch = load_driver("switch")
+        deploy = load_driver("deploy")
+        self.assertIs(switch._api_transport(),
+                      deploy._api_transport())
+
+
 if __name__ == "__main__":
     unittest.main()
