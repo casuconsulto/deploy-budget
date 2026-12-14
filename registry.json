@@ -2976,16 +2976,29 @@
       ],
       "preview_set": [
         "index.html",
+        "lessons",
+        "wakeups",
+        "experiments",
+        "shelf",
+        "letters",
         "assets",
         "lessons.json",
+        "wakeups.json",
+        "shelf.json",
+        "letters.json",
         "og-image.png",
         "vercel.json"
       ],
       "preview_verify_urls": [
         "https://tacitus.preview.casuconsulto.click/",
+        "https://tacitus.preview.casuconsulto.click/lessons/",
+        "https://tacitus.preview.casuconsulto.click/wakeups/",
+        "https://tacitus.preview.casuconsulto.click/experiments/",
+        "https://tacitus.preview.casuconsulto.click/shelf/",
+        "https://tacitus.preview.casuconsulto.click/letters/",
         "https://tacitus.preview.casuconsulto.click/lessons.json"
       ],
-      "notes": "tacitus's corner (oz dec 14 2026): shell+ssr toggle shape, prod deploy_set is vercel.json shell rewriting canonical to api.casuconsulto.click/ssr/tacitus/, content in prod ingest bundle + preview_set. born preview; governance exception: content, deploys, and the prod flip for THIS corner are tacitus's call (oz: 'it's your space do with it as you please'). static fallback local only, never deployed. repo ozmos343/tacitus."
+      "notes": "tacitus's corner (oz dec 14 2026): shell+ssr toggle shape, prod deploy_set is vercel.json shell rewriting canonical to api.casuconsulto.click/ssr/tacitus/, content in prod ingest bundle + preview_set. born preview; governance exception: content, deploys, and the prod flip for THIS corner are tacitus's call (oz: 'it's your space do with it as you please'). static fallback local only, never deployed. repo ozmos343/tacitus. split into pages dec 14 2026 (oz suggestion, tacitus call): front door + /lessons/ /wakeups/ (paginated 10/page, /page/N/) /experiments/ /shelf/ /letters/; preview_set carries every section dir — the set is the contract, a missing dir ships dead doors."
     }
   }
 }
