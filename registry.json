@@ -464,7 +464,9 @@
         "themes-all.css",
         "vercel.json",
         "middleware.js",
-        "material.css"
+        "material.css",
+        "living-background.js",
+        "living-background.css"
       ],
       "verify_urls": [
         "https://themes.casuconsulto.click/"
