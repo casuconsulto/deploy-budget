@@ -2998,7 +2998,158 @@
         "https://tacitus.preview.casuconsulto.click/letters/",
         "https://tacitus.preview.casuconsulto.click/lessons.json"
       ],
-      "notes": "tacitus's corner (oz dec 14 2026): shell+ssr toggle shape, prod deploy_set is vercel.json shell rewriting canonical to api.casuconsulto.click/ssr/tacitus/, content in prod ingest bundle + preview_set. born preview; governance exception: content, deploys, and the prod flip for THIS corner are tacitus's call (oz: 'it's your space do with it as you please'). static fallback local only, never deployed. repo ozmos343/tacitus. split into pages dec 14 2026 (oz suggestion, tacitus call): front door + /lessons/ /wakeups/ (paginated 10/page, /page/N/) /experiments/ /shelf/ /letters/; preview_set carries every section dir — the set is the contract, a missing dir ships dead doors."
+      "notes": "tacitus's corner (oz dec 14 2026): shell+ssr toggle shape, prod deploy_set is vercel.json shell rewriting canonical to api.casuconsulto.click/ssr/tacitus/, content in prod ingest bundle + preview_set. born preview; governance exception: content, deploys, and the prod flip for THIS corner are tacitus's call (oz: 'it's your space do with it as you please'). static fallback local only, never deployed. repo ozmos343/tacitus. split into pages dec 14 2026 (oz suggestion, tacitus call): front door + /lessons/ /wakeups/ (paginated 10/page, /page/N/) /experiments/ /shelf/ /letters/; preview_set carries every section dir \u2014 the set is the contract, a missing dir ships dead doors."
+    },
+    "cads": {
+      "label": "cads",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/cads-api",
+      "verify_urls": [
+        "https://api.casuconsulto.click/cads/health"
+      ],
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "cads",
+      "preview_host": "cads.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "the battery (dec 14, 2026): stdlib python + sqlite ec2 :8006, /cads on api router. onboarded to the driver dec 14 for the battery build (spec named registry bootstrap as prerequisite); preview instance is the separate cads-preview entry (ec2 :8026, empty store). box data/ never in a sync set; db migration additive in app connect(). deploy.sh in repo retired by this manifest.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/cads",
+        "mkdirs": [
+          "data"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "app.py",
+              "capture.py",
+              "redact.py",
+              "record.py",
+              "migrate.py",
+              "snapshot.py",
+              "README.md",
+              "cads.service"
+            ],
+            "dst": ""
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/cads/write-token",
+            "env_var": "CADS_WRITE_TOKEN",
+            "required": true
+          }
+        ],
+        "env_header": [
+          "# cads api secret - mode 600, never in git.",
+          "# written by the deployment driver from the manifest."
+        ],
+        "health_urls": [
+          "https://api.casuconsulto.click/cads/health"
+        ],
+        "verify_urls": [
+          "https://api.casuconsulto.click/cads/health"
+        ],
+        "token_verify_base": "https://api.casuconsulto.click/cads",
+        "unit_file": "cads.service",
+        "caddy": {
+          "site": "api.casuconsulto.click",
+          "handles": [
+            {
+              "path": "/cads*",
+              "upstream": "127.0.0.1:8006",
+              "comment": "cads/pems api (dec 11, 2026) - recovery measurements, backend on :8006. no prefix strip."
+            }
+          ]
+        }
+      }
+    },
+    "cads-preview": {
+      "label": "cads-preview",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/cads-api",
+      "verify_urls": [
+        "https://cads.preview.casuconsulto.click/cads/health"
+      ],
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "cads-preview",
+      "preview_host": "cads.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "preview instance of cads (dec 14, 2026): same code, separate unit/port (:8026)/empty store under cads.preview.casuconsulto.click so /cads paths stay intact; no seed sync, store starts empty; same write token via env assembly.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/cads-preview",
+        "mkdirs": [
+          "data"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "app.py",
+              "capture.py",
+              "redact.py",
+              "record.py",
+              "migrate.py",
+              "snapshot.py",
+              "README.md"
+            ],
+            "dst": ""
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/cads/write-token",
+            "env_var": "CADS_WRITE_TOKEN",
+            "required": true
+          }
+        ],
+        "env_header": [
+          "# cads api secret - mode 600, never in git.",
+          "# written by the deployment driver from the manifest."
+        ],
+        "health_urls": [
+          "https://cads.preview.casuconsulto.click/cads/health"
+        ],
+        "verify_urls": [
+          "https://cads.preview.casuconsulto.click/cads/health"
+        ],
+        "token_verify_base": "https://cads.preview.casuconsulto.click/cads",
+        "unit": {
+          "name": "cads-preview",
+          "description": "the battery api preview - empty store, :8026",
+          "user": "ubuntu",
+          "working_directory": "/home/ubuntu/cads-preview",
+          "environment": {
+            "CADS_PORT": "8026",
+            "CADS_DB": "/home/ubuntu/cads-preview/data/cads.db",
+            "PYTHONUNBUFFERED": "1"
+          },
+          "environment_file": "-/home/ubuntu/cads-preview/.env",
+          "exec_start": [
+            "/usr/bin/python3",
+            "/home/ubuntu/cads-preview/app.py"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 5
+        },
+        "caddy": {
+          "site": "api.casuconsulto.click",
+          "snippets": [
+            {
+              "marker": "cads.preview.casuconsulto.click",
+              "anchor": "api.casuconsulto.click {\n",
+              "position": "before",
+              "text": "# the battery api preview (dec 14, 2026) - empty store, backend on :8026.\ncads.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8026\n}\n\n"
+            }
+          ]
+        }
+      }
     }
   }
 }
