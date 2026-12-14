@@ -169,6 +169,11 @@
    "canonical_host": "agent.casuconsulto.click",
    "preview_origin": "https://agent.preview.casuconsulto.click",
    "prod_bundle": "agent-onboarding"
+  },
+  "tacitus": {
+   "canonical_host": "tacitus.casuconsulto.click",
+   "preview_origin": "https://tacitus.preview.casuconsulto.click",
+   "prod_bundle": "tacitus"
   }
  }
 }

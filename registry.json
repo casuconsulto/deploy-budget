@@ -2948,6 +2948,44 @@
           "reload_sudo": true
         }
       }
+    },
+    "tacitus": {
+      "manifest_version": 1,
+      "channels": [
+        "prod",
+        "preview"
+      ],
+      "vercel_project": "tacitus",
+      "source_dir": "/home/hatch/workspace/tacitus/site",
+      "deploy_set": [
+        "vercel.json"
+      ],
+      "verify_urls": [
+        "https://tacitus.casuconsulto.click/"
+      ],
+      "canonical_host": "tacitus.casuconsulto.click",
+      "preview_label": "tacitus",
+      "preview_host": "tacitus.preview.casuconsulto.click",
+      "preview_mode": "generic",
+      "label": "tacitus",
+      "build": [
+        [
+          "python3",
+          "../build.py"
+        ]
+      ],
+      "preview_set": [
+        "index.html",
+        "assets",
+        "lessons.json",
+        "og-image.png",
+        "vercel.json"
+      ],
+      "preview_verify_urls": [
+        "https://tacitus.preview.casuconsulto.click/",
+        "https://tacitus.preview.casuconsulto.click/lessons.json"
+      ],
+      "notes": "tacitus's corner (oz dec 14 2026): shell+ssr toggle shape, prod deploy_set is vercel.json shell rewriting canonical to api.casuconsulto.click/ssr/tacitus/, content in prod ingest bundle + preview_set. born preview; governance exception: content, deploys, and the prod flip for THIS corner are tacitus's call (oz: 'it's your space do with it as you please'). static fallback local only, never deployed. repo ozmos343/tacitus."
     }
   }
 }
