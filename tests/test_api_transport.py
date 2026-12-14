@@ -238,5 +238,103 @@ class TestSwitchCliCurlTransport(unittest.TestCase):
                       deploy._api_transport())
 
 
+class TestBackupCliCurlTransport(unittest.TestCase):
+    """backup.py _api() over the shared transport, contract
+    preserved: (status, parsed json) for any http status,
+    empty error body -> {}, 180s timeout, no retries (a lost
+    run POST may have landed). transport failure: main maps
+    to the documented exit 4 (was an uncaught traceback)."""
+
+    def run_api(self, responses, *call_args):
+        backup = load_driver("backup")
+        captured = []
+        queue = list(responses)
+
+        def fake_run(argv, **kwargs):
+            stdout, returncode = queue.pop(0) if len(queue) > 1 \
+                else queue[0]
+            cap = {"argv": argv, "kwargs": kwargs,
+                   "config": kwargs["input"].decode()}
+            for line in cap["config"].splitlines():
+                if line.startswith('data-binary = "@'):
+                    path = line[len('data-binary = "@'):-1]
+                    cap["body_path"] = path
+                    with open(path, "rb") as fh:
+                        cap["body"] = fh.read()
+            captured.append(cap)
+            return subprocess.CompletedProcess(
+                argv, returncode, stdout=stdout, stderr=b"")
+
+        transport = backup._api_transport()
+        with mock.patch.object(backup, "_token",
+                               return_value=TOKEN), \
+                mock.patch.object(transport.subprocess, "run",
+                                  fake_run):
+            result = backup._api(*call_args)
+        return result, captured, backup
+
+    def test_status_get_success_token_not_argv(self):
+        result, caps, backup = self.run_api(
+            [(b'{"ok": true, "stale": false}\n200', 0)],
+            "GET", "/budget/backup")
+        self.assertEqual(result,
+                         (200, {"ok": True, "stale": False}))
+        cap = caps[0]
+        self.assertEqual(cap["argv"], ["curl", "-K", "-"])
+        self.assertIn(f'url = "{backup.API}/budget/backup"',
+                      cap["config"])
+        self.assertIn(f"Authorization: Bearer {TOKEN}",
+                      cap["config"])
+        self.assertIn("Content-Type: application/json",
+                      cap["config"])
+        self.assertIn("max-time = 180", cap["config"])
+        self.assertNotIn(TOKEN, " ".join(cap["argv"]))
+        self.assertNotIn("data-binary", cap["config"])
+
+    def test_run_post_body_via_temp_file(self):
+        payload = {"requester": "driver/backup.py",
+                   "reason": "eyeball"}
+        result, caps, _ = self.run_api(
+            [(b'{"ok": true}\n200', 0)],
+            "POST", "/budget/backup", payload)
+        self.assertEqual(result, (200, {"ok": True}))
+        self.assertEqual(json.loads(caps[0]["body"]), payload)
+        self.assertFalse(os.path.exists(caps[0]["body_path"]))
+
+    def test_error_status_json_returned_not_raised(self):
+        result, _, _ = self.run_api(
+            [(b'{"error": "nope"}\n500', 0)],
+            "GET", "/budget/backup")
+        self.assertEqual(result, (500, {"error": "nope"}))
+
+    def test_error_status_empty_body_is_empty_dict(self):
+        result, _, _ = self.run_api(
+            [(b"\n502", 0)], "GET", "/budget/backup")
+        self.assertEqual(result, (502, {}))
+
+    def test_transport_failure_main_exits_4_no_retry(self):
+        backup = load_driver("backup")
+        captured = []
+
+        def fake_run(argv, **kwargs):
+            captured.append(argv)
+            return subprocess.CompletedProcess(
+                argv, 18, stdout=b'{"ok": tr\n200', stderr=b"")
+
+        transport = backup._api_transport()
+        with mock.patch.object(backup, "_token",
+                               return_value=TOKEN), \
+                mock.patch.object(transport.subprocess, "run",
+                                  fake_run):
+            self.assertEqual(backup.main(["status"]), 4)
+        self.assertEqual(len(captured), 1)
+
+    def test_shared_transport_module_with_switch(self):
+        backup = load_driver("backup")
+        switch = load_driver("switch")
+        self.assertIs(backup._api_transport(),
+                      switch._api_transport())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -45,17 +45,47 @@ def _token():
     return os.environ.get("BUDGET_TOKEN", "")
 
 
+def _api_transport():
+    """shared curl transport (driver/api_transport.py beside
+    this file), loaded by path under a stable name: driver
+    scripts are run/imported by file path, so a plain sibling
+    import may not resolve."""
+    import importlib.util
+    from pathlib import Path
+    name = "deploy_budget_api_transport"
+    if name in sys.modules:
+        return sys.modules[name]
+    path = Path(__file__).resolve().parent / "api_transport.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _api(method, path, payload=None):
-    req = urllib.request.Request(
-        API + path, method=method,
-        data=json.dumps(payload).encode() if payload else None,
-        headers={"Authorization": f"Bearer {_token()}",
-                 "Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=180) as resp:
-            return resp.status, json.loads(resp.read())
-    except urllib.error.HTTPError as exc:
-        return exc.code, json.loads(exc.read() or b"{}")
+    """(http_status, parsed_json) for any http response, error
+    statuses included (empty error body -> {}). transport
+    failure raises TransportError; main maps it to exit 4.
+    no retries: a lost run POST may have landed.
+
+    curl transport via driver/api_transport.py (shared with
+    deploy/ingest/switch): the vm egress proxy truncates large
+    urllib responses (proven dec 14 2026). token rides stdin
+    config, body a temp file; neither ever argv. the drill's
+    localhost checks below stay urllib — 127.0.0.1 never
+    crosses the proxy."""
+    tok = _token()
+    transport = _api_transport()
+    status, body = transport.curl_call(
+        method, path, API + path,
+        [("Authorization", f"Bearer {tok}"),
+         ("Content-Type", "application/json")],
+        json.dumps(payload).encode() if payload else None,
+        180, redact=tok or None, body_prefix="backup-body-")
+    if not body and status >= 400:
+        return status, {}
+    return status, json.loads(body)
 
 
 def _ensure_s3_env():
@@ -182,18 +212,23 @@ def main(argv=None):
         print(__doc__, file=sys.stderr)
         return 6
     cmd = argv[0]
-    if cmd == "status":
-        code, body = _api("GET", "/budget/backup")
-        print(json.dumps(body, indent=1))
-        return 0 if code == 200 else 4
-    if cmd == "run":
-        reason = None
-        if "--reason" in argv:
-            reason = argv[argv.index("--reason") + 1]
-        code, body = _api("POST", "/budget/backup", {
-            "requester": "driver/backup.py", "reason": reason})
-        print(json.dumps(body, indent=1))
-        return 0 if body.get("ok") else 5
+    try:
+        if cmd == "status":
+            code, body = _api("GET", "/budget/backup")
+            print(json.dumps(body, indent=1))
+            return 0 if code == 200 else 4
+        if cmd == "run":
+            reason = None
+            if "--reason" in argv:
+                reason = argv[argv.index("--reason") + 1]
+            code, body = _api("POST", "/budget/backup", {
+                "requester": "driver/backup.py",
+                "reason": reason})
+            print(json.dumps(body, indent=1))
+            return 0 if body.get("ok") else 5
+    except _api_transport().TransportError as exc:
+        print(json.dumps({"ok": False, "error": str(exc)}))
+        return 4
     if cmd == "drill":
         dest = target = None
         args = argv[1:]
