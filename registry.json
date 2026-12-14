@@ -2349,7 +2349,8 @@
           {
             "remote_env_file": "/home/ubuntu/tunes-add/.env",
             "vars": {
-              "PLAYER_OZ_PASSCODE_HASH": "PASSCODE_SHA256"
+              "PLAYER_OZ_PASSCODE_HASH": "PASSCODE_SHA256",
+              "POND_MACHINE_TOKEN": "POND_MACHINE_TOKEN"
             },
             "required": [
               "PLAYER_OZ_PASSCODE_HASH"
@@ -2451,7 +2452,8 @@
           {
             "remote_env_file": "/home/ubuntu/tunes-add/.env",
             "vars": {
-              "PLAYER_OZ_PASSCODE_HASH": "PASSCODE_SHA256"
+              "PLAYER_OZ_PASSCODE_HASH": "PASSCODE_SHA256",
+              "POND_MACHINE_TOKEN": "POND_MACHINE_TOKEN"
             },
             "required": [
               "PLAYER_OZ_PASSCODE_HASH"
