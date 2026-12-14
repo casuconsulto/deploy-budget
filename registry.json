@@ -2860,6 +2860,7 @@
       "preview_set": [
         "index.html",
         "WELCOME.md",
+        "WELCOME.txt",
         "welcome.json",
         "map.json",
         "manifest.txt",
@@ -2878,6 +2879,7 @@
       "preview_verify_urls": [
         "https://agent.preview.casuconsulto.click/",
         "https://agent.preview.casuconsulto.click/WELCOME.md",
+        "https://agent.preview.casuconsulto.click/WELCOME.txt",
         "https://agent.preview.casuconsulto.click/search-index.json",
         "https://agent.preview.casuconsulto.click/packs/large.md",
         "https://agent.preview.casuconsulto.click/projects/blog.md",
