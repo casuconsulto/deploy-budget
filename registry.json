@@ -2542,6 +2542,293 @@
         "https://roland-rack.preview.casuconsulto.click/js/app.js"
       ],
       "notes": "toggle shell project (dec 13 2026, oz: slice 1 on preview to poke, then slice 2): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/roland-rack/); rack index/js live in the prod ingest bundle + preview_set. switch defaults to preview/development for a new project; flip to prod is oz call. source is rack/ inside roland-in-the-deep repo; data/renders/python never in any set. docs/toggle.md"
+    },
+    "blog-api": {
+      "label": "blog-api",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/blog",
+      "verify_urls": [
+        "https://api.casuconsulto.click/blog/health",
+        "https://api.casuconsulto.click/blog/manifest.json"
+      ],
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "blog-api",
+      "preview_host": "blog-api.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "blog api (oz dec 13, 2026): posts/topics/daily-skips store, draft gate, archive provenance. preview instance is blog-api-preview (ec2 :8022, /blog-preview). box db data/blog.db never in a sync set. write token ~/.config/blog/write-token.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/blog",
+        "mkdirs": [
+          "data"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "api/app.py",
+              "api/redact.py",
+              "api/blog.service",
+              "README.md",
+              "SPEC.md"
+            ],
+            "dst": ""
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/blog/write-token",
+            "env_var": "BLOG_WRITE_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "env_header": [
+          "# blog api secrets - mode 600, never in git.",
+          "# written by the deployment driver from the manifest."
+        ],
+        "unit_file": "blog.service",
+        "caddy": {
+          "site": "api.casuconsulto.click",
+          "handles": [
+            {
+              "path": "/blog*",
+              "upstream": "127.0.0.1:8021",
+              "comment": "blog api (dec 13, 2026) - posts/topics/skips, backend on :8021. no prefix strip."
+            }
+          ]
+        },
+        "health_urls": [
+          "https://api.casuconsulto.click/blog/health"
+        ],
+        "health_checks": [
+          {
+            "url": "https://api.casuconsulto.click/blog/topics.json",
+            "expect_status": 401
+          },
+          {
+            "url": "https://api.casuconsulto.click/blog/manifest.json",
+            "contains": [
+              "blog"
+            ]
+          }
+        ],
+        "verify_urls": [
+          "https://api.casuconsulto.click/blog/health"
+        ],
+        "token_verify_base": "https://api.casuconsulto.click/blog"
+      }
+    },
+    "blog-api-preview": {
+      "label": "blog-api-preview",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/blog",
+      "verify_urls": [
+        "https://api.casuconsulto.click/blog-preview/health",
+        "https://api.casuconsulto.click/blog-preview/manifest.json"
+      ],
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "blog-api-preview",
+      "preview_host": "blog-api-preview.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "blog api (oz dec 13, 2026): posts/topics/daily-skips store, draft gate, archive provenance. preview instance is blog-api-preview (ec2 :8022, /blog-preview). box db data/blog.db never in a sync set. write token ~/.config/blog/write-token.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/blog-preview",
+        "mkdirs": [
+          "data"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "api/app.py",
+              "api/redact.py",
+              "api/blog-preview.service",
+              "README.md",
+              "SPEC.md"
+            ],
+            "dst": ""
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/blog/write-token",
+            "env_var": "BLOG_WRITE_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "env_header": [
+          "# blog api secrets - mode 600, never in git.",
+          "# written by the deployment driver from the manifest."
+        ],
+        "unit_file": "blog-preview.service",
+        "caddy": {
+          "site": "api.casuconsulto.click",
+          "handles": [
+            {
+              "path": "/blog-preview*",
+              "upstream": "127.0.0.1:8022",
+              "comment": "blog api (dec 13, 2026) - posts/topics/skips, backend on :8022. no prefix strip."
+            }
+          ]
+        },
+        "health_urls": [
+          "https://api.casuconsulto.click/blog-preview/health"
+        ],
+        "health_checks": [
+          {
+            "url": "https://api.casuconsulto.click/blog-preview/topics.json",
+            "expect_status": 401
+          },
+          {
+            "url": "https://api.casuconsulto.click/blog-preview/manifest.json",
+            "contains": [
+              "blog"
+            ]
+          }
+        ],
+        "verify_urls": [
+          "https://api.casuconsulto.click/blog-preview/health"
+        ],
+        "token_verify_base": "https://api.casuconsulto.click/blog-preview"
+      }
+    },
+    "blog": {
+      "manifest_version": 1,
+      "label": "blog",
+      "channels": [
+        "prod",
+        "preview",
+        "service"
+      ],
+      "vercel_project": "blog",
+      "source_dir": "~/workspace/blog",
+      "deploy_set": [
+        "middleware.js",
+        "vercel.json"
+      ],
+      "verify_urls": [
+        "https://blog.casuconsulto.click/"
+      ],
+      "canonical_host": "blog.casuconsulto.click",
+      "preview_label": "blog",
+      "preview_host": "blog.preview.casuconsulto.click",
+      "preview_mode": "service",
+      "preview_verify_urls": [
+        "https://blog.preview.casuconsulto.click/health",
+        "https://blog.preview.casuconsulto.click/"
+      ],
+      "notes": "blog (oz dec 13, 2026): canonical vercel middleware asks ssr/budget switch (born preview, prod flip oz's); prod rewrites to blog-prod.preview origin service :8087, preview to blog.preview :8088. both web instances read prod api /blog (code preview, not data fork). static variant local only, never deployed.",
+      "preview_service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/projects/blog-preview",
+        "dist_subdir": "app",
+        "stage_items": [
+          "web"
+        ],
+        "stage_excludes": [
+          "__pycache__"
+        ],
+        "unit": {
+          "name": "blog-web-preview",
+          "description": "blog web preview origin (ssr front door)",
+          "user": "tacitus",
+          "working_directory": "/srv/projects/blog-preview/app",
+          "exec_start": [
+            "/usr/bin/python3",
+            "web/app.py"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "environment": {
+            "BLOG_WEB_ENV": "preview",
+            "BLOG_WEB_PORT": "8088",
+            "BLOG_API_BASE": "https://api.casuconsulto.click/blog",
+            "BLOG_TOKEN_FILE": "/srv/projects/blog-preview/app/.deploy-token"
+          }
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "blog.preview.casuconsulto.click",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# blog preview (dec 13, 2026)\nblog.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8088\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "verify_urls": [
+          "https://blog.preview.casuconsulto.click/health",
+          "https://blog.preview.casuconsulto.click/"
+        ]
+      },
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/projects/blog",
+        "mkdirs": [],
+        "sync_sets": [
+          {
+            "src": "web/",
+            "dst": "web/",
+            "delete": true,
+            "excludes": [
+              "__pycache__/"
+            ]
+          },
+          {
+            "src": [
+              "web/blog-web.service",
+              "README.md"
+            ],
+            "dst": ""
+          }
+        ],
+        "unit_file": "blog-web.service",
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "blog-prod.preview.casuconsulto.click",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# blog prod origin (dec 13, 2026)\nblog-prod.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8087\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "health_urls": [
+          "https://blog-prod.preview.casuconsulto.click/health"
+        ],
+        "verify_urls": [
+          "https://blog-prod.preview.casuconsulto.click/health",
+          "https://blog-prod.preview.casuconsulto.click/"
+        ],
+        "token_verify_base": "https://blog-prod.preview.casuconsulto.click"
+      }
     }
   }
 }
