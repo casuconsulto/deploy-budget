@@ -57,6 +57,28 @@ import urllib.request
 import uuid
 from datetime import datetime, timezone
 
+# .md served text/plain, not text/markdown: gemini's url_context
+# fetcher rejects text/markdown (agent-onboarding cold-agent drill
+# dec 14 2026), and canonical-by-switch md is the foreign-agent
+# surface. matches preview-host + github raw. bundle md is raw
+# agent/doc text; browsers render both types as text.
+CONTENT_TYPE_OVERRIDES = {".md": "text/plain",
+                          ".markdown": "text/plain"}
+
+
+def content_type_for(path):
+    ext = os.path.splitext(path)[1].lower()
+    content_type = CONTENT_TYPE_OVERRIDES.get(ext) \
+        or mimetypes.guess_type(path)[0] \
+        or "application/octet-stream"
+    if content_type.startswith("text/") \
+            or content_type in ("application/json",
+                                "application/javascript",
+                                "image/svg+xml"):
+        content_type += "; charset=utf-8"
+    return content_type
+
+
 FORM_VERSION = 1
 KINDS = ("data", "template", "assets", "fragment")
 MAX_BUNDLE_BYTES = 50 * 1024 * 1024   # compressed tar.gz body
@@ -850,13 +872,7 @@ def active_file(conn, root, project, path):
                     data = fh.read()
             except OSError:
                 return None
-            content_type = mimetypes.guess_type(path)[0] \
-                or "application/octet-stream"
-            if content_type.startswith("text/") \
-                    or content_type in ("application/json",
-                                        "application/javascript",
-                                        "image/svg+xml"):
-                content_type += "; charset=utf-8"
+            content_type = content_type_for(path)
             return data, content_type, pointer["active"], \
                 entry["sha256"]
     return None

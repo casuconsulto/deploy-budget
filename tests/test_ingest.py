@@ -304,6 +304,26 @@ class TestValidation(IngestHttp):
         self.assertIn("manifest.json", body["error"])
 
 
+class TestContentType(unittest.TestCase):
+    def test_md_served_text_plain_not_markdown(self):
+        # gemini url_context rejects text/markdown (dec 14 drill);
+        # canonical md is the foreign-agent surface.
+        self.assertEqual(ingest.content_type_for("WELCOME.md"),
+                         "text/plain; charset=utf-8")
+        self.assertEqual(ingest.content_type_for("a/b.MD"),
+                         "text/plain; charset=utf-8")
+        self.assertEqual(ingest.content_type_for("x.markdown"),
+                         "text/plain; charset=utf-8")
+
+    def test_other_types_unchanged(self):
+        self.assertEqual(ingest.content_type_for("index.html"),
+                         "text/html; charset=utf-8")
+        self.assertEqual(ingest.content_type_for("map.json"),
+                         "application/json; charset=utf-8")
+        self.assertEqual(ingest.content_type_for("x.bin"),
+                         "application/octet-stream")
+
+
 class TestActivation(IngestHttp):
     """submit -> activate -> serve -> verify-fail rollback -> back."""
 
