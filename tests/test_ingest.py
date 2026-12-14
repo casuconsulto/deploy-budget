@@ -18,6 +18,7 @@ import tarfile
 import tempfile
 import threading
 import unittest
+from unittest import mock
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
@@ -638,6 +639,135 @@ class TestDriver(IngestHttp):
         self.assertEqual(code, 0, result)
         self.assertEqual(result["project"], "inferproj")
         self.assertFalse(result["activated"])
+
+
+class TestApiCurlTransport(unittest.TestCase):
+    """driver Api.call over curl (dec 14 2026: the vm egress proxy
+    truncated large urllib responses, so ship reported failure
+    after activate had succeeded server-side). subprocess.run is
+    mocked; the live shape is covered by TestDriver above."""
+
+    def run_call(self, stdout, *call_args, returncode=0, stderr=b"",
+                 token=TOKEN, timeout=30, **call_kwargs):
+        """One Api.call against a fake curl; returns
+        (result_or_exc, captured) where captured holds argv, the
+        stdin config, subprocess kwargs, and the body-file bytes
+        read while the temp file still existed."""
+        driver = load_driver("ingest")
+        api = driver.Api(base="https://api.example/ingest",
+                         token=token, timeout=timeout)
+        captured = {}
+
+        def fake_run(argv, **kwargs):
+            captured["argv"] = argv
+            captured["kwargs"] = kwargs
+            captured["config"] = kwargs["input"].decode()
+            for line in captured["config"].splitlines():
+                if line.startswith('data-binary = "@'):
+                    path = line[len('data-binary = "@'):-1]
+                    captured["body_path"] = path
+                    with open(path, "rb") as fh:
+                        captured["body"] = fh.read()
+            return subprocess.CompletedProcess(
+                argv, returncode, stdout=stdout, stderr=stderr)
+
+        with mock.patch.object(driver.subprocess, "run", fake_run):
+            try:
+                result = api.call(*call_args, **call_kwargs)
+            except driver.ApiUnreachable as exc:
+                result = exc
+        captured["driver"] = driver
+        return result, captured
+
+    def test_success_parses_status_and_json(self):
+        result, cap = self.run_call(
+            b'{"ok": true, "bundle_id": "abc"}\n201',
+            "POST", "/hub", payload={"bundle_id": "abc"})
+        self.assertEqual(result, (201, {"ok": True,
+                                        "bundle_id": "abc"}))
+        self.assertEqual(cap["argv"], ["curl", "-K", "-"])
+        self.assertIn('url = "https://api.example/ingest/hub"',
+                      cap["config"])
+        self.assertIn('request = "POST"', cap["config"])
+        self.assertIn("max-time = 30", cap["config"])
+        self.assertGreater(cap["kwargs"]["timeout"], 30)
+        # json payload rides the temp file, not argv/config
+        self.assertEqual(json.loads(cap["body"]),
+                         {"bundle_id": "abc"})
+        self.assertNotIn("bundle_id", " ".join(cap["argv"]))
+
+    def test_4xx_body_returned_to_caller(self):
+        result, _ = self.run_call(
+            b'{"ok": false, "error": "verify failed"}\n409',
+            "POST", "/hub/activate", payload={"bundle_id": "x"})
+        self.assertEqual(result, (409, {"ok": False,
+                                        "error": "verify failed"}))
+
+    def test_401_and_5xx_raise(self):
+        for status in (401, 403, 500, 503):
+            result, cap = self.run_call(
+                b'{"ok": false, "error": "nope"}\n'
+                + str(status).encode(),
+                "GET", "/hub")
+            self.assertIsInstance(result,
+                                  cap["driver"].ApiUnreachable,
+                                  status)
+            self.assertIn(f"http {status}", str(result))
+
+    def test_curl_transport_failure_raises(self):
+        # nonzero exit even with an http code present (partial
+        # transfer — the dec 14 truncation shape), and no code
+        # at all (connection refused prints 000 / nothing).
+        for stdout, returncode in (
+                (b'{"ok": tru\n200', 18),
+                (b"\n000", 7),
+                (b"", 28)):
+            result, cap = self.run_call(
+                stdout, returncode=returncode,
+                stderr=b"curl: (7) failed", *("GET", "/hub"))
+            self.assertIsInstance(result,
+                                  cap["driver"].ApiUnreachable,
+                                  (stdout, returncode))
+
+    def test_token_in_stdin_config_never_argv(self):
+        result, cap = self.run_call(b'{"ok": true}\n200',
+                                    "GET", "/hub")
+        self.assertEqual(result[0], 200)
+        self.assertNotIn(TOKEN, " ".join(cap["argv"]))
+        self.assertIn(f"authorization: Bearer {TOKEN}",
+                      cap["config"])
+
+    def test_raw_body_via_temp_file_cleaned_up(self):
+        raw = b"\x1f\x8b" + b"x" * 100000
+        result, cap = self.run_call(
+            b'{"ok": true}\n201', "POST", "/hub", raw=raw)
+        self.assertEqual(result[0], 201)
+        self.assertEqual(cap["body"], raw)
+        self.assertIn("content-type: application/gzip",
+                      cap["config"])
+        self.assertNotIn(raw[:64].decode("latin1"), cap["config"])
+        self.assertFalse(os.path.exists(cap["body_path"]))
+
+    def test_timeout_respected(self):
+        _, cap = self.run_call(b'{"ok": true}\n200', timeout=7,
+                               *("GET", "/hub"))
+        self.assertIn("max-time = 7", cap["config"])
+        self.assertGreater(cap["kwargs"]["timeout"], 7)
+
+    def test_config_injection_refused_or_escaped(self):
+        # newline in the token would inject a config directive:
+        # refused before curl ever runs.
+        result, cap = self.run_call(
+            b'{"ok": true}\n200',
+            token='x"\nurl = "https://evil.example"',
+            *("GET", "/hub"))
+        self.assertIsInstance(result, cap["driver"].ApiUnreachable)
+        self.assertNotIn("argv", cap)
+        # a bare quote is escaped, not injected.
+        result, cap = self.run_call(b'{"ok": true}\n200',
+                                    token='a"b', *("GET", "/hub"))
+        self.assertEqual(result[0], 200)
+        self.assertIn(r'authorization: Bearer a\"b', cap["config"])
 
 
 class TestCi(IngestHttp):

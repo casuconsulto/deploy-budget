@@ -54,9 +54,8 @@ import secrets
 import subprocess
 import sys
 import tarfile
-import urllib.error
+import tempfile
 import urllib.parse
-import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -98,33 +97,94 @@ class Api:
     def call(self, method, path, payload=None, raw=None):
         """returns (http_status, parsed_json). 4xx bodies come back
         to the caller (validation/verify reports live there);
-        transport/auth/5xx raise ApiUnreachable."""
+        transport/auth/5xx raise ApiUnreachable.
+
+        curl transport, not urllib: the vm egress proxy
+        truncates/resets large urllib responses mid-body — ship
+        submit/activate responses failed twice dec 14 2026 while
+        activate had already succeeded server-side, so the client
+        reported failure for a shipment that landed. curl gets the
+        whole body (same fix as blog/client.py). url/method/headers
+        ride curl's stdin config (`-K -`), so the bearer token
+        never appears in argv; the body (json payload or raw gzip
+        bundle, which can be large) goes via a temp file, likewise
+        never argv, removed after the call."""
         data = raw
         if payload is not None:
             data = json.dumps(payload).encode()
-        request = urllib.request.Request(
-            self.base + path, data=data, method=method)
-        request.add_header(
-            "content-type",
-            "application/gzip" if raw is not None
-            else "application/json")
-        request.add_header("user-agent", "deploy-budget ingest-driver")
+        headers = [
+            ("content-type",
+             "application/gzip" if raw is not None
+             else "application/json"),
+            ("user-agent", "deploy-budget ingest-driver"),
+        ]
         if self.token:
-            request.add_header("authorization",
-                               f"Bearer {self.token}")
+            headers.append(("authorization",
+                            f"Bearer {self.token}"))
+        config = [
+            f'url = "{_curl_escape(self.base + path, "url")}"',
+            f'request = "{_curl_escape(method, "method")}"',
+            *(f'header = "{_curl_escape(f"{name}: {value}", "header")}"'
+              for name, value in headers),
+            "silent",
+            "show-error",
+            f"max-time = {self.timeout:g}",
+            'write-out = "\\n%{http_code}"',
+        ]
+        tmp = None
         try:
-            with urllib.request.urlopen(
-                    request, timeout=self.timeout) as response:
-                return response.status, _parse_json(response.read())
-        except urllib.error.HTTPError as exc:
-            body = _parse_json(exc.read())
-            if exc.code in (401, 403) or exc.code >= 500:
+            if data is not None:
+                fd, tmp = tempfile.mkstemp(
+                    prefix="ingest-body-", suffix=".bin")
+                with os.fdopen(fd, "wb") as fh:
+                    fh.write(data)
+                config.append(
+                    f'data-binary = "@{_curl_escape(tmp, "body path")}"')
+            try:
+                proc = subprocess.run(
+                    ["curl", "-K", "-"],
+                    input="\n".join(config).encode(),
+                    capture_output=True,
+                    timeout=self.timeout + 10)
+            except (OSError, subprocess.TimeoutExpired) as exc:
                 raise ApiUnreachable(
-                    f"api http {exc.code} on {method} {path}: {body}")
-            return exc.code, body
-        except (urllib.error.URLError, OSError, TimeoutError) as exc:
+                    f"api unreachable on {method} {path}: {exc}")
+        finally:
+            if tmp:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+        body, sep, code = proc.stdout.rpartition(b"\n")
+        if proc.returncode != 0 or not sep or not code.isdigit() \
+                or int(code) == 0:
+            detail = proc.stderr.decode(errors="replace").strip()
+            if self.token:
+                detail = detail.replace(self.token, "<redacted>")
             raise ApiUnreachable(
-                f"api unreachable on {method} {path}: {exc}")
+                f"api unreachable on {method} {path}: "
+                f"curl exit {proc.returncode}, "
+                f"http {code.decode(errors='replace') or 'none'}"
+                + (f": {detail[:500]}" if detail else ""))
+        status = int(code)
+        parsed = _parse_json(body)
+        if status in (401, 403) or status >= 500:
+            raise ApiUnreachable(
+                f"api http {status} on {method} {path}: {parsed}")
+        return status, parsed
+
+
+def _curl_escape(value, what):
+    """Escape a value for a double-quoted curl config string.
+
+    backslash/quote are escaped; control characters (newlines
+    above all) are refused outright — they have no legitimate
+    place in a url/method/header here, and a raw newline in the
+    stdin config would inject a whole extra config directive."""
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7f for ch in value):
+        raise ApiUnreachable(
+            f"unsafe {what} for curl config: control character")
+    return value.replace("\\", "\\\\").replace('"', '\\"')
 
 
 def _parse_json(raw):
