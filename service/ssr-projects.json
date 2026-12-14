@@ -157,6 +157,13 @@
    "canonical_host": "roland-rack.casuconsulto.click",
    "preview_origin": "https://roland-rack.preview.casuconsulto.click",
    "prod_bundle": "roland-rack"
+  },
+  "blog": {
+   "canonical_host": "blog.casuconsulto.click",
+   "mechanism": "middleware",
+   "preview_origin": "https://blog.preview.casuconsulto.click",
+   "prod_bundle": null,
+   "prod_fallback_url": "https://blog.casuconsulto.click"
   }
  }
 }
