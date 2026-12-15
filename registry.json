@@ -3150,6 +3150,31 @@
           ]
         }
       }
+    },
+    "ai-or-nah": {
+      "manifest_version": 1,
+      "channels": [
+        "prod",
+        "preview"
+      ],
+      "vercel_project": "ai-or-nah",
+      "source_dir": "~/workspace/ai-or-nah",
+      "deploy_set": [
+        "middleware.js",
+        "vercel.json"
+      ],
+      "preview_set": [
+        "index.html",
+        "assets"
+      ],
+      "verify_urls": [
+        "https://ai-or-nah.casuconsulto.click/"
+      ],
+      "canonical_host": "ai-or-nah.casuconsulto.click",
+      "preview_label": "ai-or-nah",
+      "preview_host": "ai-or-nah.preview.casuconsulto.click",
+      "preview_mode": "generic",
+      "notes": "ai music or nah quiz (oz dec 15 2026, one-pair prototype smeldo -> on the m00n): static site, canonical vercel shell middleware asks ssr/budget switch (aohell shape); prod rewrites to ssr router ingest bundle, preview detours to preview origin. switch defaults to preview; prod flip is oz's release act. site itself is the static fallback."
     }
   }
 }
