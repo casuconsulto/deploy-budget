@@ -466,7 +466,10 @@
         "middleware.js",
         "material.css",
         "living-background.js",
-        "living-background.css"
+        "living-background.css",
+        "SPEC-V2.md",
+        "build_v2.py",
+        "v2"
       ],
       "verify_urls": [
         "https://themes.casuconsulto.click/"
@@ -475,6 +478,11 @@
       "preview_label": "themes",
       "preview_host": "themes.preview.casuconsulto.click",
       "preview_mode": "generic",
+      "preview_verify_urls": [
+        "https://themes.preview.casuconsulto.click/",
+        "https://themes.preview.casuconsulto.click/v2/manifest.json",
+        "https://themes.preview.casuconsulto.click/v2/themes/synthwave/style.css"
+      ],
       "notes": "toggle middleware project (dec 13 2026, phase 4 batch, oz approved ~04:11 cst): middleware.js asks budget service mode; prod pass-through, preview detours page requests to ssr router. switch slug themes via driver/switch.py. docs/toggle.md"
     },
     "music": {
