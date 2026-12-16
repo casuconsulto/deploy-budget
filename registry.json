@@ -741,7 +741,6 @@
         "engine.js",
         "images",
         "index.html",
-        "manifest.json",
         "style.css"
       ],
       "verify_urls": [
