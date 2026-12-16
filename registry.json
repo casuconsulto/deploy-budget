@@ -733,11 +733,13 @@
     },
     "ozmos-343": {
       "vercel_project": "ozmos-343",
-      "source_dir": "~/workspace/vercel-apps/ozmos-343",
+      "source_dir": "~/workspace/343-reactivity-header",
       "deploy_set": [
         "README.md",
         "assets",
+        "embed.html",
         "engine.js",
+        "images",
         "index.html",
         "manifest.json",
         "style.css"
