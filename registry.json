@@ -1452,13 +1452,13 @@
           "reload_sudo": true
         },
         "health_urls": [
-          "https://ransom.preview.casuconsulto.click/health"
+          "https://ransom.casuconsulto.click/health"
         ],
         "verify_urls": [
-          "https://ransom.preview.casuconsulto.click/health",
-          "https://ransom.preview.casuconsulto.click/"
+          "https://ransom.casuconsulto.click/health",
+          "https://ransom.casuconsulto.click/"
         ],
-        "token_verify_base": "https://ransom.preview.casuconsulto.click"
+        "token_verify_base": "https://ransom.casuconsulto.click"
       }
     },
     "aohell": {
