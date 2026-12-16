@@ -56,9 +56,10 @@
         "manifest.webmanifest",
         "og-image.png",
         "sw.js",
-        "vercel.json"
+        "vercel.json",
+        "assets"
       ],
-      "notes": "toggle shell project (dec 13 2026, phase 1 proof): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/wordspace/); index/assets/og/sw live in the prod ingest bundle + preview_set for preview deploys. shell prod deploy needs oz approval (daytime rule); switch flips via driver/switch.py. docs/toggle.md, docs/preview-switch-onboarding-checklist.md"
+      "notes": "toggle shell project (dec 13 2026, phase 1 proof): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/wordspace/); index/assets/og/sw live in the prod ingest bundle + preview_set for preview deploys (assets/ added dec 16 2026 fonts-everywhere: vendored fonts.css + fonts, 14 catalogue fonts subset-first). shell prod deploy needs oz approval (daytime rule); switch flips via driver/switch.py. docs/toggle.md, docs/preview-switch-onboarding-checklist.md"
     },
     "projects-hub": {
       "vercel_project": "projects-hub",
@@ -2309,13 +2310,14 @@
         "icon-180.png",
         "icon-192.png",
         "icon-512.png",
-        "og-image.png"
+        "og-image.png",
+        "fonts"
       ],
       "preview_verify_urls": [
         "https://hardchats.preview.casuconsulto.click/",
         "https://hardchats.preview.casuconsulto.click/app.js"
       ],
-      "notes": "extracted from projects-hub dec 13 2026 (oz: own subdomain so it can have a preview sub). middleware toggle project: prod pass-through (static ui + /api/bouncer functions), dev detours page/assets to ssr router -> hardchats.preview origin; /api/* and /fonts/* (35mb) never toggle. switch defaults dev. daemon (cloudzy bownser) + kv unchanged. docs/toggle.md"
+      "notes": "extracted from projects-hub dec 13 2026 (oz: own subdomain so it can have a preview sub). middleware toggle project: prod pass-through (static ui + /api/bouncer functions), dev detours page/assets to ssr router -> hardchats.preview origin; /api/* and /fonts/* (35mb) never toggle (fonts/ added to preview_set dec 16 2026 fonts-everywhere so preview is self-contained with subsets). switch defaults dev. daemon (cloudzy bownser) + kv unchanged. docs/toggle.md"
     },
     "player-api": {
       "label": "player-api",
