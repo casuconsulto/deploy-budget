@@ -2158,6 +2158,12 @@ def local_decision(state, project):
     s = state.get("state") if isinstance(state.get("state"), dict) else state
     rolling = _first(s, ["rolling_count", "vercel_count", "rolling_vercel_count",
                          "count_24h", "deployments_24h", "total_used"])
+    # unlimited budget (oz dec 16 2026, vercel exiting): api reports
+    # unlimited=true / limit=null; never gate, accounting only.
+    if s.get("unlimited") is True or (
+            "limit" in s and s.get("limit") is None):
+        return "approved", {"rolling_count": rolling,
+                            "hard_limit": None, "unlimited": True}
     limit = _first(s, ["hard_limit", "limit", "vercel_limit"]) or 100
     allotment = _first(s, ["allotment", "per_project_allotment"])
     details = {"rolling_count": rolling, "hard_limit": limit, "allotment": allotment,

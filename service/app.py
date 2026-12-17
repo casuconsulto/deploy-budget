@@ -15,6 +15,15 @@ request is a charged, flagged bypass — not a hope. contract:
 distinct projects deployed in trailing 30d, allocatable 90 /
 reserve 10+, shadow mode first).
 
+unlimited mode (BUDGET_UNLIMITED, default on since oz's ruling
+dec 16 2026: vercel is exiting, so there is no deploy budget;
+the driver stays as the consistent deploy shape + accounting):
+every channel is approved with charge `unbudgeted`, no allotment,
+borrow, reserve, or hard gate ever applies, and the ledger,
+manifests, deploy tokens, and reconciliation keep recording
+exactly as before. BUDGET_UNLIMITED=0 restores the legacy
+vercel-budget math below, kept for history/reversibility.
+
 shadow mode (BUDGET_SHADOW, default on): the api records every
 request and reports the gate decision it *would* make; it never
 blocks. blocking is the driver's phase-2 behavior. an outcome
@@ -62,7 +71,8 @@ BUDGET_TOKEN (bearer; unset = everything authed fails closed),
 VERCEL_TOKEN (reconciliation reads; absent = reconciliation
 reports labeled stale/error and manual import still works),
 VERCEL_TEAM_ID (optional teamId on vercel api calls),
-BUDGET_SHADOW (default "1"), DEPLOY_TOKEN_FILE (this service's
+BUDGET_SHADOW (default "1"), BUDGET_UNLIMITED (default "1";
+"0" = legacy vercel budget), DEPLOY_TOKEN_FILE (this service's
 deploy-token file; default ../.deploy-token beside the service
 dir, i.e. <remote_dir>/.deploy-token where the driver writes it),
 INGEST_ROOT (bundle store; default
@@ -456,8 +466,10 @@ def budget_state(conn, at=None):
                                  "reserve": 0, "overdraft": 0})
         projects[project] = {
             **slot,
-            "allotment": allotment,
-            "headroom": unused_allotment(per, allotment, project),
+            "allotment": None if unlimited_mode() else allotment,
+            "headroom": (None if unlimited_mode()
+                         else unused_allotment(per, allotment,
+                                               project)),
             "total": (slot["used"] + slot["borrowed"]
                       + slot["reserve"] + slot["overdraft"]),
         }
@@ -480,21 +492,25 @@ def budget_state(conn, at=None):
     if last_recon:
         stale = (at - parse_ts(last_recon)).total_seconds() \
             > RECONCILE_EVERY
+    unlimited = unlimited_mode()
     return {
         "generated_at": iso(at),
         "shadow": shadow_mode(),
+        "unlimited": unlimited,
         "rolling_count": rolling,
-        "limit": LIMIT,
-        "hard_gated": rolling >= LIMIT,
-        "next_slot_free_at": (iso(oldest + WINDOW)
+        "limit": None if unlimited else LIMIT,
+        "hard_gated": False if unlimited else rolling >= LIMIT,
+        "next_slot_free_at": (None if unlimited else
+                              iso(oldest + WINDOW)
                               if rolling >= LIMIT and oldest else None),
         "denominator": denom,
         "denominator_source": source,
-        "allotment": allotment,
-        "allocatable": ALLOCATABLE,
-        "reserve_total": reserve_total,
+        "allotment": None if unlimited else allotment,
+        "allocatable": None if unlimited else ALLOCATABLE,
+        "reserve_total": None if unlimited else reserve_total,
         "reserve_used": reserve_used,
-        "reserve_remaining": reserve_total - reserve_used,
+        "reserve_remaining": (None if unlimited
+                              else reserve_total - reserve_used),
         "overdraft_count": overdraft,
         "deploy_tokens": tokens,
         "projects": projects,
@@ -518,6 +534,17 @@ def shadow_mode():
     return os.environ.get("BUDGET_SHADOW", "1") not in ("0", "false", "")
 
 
+def unlimited_mode():
+    """Unlimited unless BUDGET_UNLIMITED=0 (default on, dec 16 2026).
+
+    oz: vercel is exiting, no deploy budget needed; driver kept
+    for consistent shape + accounting, budget effectively
+    unlimited. accounting (ledger/tokens/reconcile) is unchanged.
+    """
+    return os.environ.get("BUDGET_UNLIMITED", "1") not in (
+        "0", "false", "")
+
+
 def charge_for(conn, project, at, defect=False):
     """Charge a deployment landing at `at` would take, in spec order.
 
@@ -526,7 +553,10 @@ def charge_for(conn, project, at, defect=False):
     so it only happens through the borrow endpoint. used for
     bypass charging (window ending at the deployment's own time)
     and for shadow-mode outcomes on gated/requested entries.
+    unlimited mode: always `unbudgeted` (accounting only).
     """
+    if unlimited_mode():
+        return "unbudgeted"
     denom, _, _ = denominator_at(conn, at)
     allotment = allotment_for(denom)
     per, reserve_used, _ = window_charges(conn, at)
@@ -648,8 +678,8 @@ def gate_decision(conn, fields, at):
     reserve-charged; it comes back needs_justification so oz's
     words land in the ledger before the reserve is spent.
     """
-    if fields["channel"] in ("ingest", "preview", "service",
-                             "backup", "switch"):
+    if unlimited_mode() or fields["channel"] in (
+            "ingest", "preview", "service", "backup", "switch"):
         return "approved", "approved", "unbudgeted", {}
     state = budget_state(conn, at)
     if state["hard_gated"]:
@@ -716,6 +746,14 @@ def borrow(conn, entry_id, payload, at=None):
     if entry["status"] not in ("requested", "gated"):
         raise BadRequest(f"request is {entry['status']}, "
                          "not awaiting a borrow")
+    if unlimited_mode():
+        # legacy gated/requested entry from the budgeted era:
+        # no budget anymore, approve unbudgeted, keep the audit.
+        conn.execute("UPDATE ledger SET status='approved',"
+                     " charge='unbudgeted', updated_at=? WHERE id=?",
+                     (iso(at), entry_id))
+        conn.commit()
+        return get_entry(conn, entry_id), "approved", {}
     if not isinstance(payload, dict):
         raise BadRequest("body must be a json object")
     justification = _clean(payload.get("justification"))

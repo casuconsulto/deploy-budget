@@ -1,5 +1,14 @@
 # deploy-budget
 
+**unlimited since dec 16 2026 (oz):** vercel is exiting, so
+there is no deploy budget. the driver stays — consistent deploy
+shape + accounting — with the budget effectively unlimited:
+`BUDGET_UNLIMITED` defaults on, every channel approves with
+charge `unbudgeted`, no allotment/borrow/reserve/hard gate.
+ledger, manifests, deploy tokens, reconciliation unchanged.
+`BUDGET_UNLIMITED=0` restores the legacy vercel-budget math
+described below, kept for history/reversibility.
+
 vercel's free tier allows 100 deployments per rolling 24h, total,
 across everything, and we were spending them like a raccoon with a
 stolen credit card. this is the adult in the room: a deployment

@@ -36,12 +36,16 @@ class BudgetCase(unittest.TestCase):
     """Base: fresh temp ledger per test."""
 
     def setUp(self):
+        # legacy budget math tests pin the budgeted era;
+        # TestUnlimited flips it back on.
+        os.environ["BUDGET_UNLIMITED"] = "0"
         self.tmp = tempfile.TemporaryDirectory()
         self.conn = app.connect(os.path.join(self.tmp.name, "b.db"))
 
     def tearDown(self):
         self.conn.close()
         self.tmp.cleanup()
+        os.environ.pop("BUDGET_UNLIMITED", None)
 
     def create(self, payload=None, at=NOW, **over):
         return app.create_request(self.conn, payload or req(**over),
@@ -737,3 +741,50 @@ class TestHttp(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestUnlimited(BudgetCase):
+    """oz dec 16 2026: no deploy budget, driver+accounting stay."""
+
+    def setUp(self):
+        super().setUp()
+        os.environ["BUDGET_UNLIMITED"] = "1"
+
+    def test_everything_approved_unbudgeted(self):
+        for i in range(150):  # past the old hard limit of 100
+            entry, decision, _ = self.create(
+                at=NOW + timedelta(seconds=i))
+            self.assertEqual(decision, "approved")
+            self.assertEqual(entry["charge"], "unbudgeted")
+        state = app.budget_state(self.conn, NOW + timedelta(hours=1))
+        self.assertTrue(state["unlimited"])
+        self.assertIsNone(state["limit"])
+        self.assertFalse(state["hard_gated"])
+        self.assertIsNone(state["allotment"])
+        self.assertEqual(state["rolling_count"], 150)
+
+    def test_legacy_gated_entry_approves_via_borrow(self):
+        os.environ["BUDGET_UNLIMITED"] = "0"
+        app.reconcile(self.conn, [{
+            "uid": f"dpl_fill_{i}", "name": "dashboard",
+            "created": int((NOW + timedelta(seconds=i)).timestamp()
+                           * 1000),
+            "url": "x.vercel.app", "state": "READY",
+            "target": "production"} for i in range(100)], at=NOW)
+        entry, decision, _ = self.create(at=NOW + timedelta(hours=1))
+        self.assertEqual(decision, "hard_gated")
+        os.environ["BUDGET_UNLIMITED"] = "1"
+        entry, decision, _ = app.borrow(
+            self.conn, entry["id"], {}, at=NOW + timedelta(hours=2))
+        self.assertEqual(decision, "approved")
+        self.assertEqual(entry["charge"], "unbudgeted")
+
+    def test_bypass_charges_unbudgeted(self):
+        result = app.reconcile(self.conn, [{
+            "uid": "dpl_x", "name": "dashboard",
+            "created": int(NOW.timestamp() * 1000),
+            "url": "x.vercel.app", "state": "READY",
+            "target": "production"}], at=NOW)
+        self.assertEqual(result["bypass_created"], 1)
+        rows = app.ledger_query(self.conn, {"status": "bypass"})
+        self.assertEqual(rows[0]["charge"], "unbudgeted")
