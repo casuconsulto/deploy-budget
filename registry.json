@@ -1848,7 +1848,7 @@
       "preview_label": "tasks",
       "preview_host": "tasks.preview.casuconsulto.click",
       "preview_mode": "manual",
-      "notes": "durable task store for the muse dash (dec 9, 2026): fastapi+sqlite ec2 :8005, /tasks on api router, never-delete lifecycle, dispatch via bidipoqo. onboarded to the driver dec 13, 2026 after env_from_remote/remote_steps/cron extensions; preview instance is the separate tasks-preview entry (ec2 :8016, tasks.preview host, empty store, no seed sync). box data/ + exports/ never in a sync set. deploy.sh in repo is retired by this manifest.",
+      "notes": "durable task store for the muse dash (dec 9, 2026): fastapi+sqlite ec2 :8005, /tasks on api router, never-delete lifecycle, dispatch via bidipoqo. onboarded to the driver dec 13, 2026 after env_from_remote/remote_steps/cron extensions; preview instance is the separate tasks-preview entry (ec2 :8016, tasks.preview host, empty store, no seed sync). box data/ + exports/ never in a sync set. deploy.sh in repo is retired by this manifest. passkey sign-in+enrollment dec 17, 2026: passkey.py in sync set; PASSKEY_STATE=/home/ubuntu/passkeys/passkeys.json set via Environment= in tasks.service (driver has no plain-env field for unit_file services), shared with tasks-preview so a passkey enrolled on either signs in on both.",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -1861,6 +1861,7 @@
           {
             "src": [
               "app.py",
+              "passkey.py",
               "requirements.txt",
               "tasks.service",
               "export_tasks.py",
@@ -1961,7 +1962,7 @@
       "preview_label": "tasks-preview",
       "preview_host": "tasks.preview.casuconsulto.click",
       "preview_mode": "manual",
-      "notes": "preview instance of tasks (dec 13, 2026): same code, separate unit/port (:8016)/store under tasks.preview.casuconsulto.click so /tasks paths stay intact; seed.json deliberately not synced, store starts empty; same passcode/tokens as prod via env assembly.",
+      "notes": "preview instance of tasks (dec 13, 2026): same code, separate unit/port (:8016)/store under tasks.preview.casuconsulto.click so /tasks paths stay intact; seed.json deliberately not synced, store starts empty; same passcode/tokens as prod via env assembly. passkey dec 17, 2026: passkey.py in sync set, unit environment PASSKEY_STATE=/home/ubuntu/passkeys/passkeys.json (shared registry with prod).",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -1974,6 +1975,7 @@
           {
             "src": [
               "app.py",
+              "passkey.py",
               "requirements.txt",
               "export_tasks.py",
               "README.md"
@@ -2032,7 +2034,8 @@
           "user": "ubuntu",
           "working_directory": "/home/ubuntu/tasks-preview",
           "environment": {
-            "PYTHONUNBUFFERED": "1"
+            "PYTHONUNBUFFERED": "1",
+            "PASSKEY_STATE": "/home/ubuntu/passkeys/passkeys.json"
           },
           "environment_file": "-/home/ubuntu/tasks-preview/.env",
           "exec_start": [
