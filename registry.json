@@ -818,10 +818,12 @@
         "engine.js",
         "images",
         "index.html",
-        "style.css"
+        "style.css",
+        "vercel.json"
       ],
       "verify_urls": [
-        "https://343.casuconsulto.click/"
+        "https://343.casuconsulto.click/",
+        "https://343.casuconsulto.click/embed/"
       ],
       "canonical_host": "343.casuconsulto.click",
       "preview_label": "343",
