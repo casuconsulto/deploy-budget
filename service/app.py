@@ -1643,7 +1643,10 @@ class Handler(BaseHTTPRequestHandler):
         elif path.endswith(".txt"):
             url += ("&" if "?" in url else "?") + "format=txt"
         fetched = self._fetch_url(url)
-        if fetched is None or fetched[0] >= 500:
+        # dec 16 2026: vercel billing-disabled returned 402 from the
+        # hub-runtime function and it passed through as the apex page.
+        # any error status fails open to the bundle surface.
+        if fetched is None or fetched[0] >= 400:
             return None
         return fetched
 
