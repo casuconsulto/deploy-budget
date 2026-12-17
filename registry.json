@@ -445,6 +445,83 @@
       "preview_host": "retention-pond-page.preview.casuconsulto.click",
       "preview_mode": "manual"
     },
+    "retention-pond": {
+      "label": "add",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/retention-pond",
+      "verify_urls": [
+        "https://add.casuconsulto.click/api/status"
+      ],
+      "canonical_host": "add.casuconsulto.click",
+      "preview_label": "add",
+      "preview_host": "add.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "retention pond / tunes-add master (bootstrapped dec 17 2026, oz tapped bootstrap): ec2 :8471 behind add.casuconsulto.click. state jsons (queue/library/history/ledger/delegates/tag-cache), cookies.txt and .env are box data, never in sync sets; no env_files/env_from_remote on purpose so driver leaves live .env untouched. retention-pond-page slug above is a different vercel page.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/tunes-add",
+        "mkdirs": [
+          "staged"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "app.py",
+              "requirements.txt",
+              "tunes-add.service",
+              "README.md",
+              "catalog_artists.json"
+            ],
+            "dst": ""
+          }
+        ],
+        "remote_steps": [
+          [
+            "python3",
+            "-m",
+            "venv",
+            "venv"
+          ],
+          [
+            "venv/bin/pip",
+            "install",
+            "-q",
+            "-r",
+            "requirements.txt"
+          ]
+        ],
+        "unit_file": "tunes-add.service",
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "add.casuconsulto.click {",
+              "anchor": "bidipoqo.casuconsulto.click {",
+              "position": "before",
+              "text": "add.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8471\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "health_urls": [
+          "https://add.casuconsulto.click/api/status"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://add.casuconsulto.click/api/status",
+            "expect_status": 200,
+            "contains": [
+              "\"version\": \"1.6.0\""
+            ]
+          }
+        ],
+        "token_verify_base": "https://add.casuconsulto.click"
+      }
+    },
     "themes": {
       "vercel_project": "themes",
       "source_dir": "~/workspace/vercel-apps/themes",
