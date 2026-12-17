@@ -3300,6 +3300,31 @@
         "https://euthymia.preview.casuconsulto.click/"
       ],
       "notes": "preview-only (oz slice 2, 2026-12-16): first gadget faces xy+sequencer; prod flip is oz's call, canonical host reserved not live"
+    },
+    "poop-structures": {
+      "manifest_version": 1,
+      "label": "poop-structures",
+      "channels": [
+        "preview"
+      ],
+      "source_dir": "~/workspace/poop-structures",
+      "deploy_set": [
+        "index.html",
+        "app.js",
+        "parser.js"
+      ],
+      "preview_label": "poop-structures",
+      "preview_host": "poop-structures.preview.casuconsulto.click",
+      "preview_mode": "generic",
+      "preview_set": [
+        "index.html",
+        "app.js",
+        "parser.js"
+      ],
+      "preview_verify_urls": [
+        "https://poop-structures.preview.casuconsulto.click/"
+      ],
+      "notes": "preview-only (oz go, 2026-12-17): smallest honest proof, editor+play; no prod channel, canonical host reserved not live, prod flip is oz's call"
     }
   }
 }
