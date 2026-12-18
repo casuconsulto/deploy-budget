@@ -640,7 +640,7 @@
     },
     "themes": {
       "vercel_project": "themes",
-      "source_dir": "~/workspace/vercel-apps/themes",
+      "source_dir": "~/workspace/themes",
       "deploy_set": [
         "CONTRACT.md",
         "README.md",
@@ -677,7 +677,85 @@
         "https://themes.preview.casuconsulto.click/v2/manifest.json",
         "https://themes.preview.casuconsulto.click/v2/themes/synthwave/style.css"
       ],
-      "notes": "toggle middleware project (dec 13 2026, phase 4 batch, oz approved ~04:11 cst): middleware.js asks budget service mode; prod pass-through, preview detours page requests to ssr router. switch slug themes via driver/switch.py. docs/toggle.md"
+      "notes": "toggle middleware project (dec 13 2026, phase 4 batch, oz approved ~04:11 cst): middleware.js asks budget service mode; prod pass-through, preview detours page requests to ssr router. switch slug themes via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical dns cloudzy caddy, function paths -> vercel-shim :8090 (/srv/vercel-shim/themes, router.js); service channel syncs api/selector/themes/v2 from ~/workspace/themes (source_dir fixed from stale vercel-apps copy), restart-only shared shim unit, token at /v1/.deploy-token (caddy 403s root dotfile path; router route). prod vercel channel legacy, do not use.",
+      "channels": [
+        "prod",
+        "preview",
+        "service"
+      ],
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/vercel-shim/themes",
+        "sync_sets": [
+          {
+            "src": [
+              "api/"
+            ],
+            "dst": "api",
+            "delete": true
+          },
+          {
+            "src": [
+              "selector/"
+            ],
+            "dst": "selector",
+            "delete": true
+          },
+          {
+            "src": [
+              "themes/"
+            ],
+            "dst": "themes",
+            "delete": true
+          },
+          {
+            "src": [
+              "v2/"
+            ],
+            "dst": "v2",
+            "delete": true
+          },
+          {
+            "src": [
+              "package.json",
+              "material.css",
+              "living-background.js",
+              "living-background.css"
+            ],
+            "dst": ".",
+            "delete": false
+          }
+        ],
+        "unit": {
+          "name": "vercel-shim",
+          "install": false,
+          "restart_service": true,
+          "sudo": true
+        },
+        "health_urls": [
+          "https://themes.casuconsulto.click/healthz"
+        ],
+        "verify_urls": [
+          "https://themes.casuconsulto.click/healthz",
+          "https://themes.casuconsulto.click/selector.js",
+          "https://themes.casuconsulto.click/selector.css"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://themes.casuconsulto.click/selector.js",
+            "expect_status": 200,
+            "contains": [
+              "picks persist immediately"
+            ]
+          }
+        ],
+        "token_verify_base": "https://themes.casuconsulto.click/v1"
+      }
     },
     "music": {
       "vercel_project": "music",
