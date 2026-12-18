@@ -1946,6 +1946,9 @@ def _rsync(spec, srcs, dst, delete=False, excludes=None,
     cmd = ["rsync", "-az"]
     if sudo and not local:
         cmd.append("--rsync-path=sudo rsync")
+        # caddy-owned statics: source modes (660) would 403 the
+        # file server; world-readable is the serving contract
+        cmd.append("--chmod=a+rX")
     if delete:
         cmd.append("--delete")
     for pattern in excludes or []:
