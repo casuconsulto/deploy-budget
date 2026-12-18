@@ -2595,7 +2595,7 @@
         "https://hardchats.preview.casuconsulto.click/",
         "https://hardchats.preview.casuconsulto.click/app.js"
       ],
-      "notes": "extracted from projects-hub dec 13 2026 (oz: own subdomain so it can have a preview sub). middleware toggle project: prod pass-through (static ui + /api/bouncer functions), dev detours page/assets to ssr router -> hardchats.preview origin; /api/* and /fonts/* (35mb) never toggle (fonts/ added to preview_set dec 16 2026 fonts-everywhere so preview is self-contained with subsets). switch defaults dev. daemon (cloudzy bownser) + kv unchanged. docs/toggle.md DEC 18 2026 vercel exit: canonical statics service channel -> cloudzy /srv/hardchats-prod/www (caddy file_server, token at /.deploy-token); api is separate hardchats-relay entry (ec2). prod vercel channel legacy, do not use. passkey login+enroll ui in statics, api routes in relay. switch still reads preview (middleware toggle legacy); canonical caddy serves www unconditionally, service deploys need --force-target until switch reconciled.",
+      "notes": "extracted from projects-hub dec 13 2026 (oz: own subdomain so it can have a preview sub). middleware toggle project: prod pass-through (static ui + /api/bouncer functions), dev detours page/assets to ssr router -> hardchats.preview origin; /api/* and /fonts/* (35mb) never toggle (fonts/ added to preview_set dec 16 2026 fonts-everywhere so preview is self-contained with subsets). switch defaults dev. daemon (cloudzy bownser) + kv unchanged. docs/toggle.md DEC 18 2026 vercel exit: canonical statics service channel -> cloudzy /srv/hardchats-prod/www (caddy file_server, token at /.deploy-token); api is separate hardchats-relay entry (ec2). prod vercel channel legacy, do not use. passkey login+enroll ui in statics, api routes in relay. switch still reads preview (middleware toggle legacy); canonical caddy serves www unconditionally, service deploys need --force-target until switch reconciled. rsync preserves vm 660 modes caddy cannot read (403 dec 18); remote_steps chmod a+rX after sync.",
       "service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -2645,7 +2645,15 @@
             "expect_status": 401
           }
         ],
-        "token_verify_base": "https://hardchats.casuconsulto.click"
+        "token_verify_base": "https://hardchats.casuconsulto.click",
+        "remote_steps": [
+          [
+            "chmod",
+            "-R",
+            "a+rX",
+            "."
+          ]
+        ]
       }
     },
     "player-api": {
