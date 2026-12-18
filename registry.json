@@ -60,12 +60,12 @@
           {
             "local": "~/.config/dashboard/KV_REST_API_URL",
             "env_var": "KV_REST_API_URL",
-            "required": true
+            "required": false
           },
           {
             "local": "~/.config/dashboard/KV_REST_API_TOKEN",
             "env_var": "KV_REST_API_TOKEN",
-            "required": true
+            "required": false
           },
           {
             "local": "~/.config/dashboard/DASHBOARD_REFRESH_TOKEN",
@@ -101,11 +101,17 @@
             "local": "~/.config/dashboard/DASHBOARD_TRAVEL_CONFIG",
             "env_var": "DASHBOARD_TRAVEL_CONFIG",
             "required": false
+          },
+          {
+            "local": "~/.config/dashboard/DASHBOARD_STORE_FILE",
+            "env_var": "DASHBOARD_STORE_FILE",
+            "required": true
           }
         ],
         "env_header": [
           "# dashboard api secrets - mode 600, never in git.",
-          "# assembled by driver from ~/.config/dashboard/<var>; router.js loads ../../.env on the shim (unit carries no env). DASHBOARD_UI_SECRET optional: absent = session signing falls back to passcode hash; a placeholder value must never ship (forgeable sessions)."
+          "# assembled by driver from ~/.config/dashboard/<var>; router.js loads ../../.env on the shim (unit carries no env). DASHBOARD_UI_SECRET optional: absent = session signing falls back to passcode hash; a placeholder value must never ship (forgeable sessions).",
+          "# kv creds were secret-type vercel env, unrecoverable; file store at data/store.json (dec 18 2026)."
         ],
         "unit": {
           "name": "vercel-shim",
@@ -138,7 +144,10 @@
             "expect_status": 405
           }
         ],
-        "token_verify_base": "https://dashboard.casuconsulto.click/api/dashboard"
+        "token_verify_base": "https://dashboard.casuconsulto.click/api/dashboard",
+        "mkdirs": [
+          "data"
+        ]
       },
       "notes": "toggle shell project (dec 12 2026, third after rng/trackist; oz picked ssr route after preview gate 501): prod deploy_set is vercel shell (rewrites canonical to api.casuconsulto.click/ssr/dashboard/, /view to view.html, api+assets stay vercel); index/view live in prod ingest bundle + preview_set (kanban-board branch). default env preview while under active development (oz dec 12 15:45); flip prod for batched release via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical dns CNAME cloud.casuconsulto.click (cloudzy); caddy vhost /api/* -> vercel-shim :8090, /assets/* /srv/canonical-statics/dashboard, fallback rewrite /ssr/dashboard{uri} -> api host ssr (shell via ingest bundle, switch=prod). service channel syncs api/dashboard/ (incl _passkey) into /srv/vercel-shim/dashboard/api/dashboard + env_files ~/.config/dashboard/<var> -> remote .env (router.js loads it; shim unit has no env), restart-only shared vercel-shim unit (brief restart hits themes/rng/daily/hub/music too), no caddy edit (vhost exists; token at /api/dashboard/.deploy-token). router derives route from pathname (shim passes no ?route=; that was the unknown-route 404 anomaly). prod vercel channel legacy, do not use."
     },
