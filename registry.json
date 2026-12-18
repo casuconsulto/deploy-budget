@@ -550,6 +550,8 @@
         "assets",
         "build.py",
         "docs",
+        "embed-soundcloud-id3.py",
+        "fetch-soundcloud-meta.py",
         "fetch-suno-covers.py",
         "local",
         "make_icons.py",
@@ -562,6 +564,7 @@
         "recaps",
         "remote",
         "settings",
+        "soundcloud-meta.json",
         "suno-covers.json",
         "sw.js",
         "tools",
@@ -606,8 +609,11 @@
           "__pycache__",
           "*.pyc",
           "docs",
+          "embed-soundcloud-id3.py",
+          "fetch-soundcloud-meta.py",
           "fetch-suno-covers.py",
-          "make_icons.py"
+          "make_icons.py",
+          "soundcloud-meta.json"
         ],
         "server_file": "tools/preview-server.py",
         "unit": {
