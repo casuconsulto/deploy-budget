@@ -844,7 +844,9 @@
               "package.json",
               "material.css",
               "living-background.js",
-              "living-background.css"
+              "living-background.css",
+              "pet.js",
+              "pet-global.js"
             ],
             "dst": ".",
             "delete": false
