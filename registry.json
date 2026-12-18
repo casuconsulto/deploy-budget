@@ -295,6 +295,14 @@
             "dst": "/srv/canonical-statics/hub/cad-pems/assets",
             "sudo": true,
             "delete": true
+          },
+          {
+            "src": [
+              "assets/shared/js/"
+            ],
+            "dst": "/srv/canonical-statics/hub/assets/shared/js",
+            "sudo": true,
+            "delete": false
           }
         ],
         "unit": {
