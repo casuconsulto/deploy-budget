@@ -382,13 +382,13 @@
           {
             "url": "https://preview.casuconsulto.click/trackist/player/carter-dead-feelings",
             "contains": [
-              "dead feelings — carter · trackist player"
+              "dead feelings \u2014 carter \u00b7 trackist player"
             ]
           },
           {
             "url": "https://trackist.preview.casuconsulto.click/player/carter-dead-feelings",
             "contains": [
-              "dead feelings — carter · trackist player",
+              "dead feelings \u2014 carter \u00b7 trackist player",
               "<base href=\"/\">"
             ]
           }
@@ -856,7 +856,7 @@
       "verify_urls": [
         "https://wiki.casuconsulto.click/"
       ],
-      "notes": "docs-site repo, one codebase two faces; wiki copy needs site.json mode=wiki (driver does not flip it yet — deploy wiki manually until then)",
+      "notes": "docs-site repo, one codebase two faces; wiki copy needs site.json mode=wiki (driver does not flip it yet \u2014 deploy wiki manually until then)",
       "vercel_link_dir": "~/workspace/docs-site/.vercel-wiki",
       "canonical_host": "wiki.casuconsulto.click",
       "preview_label": "wiki",
@@ -1718,7 +1718,7 @@
               "marker": "ransom.casuconsulto.click {",
               "anchor": "up.casuconsulto.click {",
               "position": "before",
-              "text": "# ransom — audio ransom note say-driver (dec 12, 2026). prod\n# instance; preview is ransom-preview.service on :8086 (dec 13).\nransom.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8077\n}\n\n"
+              "text": "# ransom \u2014 audio ransom note say-driver (dec 12, 2026). prod\n# instance; preview is ransom-preview.service on :8086 (dec 13).\nransom.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8077\n}\n\n"
             }
           ],
           "sudo": true,
@@ -3348,7 +3348,7 @@
         "https://tacitus.preview.casuconsulto.click/lessons.json",
         "https://tacitus.preview.casuconsulto.click/notes/"
       ],
-      "notes": "tacitus's corner (oz dec 14 2026): shell+ssr toggle shape, prod deploy_set is vercel.json shell rewriting canonical to api.casuconsulto.click/ssr/tacitus/, content in prod ingest bundle + preview_set. born preview; governance exception: content, deploys, and the prod flip for THIS corner are tacitus's call (oz: 'it's your space do with it as you please'). static fallback local only, never deployed. repo ozmos343/tacitus. split into pages dec 14 2026 (oz suggestion, tacitus call): front door + /lessons/ /wakeups/ (paginated 10/page, /page/N/) /experiments/ /shelf/ /letters/; preview_set carries every section dir — the set is the contract, a missing dir ships dead doors. dec 16 2026: /notes/ room added (notes to self, oz suggestion) — preview_set + verify urls extended same change; the set is the contract."
+      "notes": "tacitus's corner (oz dec 14 2026): shell+ssr toggle shape, prod deploy_set is vercel.json shell rewriting canonical to api.casuconsulto.click/ssr/tacitus/, content in prod ingest bundle + preview_set. born preview; governance exception: content, deploys, and the prod flip for THIS corner are tacitus's call (oz: 'it's your space do with it as you please'). static fallback local only, never deployed. repo ozmos343/tacitus. split into pages dec 14 2026 (oz suggestion, tacitus call): front door + /lessons/ /wakeups/ (paginated 10/page, /page/N/) /experiments/ /shelf/ /letters/; preview_set carries every section dir \u2014 the set is the contract, a missing dir ships dead doors. dec 16 2026: /notes/ room added (notes to self, oz suggestion) \u2014 preview_set + verify urls extended same change; the set is the contract."
     },
     "cads": {
       "label": "cads",
@@ -3642,6 +3642,23 @@
         "token_verify_base": "https://hardchats.casuconsulto.click/api/bouncer"
       },
       "notes": "bouncer api relay on ec2 api host (dec 16 2026 vercel exit): cloudzy caddy proxies hardchats + hub /api/bouncer* here; relay/server.js dispatches api/bouncer/router.js, kv.json + relay.env on box never in sync set, no env assembly (relay.env untouched). passkey routes dec 17 (129bafc) ship via this entry; token served by relay at /api/bouncer/.deploy-token. relay/deploy.sh legacy harness-topology script, not the deploy path."
+    },
+    "sigsegv": {
+      "manifest_version": 1,
+      "channels": [
+        "prod",
+        "preview"
+      ],
+      "vercel_project": "sigsegv",
+      "source_dir": "/home/hatch/workspace/sigsegv",
+      "deploy_set": null,
+      "verify_urls": [
+        "https://sigsegv.casuconsulto.click/"
+      ],
+      "canonical_host": "sigsegv.casuconsulto.click",
+      "preview_label": "sigsegv",
+      "preview_host": "sigsegv.preview.casuconsulto.click",
+      "preview_mode": "generic"
     }
   }
 }
