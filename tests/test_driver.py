@@ -1058,7 +1058,7 @@ class DriverTest(unittest.TestCase):
             slug for slug, entry in registry.items()
             if entry.get("channels") is None
             or "prod" in entry["channels"])
-        self.assertEqual(armed, ["baph", "retention-pond-page"])
+        self.assertEqual(armed, [])
         for slug, entry in registry.items():
             if slug in armed:
                 continue

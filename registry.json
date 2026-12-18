@@ -3,8 +3,8 @@
     "manifest_version": 1,
     "note": "deployment manifests, manifest_version 1 (oz dec 11 2026 ~23:54 cst: no per-project deployment scripts, just deployment manifests). schema + enforcement: docs/driver.md; driver validate_manifest() refuses *_script keys, shell-string build commands, unknown channel/mode/schema keys exit 6. seeded dec 11 2026 from ~/workspace/vercel-apps on disk; verify urls from each project's own og:url. null = not found on disk, not invented. deploy_set excludes .git/.vercel (never staged; vercel prod retired dec 18 2026), .env*, node_modules, __pycache__, tests, *.log, .passcode-hash.",
     "scope": "ozmos",
-    "preview": "preview_label = root subdomain (oz dec 11 2026; hub apex exception, retention-pond-page/baph vercel.app-only use slug); preview_mode generic = driver rsyncs staged deploy set to /srv/preview/<label>/dist/ on cloudzy, service = manifest preview_service spec executed by the driver (trackist/tunes/docs; legacy shim accepted only with a spec), manual = no source yet",
-    "channels": "preview = cloudzy preview (unbudgeted, bare-deploy default), service = systemd service manifest deploy (unbudgeted); prod = retired vercel channel (dec 18 2026), hard-refused by the driver \u2014 entries still listing it (baph, retention-pond-page: vercel.app canonical, no source) are manifest residue, not a deploy path"
+    "preview": "preview_label = root subdomain (oz dec 11 2026; hub apex exception, retention-pond-page preview-only); preview_mode generic = driver rsyncs staged deploy set to /srv/preview/<label>/dist/ on cloudzy, service = manifest preview_service spec executed by the driver (trackist/tunes/docs; legacy shim accepted only with a spec), manual = no source yet",
+    "channels": "preview = cloudzy preview (unbudgeted, bare-deploy default), service = systemd service manifest deploy (unbudgeted); prod = retired vercel channel (dec 18 2026), hard-refused by the driver \u2014 no entries list it"
   },
   "projects": {
     "dashboard": {
@@ -190,9 +190,7 @@
         "vercel.json",
         "assets/fonts",
         "iop",
-        "cad-pems/assets",
-        "cad-pems/data.json",
-        "cad-pems/lifelog.json"
+        "cad-pems/assets"
       ],
       "verify_urls": [
         "https://casuconsulto.click/",
@@ -569,17 +567,21 @@
       "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/barback/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug barback via driver/switch.py. docs/toggle.md"
     },
     "retention-pond-page": {
-      "vercel_project": "retention-pond-page",
-      "source_dir": null,
-      "deploy_set": null,
-      "verify_urls": [
-        "https://retention-pond-page.vercel.app/"
+      "channels": [
+        "preview"
       ],
-      "notes": "no source dir found under ~/workspace/vercel-apps dec 11 2026; fill in before deploying through the driver",
-      "canonical_host": "retention-pond-page.vercel.app",
+      "source_dir": "~/workspace/media-downloader/retention-pond-page",
+      "deploy_set": [
+        "index.html",
+        "add.css",
+        "add.js"
+      ],
+      "verify_urls": [],
+      "notes": "source found dec 18 2026 architecture sweep; page unserved until host chosen (was vercel 402). preview-only, no canonical flip.",
+      "canonical_host": null,
       "preview_label": "retention-pond-page",
       "preview_host": "retention-pond-page.preview.casuconsulto.click",
-      "preview_mode": "manual"
+      "preview_mode": "generic"
     },
     "retention-pond": {
       "label": "add",
@@ -850,7 +852,6 @@
         "vercel.json",
         "assets",
         "toys",
-        "data.json",
         "lifelog.json",
         "index-static.html"
       ],
@@ -858,7 +859,6 @@
         "https://daily.casuconsulto.click/",
         "https://daily.casuconsulto.click/cad-pems",
         "https://daily.casuconsulto.click/lifelog.json",
-        "https://daily.casuconsulto.click/data.json",
         "https://daily.casuconsulto.click/assets/site.css"
       ],
       "canonical_host": "daily.casuconsulto.click",
@@ -868,7 +868,7 @@
       "forbidden_items": [
         "index.html"
       ],
-      "notes": "deploy set + verify urls extracted from deploy-daily.sh dec 11 2026 manifest conversion; index.html in source shadows the ssr rewrite, hence forbidden_items"
+      "notes": "lifelog single source cads-api dec 18 2026; deploy-daily.sh deleted; index.html shadows ssr rewrite, forbidden."
     },
     "wiki": {
       "channels": [
@@ -1363,19 +1363,6 @@
         "vercel.json"
       ],
       "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/cybergnosis/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug cybergnosis via driver/switch.py. docs/toggle.md"
-    },
-    "baph": {
-      "vercel_project": "baph",
-      "source_dir": null,
-      "deploy_set": null,
-      "verify_urls": [
-        "https://baph.vercel.app/"
-      ],
-      "notes": "no source dir found under ~/workspace/vercel-apps dec 11 2026; fill in before deploying through the driver",
-      "canonical_host": "baph.vercel.app",
-      "preview_label": "baph",
-      "preview_host": "baph.preview.casuconsulto.click",
-      "preview_mode": "manual"
     },
     "deploy-budget": {
       "label": "budget",
@@ -2616,8 +2603,6 @@
         "fonts",
         "assets",
         "api",
-        "middleware.js",
-        "vercel.json",
         "manifest.webmanifest",
         "sw.js",
         "icon-180.png",
@@ -3422,7 +3407,8 @@
       ],
       "source_dir": "~/workspace/cads-api",
       "verify_urls": [
-        "https://api.casuconsulto.click/cads/health"
+        "https://api.casuconsulto.click/cads/health",
+        "https://api.casuconsulto.click/cads/lifelog.json"
       ],
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "cads",
