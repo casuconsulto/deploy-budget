@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""driver tests: fake budget api (local http stub) + fake vercel
-cli, driver run as a subprocess exactly as chats and crons will
-run it. manifest-only: no per-project deployment scripts.
+"""driver tests: fake budget api (local http stub), driver run
+as a subprocess exactly as chats and crons will run it.
+manifest-only: no per-project deployment scripts. vercel prod
+channel retired dec 18 2026: bare deploy defaults preview
+(service when service-only), --channel prod/borrow/hotfix
+hard-refuse naming the box channel, no vercel cli is ever run
+(the fake cli marker must stay absent).
 covers exit codes 0/2/3/4/5/6/7 in gate and shadow, dry-run
 purity, missing reasons, emergency local log + sync, unknown
-project, borrow flow, --no-deploy, clean-copy deploy_set path,
-manifest validation rejections, forbidden_items, build argv,
-preview generic/service, service channel + bootstrap retry.
+project, --no-deploy, manifest validation rejections,
+forbidden_items, build argv, preview generic/service,
+service channel + bootstrap retry.
 
 run: python3 -m unittest discover -s tests -v
 """
@@ -183,8 +187,8 @@ class DriverTest(unittest.TestCase):
         (src / "secret-notes.txt").write_text("not for preview")
         (src / ".vercel").mkdir()
         (src / ".vercel" / "project.json").write_text('{"projectName":"testproj"}')
-        # fake vercel cli for the deploy_set path: records its cwd
-        # listing, marks that a deploy ran, can be made to fail
+        # fake vercel cli: retired prod path must never run it;
+        # marker existence = regression
         self.cli_listing = root / "cli-listing.txt"
         fake_cli = root / "vercel"
         fake_cli.write_text(
@@ -212,12 +216,16 @@ class DriverTest(unittest.TestCase):
                          "canonical_host": "testproj.casuconsulto.click",
                          "preview_label": "testproj",
                          "preview_mode": "generic",
+                         "preview_verify_urls":
+                             [f"http://127.0.0.1:{self.api.port}/ok"],
                          "verify_urls": [f"http://127.0.0.1:{self.api.port}/ok"]},
             "setproj": {"vercel_project": "setproj", "source_dir": str(src),
                         "deploy_set": ["index.html", "assets"],
                         "canonical_host": "setproj.casuconsulto.click",
                         "preview_label": "setproj",
                         "preview_mode": "generic",
+                        "preview_verify_urls":
+                            [f"http://127.0.0.1:{self.api.port}/ok"],
                         "verify_urls": [f"http://127.0.0.1:{self.api.port}/ok"]},
             "shimproj": {"vercel_project": "shimproj", "source_dir": str(src),
                          "deploy_set": ["index.html"],
@@ -236,7 +244,13 @@ class DriverTest(unittest.TestCase):
                     "DEPLOY_BUDGET_VERIFY_DELAY": "0",
                     "DEPLOY_BUDGET_TOKEN_VERIFY_BASE":
                         f"http://127.0.0.1:{self.api.port}",
+                    "DEPLOY_BUDGET_PREVIEW_TARGET":
+                        str(root / "preview-dist"),
                     "VERCEL_CLI": str(fake_cli)}
+        self.preview_target = root / "preview-dist"
+        # token verify reads the staged preview token file,
+        # like the live preview surface serves /.deploy-token
+        self.api.token_file_serve = self.preview_target / ".deploy-token"
         self.env.pop("DEPLOY_BUDGET_MODE", None)
         self.env.pop("FAKE_DEPLOY_EXIT", None)
 
@@ -255,15 +269,22 @@ class DriverTest(unittest.TestCase):
                       f"{proc.stdout}\n--- stderr ---\n{proc.stderr}")
         return proc.returncode, out, proc.stderr
 
+    def deployed_preview(self):
+        return (self.preview_target / "index.html").is_file()
+
     # ---------------------------------------------------------- happy paths
     def test_approved_gate_deploys_and_records_outcome(self):
+        # bare deploy defaults to preview, never vercel prod
         code, out, _ = self.run_driver("testproj", *REASONS, "--gate")
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["channel"], "preview")
         self.assertTrue(out["deployed"])
         self.assertTrue(out["verified_live"])
-        self.assertEqual(out["deployment_url"], "https://testproj-abc123.vercel.app")
-        self.assertEqual(out["deployment_id"], "dpl_test123")
-        self.assertTrue(self.marker.exists())
+        self.assertEqual(out["deployment_url"],
+                         "https://testproj.preview.casuconsulto.click/")
+        self.assertIsNone(out["deployment_id"])
+        self.assertTrue(self.deployed_preview())
+        self.assertFalse(self.marker.exists())  # vercel cli never ran
         req = self.api.posts("/requests")[0]
         self.assertEqual(req["reason_what"], "test feature abc123")
         outcome = self.api.posts("/outcome")[0]
@@ -290,17 +311,45 @@ class DriverTest(unittest.TestCase):
         outcome = self.api.posts("/outcome")[0]
         self.assertEqual(outcome["status"], "requested-only")
 
-    def test_deploy_set_clean_copy_via_vercel_cli(self):
+    def test_deploy_set_staged_clean_for_preview(self):
         code, out, _ = self.run_driver("setproj", *REASONS, "--gate")
-        self.assertEqual(code, 0)
-        self.assertEqual(out["deployment_url"], "https://testproj-abc123.vercel.app")
-        listing = self.cli_listing.read_text()
-        self.assertIn("/setproj", listing.splitlines()[0])  # staged dir named project
-        self.assertIn("index.html", listing)
-        self.assertIn("assets", listing)
-        self.assertIn(".vercel", listing)                   # linkage copied in
-        self.assertIn(".deploy-token", listing)             # token injected
-        self.assertIn("deploy --prod --yes --scope ozmos", listing)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["channel"], "preview")
+        staged = sorted(p.name for p in self.preview_target.iterdir())
+        self.assertIn("index.html", staged)
+        self.assertIn("assets", staged)
+        self.assertIn(".deploy-token", staged)
+        self.assertNotIn(".vercel", staged)  # linkage never staged
+        self.assertFalse(self.marker.exists())
+
+    def test_prod_channel_hard_refused_naming_box_channel(self):
+        for extra in (["--channel", "prod"],
+                      ["--channel", "prod", "--dry-run"],
+                      ["--environment", "production"]):
+            code, out, _ = self.run_driver("testproj", *REASONS, *extra)
+            self.assertEqual(code, 6, extra)
+            self.assertIn("retired", out["error"])
+            self.assertIn("--channel preview", out["error"])
+        self.assertEqual(self.api.posts("/requests"), [])
+        self.assertFalse(self.marker.exists())
+        self.assertFalse(self.deployed_preview())
+
+    def test_bare_deploy_service_only_defaults_service(self):
+        self.write_registry({"testproj": self.service_entry()})
+        code, out, _ = self.run_driver("testproj", *REASONS, "--dry-run")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["channel"], "service")
+
+    def test_bare_deploy_no_box_path_refuses_naming_fill_in(self):
+        entry = self.base_entry(preview_mode="manual",
+                                source_dir=None, deploy_set=None)
+        self.write_registry({"testproj": entry})
+        code, out, _ = self.run_driver("testproj", *REASONS)
+        self.assertEqual(code, 6)
+        self.assertIn("no box deploy path", out["error"])
+        self.assertIn("--channel preview", out["error"])
+        self.assertIn("--channel service", out["error"])
+        self.assertEqual(self.api.posts("/requests"), [])
 
     # --------------------------------------------------------------- gating
     def test_needs_borrow_gate_exits_2_without_deploying(self):
@@ -315,7 +364,7 @@ class DriverTest(unittest.TestCase):
         code, out, stderr = self.run_driver("testproj", *REASONS)  # shadow default
         self.assertEqual(code, 0)
         self.assertEqual(out["mode"], "shadow")
-        self.assertTrue(self.marker.exists())
+        self.assertTrue(self.deployed_preview())
         self.assertTrue(any("needs_borrow" in w for w in out["warnings"]))
         outcome = self.api.posts("/outcome")[0]
         self.assertIn("needs_borrow", outcome["note"])
@@ -328,21 +377,18 @@ class DriverTest(unittest.TestCase):
         self.assertFalse(self.marker.exists())
         code, out, stderr = self.run_driver("testproj", *REASONS, "--shadow")
         self.assertEqual(code, 0)
-        self.assertTrue(self.marker.exists())
+        self.assertTrue(self.deployed_preview())
         self.assertIn("SHADOW", stderr)
 
-    def test_borrow_flow_gate(self):
+    def test_borrow_flags_retired_refused(self):
         self.api.decision = "needs_borrow"
-        self.api.borrow_decision = "approved"
         code, out, _ = self.run_driver(
             "testproj", *REASONS, "--gate", "--borrow-from", "donorproj",
             "--justification", "oz said ship it, donor is idle", "--confirmed")
-        self.assertEqual(code, 0)
-        self.assertTrue(self.marker.exists())
-        borrow = self.api.posts("/borrow")[0]
-        self.assertEqual(borrow["donor"], "donorproj")
-        self.assertEqual(borrow["justification"], "oz said ship it, donor is idle")
-        self.assertEqual(borrow["confirmed_by"], "oz")
+        self.assertEqual(code, 6)
+        self.assertIn("borrow flags are retired", out["error"])
+        self.assertFalse(self.deployed_preview())
+        self.assertEqual(self.api.posts("/requests"), [])
 
     def test_partial_borrow_flags_refused(self):
         for extra in (["--borrow-from", "donorproj"],
@@ -368,7 +414,7 @@ class DriverTest(unittest.TestCase):
         code, out, _ = self.run_driver("testproj", *REASONS,
                                        env_extra=self.dead_api_env())
         self.assertEqual(code, 0)
-        self.assertTrue(self.marker.exists())
+        self.assertTrue(self.deployed_preview())
         entries = [json.loads(l) for l in self.pending.read_text().splitlines()]
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0]["payload"]["project"], "testproj")
@@ -380,7 +426,8 @@ class DriverTest(unittest.TestCase):
             "--justification", "prod is down, api is down",
             env_extra=self.dead_api_env())
         self.assertEqual(code, 0)
-        self.assertTrue(self.marker.exists())
+        self.assertTrue(self.deployed_preview())
+        self.assertFalse(self.marker.exists())
         self.assertTrue(self.pending.exists())
         # api returns: next run syncs the pending entry as an emergency
         # request (with its outcome) and removes it from the local log
@@ -427,98 +474,51 @@ class DriverTest(unittest.TestCase):
     def test_dry_run_creates_no_request(self):
         code, out, _ = self.run_driver("testproj", *REASONS, "--dry-run")
         self.assertEqual(code, 0)
+        self.assertEqual(out["channel"], "preview")  # bare default
         self.assertEqual(out["decision"], "approved")
+        self.assertEqual(out["charge"], "unbudgeted")
         self.assertFalse(out["deployed"])
         self.assertFalse(self.marker.exists())
         self.assertEqual(self.api.posts("/requests"), [])
 
-    def test_dry_run_needs_borrow_and_hard_gate_decisions(self):
+    def test_dry_run_unbudgeted_regardless_of_budget_state(self):
+        # preview/service are unbudgeted: exhausted allotment /
+        # rolling count no longer shape a bare dry-run
         self.api.state["projects"]["testproj"] = {"used": 3, "allotment": 3, "headroom": 0}
-        code, out, _ = self.run_driver("testproj", *REASONS, "--dry-run")
-        self.assertEqual((code, out["decision"]), (0, "needs_borrow"))
-        self.assertEqual(out["proposed_donor"], "donorproj")
         self.api.state["rolling_count"] = 100
-        self.api.state["next_slot_free"] = "2026-12-12T00:00:00Z"
         code, out, _ = self.run_driver("testproj", *REASONS, "--dry-run")
-        self.assertEqual((code, out["decision"]), (0, "hard_gated"))
+        self.assertEqual((code, out["decision"], out["charge"]),
+                         (0, "approved", "unbudgeted"))
         self.assertEqual(self.api.posts("/requests"), [])
 
-    def test_dry_run_api_down_reports_unknown_exit_0(self):
+    def test_dry_run_api_down_still_reports_preview_plan(self):
         code, out, _ = self.run_driver("testproj", *REASONS, "--dry-run",
                                        env_extra=self.dead_api_env())
         self.assertEqual(code, 0)
-        self.assertEqual(out["decision"], "unknown")
+        self.assertEqual(out["decision"], "approved")
+        self.assertEqual(out["channel"], "preview")
         self.assertFalse(self.marker.exists())
 
     # --------------------------------------------------------- deploy fails
     def test_deploy_failure_exits_5_and_records(self):
-        code, out, _ = self.run_driver("testproj", *REASONS, "--gate",
-                                       env_extra={"FAKE_DEPLOY_EXIT": "1"})
+        self.write_registry({"testproj": self.base_entry(
+            deploy_set=["index.html", "no-such-item"])})
+        code, out, _ = self.run_driver("testproj", *REASONS, "--gate")
         self.assertEqual(code, 5)
         self.assertFalse(out["deployed"])
+        self.assertIn("deploy_set items missing", out["error"])
         outcome = self.api.posts("/outcome")[0]
         self.assertEqual(outcome["status"], "failed")
         self.assertEqual(outcome["outcome"], "error")
-        # generic failure is not retried as an archive upload
-        self.assertEqual(
-            len(self.marker.read_text().splitlines()), 1)
+        self.assertFalse(self.marker.exists())
 
-    def test_upload_rate_limit_retries_once_with_archive(self):
-        # dec 12 2026: tunes-add-rebuild stuck ~1h on
-        # api-upload-free; --archive=tgz is the known route
-        code, out, _ = self.run_driver(
-            "testproj", *REASONS, "--gate",
-            env_extra={"FAKE_DEPLOY_UPLOAD_LIMIT": "1"})
-        self.assertEqual(code, 0, out)
-        self.assertTrue(out["deployed"])
-        self.assertTrue(out["token_verified"])
-        self.assertTrue(any("api-upload-free" in w
-                            for w in out["warnings"]))
-        # exactly two cli runs: per-file, then archive
-        self.assertEqual(
-            len(self.marker.read_text().splitlines()), 2)
-        self.assertIn("--archive=tgz",
-                      self.cli_listing.read_text())
-        outcome = self.api.posts("/outcome")[0]
-        self.assertEqual(outcome["status"], "deployed")
-
-    def test_preview_first_warning_and_hotfix(self):
-        # oz dec 12 2026: preview first, prod batched unless
-        # hotfix. shadow: warn + record, never block
-        code, out, _ = self.run_driver("testproj", *REASONS,
-                                       "--gate")
-        self.assertEqual(code, 0, out)
-        self.assertTrue(any("preview-first violation" in w
-                            for w in out["warnings"]))
-        self.assertFalse(out["preview_first"]["fresh"])
-        # after a preview deploy, prod is preview-first clean
-        code, out, _ = self.run_driver(
-            "testproj", *REASONS, "--channel", "preview",
-            env_extra={"DEPLOY_BUDGET_PREVIEW_TARGET":
-                       str(Path(self.tmp.name) / "prev")})
-        self.assertEqual(code, 0, out)
-        code, out, _ = self.run_driver("testproj", *REASONS,
-                                       "--gate")
-        self.assertEqual(code, 0, out)
-        self.assertTrue(out["preview_first"]["fresh"])
-        self.assertFalse(any("preview-first violation" in w
-                             for w in out["warnings"]))
-
-    def test_hotfix_declared_exception(self):
-        code, out, _ = self.run_driver("testproj", *REASONS,
-                                       "--gate", "--hotfix")
-        self.assertEqual(code, 0, out)
-        self.assertTrue(out["hotfix"])
-        self.assertTrue(any("hotfix declared" in w
-                            for w in out["warnings"]))
-        self.assertFalse(any("preview-first violation" in w
-                             for w in out["warnings"]))
-        code, out, _ = self.run_driver(
-            "testproj", *REASONS, "--channel", "preview",
-            "--hotfix")
-        self.assertEqual(code, 6)
-        self.assertIn("--hotfix applies to prod only",
-                      out["error"])
+    def test_hotfix_retired_refused(self):
+        for extra in (["--hotfix"], ["--channel", "preview", "--hotfix"],
+                      ["--channel", "prod", "--hotfix"]):
+            code, out, _ = self.run_driver("testproj", *REASONS, *extra)
+            self.assertEqual(code, 6, extra)
+            self.assertIn("--hotfix is retired", out["error"])
+        self.assertEqual(self.api.posts("/requests"), [])
 
     # ------------------------------------------------- tokens + preview
     def test_token_not_observed_live_exits_7_unverified(self):
@@ -675,6 +675,8 @@ class DriverTest(unittest.TestCase):
                  "canonical_host": "testproj.casuconsulto.click",
                  "preview_label": "testproj",
                  "preview_mode": "generic",
+                 "preview_verify_urls":
+                     [f"http://127.0.0.1:{self.api.port}/ok"],
                  "verify_urls":
                      [f"http://127.0.0.1:{self.api.port}/ok"]}
         entry.update(over)
@@ -710,7 +712,7 @@ class DriverTest(unittest.TestCase):
     def test_manifest_unknown_channel_mode_and_key_rejected(self):
         for over, field in [
                 ({"channels": ["prod", "ftp"]}, "channels"),
-                ({"channels": ["preview"]}, "channels"),
+                ({"channels": ["service"]}, "service"),
                 ({"preview_mode": "magic"}, "preview_mode"),
                 ({"surprise": True}, "surprise"),
                 ({"manifest_version": 99}, "manifest_version")]:
@@ -720,10 +722,10 @@ class DriverTest(unittest.TestCase):
             self.assertIn(field, out["error"])
         self.assertEqual(self.api.posts("/requests"), [])
 
-    def test_root_directory_stages_under_dist(self):
-        # vercel rootDirectory=dist projects (trackist): deploy
-        # set lands under dist/, vercel.json also at stage root,
-        # token in both. bad root_directory rejected exit 6.
+    def test_root_directory_legacy_validated_not_staged_under(self):
+        # root_directory was vercel staging shape; preview
+        # staging is flat and the token lands at the root.
+        # bad root_directory still rejected exit 6.
         src = Path(self.tmp.name) / "src"
         (src / "vercel.json").write_text("{}")
         self.write_registry({"testproj": self.base_entry(
@@ -731,10 +733,10 @@ class DriverTest(unittest.TestCase):
             root_directory="dist")})
         code, out, _ = self.run_driver("testproj", *REASONS, "--gate")
         self.assertEqual(code, 0, out)
-        listing = self.cli_listing.read_text()
-        self.assertIn("dist", listing)
-        self.assertIn("vercel.json", listing)
-        self.assertIn(".deploy-token", listing)
+        self.assertTrue((self.preview_target / "index.html").is_file())
+        self.assertTrue((self.preview_target / ".deploy-token").is_file())
+        self.assertFalse((self.preview_target / "dist").exists())
+        self.assertFalse(self.marker.exists())
         for bad in ("a/b", "..", ""):
             self.write_registry({"testproj": self.base_entry(
                 root_directory=bad)})
@@ -761,7 +763,8 @@ class DriverTest(unittest.TestCase):
         code, out, _ = self.run_driver("testproj", *REASONS, "--gate")
         self.assertEqual(code, 0, out)
         self.assertEqual(build_marker.read_text(), "built")
-        self.assertTrue(self.marker.exists())
+        self.assertTrue(self.deployed_preview())
+        self.assertFalse(self.marker.exists())
 
     # --------------------------------------------------- service channel
     def service_entry(self):
@@ -1044,10 +1047,26 @@ class DriverTest(unittest.TestCase):
         self.assertIn("deploy-budget", registry)
         for slug, entry in registry.items():
             self.assertNotIn("deploy_script", entry, slug)
-            for channel in entry.get("channels") or \
-                    ["prod", "preview"]:
+            for channel in entry.get("channels") or ["preview"]:
                 driver.validate_manifest(slug, entry,
                                          channel=channel)
+        # dec 18 2026 disarm: only the two no-source
+        # vercel.app orphans remain prod-armed in the
+        # manifest (driver hard-refuses prod for them too);
+        # every other entry has explicit box channels
+        armed = sorted(
+            slug for slug, entry in registry.items()
+            if entry.get("channels") is None
+            or "prod" in entry["channels"])
+        self.assertEqual(armed, ["baph", "retention-pond-page"])
+        for slug, entry in registry.items():
+            if slug in armed:
+                continue
+            self.assertTrue(entry["channels"], slug)
+            self.assertTrue(
+                set(entry["channels"]) <= {"preview", "service"},
+                slug)
+            self.assertTrue(driver.box_channels(entry), slug)
         hub = registry["projects-hub"]
         # hardchats extracted to its own subdomain dec 13 2026:
         # out of the hub shell set, registered as its own project
@@ -1099,10 +1118,19 @@ class DriverTest(unittest.TestCase):
         registry = json.loads(Path(env["DEPLOY_BUDGET_REGISTRY"])
                               .read_text())
         entry = registry["projects"]["newthing"]
+        self.assertEqual(entry["channels"], ["preview"])
+        self.assertNotIn("vercel_project", entry)
         self.assertEqual(entry["preview_label"], "newthing")
         self.assertEqual(entry["preview_mode"], "generic")
         self.assertEqual(entry["canonical_host"],
                          "newthing.casuconsulto.click")
+        # --vercel-project is retired and refused
+        proc = subprocess.run(
+            [sys.executable, str(bootstrap), "otherthing",
+             "--vercel-project", "otherthing", "--dry-run"],
+            capture_output=True, text=True, env=env, timeout=60)
+        self.assertEqual(proc.returncode, 6)
+        self.assertIn("retired", json.loads(proc.stdout)["error"])
 
 
 class CaddySnippetUpdateTest(unittest.TestCase):

@@ -11,7 +11,8 @@ spec = importlib.util.spec_from_file_location(
 deploy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(deploy)
 
-REG = {"ransom": {}, "ransom-preview": {}, "hub": {},
+REG = {"ransom": {"service": {"remote_dir": "/srv/ransom"}},
+       "ransom-preview": {}, "hub": {},
        "renoise-tracker": {"switch_slug": "trackist"},
        "player": {"switch_slug": "tunes"}}
 
@@ -30,6 +31,8 @@ class TestSwitchTarget(unittest.TestCase):
             "preview")
         self.assertEqual(deploy.deploy_target_env("hub", "preview"),
                          "preview")
+        # retired prod channel still maps to prod env if it
+        # ever reaches here; main hard-refuses it first
         self.assertEqual(deploy.deploy_target_env("hub", "prod"),
                          "prod")
 
@@ -53,8 +56,16 @@ class TestSwitchTarget(unittest.TestCase):
         self.assertEqual(c["suggestion"], ("ransom", "service"))
 
     def test_no_sibling_suggests_preview_channel(self):
-        c = check("hub", "prod", "preview")
+        c = check("hub", "service", "preview")
         self.assertEqual(c["suggestion"], ("hub", "preview"))
+
+    def test_switch_prod_no_service_spec_suggests_nothing(self):
+        # canonical prod env + no service spec: no driver
+        # channel ships canonical (ingest bundle does); the
+        # retired vercel prod channel is never suggested
+        c = check("player", "preview", "prod")
+        self.assertFalse(c["match"])
+        self.assertIsNone(c["suggestion"])
 
     def test_manifest_switch_slug_overrides_project_name(self):
         # registry name != switch slug (renoise-tracker/trackist,
@@ -68,13 +79,13 @@ class TestSwitchTarget(unittest.TestCase):
 
     def test_suggestion_uses_project_name_not_switch_slug(self):
         c = deploy.switch_target_check(
-            "renoise-tracker", "prod", REG, fetch=lambda slug: "preview")
+            "renoise-tracker", "service", REG, fetch=lambda slug: "preview")
         self.assertEqual(c["switch_slug"], "trackist")
         self.assertFalse(c["match"])
         self.assertEqual(c["suggestion"], ("renoise-tracker", "preview"))
         c = deploy.switch_target_check(
             "player", "preview", REG, fetch=lambda slug: "prod")
-        self.assertEqual(c["suggestion"], ("player", "prod"))
+        self.assertIsNone(c["suggestion"])
 
     def test_unreachable_switch_fails_open(self):
         c = check("ransom", "service", None)

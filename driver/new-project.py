@@ -3,8 +3,7 @@
 
 usage:
     new-project.py <label> [--canonical <host>] [--slug <slug>]
-        [--source-dir <dir>] [--vercel-project <name>]
-        [--dry-run] [--skip-box]
+        [--source-dir <dir>] [--dry-run] [--skip-box]
 
 oz, dec 11 2026: future projects start ready to deploy to.
 this makes that executable: registry entry (label = root
@@ -18,9 +17,14 @@ no dns step. after this, preview deploys are:
     driver/deploy.py <slug> --channel preview --what ... \
         --why-prod ... --verified ...
 
-and prod deploys the same driver without --channel. every
-deployment mints a deploy token and is only successful when
-the token is observed live at /.deploy-token.
+a bare driver deploy defaults to that preview channel, never
+vercel (prod channel retired dec 18 2026; new entries are
+born box-shaped: channels ["preview"], no vercel_project).
+canonical ships later via driver/ingest.py bundle and/or a
+service spec + --channel service, added to the manifest
+when the project grows one. every deployment mints a deploy
+token and is only successful when the token is observed
+live at /.deploy-token.
 
 --dry-run prints the plan and writes nothing. --skip-box does
 registry only. $DEPLOY_BUDGET_PREVIEW_TARGET_ROOT=<dir> replaces
@@ -94,7 +98,9 @@ def main(argv=None):
                              "casuconsulto.click)")
     parser.add_argument("--slug", help="registry slug (default label)")
     parser.add_argument("--source-dir")
-    parser.add_argument("--vercel-project")
+    parser.add_argument("--vercel-project",
+                        help="retired (vercel exit dec 18 2026); "
+                             "refused if supplied")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--skip-box", action="store_true")
     parser.add_argument("--registry", default=os.environ.get(
@@ -102,6 +108,13 @@ def main(argv=None):
         str(Path(__file__).resolve().parent.parent / "registry.json")))
     args = parser.parse_args(argv)
 
+    if args.vercel_project:
+        emit({"ok": False,
+              "error": "--vercel-project is retired (vercel "
+                       "exit dec 18 2026); new projects are "
+                       "born box-shaped (preview channel, no "
+                       "vercel_project)"})
+        return 6
     label = args.label.strip().lower()
     slug = (args.slug or label).strip()
     canonical = args.canonical or f"{label}.casuconsulto.click"
@@ -120,8 +133,7 @@ def main(argv=None):
     projects = data.setdefault("projects", {})
     entry = {
         "manifest_version": 1,
-        "channels": ["prod", "preview"],
-        "vercel_project": args.vercel_project or slug,
+        "channels": ["preview"],
         "source_dir": args.source_dir,
         "deploy_set": None,
         "verify_urls": [f"https://{canonical}/"],
@@ -191,9 +203,12 @@ fi
         f"(preview staging falls back to source copy until then)",
         f"preview deploy: driver/deploy.py {slug} --channel preview "
         f"--what ... --why-prod ... --verified ...",
-        f"prod deploy: driver/deploy.py {slug} --what ... "
-        f"--why-prod ... --verified ... (budgeted; token verified "
-        f"at https://{canonical}/.deploy-token)",
+        f"canonical: ship a bundle via driver/ingest.py, or "
+        f"add a service spec to the manifest and deploy "
+        f"driver/deploy.py {slug} --channel service --what ... "
+        f"--why-prod ... --verified ... (token verified at "
+        f"https://{canonical}/.deploy-token); there is no "
+        f"vercel prod channel",
         "commit registry.json; create the github repo under "
         "ozmos343 if it does not exist yet",
     ]

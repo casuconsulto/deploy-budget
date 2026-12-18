@@ -1,11 +1,16 @@
 # deployment driver
 
-`driver/deploy.py` is the only sanctioned deploy path — prod,
-preview, and service alike (oz, dec 11 2026 ~23:25 cst):
-chats, crons, and agents alike route through it, every
-deployment is a ledger request with a reason and a
-driver-minted deploy token, and reconciliation against
-vercel's deployment list catches anything that didn't.
+`driver/deploy.py` is the only sanctioned deploy path —
+preview and service (oz, dec 11 2026 ~23:25 cst): chats,
+crons, and agents alike route through it, every deployment
+is a ledger request with a reason and a driver-minted
+deploy token. the vercel prod channel is retired (oz,
+dec 18 2026, "we aren't using vercel anymore"): the driver
+contains no vercel deploy path, `--channel prod`
+hard-refuses (exit 6) naming the box channel, and a bare
+deploy defaults to preview — service when the manifest is
+service-only — never to vercel. canonical surfaces ship
+through preview/service plus `driver/ingest.py` bundles.
 stdlib python, no dependencies.
 
 ## manifest-only: no per-project deployment scripts
@@ -49,15 +54,15 @@ top-level entry fields; anything else is refused:
 |---|---|
 | `manifest_version` | optional per entry; must be 1 when present |
 | `label` | token label (root subdomain; `budget` for deploy-budget) |
-| `channels` | non-empty subset of `prod`, `preview`, `service`; a channel outside it is refused |
-| `vercel_project`, `source_dir`, `vercel_link_dir` | prod identity/source/linkage |
+| `channels` | non-empty subset of `preview`, `service` (legacy `prod` still validates so residue entries load, but executing it hard-refuses); a channel outside it is refused; absent = legacy, bare deploy resolves preview/service from source/spec |
+| `vercel_project`, `source_dir`, `vercel_link_dir` | legacy identity/source/linkage (never staged or deployed to) |
 | `build` | argv-list build steps run in `source_dir` |
-| `deploy_set` | items staged for prod (and generic preview) |
-| `preview_set` | full surface for preview when prod `deploy_set` is a toggle shell |
-| `root_directory` | vercel project rootDirectory (single dir name, e.g. trackist `dist`): prod staging puts deploy set under it, `vercel.json` also at stage root, token in both |
+| `deploy_set` | items staged for generic preview |
+| `preview_set` | full surface for preview when `deploy_set` is a legacy toggle shell |
+| `root_directory` | legacy vercel rootDirectory; validated, no longer staged under |
 | `forbidden_items` | items whose presence in source aborts before deploy (daily `index.html`) |
-| `verify_urls`, `verify_checks` | prod/service verification (below) |
-| `canonical_host` | prod token-verify host |
+| `verify_urls`, `verify_checks` | service verification (below) |
+| `canonical_host` | canonical host (dns-gate evidence, switch identity) |
 | `preview_label`, `preview_host`, `preview_mode` | preview identity; mode `generic`, `service`, `manual`, or legacy `shim` (spec required) |
 | `preview_verify_urls`, `preview_verify_checks` | preview verification |
 | `preview_service` | preview service spec (below) |
@@ -116,8 +121,8 @@ every deployment mints a unique token, `<label>-<128-bit
 base32>`, recorded in the ledger at request time and injected
 as `/.deploy-token` (plain text: token, project, channel,
 commit, minted_at). after deploying, the driver fetches the
-token back cache-busted — `https://<canonical>/.deploy-token`
-(prod), `https://<label>.preview.casuconsulto.click/.deploy-token`
+token back cache-busted —
+`https://<label>.preview.casuconsulto.click/.deploy-token`
 (preview), or `<token_verify_base>/.deploy-token` (service;
 for deploy-budget that is
 `https://api.casuconsulto.click/budget/.deploy-token`, served
@@ -134,12 +139,11 @@ stays distinguishable. ingest bundles carry the same contract
 
 ## usage
 
-    driver/deploy.py <project> [--channel prod|preview|service] \
+    driver/deploy.py <project> [--channel preview|service] \
       --what "what ships, concretely (feature/commit)" \
       --why-prod "why production now; why not batch/preview" \
       --verified "what was actually checked before asking" \
       [--requester <chat-or-cron-name>] \
-      [--borrow-from <project> --justification "oz's words" --confirmed] \
       [--dry-run] [--emergency --justification "oz's words"] \
       [--shadow | --gate] [--no-deploy]
 
@@ -152,32 +156,24 @@ one or self-confirms.
 
 ## channels
 
-**prod** (default, budgeted): build argv, `forbidden_items`
-check, clean copy of `deploy_set` plus `.vercel` linkage
-staged in a temp dir named exactly the project under
-`~/workspace/deploy-tmp/`, token injected, deployed with
-`~/workspace/vercel-cli/node_modules/.bin/vercel deploy
---prod --yes --scope ozmos` (`$VERCEL_CLI` overrides). a
-missing deploy_set item aborts before the cli runs; the set
-is the contract. projects-hub and daily deploy this way now;
-their old scripts' required sets and verify urls live in
-their manifests. if the cli dies on vercel's free upload
-rate limit (`api-upload-free`, per-file uploads exhausted),
-the driver retries exactly once with `--archive=tgz` (one
-archive upload instead of thousands of file requests; proven
-nov 27 and dec 12 2026, tunes-add-rebuild) and records the
-retry as a warning; other failures are not retried.
-
-preview-first, prod batched (oz dec 12 2026 ~15:38 cst):
-all deployments go to preview first; prod is a deliberate
-batched release of accumulated preview-verified work unless
-it is a hotfix. the driver checks the ledger before a prod
-deploy: no deployed preview of the same project within 14
-days earns a loud `preview-first violation` warning in the
-result and the ledger outcome note (shadow posture — warn
-and record, never block; gating is a separate decision).
-`--hotfix` declares the defect-fix exception and is
-recorded the same way; it applies to prod only.
+**prod** (retired, dec 18 2026): was the budgeted vercel
+cli deploy. the executor is deleted, not deprecated:
+`--channel prod`, `--borrow-from`/`--confirmed`, `--hotfix`,
+and `--environment production` (without `--channel
+service`) all hard-refuse exit 6 naming the box channel,
+before any request is created. a bare deploy resolves
+preview first, service when service-only, and refuses
+naming the missing manifest pieces when neither box path
+exists (manual/no-source entries). registry disarm was
+dns-gated per canonical host (dig @1.1.1.1 from the box,
+dec 18 2026): 33 hosts cname/a to cloud.casuconsulto.click
+(172.86.85.253), euthymia/sigsegv canonical reserved with
+no dns record — all 35 got explicit preview (+service)
+channels. baph and retention-pond-page remain legacy
+prod-armed in the manifest only: canonical is
+`*.vercel.app`, no source dir, no box path; the driver
+refuses prod for them too, so the residue is inert until
+someone fills in a source or drops the entries.
 
 **preview** (unbudgeted): generic mode stages the deploy set
 (source-copy fallback) + token and rsyncs `--delete` to
@@ -246,10 +242,9 @@ a deploy whose verify urls/checks don't all pass records
 token is the success criterion: not observed live means exit
 7 and status `unverified`, full stop.
 
-`--dry-run` creates no request and deploys nothing: prod
-reports the would-be decision from `GET /budget` state;
+`--dry-run` creates no request and deploys nothing:
 preview/service report approved/unbudgeted with the manifest
-facts. `--no-deploy` records the request and a
+facts (bare dry-run shows the resolved default channel). `--no-deploy` records the request and a
 `requested-only` outcome without executing anything.
 
 ## api unreachable, emergencies, pending sync
@@ -269,7 +264,8 @@ api stay put.
     driver/new-project.py <label> [--canonical <host>] \
         [--slug <slug>] [--source-dir <dir>] [--dry-run]
 
-manifest entry (manifest_version 1, prod+preview channels),
+manifest entry (manifest_version 1, channels ["preview"],
+no vercel_project — born box-shaped),
 `/srv/preview/<label>/dist/` on cloudzy, caddy vhost block
 for `<label>.preview.casuconsulto.click`, printed next steps.
 fill in `source_dir`/`deploy_set` in the manifest; there is
@@ -286,26 +282,21 @@ no deploy script to write, ever.
 | `DEPLOY_BUDGET_REGISTRY` | repo-root `registry.json` | manifest registry |
 | `DEPLOY_BUDGET_PENDING_FILE` | `~/.local/state/deploy-budget/pending.jsonl` | local emergency/bootstrap log |
 | `DEPLOY_BUDGET_REQUESTER` | `tacitus` | default `--requester` |
-| `VERCEL_CLI` | `~/workspace/vercel-cli/node_modules/.bin/vercel` | prod cli |
 | `BUDGET_API_TIMEOUT` | `10` | api timeout, seconds |
 | `DEPLOY_BUDGET_PREVIEW_TARGET` | — | local mirror instead of ssh: generic = dist dir, service = remote_dir |
 | `DEPLOY_BUDGET_SERVICE_TARGET` | — | local mirror of service remote_dir (tests) |
 
 ## registry
 
-`registry.json` maps slug → manifest, 29 entries: 28 vercel
-projects seeded dec 11 2026 from disk plus deploy-budget
-itself (service channel). deploy sets exclude `.git`,
-`.vercel` (driver adds linkage), `.env*`, `node_modules`,
-`__pycache__`, `tests`, `*.log`, `.passcode-hash`.
-retention-pond-page and baph have no source dir on disk and
-carry nulls rather than inventions; preview manual, prod
-refuses until filled in. renoise-tracker's `vercel_link_dir`
-points at its linkage copy. wiki/docs share the docs-site
+`registry.json` maps slug → manifest (59 entries at the
+dec 18 2026 disarm). deploy sets exclude `.git`, `.vercel`
+(never staged), `.env*`, `node_modules`, `__pycache__`,
+`tests`, `*.log`, `.passcode-hash`. retention-pond-page
+and baph have no source dir on disk and carry nulls rather
+than inventions; preview manual, bare/prod deploys refuse
+naming the missing box path. wiki/docs share the docs-site
 repo; wiki's `site.json` mode flip is not in its manifest
-yet, so wiki prod still needs care until that is expressed
-declaratively — named here rather than smuggled into a
-script.
+yet — named here rather than smuggled into a script.
 
 seeded deploy sets are a starting point, not gospel: before
 gate mode, each project's set deserves one reviewed deploy
@@ -329,14 +320,15 @@ a set missing a directory deploys a site missing routes.
     python3 -m unittest discover -s tests -v
 
 fake api stub (serves `/.deploy-token` like a live surface,
-can reject `channel=service` once for the bootstrap test) +
-fake vercel cli, driver run as a subprocess. manifest
-validation rejections, forbidden_items, build argv, preview
-generic/service local mirrors, service channel local mirror
-(env assembly, caddy handles, token, health checks, secrets
-never printed), bootstrap retry, exit codes, token
-mint/inject/verify, dry-run purity, borrow flow, emergency
-log + sync, real-registry manifest validation.
+can reject `channel=service` once for the bootstrap test),
+driver run as a subprocess. manifest validation rejections,
+forbidden_items, build argv, preview generic/service local
+mirrors, service channel local mirror (env assembly, caddy
+handles, token, health checks, secrets never printed),
+bootstrap retry, exit codes, token mint/inject/verify,
+dry-run purity, retired prod/borrow/hotfix hard-refusals,
+bare default channel resolution, emergency log + sync,
+real-registry manifest validation + disarm assertions.
 
 ## switch target autodetect (oz dec 13 2026)
 
@@ -344,11 +336,14 @@ before deploying, the driver checks the budget switch mode for the
 project (preview sibling slugs like `ransom-preview` map to the
 canonical slug `ransom`) and compares it with the environment the
 deploy actually lands on (`--channel preview` or a `-preview`
-service instance = preview; otherwise prod). canonical switched to
-preview + prod deploy (or vice versa) is a wrong-target deploy:
-interactive runs are offered the correct target and can redirect;
-non-interactive/agent runs refuse with exit 6 naming the correct
-target. `--force-target` overrides; `--hotfix`, `--emergency`, and
+service instance = preview; otherwise prod env). canonical switched
+to preview + canonical-env deploy (or vice versa) is a wrong-target
+deploy: interactive runs are offered the correct target and can
+redirect; non-interactive/agent runs refuse with exit 6 naming the
+correct target. canonical switched to prod env suggests the service
+channel when the manifest has a service spec, else no driver
+channel (ingest bundle ships canonical) — never the retired vercel
+prod channel. `--force-target` overrides; `--emergency` and
 `--dry-run` proceed with a loud warning. switch api unreachable =
 fail-open with a warning, never a blocked deploy. result json
 carries `switch_check`. ransom is the motivating case: preview-only

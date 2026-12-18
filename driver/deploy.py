@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
-"""deployment driver: the only sanctioned deploy path, prod,
-preview, and service alike (oz, dec 11 2026 ~23:25 cst).
+"""deployment driver: the only sanctioned deploy path, preview
+and service alike (oz, dec 11 2026 ~23:25 cst). the vercel
+prod channel is retired (oz, dec 18 2026: "we aren't using
+vercel anymore"): there is no vercel deploy path in this
+driver, --channel prod hard-refuses naming the box channel,
+and a bare deploy defaults to preview (service when the
+manifest is service-only), never to vercel.
 
 manifest-only (oz, dec 11 2026 ~23:54 cst): no per-project
 deployment scripts, just deployment manifests. registry entries
@@ -11,10 +16,9 @@ unknown channel/mode is refused with exit 6 naming the field.
 build steps are argv lists, never shell strings.
 
 usage:
-    deploy.py [deploy] <project> [--channel prod|preview|service] \
+    deploy.py [deploy] <project> [--channel preview|service] \
         --what "..." --why-prod "..." --verified "..." \
         [--requester <name>] [--as <identity>] \
-        [--borrow-from <project> --justification "..." --confirmed] \
         [--dry-run] [--emergency --justification "..."] \
         [--shadow | --gate] [--no-deploy]
 
@@ -22,8 +26,8 @@ deploy tokens: every deployment mints a unique token
 (`<label>-<128-bit base32>`), records it in the ledger at
 request time, injects it into the artifact as `/.deploy-token`,
 and is only successful when that exact token is fetched back
-from the live surface (canonical host for prod,
-<label>.preview.casuconsulto.click for preview). token mismatch
+from the live surface (<label>.preview.casuconsulto.click for
+preview, the service token base for service). token mismatch
 or absence = outcome unverified, exit 7 — however green the
 deploy command looked. the token is a public
 proof-of-deployment nonce, not a credential; it grants nothing.
@@ -34,13 +38,13 @@ manifest, creates a ledger request through the budget api
 ($BUDGET_API_URL, default https://api.casuconsulto.click/budget;
 bearer token from $BUDGET_TOKEN or
 ~/.config/deploy-budget/token), then executes the manifest:
-prod = clean copy of deploy_set plus .vercel linkage staged in a
-temp dir named exactly the project, deployed with the vercel
-cli (budgeted); preview = staged set rsynced to the cloudzy
-preview environment, generic or a manifest-described preview
-service (unbudgeted); service = a systemd service synced,
+preview = staged set rsynced to the cloudzy preview
+environment, generic or a manifest-described preview service
+(unbudgeted); service = a systemd service synced,
 env-assembled, unit-installed, and caddy-routed on its box from
-the manifest's service spec (unbudgeted).
+the manifest's service spec (unbudgeted). canonical (prod-env)
+surfaces ship through those channels plus driver/ingest.py
+bundles; no channel here deploys to vercel.
 
 modes: shadow (default; $DEPLOY_BUDGET_MODE) records the request
 and reports the gate decision but never blocks a deploy. gate
@@ -48,12 +52,10 @@ blocks: needs_borrow exits 2, hard_gated exits 3, api unreachable
 exits 4 (unless --emergency with a justification, which deploys,
 logs locally, and syncs later). exit 0 deployed, 5 deploy failed
 (recorded), 6 usage error (missing reason fields, unknown
-project, partial borrow flags). stdout is one json object; human
+project, retired prod/borrow/hotfix flags). stdout is one json
+object; human
 notes go to stderr. see docs/driver.md.
 
-the driver never invents a justification and never self-confirms
-a borrow: --borrow-from/--justification/--confirmed are oz's
-words, passed through verbatim.
 
 acting-tier enforcement (agent-onboarding spec 9, oz dec 14 2026):
 --as <identity> declares who is acting (default tacitus). oz/tacitus
@@ -89,7 +91,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 DEFAULT_API_URL = "https://api.casuconsulto.click/budget"
-DEFAULT_VERCEL_CLI = "~/workspace/vercel-cli/node_modules/.bin/vercel"
 EXIT_OK, EXIT_BORROW, EXIT_HARD, EXIT_API, EXIT_DEPLOY, EXIT_USAGE, \
     EXIT_TOKEN, EXIT_AUTHORITY = 0, 2, 3, 4, 5, 6, 7, 8
 PREVIEW_SSH_HOST = "tacitus@cloud.casuconsulto.click"
@@ -205,7 +206,7 @@ def audit_agent_outcome(identity, channel, project, result,
 # switched to and deploy to that one. wrong-target deploys (prod
 # while switch=preview, or preview while switch=prod) warn loudly;
 # interactive runs get offered the correct target, agent/non-tty
-# runs refuse unless --force-target (or --hotfix/--emergency).
+# runs refuse unless --force-target (or --emergency).
 
 def deploy_target_env(project, channel):
     """which environment this deploy actually lands on."""
@@ -268,9 +269,13 @@ def switch_target_check(project, channel, registry, fetch=None):
                     if project.endswith("-preview")
                     and project[:-len("-preview")] in registry
                     else project)
-            out["suggestion"] = (base,
-                                 "service" if channel == "service"
-                                 else "prod")
+            # canonical switched to prod env: the box route is
+            # the service channel when the manifest has one.
+            # no service spec = no driver channel ships
+            # canonical (ingest bundle does); suggestion None,
+            # never the retired vercel prod channel.
+            if (registry.get(base) or {}).get("service"):
+                out["suggestion"] = (base, "service")
     return out
 
 
@@ -1039,13 +1044,6 @@ def verify_token(base_url, token):
 
 # -------------------------------------------------------------------- deploy
 
-def parse_deployment(output):
-    urls = re.findall(r"https://[^\s\"']+\.vercel\.app[^\s\"']*", output)
-    ids = re.findall(r"\bdpl_[A-Za-z0-9]+\b", output)
-    return (urls[-1].rstrip(").,") if urls else None,
-            ids[-1] if ids else None)
-
-
 def _source_dir(project, entry):
     source = entry.get("source_dir")
     source_dir = Path(source).expanduser() if source else None
@@ -1102,7 +1100,7 @@ def run_build_steps(project, entry, spec, warnings):
 
 
 def _stage(project, entry, warnings, token_text=None,
-           include_vercel=True, fallback_source=False,
+           fallback_source=False,
            items_override=None, excludes=None,
            source_copy=False):
     """Stage the deploy set in a temp dir named exactly the
@@ -1112,7 +1110,9 @@ def _stage(project, entry, warnings, token_text=None,
     the usual + manifest excludes.
     items_override: manifest stage_items (preview service).
     excludes: manifest stage_excludes, basename patterns applied
-    at every level like rsync patterns without a slash."""
+    at every level like rsync patterns without a slash.
+    .vercel linkage is never staged: no channel deploys to
+    vercel (retired dec 18 2026)."""
     source_dir = _source_dir(project, entry)
     deploy_set = None if source_copy else \
         (items_override or entry.get("deploy_set"))
@@ -1141,17 +1141,8 @@ def _stage(project, entry, warnings, token_text=None,
         if p.name not in (".git", ".vercel", "node_modules",
                           "__pycache__", ".harness")
         and p.name not in excludes)
-    # vercel rootDirectory projects (trackist: dist): prod
-    # staging puts the deploy set under stage/<root_directory>,
-    # vercel.json also at stage root (readme: both places).
-    # preview staging is unaffected (its own dist_subdir).
-    root_directory = entry.get("root_directory") \
-        if include_vercel and not items_override \
-        and not source_copy else None
-    dest_root = stage / root_directory if root_directory else stage
-    dest_root.mkdir(parents=True, exist_ok=True)
     for item in items:
-        src, dst = source_dir / item, dest_root / item
+        src, dst = source_dir / item, stage / item
         if not src.exists():
             continue
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -1159,73 +1150,10 @@ def _stage(project, entry, warnings, token_text=None,
             shutil.copytree(src, dst, ignore=ignore)
         else:
             shutil.copy2(src, dst)
-    if root_directory and (dest_root / "vercel.json").is_file():
-        shutil.copy2(dest_root / "vercel.json",
-                     stage / "vercel.json")
-    if include_vercel and ".vercel" not in (deploy_set or []):
-        link_src = None
-        for cand in (source_dir,
-                     Path(entry["vercel_link_dir"]).expanduser()
-                     if entry.get("vercel_link_dir") else None):
-            if cand is not None and (cand / ".vercel").is_dir():
-                link_src = cand / ".vercel"
-                break
-        if link_src:
-            shutil.copytree(link_src, stage / ".vercel")
-        else:
-            warnings.append(
-                "no .vercel linkage found in source; vercel cli "
-                "will link by directory name under the ozmos scope")
-            note("warning: " + warnings[-1])
     if token_text:
-        (dest_root / ".deploy-token").write_text(token_text)
-        if dest_root != stage:
-            (stage / ".deploy-token").write_text(token_text)
+        (stage / ".deploy-token").write_text(token_text)
     return stage, stage_parent
 
-
-def run_deploy(project, entry, environment, warnings, token_info=None):
-    """prod vercel deploy from the manifest. returns
-    (ok, url, id, error). build steps (argv) run first,
-    forbidden_items abort before anything ships, then the
-    deploy_set is staged clean with .vercel linkage + token."""
-    error = check_forbidden(project, entry)
-    if error:
-        return False, None, None, error
-    ok, error = run_build_steps(project, entry, None, warnings)
-    if not ok:
-        return False, None, None, error
-    try:
-        stage, stage_parent = _stage(
-            project, entry, warnings,
-            token_text=token_info["text"] if token_info else None)
-    except ValueError as e:
-        return False, None, None, str(e)
-    try:
-        cli = Path(os.environ.get("VERCEL_CLI", DEFAULT_VERCEL_CLI)).expanduser()
-        if not cli.is_file():
-            return False, None, None, f"vercel cli not found: {cli}"
-        cmd = [str(cli), "deploy", "--yes", "--scope", "ozmos"]
-        if environment == "production":
-            cmd.insert(2, "--prod")
-        note(f"clean-copy deploy of {project} staged at {stage} "
-             f"(+ .deploy-token)")
-        ok, url, dep_id, error = _run(cmd, stage)
-        if not ok and error and "api-upload-free" in error:
-            # vercel free upload rate limit: per-file uploads
-            # exhausted (more than 5000, proven nov 27 + dec 12
-            # 2026 tunes-add-rebuild stuck ~1h). one archive
-            # upload instead of thousands of file requests
-            # goes through; retry exactly once, same stage.
-            warnings.append(
-                "vercel api-upload-free rate limit; retried "
-                "once with --archive=tgz")
-            note("warning: " + warnings[-1])
-            ok, url, dep_id, error = _run(
-                cmd + ["--archive=tgz"], stage)
-        return ok, url, dep_id, error
-    finally:
-        shutil.rmtree(stage_parent, ignore_errors=True)
 
 def _preview_spec(entry, label):
     """preview_service spec with cloudzy defaults filled in."""
@@ -1263,7 +1191,7 @@ def run_preview_service(project, entry, warnings, token_info):
         source_dir = _source_dir(project, entry)
         stage, stage_parent = _stage(
             project, entry, warnings, token_text=token_info["text"],
-            include_vercel=False, fallback_source=True,
+            fallback_source=True,
             items_override=spec.get("stage_items"),
             excludes=spec.get("stage_excludes"),
             source_copy=spec.get("stage_mode") == "source")
@@ -1347,12 +1275,12 @@ def run_preview_deploy(project, entry, warnings, token_info):
     if not ok:
         return False, preview_url, None, error
     try:
-        # preview_set (toggle shell projects): prod deploy_set is
-        # the vercel shell (rewrites+api), preview still stages
-        # the full static surface. absent = deploy_set, as before.
+        # preview_set (toggle shell projects): deploy_set may
+        # be a legacy shell set, preview stages the full static
+        # surface. absent = deploy_set, as before.
         stage, stage_parent = _stage(
             project, entry, warnings, token_text=token_info["text"],
-            include_vercel=False, fallback_source=True,
+            fallback_source=True,
             items_override=entry.get("preview_set"))
     except ValueError as e:
         return False, preview_url, None, str(e)
@@ -1596,13 +1524,12 @@ def _run(cmd, cwd, env=None):
         return False, None, None, f"could not run {cmd[0]}: {e}"
     if proc.stdout:
         print(proc.stdout, file=sys.stderr, end="" if proc.stdout.endswith("\n") else "\n")
-    url, dep_id = parse_deployment(proc.stdout or "")
     if proc.returncode != 0:
         tail = (proc.stdout or "").strip()[-500:]
-        return False, url, dep_id, (
+        return False, None, None, (
             f"deploy command exited {proc.returncode}: "
             f"{' '.join(cmd)}: {tail}")
-    return True, url, dep_id, None
+    return True, None, None, None
 
 # ------------------------------------------------- generic remote executor
 #
@@ -2149,64 +2076,6 @@ def verify_checks(checks, auth_token=None):
 
 # ------------------------------------------------------------------- dry run
 
-def local_decision(state, project):
-    """compute the would-be gate decision from a GET /budget state,
-    as far as its shape allows. returns (decision, details); decision
-    is 'unknown' when the state does not carry enough to decide."""
-    if not isinstance(state, dict):
-        return "unknown", {}
-    s = state.get("state") if isinstance(state.get("state"), dict) else state
-    rolling = _first(s, ["rolling_count", "vercel_count", "rolling_vercel_count",
-                         "count_24h", "deployments_24h", "total_used"])
-    # unlimited budget (oz dec 16 2026, vercel exiting): api reports
-    # unlimited=true / limit=null; never gate, accounting only.
-    if s.get("unlimited") is True or (
-            "limit" in s and s.get("limit") is None):
-        return "approved", {"rolling_count": rolling,
-                            "hard_limit": None, "unlimited": True}
-    limit = _first(s, ["hard_limit", "limit", "vercel_limit"]) or 100
-    allotment = _first(s, ["allotment", "per_project_allotment"])
-    details = {"rolling_count": rolling, "hard_limit": limit, "allotment": allotment,
-               "next_slot_free": _first(s, ["next_slot_free", "next_slot_free_at"]),
-               "reserve_remaining": _first(s, ["reserve_remaining", "reserve"])}
-    if isinstance(rolling, (int, float)) and rolling >= limit:
-        return "hard_gated", details
-
-    raw_projects = s.get("projects") or s.get("per_project") or {}
-    per = {}
-    if isinstance(raw_projects, dict):
-        per = {k: v for k, v in raw_projects.items() if isinstance(v, dict)}
-    elif isinstance(raw_projects, list):
-        for e in raw_projects:
-            if isinstance(e, dict):
-                name = _first(e, ["project", "name", "slug", "vercel_project"])
-                if name:
-                    per[name] = e
-
-    def headroom(entry):
-        h = _first(entry, ["headroom", "remaining"])
-        if isinstance(h, (int, float)):
-            return h
-        used = _first(entry, ["used", "count", "deployments"])
-        own = _first(entry, ["allotment"]) or allotment
-        if isinstance(used, (int, float)) and isinstance(own, (int, float)):
-            return own - used
-        return None
-
-    mine = per.get(project)
-    if mine is not None:
-        details["project_state"] = mine
-        h = headroom(mine)
-        if h is not None:
-            if h > 0:
-                return "approved", details
-            donors = [(headroom(e), name) for name, e in per.items() if name != project]
-            donors = [(h2, n) for h2, n in donors if h2 is not None and h2 > 0]
-            if donors:
-                details["proposed_donor"] = max(donors)[1]
-            return "needs_borrow", details
-    return "unknown", details
-
 
 # ----------------------------------------------------------------------- cli
 
@@ -2215,6 +2084,62 @@ class Parser(argparse.ArgumentParser):
         emit({"ok": False, "error": f"usage: {message}", "exit_code": EXIT_USAGE})
         self.print_usage(sys.stderr)
         sys.exit(EXIT_USAGE)
+
+
+def box_channels(entry):
+    """channels this manifest can actually deploy through on
+    the box, in bare-deploy preference order (preview first:
+    preview-first is standing doctrine; service when it is
+    the only box path). legacy entries (no channels field)
+    count preview only with a source + non-manual mode, and
+    service only with a service spec."""
+    channels = entry.get("channels")
+    out = []
+    if channels is None:
+        if entry.get("source_dir") and \
+                (entry.get("preview_mode") or "generic") != "manual":
+            out.append("preview")
+        if entry.get("service"):
+            out.append("service")
+    else:
+        if "preview" in channels:
+            out.append("preview")
+        if "service" in channels:
+            out.append("service")
+    return out
+
+
+def resolve_channel(project, entry, requested):
+    """bare deploy defaults to the box, never vercel: preview
+    when the manifest has a preview path, else service.
+    explicit prod is returned as-is so acting-tier refusal
+    (exit 8, audited) still fires for non-operators; main
+    hard-refuses it for operators right after. no box path
+    at all refuses naming what to fill in."""
+    if requested:
+        return requested
+    box = box_channels(entry)
+    if box:
+        return box[0]
+    raise UsageError(
+        f"{project} has no box deploy path in its manifest "
+        f"(channels={entry.get('channels')!r}, "
+        f"preview_mode={entry.get('preview_mode')!r}, "
+        f"source_dir={entry.get('source_dir')!r}); the vercel "
+        f"prod channel is retired — fill in source_dir + "
+        f"preview, or a service spec, then deploy "
+        f"--channel preview or --channel service")
+
+
+def prod_refusal(project, entry):
+    box = box_channels(entry)
+    alt = " or ".join(f"--channel {c}" for c in box) or \
+        "a filled-in preview/service manifest"
+    return (f"--channel prod is retired (vercel exit, "
+            f"dec 18 2026): the driver has no vercel deploy "
+            f"path and a bare deploy never aims at vercel. "
+            f"deploy {project} with {alt}; canonical bundles "
+            f"ship via driver/ingest.py")
 
 
 def build_parser():
@@ -2233,18 +2158,23 @@ def build_parser():
                         "prod/service refuse non-operators always)")
     p.add_argument("--channel",
                    choices=["prod", "preview", "service"],
-                   default="prod",
-                   help="prod = vercel deploy from manifest "
-                        "(budgeted, default); preview = cloudzy "
-                        "preview environment (unbudgeted); "
-                        "service = systemd service from manifest "
-                        "service spec (unbudgeted)")
+                   default=None,
+                   help="preview = cloudzy preview environment "
+                        "(unbudgeted, default when the manifest "
+                        "has a preview path); service = systemd "
+                        "service from manifest service spec "
+                        "(unbudgeted, default when service-only); "
+                        "prod = retired vercel channel, "
+                        "hard-refused naming the box channel")
     p.add_argument("--environment", choices=["production", "preview"], default=None,
-                   help="legacy; derived from --channel when unset")
-    p.add_argument("--borrow-from", help="donor project (oz-confirmed borrow)")
-    p.add_argument("--justification", help="oz's justification, verbatim (borrow/reserve/emergency)")
+                   help="legacy; derived from --channel when unset "
+                        "(production only with --channel service)")
+    p.add_argument("--borrow-from",
+                   help="retired (vercel budget borrow); refused")
+    p.add_argument("--justification",
+                   help="oz's justification, verbatim (emergency)")
     p.add_argument("--confirmed", action="store_true",
-                   help="oz explicitly confirmed the borrow")
+                   help="retired (vercel budget borrow); refused")
     p.add_argument("--dry-run", action="store_true",
                    help="create no request, deploy nothing, print the would-be decision")
     p.add_argument("--emergency", action="store_true",
@@ -2256,9 +2186,7 @@ def build_parser():
                         "switch mode (oz dec 13: driver autodetects "
                         "and refuses wrong-target by default)")
     p.add_argument("--hotfix", action="store_true",
-                   help="prod defect fix shipped immediately; "
-                        "declared exception to preview-first/"
-                        "batched prod (oz dec 12 2026), recorded")
+                   help="retired (vercel prod exception); refused")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--shadow", action="store_true", help="record + report, never block (default)")
     mode.add_argument("--gate", action="store_true", help="block on needs_borrow/hard_gated/api-down")
@@ -2278,24 +2206,18 @@ def validate(args):
         raise UsageError("missing reason field(s): " + ", ".join(missing) +
                          " — a request that cannot fill all three is a deploy "
                          "that should not happen")
-    if args.borrow_from and not (args.justification and args.justification.strip()):
-        raise UsageError("--borrow-from requires --justification (oz's words, verbatim)")
-    if args.borrow_from and not args.confirmed:
-        raise UsageError("--borrow-from requires --confirmed (oz's explicit confirmation)")
-    if args.confirmed and not args.borrow_from:
-        raise UsageError("--confirmed without --borrow-from confirms nothing")
     if args.emergency and not (args.justification and args.justification.strip()):
         raise UsageError("--emergency requires --justification")
-    if args.channel in ("preview", "service") and \
-            (args.borrow_from or args.confirmed):
-        raise UsageError(f"{args.channel} deploys are unbudgeted; "
-                         "borrow flags apply to prod only")
-    if args.hotfix and args.channel != "prod":
-        raise UsageError("--hotfix applies to prod only; preview "
-                         "and service are not batched releases")
-    if args.environment and ((args.channel == "preview") !=
-                             (args.environment == "preview")):
-        raise UsageError("--channel and --environment disagree")
+    if args.borrow_from or args.confirmed:
+        raise UsageError(
+            "borrow flags are retired with the vercel prod "
+            "channel (dec 18 2026); preview/service deploys "
+            "are unbudgeted — drop --borrow-from/--confirmed")
+    if args.hotfix:
+        raise UsageError(
+            "--hotfix is retired with the vercel prod channel "
+            "(dec 18 2026); preview/service are not batched "
+            "releases — deploy --channel preview or service")
 
 
 def resolve_mode(args):
@@ -2340,10 +2262,9 @@ def main(argv=None):
     if argv and argv[0] == "deploy":
         argv = argv[1:]
     args = build_parser().parse_args(argv)
-    environment = args.environment or (
-        "preview" if args.channel == "preview" else "production")
     result = {"project": args.project, "requester": args.requester,
-              "channel": args.channel, "environment": environment,
+              "channel": args.channel,
+              "environment": args.environment,
               "warnings": []}
     try:
         validate(args)
@@ -2354,7 +2275,29 @@ def main(argv=None):
         if entry is None:
             raise UsageError(f"unknown project {args.project!r}; registry has "
                              f"{len(registry)} projects: {', '.join(sorted(registry))}")
-        validate_manifest(args.project, entry, channel=args.channel)
+        args.channel = resolve_channel(args.project, entry,
+                                       args.channel)
+        result["channel"] = args.channel
+        if args.environment == "production" and \
+                args.channel != "service":
+            raise UsageError(
+                "--environment production was the retired "
+                "vercel prod channel; use --channel service "
+                "for a canonical service deploy, or "
+                "--channel preview")
+        if args.environment == "preview" and \
+                args.channel != "preview":
+            raise UsageError("--channel and --environment disagree")
+        environment = args.environment or (
+            "preview" if args.channel == "preview"
+            else "production")
+        result["environment"] = environment
+        # prod: schema-validate only; the retired-channel
+        # refusal below names the box channel even when the
+        # manifest no longer lists prod
+        validate_manifest(args.project, entry,
+                          channel=None if args.channel == "prod"
+                          else args.channel)
         # acting-tier enforcement (oz dec 14): non-operator identity
         # needs a live preview-deploy grant; prod/service refuse.
         # checked before anything deploys (dry-run included: it is
@@ -2375,6 +2318,8 @@ def main(argv=None):
                           exit_code=EXIT_AUTHORITY)
             emit(result)
             return EXIT_AUTHORITY
+        if args.channel == "prod":
+            raise UsageError(prod_refusal(args.project, entry))
         # switch autodetect (oz dec 13): deploy to the mode canonical
         # is switched to; wrong target = offer (tty) or refuse.
         chk = switch_target_check(args.project, args.channel, registry)
@@ -2386,18 +2331,23 @@ def main(argv=None):
                 "switch mode unreachable; target check skipped "
                 "(fail-open)")
         elif not chk["match"]:
-            sug_p, sug_c = chk["suggestion"]
+            sug = chk["suggestion"]
+            sug_p, sug_c = sug if sug else (None, None)
+            correct = (f"{sug_p} --channel {sug_c}" if sug else
+                       "no driver channel (canonical ships via "
+                       "driver/ingest.py bundle or a service "
+                       "spec this manifest lacks)")
             msg = (f"wrong target: {args.project} --channel "
                    f"{args.channel} deploys to {chk['target_env']}, "
                    f"but canonical {chk['switch_slug']} is switched "
                    f"to {chk['switch_mode']}. correct target: "
-                   f"{sug_p} --channel {sug_c}")
-            if args.force_target or args.hotfix or args.emergency \
+                   f"{correct}")
+            if args.force_target or args.emergency \
                     or args.dry_run:
                 result["warnings"].append(
-                    msg + " (proceeding: force/hotfix/emergency/"
+                    msg + " (proceeding: force/emergency/"
                     "dry-run)")
-            elif sys.stdin.isatty():
+            elif sug and sys.stdin.isatty():
                 note("WARNING: " + msg)
                 ans = input(f"deploy to {sug_p} --channel {sug_c} "
                             f"instead? [y/N] ").strip().lower()
@@ -2435,37 +2385,22 @@ def main(argv=None):
     # ------------------------------------------------------------ dry run
     if args.dry_run:
         result["dry_run"] = True
-        if args.channel in ("preview", "service"):
-            label = preview_label(entry, args.project)
-            result.update(decision="approved", charge="unbudgeted",
-                          label=label, preview_label=label,
-                          preview_url=f"https://{label}.preview."
-                                      f"casuconsulto.click/",
-                          preview_mode=entry.get("preview_mode")
-                          or "generic",
-                          deploy_token=None)
-            if args.channel == "service":
-                spec = entry.get("service") or {}
-                result.update(
-                    service_remote_dir=spec.get("remote_dir"),
-                    token_verify_base=spec.get(
-                        "token_verify_base"))
-            warnings.append("dry-run: no token minted, no request "
-                            "created, nothing deployed")
-            result.update(ok=True, deployed=False, exit_code=EXIT_OK)
-            emit(result)
-            return EXIT_OK
-        try:
-            _, state = api.call("GET", "")
-            decision, details = local_decision(state, args.project)
-            result.update(decision=decision, state=state, **{
-                k: v for k, v in details.items() if v is not None})
-            if decision == "unknown":
-                warnings.append("state did not carry enough to compute a local "
-                                "decision; reporting state only, no request created")
-        except ApiUnreachable as e:
-            result.update(decision="unknown", state=None)
-            warnings.append(f"{e}; no request created, nothing deployed")
+        label = preview_label(entry, args.project)
+        result.update(decision="approved", charge="unbudgeted",
+                      label=label, preview_label=label,
+                      preview_url=f"https://{label}.preview."
+                                  f"casuconsulto.click/",
+                      preview_mode=entry.get("preview_mode")
+                      or "generic",
+                      deploy_token=None)
+        if args.channel == "service":
+            spec = entry.get("service") or {}
+            result.update(
+                service_remote_dir=spec.get("remote_dir"),
+                token_verify_base=spec.get(
+                    "token_verify_base"))
+        warnings.append("dry-run: no token minted, no request "
+                        "created, nothing deployed")
         result.update(ok=True, deployed=False, exit_code=EXIT_OK)
         emit(result)
         return EXIT_OK
@@ -2476,66 +2411,6 @@ def main(argv=None):
     except Exception as e:  # sync must never block the deploy itself
         warnings.append(f"pending sync failed: {e}")
         result["pending_synced"] = 0
-
-    # ------------------------------------------ preview-first check
-    # oz dec 12 2026 ~15:38 cst: all deployments go to preview
-    # first; prod is batched releases of preview-verified work
-    # unless hotfix. shadow posture: warn loudly + record in
-    # the ledger outcome note, never block (gate flip is a
-    # separate decision). a preview deploy of this project in
-    # the ledger within 14 days counts as preview-first.
-    if args.channel == "prod" and not args.no_deploy:
-        result["hotfix"] = bool(args.hotfix)
-        if args.hotfix:
-            result["preview_first"] = {
-                "checked": False, "hotfix": True,
-                "last_preview_at": None}
-            warnings.append(
-                "hotfix declared: preview-first/batched-prod "
-                "exception, recorded")
-            note("warning: " + warnings[-1])
-        else:
-            last_preview_at = None
-            try:
-                _, ledger_body = api.call(
-                    "GET", f"/ledger?project={args.project}"
-                           f"&channel=preview&limit=20")
-                for row in ledger_body.get("entries") or []:
-                    if row.get("status") == "deployed":
-                        last_preview_at = row.get(
-                            "requested_at")
-                        break
-                fresh = False
-                if last_preview_at:
-                    try:
-                        seen = datetime.strptime(
-                            last_preview_at,
-                            "%Y-%m-%dT%H:%M:%SZ").replace(
-                                tzinfo=timezone.utc)
-                        fresh = (datetime.now(timezone.utc)
-                                 - seen).days < 14
-                    except ValueError:
-                        fresh = True
-                result["preview_first"] = {
-                    "checked": True, "hotfix": False,
-                    "last_preview_at": last_preview_at,
-                    "fresh": fresh}
-                if not fresh:
-                    warnings.append(
-                        "preview-first violation: no deployed "
-                        f"preview of {args.project} in the "
-                        f"ledger within 14 days (last: "
-                        f"{last_preview_at or 'never'}); prod "
-                        "is batched preview-verified work "
-                        "unless --hotfix (oz dec 12 2026)")
-                    note("WARNING: " + warnings[-1])
-            except ApiUnreachable as e:
-                result["preview_first"] = {
-                    "checked": False, "hotfix": False,
-                    "last_preview_at": None}
-                warnings.append(
-                    f"preview-first check could not run: {e}")
-                note("warning: " + warnings[-1])
 
     label = preview_label(entry, args.project)
     minted_at = datetime.now(timezone.utc).strftime(
@@ -2555,8 +2430,7 @@ def main(argv=None):
         "project": args.project,
         "vercel_project": entry.get("vercel_project") or args.project,
         "environment": environment,
-        "channel": {"prod": "vercel", "preview": "preview",
-                    "service": "service"}[args.channel],
+        "channel": args.channel,
         "requester": args.requester,
         "reason_what": args.what.strip(),
         "reason_why_prod": args.why_prod.strip(),
@@ -2579,27 +2453,6 @@ def main(argv=None):
             raise ApiRejected(
                 f"api refused the request (http {status}): {body}",
                 status=status, body=body)
-        # borrow resubmission: attach donor + justification + confirmation
-        if decision == "needs_borrow" and args.borrow_from and request_id:
-            bstatus, bbody = api.call("POST", f"/requests/{request_id}/borrow", {
-                "donor": args.borrow_from,
-                "borrow_from": args.borrow_from,
-                "justification": args.justification,
-                "confirmed": True,
-                "confirmed_by": "oz",
-            })
-            bdecision, bid, bdetails = extract_decision(bbody)
-            if bdecision is None and bstatus >= 400:
-                raise ApiRejected(
-                    f"api refused the borrow (http {bstatus}): {bbody}",
-                    status=bstatus, body=bbody)
-            decision = bdecision or decision
-            request_id = bid or request_id
-            details = {**details, **{k: v for k, v in bdetails.items() if v is not None}}
-            result["borrow"] = {"donor": args.borrow_from, "decision": decision}
-        elif args.borrow_from and decision == "approved":
-            warnings.append("borrow flags supplied but the request was approved "
-                            "on its own allotment; no borrow recorded")
     except ApiRejected as e:
         # bootstrap honesty: the first service-channel deploy of
         # the budget service itself hits the old live api, which
@@ -2663,9 +2516,9 @@ def main(argv=None):
         if mode == "gate":
             blocked = (EXIT_BORROW,
                        f"needs_borrow: {args.project} is out of allotment; proposed "
-                       f"donor {details.get('proposed_donor')!r}. bring the "
-                       "justification prompt to oz and resubmit with --borrow-from, "
-                       "--justification, --confirmed")
+                       f"donor {details.get('proposed_donor')!r}. borrow is "
+                       "retired with vercel prod; preview/service are "
+                       "unbudgeted, so this decision should not gate them")
         else:
             warnings.append(f"needs_borrow (proposed donor "
                             f"{details.get('proposed_donor')!r}): shadow mode "
@@ -2674,7 +2527,7 @@ def main(argv=None):
     elif decision == "hard_gated":
         if mode == "gate":
             blocked = (EXIT_HARD,
-                       f"hard_gated: rolling vercel count is at the limit; next "
+                       f"hard_gated: rolling count is at the limit; next "
                        f"slot free at {details.get('next_slot_free')}")
         else:
             warnings.append(f"hard_gated (next slot free "
@@ -2710,12 +2563,9 @@ def main(argv=None):
         if args.channel == "preview":
             ok, url, dep_id, error = run_preview_deploy(
                 args.project, entry, warnings, token_info)
-        elif args.channel == "service":
+        else:  # service; prod hard-refused above
             ok, url, dep_id, error = run_service_deploy(
                 args.project, entry, warnings, token_info)
-        else:
-            ok, url, dep_id, error = run_deploy(
-                args.project, entry, environment, warnings, token_info)
         outcome.update(deployment_url=url, deployment_id=dep_id)
         result.update(deployed=ok, deployment_url=url, deployment_id=dep_id)
         if ok:
@@ -2729,7 +2579,7 @@ def main(argv=None):
                     + list(spec.get("verify_checks") or []))
                 token_base = (f"https://{label}.preview."
                               f"casuconsulto.click")
-            elif args.channel == "service":
+            else:  # service
                 spec = entry.get("service") or {}
                 check_urls = spec.get("verify_urls") \
                     or spec.get("health_urls") \
@@ -2738,11 +2588,6 @@ def main(argv=None):
                     list(entry.get("verify_checks") or [])
                     + list(spec.get("verify_checks") or []))
                 token_base = spec.get("token_verify_base")
-            else:
-                check_urls = entry.get("verify_urls")
-                manifest_checks = entry.get("verify_checks") or []
-                host = canonical_host(entry)
-                token_base = f"https://{host}" if host else None
             checks = verify_urls(check_urls) + verify_checks(
                 manifest_checks, auth_token=load_token())
             result["verify"] = checks
