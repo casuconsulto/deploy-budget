@@ -1032,7 +1032,20 @@
         "health_urls": [
           "https://daily.casuconsulto.click/cad-pems"
         ],
-        "token_verify_base": "https://daily.casuconsulto.click/cad-pems"
+        "token_verify_base": "https://daily.casuconsulto.click/cad-pems",
+        "caddy": {
+          "site": "daily.casuconsulto.click",
+          "handles": [
+            {
+              "path": "/cad-pems/.deploy-token",
+              "upstream": "127.0.0.1:8090",
+              "comment": "driver deploy token (dec 18 2026); @fn rewrite would eat pathname"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        }
       }
     },
     "wiki": {
