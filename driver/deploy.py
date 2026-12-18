@@ -870,11 +870,24 @@ def validate_manifest(project, entry, channel=None):
                 _manifest_error(
                     project, f"service.sync_sets[{i}]",
                     "needs src")
-            if set(sync) - {"src", "dst", "delete", "excludes"}:
+            if set(sync) - {"src", "dst", "delete", "excludes",
+                            "sudo"}:
                 _manifest_error(
                     project, f"service.sync_sets[{i}]",
                     "has keys outside {src, dst, delete, "
-                    "excludes}")
+                    "excludes, sudo}")
+            if sync.get("dst") is not None and not isinstance(
+                    sync["dst"], str):
+                _manifest_error(
+                    project, f"service.sync_sets[{i}].dst",
+                    "must be a string (relative to remote_dir, "
+                    "or absolute for canonical-statics-style "
+                    "surfaces outside it)")
+            if sync.get("sudo") is not None and not isinstance(
+                    sync["sudo"], bool):
+                _manifest_error(
+                    project, f"service.sync_sets[{i}].sudo",
+                    "must be a boolean")
             _check_str_list(
                 project, sync,
                 f"service.sync_sets[{i}].excludes",
@@ -1396,23 +1409,34 @@ def run_service_deploy(project, entry, warnings, token_info):
                     f"service.sync_sets src missing: {path}")
             resolved.append(str(path) + ("/" if src.endswith("/")
                                          else ""))
-        dst_rel = (sync.get("dst") or "").strip("/")
+        # dst relative = under remote_dir; dst absolute = a
+        # canonical surface outside it (canonical-statics,
+        # shim templates), optionally sudo-owned (caddy dirs).
+        # dec 18 2026: those routes were hand-copied around the
+        # driver; the manifest is now the only path to them.
+        dst_raw = sync.get("dst") or ""
+        sudo = bool(sync.get("sudo"))
         if local_root is not None:
+            dst_rel = dst_raw.strip("/")
             dst_path = local_root / dst_rel if dst_rel \
                 else local_root
             dst_path.mkdir(parents=True, exist_ok=True)
             dst = str(dst_path) + "/"
         else:
-            dst_remote = (f"{remote_dir}/{dst_rel}"
-                          if dst_rel else remote_dir)
-            ok, error = _remote_mkdir(spec, dst_remote)
+            dst_remote = (dst_raw.rstrip("/") if
+                          dst_raw.startswith("/") else
+                          f"{remote_dir}/{dst_raw.strip('/')}"
+                          if dst_raw.strip("/") else remote_dir)
+            ok, error = _remote_mkdir(spec, dst_remote,
+                                      sudo=sudo)
             if not ok:
                 return False, token_base, None, error
             dst = f"{spec['ssh_host']}:{dst_remote}/"
         ok, error = _rsync(spec, resolved, dst,
                            delete=bool(sync.get("delete")),
                            excludes=sync.get("excludes"),
-                           local=local_root is not None)
+                           local=local_root is not None,
+                           sudo=sudo)
         if not ok:
             return False, token_base, None, error
 
@@ -1918,8 +1942,10 @@ def run_remote_payload(config, spec=None, local=False):
 
 
 def _rsync(spec, srcs, dst, delete=False, excludes=None,
-           local=False):
+           local=False, sudo=False):
     cmd = ["rsync", "-az"]
+    if sudo and not local:
+        cmd.append("--rsync-path=sudo rsync")
     if delete:
         cmd.append("--delete")
     for pattern in excludes or []:
@@ -1933,12 +1959,15 @@ def _rsync(spec, srcs, dst, delete=False, excludes=None,
     return ok, error
 
 
-def _remote_mkdir(spec, path, local_root=None):
+def _remote_mkdir(spec, path, local_root=None, sudo=False):
     if local_root is not None:
         Path(local_root).mkdir(parents=True, exist_ok=True)
         return True, None
+    import shlex
     proc = subprocess.run(
-        ssh_argv(spec) + [f"mkdir -p {path}"],
+        ssh_argv(spec) + [
+            f"{'sudo ' if sudo else ''}mkdir -p "
+            f"{shlex.quote(path)}"],
         capture_output=True, text=True)
     if proc.returncode != 0:
         return False, (f"mkdir {path} on {spec['ssh_host']} "

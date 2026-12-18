@@ -78,8 +78,16 @@ patterns, rsync-style), `server_file`, `server_dst`, `unit`,
 
 `service` spec: `ssh_host`, `ssh_key`, `ssh_options`,
 `remote_dir` (absolute), `mkdirs`, `build`, `sync_sets`
-(`{src, dst, delete, excludes}`; `src` is a path or list of
-paths relative to `source_dir`, trailing slash = contents),
+(`{src, dst, delete, excludes, sudo}`; `src` is a path or list of
+paths relative to `source_dir`, trailing slash = contents;
+`dst` relative = under `remote_dir`, absolute = a canonical
+surface outside it — canonical-statics dirs, shim templates;
+`sudo: true` rsyncs/mkdirs via sudo for caddy-owned dirs.
+dec 18 2026: those routes were hand-copied around the driver
+(dashboard pet.js, hub `_hub-shell.html`); manifest sync sets
+are now the only path, and every vercel-shim tenant
+(dashboard/themes/hub/daily/music/rng) + both canonical-statics
+trees (dashboard, hub) has a service route),
 `env_files` (`{local, env_var, required,
 generate_if_absent}`), `env_from_remote`
 (`{remote_env_file, vars: {target: source}, required}` — vars

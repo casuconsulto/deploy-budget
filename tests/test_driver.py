@@ -796,7 +796,13 @@ class DriverTest(unittest.TestCase):
                      "delete": True,
                      "excludes": ["__pycache__/"]},
                     {"src": ["budget.service", "README.md"],
-                     "dst": ""}],
+                     "dst": ""},
+                    # absolute dst + sudo: canonical-statics
+                    # surface outside remote_dir (dec 18 2026)
+                    {"src": "service/",
+                     "dst": "/srv/canonical-statics/testproj/assets",
+                     "sudo": True, "delete": True,
+                     "excludes": ["__pycache__/"]}],
                 "env_files": [
                     {"local": str(config / "token"),
                      "env_var": "BUDGET_TOKEN", "required": True},
@@ -852,6 +858,9 @@ class DriverTest(unittest.TestCase):
         self.assertFalse(
             (target / "service" / "__pycache__").exists())
         self.assertTrue((target / "budget.service").is_file())
+        self.assertTrue(
+            (target / "srv" / "canonical-statics" / "testproj"
+             / "assets" / "app.py").is_file())
         self.assertEqual(
             (target / "data" / "budget.db").read_text(), "ledger")
         self.assertTrue((target / "data" / "ingest").is_dir())

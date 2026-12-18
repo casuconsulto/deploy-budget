@@ -53,6 +53,14 @@
             ],
             "dst": "api/dashboard",
             "delete": true
+          },
+          {
+            "src": [
+              "assets/"
+            ],
+            "dst": "/srv/canonical-statics/dashboard/assets",
+            "sudo": true,
+            "delete": true
           }
         ],
         "env_files": [
@@ -141,6 +149,13 @@
           {
             "url": "https://dashboard.casuconsulto.click/api/dashboard/passkey",
             "expect_status": 405
+          },
+          {
+            "url": "https://dashboard.casuconsulto.click/assets/pet.js",
+            "expect_status": 200,
+            "contains": [
+              "batteryBehavior"
+            ]
           }
         ],
         "token_verify_base": "https://dashboard.casuconsulto.click/api/dashboard",
@@ -148,7 +163,7 @@
           "data"
         ]
       },
-      "notes": "toggle shell project (dec 12 2026, third after rng/trackist; oz picked ssr route after preview gate 501): prod deploy_set is vercel shell (rewrites canonical to api.casuconsulto.click/ssr/dashboard/, /view to view.html, api+assets stay vercel); index/view live in prod ingest bundle + preview_set (kanban-board branch). default env preview while under active development (oz dec 12 15:45); flip prod for batched release via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical dns CNAME cloud.casuconsulto.click (cloudzy); caddy vhost /api/* -> vercel-shim :8090, /assets/* /srv/canonical-statics/dashboard, fallback rewrite /ssr/dashboard{uri} -> api host ssr (shell via ingest bundle, switch=prod). service channel syncs api/dashboard/ (incl _passkey) into /srv/vercel-shim/dashboard/api/dashboard + env_files ~/.config/dashboard/<var> -> remote .env (router.js loads it; shim unit has no env), restart-only shared vercel-shim unit (brief restart hits themes/rng/daily/hub/music too), no caddy edit (vhost exists; token at /api/dashboard/.deploy-token). router derives route from pathname (shim passes no ?route=; that was the unknown-route 404 anomaly). prod channel removed dec 18 2026 (oz: not using vercel; driver prod = legacy vercel deploy, fair-use blocked, morning sync rc5). prod shell ships driver/ingest.py ship dashboard bundle; prod api driver --channel service. dashboard_sync.py routes switch-prod to ingest, switch-preview to driver preview."
+      "notes": "toggle shell project (dec 12 2026, third after rng/trackist; oz picked ssr route after preview gate 501): prod deploy_set is vercel shell (rewrites canonical to api.casuconsulto.click/ssr/dashboard/, /view to view.html, api+assets stay vercel); index/view live in prod ingest bundle + preview_set (kanban-board branch). default env preview while under active development (oz dec 12 15:45); flip prod for batched release via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical dns CNAME cloud.casuconsulto.click (cloudzy); caddy vhost /api/* -> vercel-shim :8090, /assets/* /srv/canonical-statics/dashboard, fallback rewrite /ssr/dashboard{uri} -> api host ssr (shell via ingest bundle, switch=prod). service channel syncs api/dashboard/ (incl _passkey) into /srv/vercel-shim/dashboard/api/dashboard + env_files ~/.config/dashboard/<var> -> remote .env (router.js loads it; shim unit has no env), restart-only shared vercel-shim unit (brief restart hits themes/rng/daily/hub/music too), no caddy edit (vhost exists; token at /api/dashboard/.deploy-token). router derives route from pathname (shim passes no ?route=; that was the unknown-route 404 anomaly). prod channel removed dec 18 2026 (oz: not using vercel; driver prod = legacy vercel deploy, fair-use blocked, morning sync rc5). prod shell ships driver/ingest.py ship dashboard bundle; prod api driver --channel service. dashboard_sync.py routes switch-prod to ingest, switch-preview to driver preview. DEC 18 2026 registry gap fix (oz fix it): /assets/* canonical-statics now a service sync_set (absolute dst + sudo rsync), no hand copy."
     },
     "wordspace": {
       "channels": [
@@ -181,7 +196,8 @@
     },
     "projects-hub": {
       "channels": [
-        "preview"
+        "preview",
+        "service"
       ],
       "vercel_project": "projects-hub",
       "source_dir": "~/workspace/vercel-apps/projects-hub",
@@ -212,7 +228,7 @@
       "preview_label": "hub",
       "preview_host": "hub.preview.casuconsulto.click",
       "preview_mode": "generic",
-      "notes": "toggle shell project (dec 13 2026, oz confirmed onboarding; switch already dev): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/projects-hub/ after api/cad-pems/iop-host rules; api + fonts + iop + cad-pems statics stay vercel filesystem in both modes); index/hardchats/assets/subdirs live in the prod ingest bundle (driver/ingest.py ship, kind assets, fonts excluded) + preview_set for dev deploys. build renders index.html then refreshes api/_hub-shell.html (hub-preview template). shell prod deploy needs oz approval + --force-target while switch is preview. cad-pems page is api-rendered; preview_set still excludes cad-pems dir while its migration is dirty in the shared tree. docs/toggle.md. hardchats extracted dec 13 2026 to hardchats.casuconsulto.click (own project/repo/switch, dev default); /hardchats* 307-redirects there from shell vercel.json; ui+fonts removed from hub deploy/preview sets; hub api/bouncer functions kept as fallback (daemon + casu-mcp cut over to subdomain dec 13) runtime hub dec 13 17:12 (oz): /, /hub.json, /hub.txt render per request from registry via api/hub-runtime (ssr router runtime paths, preview->registry-preview, prod->registry, fail-open static); hub.preview direct stays deploy-time snapshot; switch stays dev, flip oz call.",
+      "notes": "toggle shell project (dec 13 2026, oz confirmed onboarding; switch already dev): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/projects-hub/ after api/cad-pems/iop-host rules; api + fonts + iop + cad-pems statics stay vercel filesystem in both modes); index/hardchats/assets/subdirs live in the prod ingest bundle (driver/ingest.py ship, kind assets, fonts excluded) + preview_set for dev deploys. build renders index.html then refreshes api/_hub-shell.html (hub-preview template). shell prod deploy needs oz approval + --force-target while switch is preview. cad-pems page is api-rendered; preview_set still excludes cad-pems dir while its migration is dirty in the shared tree. docs/toggle.md. hardchats extracted dec 13 2026 to hardchats.casuconsulto.click (own project/repo/switch, dev default); /hardchats* 307-redirects there from shell vercel.json; ui+fonts removed from hub deploy/preview sets; hub api/bouncer functions kept as fallback (daemon + casu-mcp cut over to subdomain dec 13) runtime hub dec 13 17:12 (oz): /, /hub.json, /hub.txt render per request from registry via api/hub-runtime (ssr router runtime paths, preview->registry-preview, prod->registry, fail-open static); hub.preview direct stays deploy-time snapshot; switch stays dev, flip oz call. DEC 18 2026 registry gap fix: service channel = canonical hub api (incl _hub-shell.html template, build regenerates it) -> /srv/vercel-shim/hub + canonical-statics hub fonts/cad-pems assets (absolute dst + sudo). cad-pems data.json/lifelog.json in canonical-statics are data, no source in tree, NOT synced. token /api/hub-runtime/.deploy-token.",
       "build": [
         [
           "node",
@@ -247,7 +263,60 @@
         "https://hub.preview.casuconsulto.click/",
         "https://hub.preview.casuconsulto.click/hub.json",
         "https://hub.preview.casuconsulto.click/hub.txt"
-      ]
+      ],
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/vercel-shim/hub",
+        "sync_sets": [
+          {
+            "src": [
+              "api/"
+            ],
+            "dst": "api",
+            "delete": true
+          },
+          {
+            "src": [
+              "assets/fonts/"
+            ],
+            "dst": "/srv/canonical-statics/hub/assets/fonts",
+            "sudo": true,
+            "delete": true
+          },
+          {
+            "src": [
+              "cad-pems/assets/"
+            ],
+            "dst": "/srv/canonical-statics/hub/cad-pems/assets",
+            "sudo": true,
+            "delete": true
+          }
+        ],
+        "unit": {
+          "name": "vercel-shim",
+          "install": false,
+          "restart_service": true,
+          "sudo": true
+        },
+        "health_urls": [
+          "https://casuconsulto.click/"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://casuconsulto.click/",
+            "expect_status": 200,
+            "contains": [
+              "data-pet-battery"
+            ]
+          }
+        ],
+        "token_verify_base": "https://casuconsulto.click/api/hub-runtime"
+      }
     },
     "gigglebitch": {
       "channels": [
@@ -279,7 +348,8 @@
     },
     "rng": {
       "channels": [
-        "preview"
+        "preview",
+        "service"
       ],
       "vercel_project": "rng",
       "source_dir": "~/workspace/vercel-apps/rng",
@@ -305,7 +375,35 @@
         "scripts",
         "vercel.json"
       ],
-      "notes": "toggle shell project (dec 12 2026, first): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/rng/, api+/s/ stay vercel); index/assets/og live in the prod ingest bundle + preview_set for preview deploys. shell prod deploy needs oz approval (daytime rule); switch flips via driver/switch.py. docs/toggle.md"
+      "notes": "toggle shell project (dec 12 2026, first): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/rng/, api+/s/ stay vercel); index/assets/og live in the prod ingest bundle + preview_set for preview deploys. shell prod deploy needs oz approval (daytime rule); switch flips via driver/switch.py. docs/toggle.md DEC 18 2026 registry gap fix: service channel = canonical rng api -> /srv/vercel-shim/rng. token /api/.deploy-token.",
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/vercel-shim/rng",
+        "sync_sets": [
+          {
+            "src": [
+              "api/"
+            ],
+            "dst": "api",
+            "delete": true
+          }
+        ],
+        "unit": {
+          "name": "vercel-shim",
+          "install": false,
+          "restart_service": true,
+          "sudo": true
+        },
+        "health_urls": [
+          "https://rng.casuconsulto.click/"
+        ],
+        "token_verify_base": "https://rng.casuconsulto.click/api"
+      }
     },
     "renoise-tracker": {
       "channels": [
@@ -780,7 +878,8 @@
     },
     "music": {
       "channels": [
-        "preview"
+        "preview",
+        "service"
       ],
       "vercel_project": "music",
       "source_dir": "~/workspace/vercel-apps/music",
@@ -805,7 +904,35 @@
         "track",
         "vercel.json"
       ],
-      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/music/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug music via driver/switch.py. docs/toggle.md"
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/music/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug music via driver/switch.py. docs/toggle.md DEC 18 2026 registry gap fix: service channel = canonical music api -> /srv/vercel-shim/music (incl _passkey, was missing live). no env_files: shim unit carries no env, handlers read process.env (pre-existing). token /api/music/.deploy-token.",
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/vercel-shim/music",
+        "sync_sets": [
+          {
+            "src": [
+              "api/"
+            ],
+            "dst": "api",
+            "delete": true
+          }
+        ],
+        "unit": {
+          "name": "vercel-shim",
+          "install": false,
+          "restart_service": true,
+          "sudo": true
+        },
+        "health_urls": [
+          "https://music.casuconsulto.click/"
+        ],
+        "token_verify_base": "https://music.casuconsulto.click/api/music"
+      }
     },
     "markus-mirror": {
       "channels": [
@@ -843,7 +970,8 @@
     },
     "daily": {
       "channels": [
-        "preview"
+        "preview",
+        "service"
       ],
       "vercel_project": "daily",
       "source_dir": "~/workspace/vercel-apps/daily",
@@ -868,7 +996,42 @@
       "forbidden_items": [
         "index.html"
       ],
-      "notes": "lifelog single source cads-api dec 18 2026; deploy-daily.sh deleted; index.html shadows ssr rewrite, forbidden."
+      "notes": "lifelog single source cads-api dec 18 2026; deploy-daily.sh deleted; index.html shadows ssr rewrite, forbidden. DEC 18 2026 registry gap fix: service channel = canonical daily api -> /srv/vercel-shim/daily (caddy @fn / + /cad-pems* -> shim). data.json on box is data, not synced. token /cad-pems/.deploy-token.",
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/vercel-shim/daily",
+        "sync_sets": [
+          {
+            "src": [
+              "api/"
+            ],
+            "dst": "api",
+            "delete": true
+          },
+          {
+            "src": [
+              "lifelog.json"
+            ],
+            "dst": "",
+            "delete": false
+          }
+        ],
+        "unit": {
+          "name": "vercel-shim",
+          "install": false,
+          "restart_service": true,
+          "sudo": true
+        },
+        "health_urls": [
+          "https://daily.casuconsulto.click/cad-pems"
+        ],
+        "token_verify_base": "https://daily.casuconsulto.click/cad-pems"
+      }
     },
     "wiki": {
       "channels": [
