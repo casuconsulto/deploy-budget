@@ -382,13 +382,13 @@
           {
             "url": "https://preview.casuconsulto.click/trackist/player/carter-dead-feelings",
             "contains": [
-              "dead feelings \u2014 carter \u00b7 trackist player"
+              "dead feelings — carter · trackist player"
             ]
           },
           {
             "url": "https://trackist.preview.casuconsulto.click/player/carter-dead-feelings",
             "contains": [
-              "dead feelings \u2014 carter \u00b7 trackist player",
+              "dead feelings — carter · trackist player",
               "<base href=\"/\">"
             ]
           }
@@ -778,7 +778,7 @@
       "verify_urls": [
         "https://wiki.casuconsulto.click/"
       ],
-      "notes": "docs-site repo, one codebase two faces; wiki copy needs site.json mode=wiki (driver does not flip it yet \u2014 deploy wiki manually until then)",
+      "notes": "docs-site repo, one codebase two faces; wiki copy needs site.json mode=wiki (driver does not flip it yet — deploy wiki manually until then)",
       "vercel_link_dir": "~/workspace/docs-site/.vercel-wiki",
       "canonical_host": "wiki.casuconsulto.click",
       "preview_label": "wiki",
@@ -1640,7 +1640,7 @@
               "marker": "ransom.casuconsulto.click {",
               "anchor": "up.casuconsulto.click {",
               "position": "before",
-              "text": "# ransom \u2014 audio ransom note say-driver (dec 12, 2026). prod\n# instance; preview is ransom-preview.service on :8086 (dec 13).\nransom.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8077\n}\n\n"
+              "text": "# ransom — audio ransom note say-driver (dec 12, 2026). prod\n# instance; preview is ransom-preview.service on :8086 (dec 13).\nransom.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8077\n}\n\n"
             }
           ],
           "sudo": true,
@@ -2454,7 +2454,8 @@
       "manifest_version": 1,
       "channels": [
         "prod",
-        "preview"
+        "preview",
+        "service"
       ],
       "vercel_project": "hardchats",
       "source_dir": "~/workspace/hardchats",
@@ -2516,7 +2517,58 @@
         "https://hardchats.preview.casuconsulto.click/",
         "https://hardchats.preview.casuconsulto.click/app.js"
       ],
-      "notes": "extracted from projects-hub dec 13 2026 (oz: own subdomain so it can have a preview sub). middleware toggle project: prod pass-through (static ui + /api/bouncer functions), dev detours page/assets to ssr router -> hardchats.preview origin; /api/* and /fonts/* (35mb) never toggle (fonts/ added to preview_set dec 16 2026 fonts-everywhere so preview is self-contained with subsets). switch defaults dev. daemon (cloudzy bownser) + kv unchanged. docs/toggle.md"
+      "notes": "extracted from projects-hub dec 13 2026 (oz: own subdomain so it can have a preview sub). middleware toggle project: prod pass-through (static ui + /api/bouncer functions), dev detours page/assets to ssr router -> hardchats.preview origin; /api/* and /fonts/* (35mb) never toggle (fonts/ added to preview_set dec 16 2026 fonts-everywhere so preview is self-contained with subsets). switch defaults dev. daemon (cloudzy bownser) + kv unchanged. docs/toggle.md DEC 18 2026 vercel exit: canonical statics service channel -> cloudzy /srv/hardchats-prod/www (caddy file_server, token at /.deploy-token); api is separate hardchats-relay entry (ec2). prod vercel channel legacy, do not use. passkey login+enroll ui in statics, api routes in relay. switch still reads preview (middleware toggle legacy); canonical caddy serves www unconditionally, service deploys need --force-target until switch reconciled.",
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/hardchats-prod/www",
+        "sync_sets": [
+          {
+            "src": [
+              "index.html",
+              "app.js",
+              "appearance.js",
+              "style.css",
+              "fonts.css",
+              "themes.css",
+              "hub-bg.css",
+              "hub-bg.js",
+              "fonts",
+              "assets",
+              "manifest.webmanifest",
+              "sw.js",
+              "icon-180.png",
+              "icon-192.png",
+              "icon-512.png",
+              "og-image.png"
+            ],
+            "dst": "",
+            "delete": false
+          }
+        ],
+        "verify_urls": [
+          "https://hardchats.casuconsulto.click/"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://hardchats.casuconsulto.click/",
+            "expect_status": 200,
+            "contains": [
+              "passkeyLoginBtn",
+              "passkeyEnrollBtn"
+            ]
+          },
+          {
+            "url": "https://hardchats.casuconsulto.click/api/bouncer/outbox",
+            "expect_status": 401
+          }
+        ],
+        "token_verify_base": "https://hardchats.casuconsulto.click"
+      }
     },
     "player-api": {
       "label": "player-api",
@@ -3210,7 +3262,7 @@
         "https://tacitus.preview.casuconsulto.click/lessons.json",
         "https://tacitus.preview.casuconsulto.click/notes/"
       ],
-      "notes": "tacitus's corner (oz dec 14 2026): shell+ssr toggle shape, prod deploy_set is vercel.json shell rewriting canonical to api.casuconsulto.click/ssr/tacitus/, content in prod ingest bundle + preview_set. born preview; governance exception: content, deploys, and the prod flip for THIS corner are tacitus's call (oz: 'it's your space do with it as you please'). static fallback local only, never deployed. repo ozmos343/tacitus. split into pages dec 14 2026 (oz suggestion, tacitus call): front door + /lessons/ /wakeups/ (paginated 10/page, /page/N/) /experiments/ /shelf/ /letters/; preview_set carries every section dir \u2014 the set is the contract, a missing dir ships dead doors. dec 16 2026: /notes/ room added (notes to self, oz suggestion) \u2014 preview_set + verify urls extended same change; the set is the contract."
+      "notes": "tacitus's corner (oz dec 14 2026): shell+ssr toggle shape, prod deploy_set is vercel.json shell rewriting canonical to api.casuconsulto.click/ssr/tacitus/, content in prod ingest bundle + preview_set. born preview; governance exception: content, deploys, and the prod flip for THIS corner are tacitus's call (oz: 'it's your space do with it as you please'). static fallback local only, never deployed. repo ozmos343/tacitus. split into pages dec 14 2026 (oz suggestion, tacitus call): front door + /lessons/ /wakeups/ (paginated 10/page, /page/N/) /experiments/ /shelf/ /letters/; preview_set carries every section dir — the set is the contract, a missing dir ships dead doors. dec 16 2026: /notes/ room added (notes to self, oz suggestion) — preview_set + verify urls extended same change; the set is the contract."
     },
     "cads": {
       "label": "cads",
@@ -3446,6 +3498,64 @@
         "https://poop-structures.preview.casuconsulto.click/"
       ],
       "notes": "preview-only (oz go, 2026-12-17): smallest honest proof, editor+play; no prod channel, canonical host reserved not live, prod flip is oz's call"
+    },
+    "hardchats-relay": {
+      "manifest_version": 1,
+      "label": "hardchats",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/hardchats",
+      "canonical_host": "hardchats.casuconsulto.click",
+      "preview_label": "hardchats",
+      "preview_host": "hardchats.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/hardchats-relay",
+        "sync_sets": [
+          {
+            "src": [
+              "api/bouncer/"
+            ],
+            "dst": "api/bouncer",
+            "delete": true
+          },
+          {
+            "src": [
+              "relay/server.js",
+              "relay/harness.js"
+            ],
+            "dst": "relay",
+            "delete": false
+          }
+        ],
+        "unit": {
+          "name": "hardchats-relay",
+          "install": false,
+          "restart_service": true,
+          "sudo": true
+        },
+        "health_checks": [
+          {
+            "url": "https://hardchats.casuconsulto.click/api/bouncer/status",
+            "expect_status": 401
+          }
+        ],
+        "verify_checks": [
+          {
+            "url": "https://hardchats.casuconsulto.click/api/bouncer/status",
+            "expect_status": 401
+          },
+          {
+            "url": "https://casuconsulto.click/api/bouncer/status",
+            "expect_status": 401
+          }
+        ],
+        "token_verify_base": "https://hardchats.casuconsulto.click/api/bouncer"
+      },
+      "notes": "bouncer api relay on ec2 api host (dec 16 2026 vercel exit): cloudzy caddy proxies hardchats + hub /api/bouncer* here; relay/server.js dispatches api/bouncer/router.js, kv.json + relay.env on box never in sync set, no env assembly (relay.env untouched). passkey routes dec 17 (129bafc) ship via this entry; token served by relay at /api/bouncer/.deploy-token. relay/deploy.sh legacy harness-topology script, not the deploy path."
     }
   }
 }
