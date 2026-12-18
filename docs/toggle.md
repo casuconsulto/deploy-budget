@@ -243,3 +243,29 @@ box, which projects opt in.
   active development default env=preview (switch flipped,
   badge visible at canonical url); flip to prod for batched
   release. dashboard defaults preview from its migration.
+
+## canonical shells on cloudzy (dec 18 2026, vercel exit)
+
+middleware shells are retired where both origins live on
+cloudzy: caddy canonical vhost -> `shell/canonical-shell.mjs`
+(per-project unit, registry entries `blog-shell` :8091,
+`aohell-shell` :8092, `tunes-shell` :8093) -> prod/preview
+origin by switch, query > cookie > switch, fail-open prod,
+`x-served-from`/`x-env-source`, `x-canonical-preview` always
+overridden, noindex stripped on canonical preview. the proxy
+pipes method/body/stream — no ssr-router detour (aohell
+POST/streaming, blog posts). badge semantics per project:
+blog pill keys on `x-canonical-preview` (+ retired
+`blog-env-mode` cookie expired), aohell pill on
+`aohell-env-mode` cookie, tunes badge injected into preview
+html and `/api/player/*` always prod origin (middleware
+detoured only pages + sw.js; preview 501s api by design).
+plain `/.deploy-token` is the shell token; `?env=prod|preview`
+asks the origin. ai-or-nah stays caddy -> ssr router
+(prod = ingest bundle); the router sets `<slug>-env-mode`
+on every ssr response so page pills keyed on it (ai-or-nah)
+hide on prod. player prod origin is `player-prod` :8094
+(ssr + statics on cloudzy, `/api/player/*` proxied to
+player-api on the api box — one store). switches were not
+flipped by the migration: blog prod, aohell preview,
+ai-or-nah prod, tunes preview.

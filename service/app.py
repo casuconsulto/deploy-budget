@@ -1569,7 +1569,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send_bytes(self, code, data, content_type, served_from,
                     source, set_cookie=None, head_only=False,
-                    extra_headers=None):
+                    extra_headers=None, slug=None):
         self.send_response(code)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length",
@@ -1586,6 +1586,17 @@ class Handler(BaseHTTPRequestHandler):
                              "public, max-age=60, must-revalidate")
         if set_cookie:
             self.send_header("Set-Cookie", set_cookie)
+        if slug:
+            # badge cookie (dec 18 2026): middleware shells set
+            # <slug>-env-mode=<mode> on every canonical response
+            # and page pills key on it (ai-or-nah shows its pill
+            # unless env-mode=prod). the caddy->ssr canonical
+            # shell never set it, so the pill showed on prod.
+            badge_mode = ("preview" if served_from == "preview"
+                          else "prod")
+            self.send_header(
+                "Set-Cookie",
+                f"{slug}-env-mode={badge_mode}; Path=/; SameSite=Lax")
         for name, value in (extra_headers or {}).items():
             self.send_header(name, value)
         self.end_headers()
@@ -1688,7 +1699,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_bytes(
                 404, b'{"error": "no ssr project for slug"}',
                 "application/json", "prod", "switch",
-                head_only=head_only)
+                head_only=head_only, slug=slug)
         conn = connect()
         try:
             switch = toggle.get_switch(conn, slug)
@@ -1708,7 +1719,7 @@ class Handler(BaseHTTPRequestHandler):
                         rheaders.get("X-Hub-Runtime")
                 return self._send_bytes(
                     status, body, ctype, mode, source,
-                    set_cookie=set_cookie, head_only=head_only,
+                    set_cookie=set_cookie, head_only=head_only, slug=slug,
                     extra_headers=extra or None)
             if mode == "preview":
                 fetched = self._fetch_preview(
@@ -1719,7 +1730,7 @@ class Handler(BaseHTTPRequestHandler):
                         body = toggle.inject_badge(body)
                     return self._send_bytes(
                         status, body, ctype, "preview", source,
-                        set_cookie=set_cookie, head_only=head_only)
+                        set_cookie=set_cookie, head_only=head_only, slug=slug)
                 # fail open: preview origin down must never take
                 # the canonical url down with it.
                 if config.get("prod_fallback_url"):
@@ -1732,12 +1743,12 @@ class Handler(BaseHTTPRequestHandler):
                         source, set_cookie=set_cookie,
                         extra_headers={"Location":
                             config["prod_fallback_url"]
-                            + path + "?env=prod"})
+                            + path + "?env=prod"}, slug=slug)
                 status, ctype, body, bundle_id = \
                     self._serve_prod_bundle(conn, config, rest)
                 return self._send_bytes(
                     status, body, ctype, "prod-fallback", source,
-                    set_cookie=set_cookie, head_only=head_only,
+                    set_cookie=set_cookie, head_only=head_only, slug=slug,
                     extra_headers={"X-Ingest-Bundle": bundle_id}
                     if bundle_id else None)
             if not config.get("prod_bundle") and \
@@ -1748,12 +1759,13 @@ class Handler(BaseHTTPRequestHandler):
                     302, b"", "text/html", "prod", source,
                     set_cookie=set_cookie,
                     extra_headers={"Location":
-                        config["prod_fallback_url"] + path})
+                        config["prod_fallback_url"] + path},
+                    slug=slug)
             status, ctype, body, bundle_id = \
                 self._serve_prod_bundle(conn, config, rest)
             return self._send_bytes(
                 status, body, ctype, "prod", source,
-                set_cookie=set_cookie, head_only=head_only,
+                set_cookie=set_cookie, head_only=head_only, slug=slug,
                 extra_headers={"X-Ingest-Bundle": bundle_id}
                 if bundle_id else None)
         finally:

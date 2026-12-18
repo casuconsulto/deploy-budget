@@ -28,7 +28,7 @@
    "preview_origin": "https://tunes.preview.casuconsulto.click",
    "prod_bundle": null,
    "prod_fallback_url": "https://tunes.casuconsulto.click",
-   "mechanism": "middleware"
+   "mechanism": "canonical-shell"
   },
   "docs": {
    "canonical_host": "docs.casuconsulto.click",
@@ -123,7 +123,7 @@
    "preview_origin": "https://aohell.preview.casuconsulto.click",
    "prod_bundle": null,
    "prod_fallback_url": "https://aohell.casuconsulto.click",
-   "mechanism": "middleware"
+   "mechanism": "canonical-shell"
   },
   "projects-hub": {
    "canonical_host": "casuconsulto.click",
@@ -160,7 +160,7 @@
   },
   "blog": {
    "canonical_host": "blog.casuconsulto.click",
-   "mechanism": "middleware",
+   "mechanism": "canonical-shell",
    "preview_origin": "https://blog.preview.casuconsulto.click",
    "prod_bundle": null,
    "prod_fallback_url": "https://blog.casuconsulto.click"
@@ -179,7 +179,7 @@
    "canonical_host": "ai-or-nah.casuconsulto.click",
    "preview_origin": "https://ai-or-nah.preview.casuconsulto.click",
    "prod_bundle": "ai-or-nah",
-   "mechanism": "middleware"
+   "mechanism": "ssr"
   }
  }
 }

@@ -530,7 +530,7 @@
           }
         ]
       },
-      "notes": "toggle middleware project (dec 13 2026): middleware.js asks budget service mode; prod pass-through to functions, preview detours page requests to ssr router. switch slug tunes via driver/switch.py. docs/toggle.md"
+      "notes": "toggle middleware project (dec 13 2026): middleware.js asks budget service mode; prod pass-through to functions, preview detours page requests to ssr router. switch slug tunes via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical is tunes-shell switch proxy (prod origin player-prod :8094 cloudzy, preview :8012); switch keeps preview. this entry is preview channel only; prod origin deploys as player-prod service, shell as tunes-shell service. middleware.js/vercel.json retired artifacts (rewrites now in player-prod.js)."
     },
     "rhymecrafter": {
       "channels": [
@@ -1828,7 +1828,7 @@
         "https://aohell.preview.casuconsulto.click/health",
         "https://aohell.preview.casuconsulto.click/"
       ],
-      "notes": "aohell slice 0+1 (oz dec 13 2026): canonical vercel middleware front asks ssr/budget switch; prod rewrites to aohell-prod.preview origin service :8078, preview rewrites direct to preview service :8079 (ssr router detour broke POST/streaming; badge via shell cookie, noindex skipped on canonical-preview). separate sqlite canon per instance under data/ (never in sync sets). .env on box pre-created from existing provider key, mode 600, never in git; manifest carries no env_files so driver leaves it alone.",
+      "notes": "aohell slice 0+1 (oz dec 13 2026): canonical vercel middleware front asks ssr/budget switch; prod rewrites to aohell-prod.preview origin service :8078, preview rewrites direct to preview service :8079 (ssr router detour broke POST/streaming; badge via shell cookie, noindex skipped on canonical-preview). separate sqlite canon per instance under data/ (never in sync sets). .env on box pre-created from existing provider key, mode 600, never in git; manifest carries no env_files so driver leaves it alone. DEC 18 2026 vercel exit: canonical shell is aohell-shell (caddy -> streaming switch proxy :8092, no ssr detour); switch keeps preview. middleware.js/vercel.json retired artifacts. this entry deploys prod origin :8078 (service) + preview :8079 (preview).",
       "preview_service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -3138,7 +3138,7 @@
         "https://blog.preview.casuconsulto.click/health",
         "https://blog.preview.casuconsulto.click/"
       ],
-      "notes": "blog (oz dec 13, 2026): canonical vercel middleware asks ssr/budget switch (born preview, prod flip oz's); prod rewrites to blog-prod.preview origin service :8087, preview to blog.preview :8088. both web instances read prod api /blog (code preview, not data fork). static variant local only, never deployed.",
+      "notes": "blog (oz dec 13, 2026): canonical vercel middleware asks ssr/budget switch (born preview, prod flip oz's); prod rewrites to blog-prod.preview origin service :8087, preview to blog.preview :8088. both web instances read prod api /blog (code preview, not data fork). static variant local only, never deployed. DEC 18 2026 vercel exit: canonical shell is blog-shell (caddy -> switch proxy :8091); middleware.js/vercel.json in source are retired shell artifacts, prod channel gone. this entry deploys prod origin :8087 (service) + preview origin (preview).",
       "preview_service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -3588,7 +3588,7 @@
       "preview_label": "ai-or-nah",
       "preview_host": "ai-or-nah.preview.casuconsulto.click",
       "preview_mode": "generic",
-      "notes": "ai music or nah quiz (oz dec 15 2026, one-pair prototype smeldo -> on the m00n): static site, canonical vercel shell middleware asks ssr/budget switch (aohell shape); prod rewrites to ssr router ingest bundle, preview detours to preview origin. switch defaults to preview; prod flip is oz's release act. site itself is the static fallback."
+      "notes": "ai music or nah quiz (oz dec 15 2026): static site. DEC 18 2026 vercel exit: canonical caddy ai-or-nah.casuconsulto.click rewrites to ssr router (api.casuconsulto.click/ssr/ai-or-nah), switch prod=ingest bundle / preview=preview origin + badge; ssr router now sets ai-or-nah-env-mode cookie (pill hid only on env-mode=prod; caddy shell never set it, pill showed on prod). middleware.js/vercel.json retired artifacts, prod channel gone; prod content ships via driver/ingest.py, preview via driver preview. switch prod (dec 17 promote)."
     },
     "euthymia": {
       "manifest_version": 1,
@@ -3721,6 +3721,374 @@
       "preview_label": "sigsegv",
       "preview_host": "sigsegv.preview.casuconsulto.click",
       "preview_mode": "generic"
+    },
+    "blog-shell": {
+      "manifest_version": 1,
+      "label": "blog",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/deploy-budget",
+      "verify_urls": [
+        "https://blog.casuconsulto.click/"
+      ],
+      "canonical_host": "blog.casuconsulto.click",
+      "preview_label": "blog-shell",
+      "preview_host": "blog-shell.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "blog canonical shell (dec 18 2026 vercel exit): caddy blog.casuconsulto.click -> canonical-shell :8091 (deploy-budget shell/canonical-shell.mjs), switch-aware proxy prod origin :8087 / preview :8088, query>cookie>switch, x-canonical-preview always overridden (pill/noindex), blog-env-mode retired cookie expired, no-store (old vercel.json shell header). replaces vercel middleware shell; dec 16 caddy hard-wired prod and ignored the switch. plain /.deploy-token = shell token, ?env=prod|preview = origin token. switch stays prod (oz dec 14 flip); shell deploy is not a flip.",
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/canonical-shell/blog",
+        "sync_sets": [
+          {
+            "src": [
+              "shell/canonical-shell.mjs"
+            ],
+            "dst": "",
+            "delete": false
+          }
+        ],
+        "unit": {
+          "name": "canonical-shell-blog",
+          "description": "blog canonical shell (switch proxy, dec 18 2026)",
+          "user": "tacitus",
+          "working_directory": "/srv/canonical-shell/blog",
+          "exec_start": [
+            "/usr/bin/node",
+            "canonical-shell.mjs"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "environment": {
+            "SHELL_SLUG": "blog",
+            "SHELL_PORT": "8091",
+            "SHELL_PROD": "http://127.0.0.1:8087",
+            "SHELL_PREVIEW": "http://127.0.0.1:8088",
+            "SHELL_TOKEN_FILE": "/srv/canonical-shell/blog/.deploy-token",
+            "SHELL_EXPIRE_COOKIE": "blog-env-mode",
+            "SHELL_NO_STORE": "1"
+          }
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "blog.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# blog canonical shell (dec 18 2026): caddy -> switch proxy :8091, prod :8087 / preview :8088\nblog.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8091\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "verify_urls": [
+          "https://blog.casuconsulto.click/"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://blog.casuconsulto.click/",
+            "expect_status": 200,
+            "contains": [
+              "blog"
+            ]
+          }
+        ],
+        "token_verify_base": "https://blog.casuconsulto.click"
+      }
+    },
+    "aohell-shell": {
+      "manifest_version": 1,
+      "label": "aohell",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/deploy-budget",
+      "verify_urls": [
+        "https://aohell.casuconsulto.click/"
+      ],
+      "canonical_host": "aohell.casuconsulto.click",
+      "preview_label": "aohell-shell",
+      "preview_host": "aohell-shell.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "aohell canonical shell (dec 18 2026 vercel exit): caddy aohell.casuconsulto.click -> canonical-shell :8092, switch-aware streaming proxy prod :8078 / preview :8079, NO ssr-router detour (GET/HEAD buffered detour kills POST /_aohell/connect + streamed generation). badge cookie aohell-env-mode=<mode> every response (shell pill), x-canonical-preview overridden, noindex stripped on canonical preview, no-store. switch KEEPS preview (oz dec 13: keep switch on preview, iterating); shell deploy is not a flip, ?env=prod reaches prod origin.",
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/canonical-shell/aohell",
+        "sync_sets": [
+          {
+            "src": [
+              "shell/canonical-shell.mjs"
+            ],
+            "dst": "",
+            "delete": false
+          }
+        ],
+        "unit": {
+          "name": "canonical-shell-aohell",
+          "description": "aohell canonical shell (switch proxy, dec 18 2026)",
+          "user": "tacitus",
+          "working_directory": "/srv/canonical-shell/aohell",
+          "exec_start": [
+            "/usr/bin/node",
+            "canonical-shell.mjs"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "environment": {
+            "SHELL_SLUG": "aohell",
+            "SHELL_PORT": "8092",
+            "SHELL_PROD": "http://127.0.0.1:8078",
+            "SHELL_PREVIEW": "http://127.0.0.1:8079",
+            "SHELL_TOKEN_FILE": "/srv/canonical-shell/aohell/.deploy-token",
+            "SHELL_BADGE_COOKIE": "aohell-env-mode",
+            "SHELL_NO_STORE": "1"
+          }
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "aohell.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# aohell canonical shell (dec 18 2026): caddy -> switch proxy :8092, prod :8078 / preview :8079\naohell.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8092\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "verify_urls": [
+          "https://aohell.casuconsulto.click/"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://aohell.casuconsulto.click/",
+            "expect_status": 200,
+            "contains": [
+              "aohell"
+            ]
+          }
+        ],
+        "token_verify_base": "https://aohell.casuconsulto.click"
+      }
+    },
+    "tunes-shell": {
+      "manifest_version": 1,
+      "label": "tunes",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/deploy-budget",
+      "verify_urls": [
+        "https://tunes.casuconsulto.click/"
+      ],
+      "canonical_host": "tunes.casuconsulto.click",
+      "preview_label": "tunes-shell",
+      "preview_host": "tunes-shell.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "tunes canonical shell (dec 18 2026 vercel exit): caddy tunes.casuconsulto.click -> canonical-shell :8093, switch-aware proxy prod origin player-prod :8094 / preview :8012, badge injected into preview html (ssr router used to), noindex stripped on canonical preview. replaces vercel middleware detour + dec 16 caddy hard-wire to preview origin (canonical /api/player/* 501'd, ?env=prod ignored). switch KEEPS preview; shell deploy is not a flip.",
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/canonical-shell/tunes",
+        "sync_sets": [
+          {
+            "src": [
+              "shell/canonical-shell.mjs"
+            ],
+            "dst": "",
+            "delete": false
+          }
+        ],
+        "unit": {
+          "name": "canonical-shell-tunes",
+          "description": "tunes canonical shell (switch proxy, dec 18 2026)",
+          "user": "tacitus",
+          "working_directory": "/srv/canonical-shell/tunes",
+          "exec_start": [
+            "/usr/bin/node",
+            "canonical-shell.mjs"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "environment": {
+            "SHELL_SLUG": "tunes",
+            "SHELL_PORT": "8093",
+            "SHELL_PROD": "http://127.0.0.1:8094",
+            "SHELL_PREVIEW": "http://127.0.0.1:8012",
+            "SHELL_TOKEN_FILE": "/srv/canonical-shell/tunes/.deploy-token",
+            "SHELL_BADGE_INJECT": "1",
+            "SHELL_ALWAYS_PROD_PREFIXES": "/api/player/"
+          }
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "tunes.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# tunes canonical shell (dec 18 2026): caddy -> switch proxy :8093, prod :8094 / preview :8012\ntunes.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8093\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "verify_urls": [
+          "https://tunes.casuconsulto.click/"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://tunes.casuconsulto.click/",
+            "expect_status": 200,
+            "contains": [
+              "la.playa"
+            ]
+          }
+        ],
+        "token_verify_base": "https://tunes.casuconsulto.click"
+      }
+    },
+    "player-prod": {
+      "manifest_version": 1,
+      "label": "tunes",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/vercel-apps/player",
+      "verify_urls": [
+        "https://tunes-prod.preview.casuconsulto.click/health",
+        "https://tunes.casuconsulto.click/?env=prod"
+      ],
+      "canonical_host": "tunes.casuconsulto.click",
+      "preview_label": "tunes-prod",
+      "preview_host": "tunes-prod.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "player canonical prod origin on cloudzy (dec 18 2026 vercel exit): service/player-prod.js :8094 serves ssr library pages (api/player/_ssr.js, live pond merge) + static surface; /api/player/* proxies to player-api on the api box (single store, no fork). canonical routing is tunes-shell (switch keeps preview; ?env=prod reaches this origin). prod origin vhost tunes-prod.preview.casuconsulto.click for token/health, blog-prod pattern. seed stays baked (_tracks/_meta/_ids parity test tests/seed-parity.test.js; no live seed source exists).",
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/player-prod",
+        "build": [
+          [
+            "python3",
+            "build.py"
+          ]
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "README.md",
+              "add",
+              "added.json",
+              "apple-touch-icon.png",
+              "assets",
+              "data.json",
+              "local",
+              "manifest.json",
+              "now",
+              "offline",
+              "offline.html",
+              "playlist",
+              "playlists",
+              "recaps",
+              "remote",
+              "settings",
+              "sw.js"
+            ],
+            "dst": "",
+            "delete": false
+          },
+          {
+            "src": [
+              "api/player/"
+            ],
+            "dst": "api/player",
+            "delete": true
+          },
+          {
+            "src": [
+              "service/player-prod.js"
+            ],
+            "dst": "service",
+            "delete": false
+          }
+        ],
+        "unit": {
+          "name": "player-prod",
+          "description": "la.playa canonical prod origin (dec 18 2026)",
+          "user": "tacitus",
+          "working_directory": "/srv/player-prod",
+          "exec_start": [
+            "/usr/bin/node",
+            "service/player-prod.js"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "environment": {
+            "PORT": "8094",
+            "PLAYER_ROOT": "/srv/player-prod",
+            "ADD_SERVICE_URL": "https://add.casuconsulto.click"
+          }
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "tunes-prod.preview.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# tunes prod origin (dec 18 2026)\ntunes-prod.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8094\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "health_urls": [
+          "https://tunes-prod.preview.casuconsulto.click/health"
+        ],
+        "verify_urls": [
+          "https://tunes-prod.preview.casuconsulto.click/health",
+          "https://tunes.casuconsulto.click/?env=prod"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://tunes.casuconsulto.click/?env=prod",
+            "expect_status": 200,
+            "contains": [
+              "la.playa"
+            ]
+          },
+          {
+            "url": "https://tunes.casuconsulto.click/api/player/now?env=prod",
+            "expect_status": 200,
+            "contains": [
+              "\"ok\":true"
+            ]
+          }
+        ],
+        "token_verify_base": "https://tunes-prod.preview.casuconsulto.click"
+      }
     }
   }
 }

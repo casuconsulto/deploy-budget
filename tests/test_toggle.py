@@ -273,6 +273,11 @@ class TestSsrRouter(ToggleCase):
         self.assertIn(b"prod rng", body)
         self.assertNotIn(b"casu-preview-badge", body)
         self.assertIsNone(headers.get("X-Robots-Tag"))
+        # badge cookie: page pills key on <slug>-env-mode
+        # (ai-or-nah pill shows unless env-mode=prod)
+        cookies = headers.get_all("Set-Cookie") or []
+        self.assertTrue(any("rng-env-mode=prod" in c
+                            for c in cookies), cookies)
 
     def test_switch_preview_badge_no_noindex(self):
         self.flip("rng", "preview")
@@ -282,6 +287,9 @@ class TestSsrRouter(ToggleCase):
         self.assertIn(b"preview build", body)
         self.assertIn(b"casu-preview-badge", body)
         self.assertIsNone(headers.get("X-Robots-Tag"))
+        cookies = headers.get_all("Set-Cookie") or []
+        self.assertTrue(any("rng-env-mode=preview" in c
+                            for c in cookies), cookies)
 
     def test_env_override_and_cookie(self):
         status, headers, body = self.get("/ssr/rng/?env=preview")
