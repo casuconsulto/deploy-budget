@@ -4393,6 +4393,109 @@
         ],
         "token_verify_base": "https://api.casuconsulto.click/ssr-host"
       }
+    },
+    "casu": {
+      "manifest_version": 1,
+      "label": "casu",
+      "channels": [
+        "preview"
+      ],
+      "source_dir": "~/workspace/casu",
+      "build": [
+        [
+          "bun",
+          "run",
+          "scripts/build-panel-preview.js"
+        ]
+      ],
+      "deploy_set": [
+        "preview-dist"
+      ],
+      "canonical_host": "casu.casuconsulto.click",
+      "preview_label": "casu",
+      "preview_host": "casu.preview.casuconsulto.click",
+      "preview_mode": "service",
+      "preview_verify_urls": [
+        "https://casu.preview.casuconsulto.click/",
+        "https://casu.preview.casuconsulto.click/healthz"
+      ],
+      "preview_verify_checks": [
+        {
+          "url": "https://casu.preview.casuconsulto.click/",
+          "contains": [
+            "casu admin panel",
+            "under development",
+            "doctor debt ledger"
+          ]
+        },
+        {
+          "url": "https://casu.preview.casuconsulto.click/healthz",
+          "contains": [
+            "casu-admin-panel"
+          ]
+        }
+      ],
+      "preview_service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/preview/casu",
+        "stage_items": [
+          "preview-dist"
+        ],
+        "server_file": "scripts/preview-server.py",
+        "unit": {
+          "name": "preview-casu",
+          "description": "casu admin panel preview snapshot read/audit v1",
+          "user": "tacitus",
+          "working_directory": "/srv/preview/casu",
+          "exec_start": [
+            "/usr/bin/python3",
+            "/srv/preview/casu/preview-server.py",
+            "--root",
+            "/srv/preview/casu/dist/preview-dist",
+            "--token",
+            "/srv/preview/casu/dist/.deploy-token",
+            "--port",
+            "8095"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "casu.preview.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# casu admin panel preview (dec 19, 2026) - read/audit snapshot, no actions, auth owed before canonical.\ncasu.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8095\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "verify_urls": [
+          "https://casu.preview.casuconsulto.click/",
+          "https://casu.preview.casuconsulto.click/healthz"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://casu.preview.casuconsulto.click/",
+            "contains": [
+              "casu admin panel",
+              "under development",
+              "doctor debt ledger"
+            ]
+          }
+        ]
+      },
+      "notes": "casu system/agent property, oz picked registry+panel preview dec 19 2026. preview only, canonical casu.casuconsulto.click reserved/no flip oz call. bun-built static snapshot of read/audit panel served python preview service cloudzy:8095 (box no bun), under-dev pill, no actions/secrets. auth passkey/passcode owed before canonical/external beyond public preview snapshot. discord registry routing #git-log + #git-projects."
     }
   }
 }
