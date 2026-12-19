@@ -1663,12 +1663,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def _serve_prod_bundle(self, conn, config, relpath):
         """(status, ctype, body, bundle_id) from the active ingest
-        bundle; directory paths serve their own index.html,
-        other extensionless paths fall back to the root index
-        (spa shape)."""
+        bundle; extensionless paths serve <path>.html when the
+        bundle has it (dashboard /view -> view.html), directory
+        paths serve their own index.html, other extensionless
+        paths fall back to the root index (spa shape)."""
         root = self._ingest_root()
         candidates = [relpath] if relpath else ["index.html"]
         if relpath and "." not in relpath.rsplit("/", 1)[-1]:
+            if not relpath.endswith("/"):
+                candidates.append(relpath + ".html")
             # multi-page static bundles (hub): /hardchats/ is
             # hardchats/index.html, not the root page
             candidates.append(relpath.rstrip("/") + "/index.html")

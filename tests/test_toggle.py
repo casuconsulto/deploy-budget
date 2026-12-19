@@ -152,6 +152,7 @@ class ToggleCase(unittest.TestCase):
         root = ingest.ingest_root(cls.db)
         result = ingest.submit(conn, root, "rng", bundle_bytes({
             "index.html": b"<html><body>prod rng</body></html>",
+            "view.html": b"<html><body>prod view</body></html>",
             "sub/index.html": b"<html><body>prod sub</body></html>",
             ".deploy-token": b"token=rng-prodtoken\n",
             "assets/app.js": b"console.log('prod')"}))
@@ -390,6 +391,14 @@ class TestSsrRouter(ToggleCase):
         status, _, body = self.get("/ssr/rng/no-such-page")
         self.assertEqual(status, 200)
         self.assertIn(b"prod rng", body)
+
+    def test_prod_extensionless_html(self):
+        # dashboard /view -> view.html in the bundle, not the
+        # gated root index (dec 19 2026)
+        status, headers, body = self.get("/ssr/rng/view")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["X-Served-From"], "prod")
+        self.assertIn(b"prod view", body)
 
 
 class TestSwitchApi(ToggleCase):
