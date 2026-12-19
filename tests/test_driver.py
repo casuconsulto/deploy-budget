@@ -1168,5 +1168,54 @@ class CaddySnippetUpdateTest(unittest.TestCase):
         self.assertEqual(again, new)
 
 
+class CaddyHandleUpdateTest(unittest.TestCase):
+    def _mod(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("deploy", DRIVER)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_stale_handle_upstream_updates_in_place(self):
+        # dec 19 2026 casu incident: handle inserted at :8023,
+        # port moved to :8034, presence check kept the stale
+        # upstream and the fix was manual.
+        mod = self._mod()
+        old = ("api.example {\n"
+               "\t# casu server read-only /casu ec2 :8023\n"
+               "\thandle /casu* {\n"
+               "\t\treverse_proxy 127.0.0.1:8023\n"
+               "\t}\n\n"
+               "\thandle /other* {\n"
+               "\t\treverse_proxy 127.0.0.1:9000\n"
+               "\t}\n}\n")
+        caddy = {"site": "api.example",
+                 "handles": [{"path": "/casu*",
+                              "upstream": "127.0.0.1:8034",
+                              "comment": "casu server read-only "
+                                         "/casu ec2 :8034"}]}
+        new, changed = mod.apply_caddy(old, caddy)
+        self.assertTrue(changed)
+        self.assertIn("reverse_proxy 127.0.0.1:8034", new)
+        self.assertNotIn("8023", new)
+        self.assertIn("reverse_proxy 127.0.0.1:9000", new)
+        self.assertEqual(new.count("handle /casu*"), 1)
+        again, changed2 = mod.apply_caddy(new, caddy)
+        self.assertFalse(changed2)
+        self.assertEqual(again, new)
+
+    def test_handle_without_reverse_proxy_refused(self):
+        mod = self._mod()
+        old = ("api.example {\n"
+               "\thandle /casu* {\n"
+               "\t\trespond \"hi\" 200\n"
+               "\t}\n}\n")
+        caddy = {"site": "api.example",
+                 "handles": [{"path": "/casu*",
+                              "upstream": "127.0.0.1:8034"}]}
+        with self.assertRaises(ValueError):
+            mod.apply_caddy(old, caddy)
+
+
 if __name__ == "__main__":
     unittest.main()

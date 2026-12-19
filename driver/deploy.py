@@ -1608,8 +1608,71 @@ def apply_caddy(text, caddy):
     shape the manifest does not understand is refused, not
     guessed at."""
     orig = text
-    missing = [h for h in caddy.get("handles") or []
-               if f"handle {h['path']}" not in text]
+    # existing handles: presence is not correctness. a handle
+    # left pointing at a stale upstream (dec 19 2026: casu
+    # /casu* inserted at :8023, port moved to :8034 to avoid
+    # discord/gitlog, presence check kept :8023 and the fix
+    # was manual) gets its reverse_proxy upstream replaced in
+    # place, same stale-replace rule snippets got dec 13.
+    # a block shape the manifest does not understand (no
+    # reverse_proxy, or several) is refused, not guessed at.
+    import re as _re
+    missing = []
+    for handle in caddy.get("handles") or []:
+        match = _re.search(
+            r"(?m)^([ \t]*)handle[ \t]+"
+            + _re.escape(handle["path"]) + r"[ \t]*\{", text)
+        if not match:
+            missing.append(handle)
+            continue
+        brace = text.index("{", match.start())
+        depth = 0
+        end = brace
+        while end < len(text):
+            if text[end] == "{":
+                depth += 1
+            elif text[end] == "}":
+                depth -= 1
+                if depth == 0:
+                    end += 1
+                    break
+            end += 1
+        if depth != 0:
+            raise ValueError(
+                f"caddy handle block for {handle['path']!r} "
+                "has unbalanced braces")
+        block = text[match.start():end]
+        proxies = list(_re.finditer(
+            r"(?m)^([ \t]*reverse_proxy[ \t]+)(\S+)", block))
+        if len(proxies) != 1:
+            raise ValueError(
+                f"caddy handle {handle['path']!r} has "
+                f"{len(proxies)} reverse_proxy lines; "
+                "manifest declares one upstream, refusing "
+                "to guess")
+        old_upstream = proxies[0].group(2)
+        if old_upstream == handle["upstream"]:
+            continue
+        new_block = (block[:proxies[0].start(2)]
+                     + handle["upstream"]
+                     + block[proxies[0].end(2):])
+        text = text[:match.start()] + new_block + text[end:]
+        # a directly preceding comment naming the stale
+        # upstream/port is stale instruction; refresh it
+        # from the manifest comment. unrelated comments stay.
+        if handle.get("comment"):
+            start = text.rfind("\n", 0, match.start()) + 1
+            prev_end = start - 1
+            prev_start = text.rfind("\n", 0, prev_end) + 1
+            prev = text[prev_start:prev_end]
+            old_port = old_upstream.rsplit(":", 1)[-1]
+            if prev.strip().startswith("#") and (
+                    old_upstream in prev
+                    or f":{old_port}" in prev):
+                indent = prev[:len(prev) - len(prev.lstrip())]
+                text = (text[:prev_start]
+                        + f"{indent}# {handle['comment']}"
+                        + text[prev_end:])
     if missing:
         anchor = f"{caddy['site']} {{\n"
         if anchor not in text:
