@@ -1953,6 +1953,11 @@
             "local": "~/.config/ransom/guest2-passcode-hash",
             "env_var": "RANSOM_GUEST2_PASSCODE_HASH",
             "required": false
+          },
+          {
+            "local": "~/.config/ransom/service-token",
+            "env_var": "RANSOM_SERVICE_TOKEN",
+            "required": true
           }
         ],
         "env_header": [
@@ -2583,6 +2588,11 @@
             "local": "~/.config/ransom/guest2-passcode-hash",
             "env_var": "RANSOM_GUEST2_PASSCODE_HASH",
             "required": false
+          },
+          {
+            "local": "~/.config/ransom/service-token",
+            "env_var": "RANSOM_SERVICE_TOKEN",
+            "required": true
           }
         ],
         "env_header": [
