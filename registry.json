@@ -4442,9 +4442,9 @@
         "token_verify_base": "https://api.casuconsulto.click/ssr-host"
       }
     },
-    "casu": {
+    "infra": {
       "manifest_version": 1,
-      "label": "casu",
+      "label": "infra",
       "channels": [
         "preview"
       ],
@@ -4459,17 +4459,17 @@
       "deploy_set": [
         "preview-dist"
       ],
-      "canonical_host": "casu.casuconsulto.click",
-      "preview_label": "casu",
-      "preview_host": "casu.preview.casuconsulto.click",
+      "canonical_host": "infra.casuconsulto.click",
+      "preview_label": "infra",
+      "preview_host": "infra.preview.casuconsulto.click",
       "preview_mode": "service",
       "preview_verify_urls": [
-        "https://casu.preview.casuconsulto.click/",
-        "https://casu.preview.casuconsulto.click/healthz"
+        "https://infra.preview.casuconsulto.click/",
+        "https://infra.preview.casuconsulto.click/healthz"
       ],
       "preview_verify_checks": [
         {
-          "url": "https://casu.preview.casuconsulto.click/",
+          "url": "https://infra.preview.casuconsulto.click/",
           "contains": [
             "casu admin panel",
             "under development",
@@ -4477,7 +4477,7 @@
           ]
         },
         {
-          "url": "https://casu.preview.casuconsulto.click/healthz",
+          "url": "https://infra.preview.casuconsulto.click/healthz",
           "contains": [
             "casu-admin-panel"
           ]
@@ -4492,23 +4492,23 @@
           "-p",
           "22"
         ],
-        "remote_dir": "/srv/preview/casu",
+        "remote_dir": "/srv/preview/infra",
         "stage_items": [
           "preview-dist"
         ],
         "server_file": "scripts/preview-server.py",
         "unit": {
-          "name": "preview-casu",
-          "description": "casu admin panel preview snapshot read/audit v1",
+          "name": "preview-infra",
+          "description": "infra admin panel preview live server data read/audit v1",
           "user": "tacitus",
-          "working_directory": "/srv/preview/casu",
+          "working_directory": "/srv/preview/infra",
           "exec_start": [
             "/usr/bin/python3",
-            "/srv/preview/casu/preview-server.py",
+            "/srv/preview/infra/preview-server.py",
             "--root",
-            "/srv/preview/casu/dist/preview-dist",
+            "/srv/preview/infra/dist/preview-dist",
             "--token",
-            "/srv/preview/casu/dist/.deploy-token",
+            "/srv/preview/infra/dist/.deploy-token",
             "--port",
             "8095"
           ],
@@ -4518,10 +4518,16 @@
         "caddy": {
           "snippets": [
             {
+              "marker": "infra.preview.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# infra admin panel preview (dec 19, 2026) - read/audit live server data, no actions, auth owed before canonical.\ninfra.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8095\n}\n\n"
+            },
+            {
               "marker": "casu.preview.casuconsulto.click {",
               "anchor": "up.casuconsulto.click {",
               "position": "before",
-              "text": "# casu admin panel preview (dec 19, 2026) - read/audit snapshot, no actions, auth owed before canonical.\ncasu.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8095\n}\n\n"
+              "text": "# casu preview alias transition to infra (dec 19, 2026).\ncasu.preview.casuconsulto.click {\n\tredir https://infra.preview.casuconsulto.click{uri} permanent\n}\n\n"
             }
           ],
           "sudo": true,
@@ -4529,12 +4535,12 @@
           "reload_sudo": true
         },
         "verify_urls": [
-          "https://casu.preview.casuconsulto.click/",
-          "https://casu.preview.casuconsulto.click/healthz"
+          "https://infra.preview.casuconsulto.click/",
+          "https://infra.preview.casuconsulto.click/healthz"
         ],
         "verify_checks": [
           {
-            "url": "https://casu.preview.casuconsulto.click/",
+            "url": "https://infra.preview.casuconsulto.click/",
             "contains": [
               "casu admin panel",
               "under development",
@@ -4543,7 +4549,7 @@
           }
         ]
       },
-      "notes": "casu system/agent property, oz picked registry+panel preview dec 19 2026. preview only, canonical casu.casuconsulto.click reserved/no flip oz call. bun-built static snapshot of read/audit panel served python preview service cloudzy:8095 (box no bun), under-dev pill, no actions/secrets. auth passkey/passcode owed before canonical/external beyond public preview snapshot. discord registry routing #git-log + #git-projects."
+      "notes": "infra panel property (casu system), oz renamed panel property infra dec 19 2026. preview infra.preview only, canonical infra.casuconsulto.click reserved/no flip oz call, casu.preview redirect alias transition. bun-built shell/snapshot registry/doctor + dynamic preview server fetching api.casuconsulto.click/casu/*.json live at request time cloudzy:8095, under-dev pill, no actions/secrets. auth passkey/passcode owed before canonical. cloudzy counterpart/ec2 migration plan only, payment unreliable, delegate routing registry vs piece delegation. discord registry routing #git-log + #git-projects."
     },
     "casu-api-preview": {
       "manifest_version": 1,
