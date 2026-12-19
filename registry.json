@@ -4267,6 +4267,125 @@
         ],
         "token_verify_base": "https://tunes-prod.preview.casuconsulto.click"
       }
+    },
+    "ssr-host": {
+      "manifest_version": 1,
+      "label": "ssr-host",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/ssr-host",
+      "verify_urls": [
+        "https://api.casuconsulto.click/ssr-host/"
+      ],
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "ssr-host",
+      "preview_host": "ssr-host.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "generalized node ssr host + explorer module #1 (oz dec 18 2026 23:26 cst, spec in repo spec.md). PREVIEW ONLY: SSR_PREVIEW=1 pill+noindex, canonical suno.casuconsulto.click untouched until oz flips. ec2 :8032, db copy at modules/explorer/data/ozmos.db is box data, never in sync sets. ssr-host.preview dns A record to ec2 owed (porkbun, tasks.preview precedent); until then api handle is verification-only (absolute links assume root). scratch fault module enabled on preview for isolation proof.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/home/ubuntu/ssr-host",
+        "mkdirs": [
+          "modules/explorer/data"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "server.js",
+              "host.js",
+              "package.json",
+              "README.md",
+              "BUILD-RECORD.md",
+              "spec.md"
+            ],
+            "dst": ""
+          },
+          {
+            "src": [
+              "kit/"
+            ],
+            "dst": "kit"
+          },
+          {
+            "src": [
+              "modules/"
+            ],
+            "dst": "modules",
+            "excludes": [
+              "*.db",
+              "*.db-wal",
+              "*.db-shm"
+            ]
+          }
+        ],
+        "unit": {
+          "name": "ssr-host",
+          "description": "ssr host preview - generalized node ssr service, explorer module #1 (:8032)",
+          "user": "ubuntu",
+          "working_directory": "/home/ubuntu/ssr-host",
+          "exec_start": [
+            "/usr/bin/node",
+            "server.js"
+          ],
+          "restart": "always",
+          "restart_sec": 3,
+          "environment": {
+            "PORT": "8032",
+            "HOST": "127.0.0.1",
+            "SSR_PREVIEW": "1",
+            "SSR_ENABLE_SCRATCH": "1"
+          },
+          "after": [
+            "network.target"
+          ],
+          "wanted_by": "multi-user.target",
+          "install": true,
+          "enable": true,
+          "restart_service": true,
+          "sudo": true
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "ssr-host.preview.casuconsulto.click {",
+              "anchor": "tasks.preview.casuconsulto.click {",
+              "position": "before",
+              "text": "# ssr host preview (dec 18, 2026) - explorer module #1, backend on :8032.\nssr-host.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8032\n}\n\n"
+            },
+            {
+              "marker": "handle /ssr-host*",
+              "anchor": "\thandle /gitlog* {",
+              "position": "before",
+              "text": "\t# ssr host preview verification handle (dec 18, 2026) - token/health only until preview dns lands.\n\thandle /ssr-host* {\n\t\turi strip_prefix /ssr-host\n\t\treverse_proxy 127.0.0.1:8032\n\t}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "health_urls": [
+          "https://api.casuconsulto.click/ssr-host/"
+        ],
+        "health_checks": [
+          {
+            "url": "https://api.casuconsulto.click/ssr-host/",
+            "contains": [
+              "SUNO",
+              "browse all 2,467 tracks"
+            ]
+          }
+        ],
+        "verify_urls": [
+          "https://api.casuconsulto.click/ssr-host/tracks/ac083b08-db09-4f7b-8805-541297421383"
+        ],
+        "token_verify_base": "https://api.casuconsulto.click/ssr-host"
+      }
     }
   }
 }
