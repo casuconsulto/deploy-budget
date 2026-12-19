@@ -4747,6 +4747,90 @@
         ],
         "token_verify_base": "https://api.casuconsulto.click/casu"
       }
+    },
+    "casu-host-cloudzy": {
+      "label": "casu-host",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/casu",
+      "canonical_host": null,
+      "preview_label": "casu-host",
+      "preview_host": "casu-host.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/projects/casu-host",
+        "sync_sets": [
+          {
+            "src": [
+              "server/app.py",
+              "server/README.md",
+              "server/casu-cloudzy.service"
+            ],
+            "dst": ""
+          }
+        ],
+        "unit": {
+          "name": "casu-host",
+          "description": "casu server read-only cloudzy counterpart stage4",
+          "user": "tacitus",
+          "working_directory": "/srv/projects/casu-host",
+          "exec_start": [
+            "/usr/bin/python3",
+            "/srv/projects/casu-host/app.py"
+          ],
+          "restart": "always",
+          "restart_sec": 5,
+          "sudo": true,
+          "environment": [
+            "CASU_PORT=8097",
+            "CASU_BASE=",
+            "CASU_HOST_LABEL=cloudzy",
+            "CASU_SCAN_ROOTS=/srv/preview:/srv/projects:/srv/vercel-shim:/srv/canonical-statics:/srv/canonical-shell:/srv/dev:/srv/hardchats-prod:/srv/player-prod:/srv/preview-host",
+            "CASU_DEPLOY_TOKEN_FILE=/srv/projects/casu-host/.deploy-token"
+          ]
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "casu-host.preview.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# casu-host cloudzy counterpart read-only inventory (stage4 dec 19 2026), preview only, no actions/secrets.\ncasu-host.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8097\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "health_urls": [
+          "https://casu-host.preview.casuconsulto.click/health"
+        ],
+        "health_checks": [
+          {
+            "url": "https://casu-host.preview.casuconsulto.click/status.json",
+            "contains": [
+              "casu-server",
+              "cloudzy",
+              "read-only"
+            ]
+          }
+        ],
+        "verify_urls": [
+          "https://casu-host.preview.casuconsulto.click/health",
+          "https://casu-host.preview.casuconsulto.click/manifest.json"
+        ],
+        "token_verify_base": "https://casu-host.preview.casuconsulto.click"
+      },
+      "notes": "casu stage4 cloudzy counterpart (oz approved order dec 19 2026 17:29 cst): same server/app.py read-only inventory as ec2 casu-api, source label cloudzy, preview property only (wildcard *.preview dns), no canonical/actions/secrets/log content/process args. migration plan casu workpath cloudzy-to-ec2, execute on trigger/oz go."
     }
   }
 }
