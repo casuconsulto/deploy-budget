@@ -4341,9 +4341,6 @@
             "SSR_PREVIEW": "1",
             "SSR_ENABLE_SCRATCH": "1"
           },
-          "after": [
-            "network.target"
-          ],
           "wanted_by": "multi-user.target",
           "install": true,
           "enable": true,
