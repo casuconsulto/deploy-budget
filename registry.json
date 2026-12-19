@@ -4496,6 +4496,126 @@
         ]
       },
       "notes": "casu system/agent property, oz picked registry+panel preview dec 19 2026. preview only, canonical casu.casuconsulto.click reserved/no flip oz call. bun-built static snapshot of read/audit panel served python preview service cloudzy:8095 (box no bun), under-dev pill, no actions/secrets. auth passkey/passcode owed before canonical/external beyond public preview snapshot. discord registry routing #git-log + #git-projects."
+    },
+    "casu-api-preview": {
+      "manifest_version": 1,
+      "label": "casu-api-preview",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/casu",
+      "verify_urls": [
+        "https://api.casuconsulto.click/casu-preview/health",
+        "https://api.casuconsulto.click/casu-preview/manifest.json"
+      ],
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "casu-api-preview",
+      "preview_host": "api.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "casu server read-only slice v1 (oz dec 19 2026): structure/status/process/store/log inventory under existing api host /casu-preview, ec2 :8033, GET/HEAD only public summary sensitive excluded, auth owed actions/private v2. panel gathers status.json.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/casu-preview",
+        "sync_sets": [
+          {
+            "src": [
+              "server/app.py",
+              "server/README.md",
+              "server/casu-preview.service"
+            ],
+            "dst": ""
+          }
+        ],
+        "unit_file": "casu-preview.service",
+        "caddy": {
+          "site": "api.casuconsulto.click",
+          "handles": [
+            {
+              "path": "/casu-preview*",
+              "upstream": "127.0.0.1:8033",
+              "comment": "casu server read-only /casu-preview ec2 :8033 no prefix strip"
+            }
+          ]
+        },
+        "health_urls": [
+          "https://api.casuconsulto.click/casu-preview/health"
+        ],
+        "health_checks": [
+          {
+            "url": "https://api.casuconsulto.click/casu-preview/status.json",
+            "contains": [
+              "casu-server",
+              "read-only"
+            ]
+          }
+        ],
+        "verify_urls": [
+          "https://api.casuconsulto.click/casu-preview/health",
+          "https://api.casuconsulto.click/casu-preview/manifest.json"
+        ],
+        "token_verify_base": "https://api.casuconsulto.click/casu-preview"
+      }
+    },
+    "casu-api": {
+      "manifest_version": 1,
+      "label": "casu-api",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/casu",
+      "verify_urls": [
+        "https://api.casuconsulto.click/casu/health",
+        "https://api.casuconsulto.click/casu/manifest.json"
+      ],
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "casu-api",
+      "preview_host": "api.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "casu server read-only slice v1 (oz dec 19 2026): structure/status/process/store/log inventory under existing api host /casu, ec2 :8034, GET/HEAD only public summary sensitive excluded, auth owed actions/private v2. panel gathers status.json.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/casu",
+        "sync_sets": [
+          {
+            "src": [
+              "server/app.py",
+              "server/README.md",
+              "server/casu.service"
+            ],
+            "dst": ""
+          }
+        ],
+        "unit_file": "casu.service",
+        "caddy": {
+          "site": "api.casuconsulto.click",
+          "handles": [
+            {
+              "path": "/casu*",
+              "upstream": "127.0.0.1:8034",
+              "comment": "casu server read-only /casu ec2 :8034 no prefix strip"
+            }
+          ]
+        },
+        "health_urls": [
+          "https://api.casuconsulto.click/casu/health"
+        ],
+        "health_checks": [
+          {
+            "url": "https://api.casuconsulto.click/casu/status.json",
+            "contains": [
+              "casu-server",
+              "read-only"
+            ]
+          }
+        ],
+        "verify_urls": [
+          "https://api.casuconsulto.click/casu/health",
+          "https://api.casuconsulto.click/casu/manifest.json"
+        ],
+        "token_verify_base": "https://api.casuconsulto.click/casu"
+      }
     }
   }
 }
