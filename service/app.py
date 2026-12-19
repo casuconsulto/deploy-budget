@@ -619,11 +619,13 @@ def validate_request(payload):
     if missing:
         raise BadRequest("missing required fields", missing)
     if fields["channel"] not in ("vercel", "ingest", "preview",
-                                  "service"):
+                                  "service", "dev"):
         raise BadRequest("channel must be vercel, ingest, "
-                         "preview, or service")
-    if fields["environment"] not in ("production", "preview"):
-        raise BadRequest("environment must be production or preview")
+                         "preview, service, or dev")
+    if fields["environment"] not in ("production", "preview",
+                                      "dev"):
+        raise BadRequest("environment must be production, "
+                         "preview, or dev")
     fields["vercel_project"] = fields["vercel_project"] \
         or fields["project"]
     return fields
@@ -679,7 +681,8 @@ def gate_decision(conn, fields, at):
     words land in the ledger before the reserve is spent.
     """
     if unlimited_mode() or fields["channel"] in (
-            "ingest", "preview", "service", "backup", "switch"):
+            "ingest", "preview", "service", "dev", "backup",
+            "switch"):
         return "approved", "approved", "unbudgeted", {}
     state = budget_state(conn, at)
     if state["hard_gated"]:

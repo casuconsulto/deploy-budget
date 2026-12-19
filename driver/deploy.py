@@ -160,7 +160,7 @@ def enforce_agent_deploy(identity, channel, project):
     non-operators always. refusals audit-logged here."""
     if identity in OPERATOR_IDENTITIES:
         return True, None, f"{identity} exempt by standing authority"
-    capability = "preview-deploy" if channel == "preview" \
+    capability = "preview-deploy" if channel in ("preview", "dev") \
         else "prod-deploy"
     try:
         al = _authority_lib()
@@ -170,7 +170,7 @@ def enforce_agent_deploy(identity, channel, project):
         _audit_fallback(identity, capability, "deploy", project,
                         "refused", None, why)
         return False, None, why
-    if channel != "preview":
+    if channel not in ("preview", "dev"):
         why = (f"{channel} channel is oz-approved; non-operator "
                f"identity {identity} refused always (operator "
                "executes when oz approves)")
@@ -189,7 +189,7 @@ def audit_agent_outcome(identity, channel, project, result,
     """completion audit for an allowed non-operator deploy."""
     if identity in OPERATOR_IDENTITIES:
         return
-    capability = "preview-deploy" if channel == "preview" \
+    capability = "preview-deploy" if channel in ("preview", "dev") \
         else "prod-deploy"
     try:
         _authority_lib().audit_outcome(
@@ -210,8 +210,8 @@ def audit_agent_outcome(identity, channel, project, result,
 
 def deploy_target_env(project, channel):
     """which environment this deploy actually lands on."""
-    if channel == "preview":
-        return "preview"
+    if channel in ("preview", "dev"):
+        return channel
     if channel == "service" and project.endswith("-preview"):
         return "preview"
     return "prod"
@@ -254,6 +254,11 @@ def switch_target_check(project, channel, registry, fetch=None):
     target = deploy_target_env(project, channel)
     out = {"switch_slug": slug, "switch_mode": mode,
            "target_env": target, "match": None, "suggestion": None}
+    if channel == "dev":
+        # dev is never canonical-facing; switch modes are
+        # prod/preview only, so no wrong-target refusal applies
+        out["match"] = True
+        return out
     if mode is None:
         return out
     out["match"] = (mode == target)
@@ -566,7 +571,7 @@ def load_registry(path):
 # deployment manifests").
 
 MANIFEST_VERSION = 1
-MANIFEST_CHANNELS = ("prod", "preview", "service")
+MANIFEST_CHANNELS = ("prod", "preview", "service", "dev")
 PREVIEW_MODES = ("generic", "service", "manual", "shim")
 ENTRY_KEYS = frozenset({
     "manifest_version", "label", "channels", "vercel_project",
@@ -576,6 +581,8 @@ ENTRY_KEYS = frozenset({
     "canonical_host", "preview_label", "preview_host", "switch_slug",
     "preview_mode", "preview_verify_urls",
     "preview_verify_checks", "preview_service", "service",
+    "dev_host", "dev_mode", "dev_verify_urls",
+    "dev_verify_checks", "dev_service",
     "notes",
 })
 PREVIEW_SERVICE_KEYS = frozenset({
@@ -780,12 +787,14 @@ def validate_manifest(project, entry, channel=None):
     _check_argv_list(project, "build", entry.get("build"))
     for field in ("deploy_set", "preview_set", "forbidden_items",
                   "verify_urls",
-                  "preview_verify_urls"):
+                  "preview_verify_urls", "dev_verify_urls"):
         _check_str_list(project, entry, field, entry.get(field))
     _validate_checks(project, "verify_checks",
                      entry.get("verify_checks"))
     _validate_checks(project, "preview_verify_checks",
                      entry.get("preview_verify_checks"))
+    _validate_checks(project, "dev_verify_checks",
+                     entry.get("dev_verify_checks"))
     root_directory = entry.get("root_directory")
     if root_directory is not None and (
             not isinstance(root_directory, str)
@@ -802,42 +811,43 @@ def validate_manifest(project, entry, channel=None):
         _manifest_error(
             project, "forbidden_items",
             f"overlaps deploy_set: {sorted(both)}")
-    mode = entry.get("preview_mode") or "generic"
-    if mode not in PREVIEW_MODES:
-        _manifest_error(
-            project, "preview_mode",
-            f"is {mode!r}; must be one of {list(PREVIEW_MODES)}")
-    preview_service = entry.get("preview_service")
-    if mode in ("service", "shim") and not preview_service:
-        _manifest_error(
-            project, "preview_service",
-            f"is required for preview_mode={mode!r}; a legacy "
-            f"shim without a manifest spec is refused, not run")
-    if preview_service is not None:
-        _check_keys(project, "preview_service", preview_service,
-                    PREVIEW_SERVICE_KEYS)
-        _check_argv_list(project, "preview_service.build",
-                         preview_service.get("build"))
-        if preview_service.get("stage_mode") not in (
-                None, "items", "source", "deploy_set"):
+    for env in ("preview", "dev"):
+        mode = entry.get(f"{env}_mode") or "generic"
+        if mode not in PREVIEW_MODES:
             _manifest_error(
-                project, "preview_service.stage_mode",
-                "must be items, source, or deploy_set")
-        _check_str_list(project, preview_service,
-                        "preview_service.stage_items",
-                        preview_service.get("stage_items"))
-        _check_str_list(project, preview_service,
-                        "preview_service.stage_excludes",
-                        preview_service.get("stage_excludes"))
-        _check_str_list(project, preview_service,
-                        "preview_service.ssh_options",
-                        preview_service.get("ssh_options"))
-        _validate_unit(project, "preview_service.unit",
-                       preview_service.get("unit"))
-        _validate_caddy(project, "preview_service.caddy",
-                        preview_service.get("caddy"))
-        _validate_checks(project, "preview_service.verify_checks",
-                         preview_service.get("verify_checks"))
+                project, f"{env}_mode",
+                f"is {mode!r}; must be one of {list(PREVIEW_MODES)}")
+        env_service = entry.get(f"{env}_service")
+        if mode in ("service", "shim") and not env_service:
+            _manifest_error(
+                project, f"{env}_service",
+                f"is required for {env}_mode={mode!r}; a legacy "
+                f"shim without a manifest spec is refused, not run")
+        if env_service is not None:
+            _check_keys(project, f"{env}_service", env_service,
+                        PREVIEW_SERVICE_KEYS)
+            _check_argv_list(project, f"{env}_service.build",
+                             env_service.get("build"))
+            if env_service.get("stage_mode") not in (
+                    None, "items", "source", "deploy_set"):
+                _manifest_error(
+                    project, f"{env}_service.stage_mode",
+                    "must be items, source, or deploy_set")
+            _check_str_list(project, env_service,
+                            f"{env}_service.stage_items",
+                            env_service.get("stage_items"))
+            _check_str_list(project, env_service,
+                            f"{env}_service.stage_excludes",
+                            env_service.get("stage_excludes"))
+            _check_str_list(project, env_service,
+                            f"{env}_service.ssh_options",
+                            env_service.get("ssh_options"))
+            _validate_unit(project, f"{env}_service.unit",
+                           env_service.get("unit"))
+            _validate_caddy(project, f"{env}_service.caddy",
+                            env_service.get("caddy"))
+            _validate_checks(project, f"{env}_service.verify_checks",
+                             env_service.get("verify_checks"))
     service = entry.get("service")
     if channel == "service" and not service:
         _manifest_error(
@@ -1168,21 +1178,30 @@ def _stage(project, entry, warnings, token_text=None,
     return stage, stage_parent
 
 
-def _preview_spec(entry, label):
-    """preview_service spec with cloudzy defaults filled in."""
-    spec = dict(entry.get("preview_service") or {})
+def env_host(entry, label, env):
+    """public host for an environment channel: manifest
+    <env>_host wins, else <label>.<env>.casuconsulto.click
+    (oz dec 19 2026 three-environment naming)."""
+    return entry.get(f"{env}_host") or \
+        f"{label}.{env}.casuconsulto.click"
+
+
+def _preview_spec(entry, label, env="preview"):
+    """<env>_service spec with cloudzy defaults filled in."""
+    spec = dict(entry.get(f"{env}_service") or {})
     spec.setdefault("ssh_host", os.environ.get(
         "DEPLOY_BUDGET_PREVIEW_HOST", PREVIEW_SSH_HOST))
     spec.setdefault("ssh_key", os.environ.get(
         "DEPLOY_BUDGET_PREVIEW_SSH_KEY", PREVIEW_SSH_KEY))
     spec.setdefault("ssh_options",
                     ["-o", "ProxyCommand=none", "-p", "22"])
-    spec.setdefault("remote_dir", f"/srv/preview/{label}")
+    spec.setdefault("remote_dir", f"/srv/{env}/{label}")
     spec.setdefault("dist_subdir", "dist")
     return spec
 
 
-def run_preview_service(project, entry, warnings, token_info):
+def run_preview_service(project, entry, warnings, token_info,
+                        env="preview"):
     """preview_mode=service (legacy shim with a manifest spec):
     build argv, stage manifest items/excludes + token, rsync
     dist + server file, install/restart the unit, apply caddy
@@ -1192,8 +1211,8 @@ def run_preview_service(project, entry, warnings, token_info):
     Caddyfile land under it; no ssh/systemctl.
     returns (ok, preview_url, None, error)."""
     label = preview_label(entry, project)
-    preview_url = f"https://{label}.preview.casuconsulto.click/"
-    spec = _preview_spec(entry, label)
+    preview_url = f"https://{env_host(entry, label, env)}/"
+    spec = _preview_spec(entry, label, env)
     error = check_forbidden(project, entry)
     if error:
         return False, preview_url, None, error
@@ -1212,7 +1231,9 @@ def run_preview_service(project, entry, warnings, token_info):
         return False, preview_url, None, str(e)
     try:
         local_target = os.environ.get(
-            "DEPLOY_BUDGET_PREVIEW_TARGET")
+            f"DEPLOY_BUDGET_{env.upper()}_TARGET") or (
+            os.environ.get("DEPLOY_BUDGET_PREVIEW_TARGET")
+            if env == "preview" else None)
         local_root = (Path(local_target).expanduser()
                       if local_target else None)
         remote_dir = spec["remote_dir"]
@@ -1235,7 +1256,7 @@ def run_preview_service(project, entry, warnings, token_info):
             server_src = source_dir / spec["server_file"]
             if not server_src.is_file():
                 return False, preview_url, None, (
-                    f"preview_service.server_file not found: "
+                    f"{env}_service.server_file not found: "
                     f"{server_src}")
             server_dst_name = spec.get("server_dst") or \
                 Path(spec["server_file"]).name
@@ -1265,22 +1286,23 @@ def run_preview_service(project, entry, warnings, token_info):
         shutil.rmtree(stage_parent, ignore_errors=True)
 
 
-def run_preview_deploy(project, entry, warnings, token_info):
+def run_preview_deploy(project, entry, warnings, token_info,
+                       env="preview"):
     """preview deploy from the manifest. generic: stage + token
     + rsync to /srv/preview/<label>/dist/ on cloudzy. service
     (legacy shim with spec): run_preview_service. manual:
     refuse clearly. returns (ok, preview_url, None, error)."""
     label = preview_label(entry, project)
-    preview_url = f"https://{label}.preview.casuconsulto.click/"
-    mode = entry.get("preview_mode") or "generic"
+    preview_url = f"https://{env_host(entry, label, env)}/"
+    mode = entry.get(f"{env}_mode") or "generic"
     if mode == "manual":
         return False, preview_url, None, (
-            f"{project} is preview_mode=manual (no source in "
+            f"{project} is {env}_mode=manual (no source in "
             f"manifest); fill in source_dir/deploy_set — driver "
             f"will not guess")
     if mode in ("service", "shim"):
         return run_preview_service(project, entry, warnings,
-                                   token_info)
+                                   token_info, env=env)
     error = check_forbidden(project, entry)
     if error:
         return False, preview_url, None, error
@@ -1298,7 +1320,10 @@ def run_preview_deploy(project, entry, warnings, token_info):
     except ValueError as e:
         return False, preview_url, None, str(e)
     try:
-        local_target = os.environ.get("DEPLOY_BUDGET_PREVIEW_TARGET")
+        local_target = os.environ.get(
+            f"DEPLOY_BUDGET_{env.upper()}_TARGET") or (
+            os.environ.get("DEPLOY_BUDGET_PREVIEW_TARGET")
+            if env == "preview" else None)
         if local_target:
             # test/local override: copy instead of rsync-over-ssh;
             # generic mode target is the dist dir itself
@@ -1306,11 +1331,11 @@ def run_preview_deploy(project, entry, warnings, token_info):
             if target.exists():
                 shutil.rmtree(target)
             shutil.copytree(stage, target)
-            note(f"preview staged to local target {target} "
-                 f"(DEPLOY_BUDGET_PREVIEW_TARGET)")
+            note(f"{env} staged to local target {target} "
+                 f"(DEPLOY_BUDGET_{env.upper()}_TARGET)")
             return True, preview_url, None, None
-        spec = _preview_spec(entry, label)
-        remote_dir = f"/srv/preview/{label}/dist"
+        spec = _preview_spec(entry, label, env)
+        remote_dir = f"/srv/{env}/{label}/dist"
         ok, error = _remote_mkdir(spec, remote_dir)
         if not ok:
             return False, preview_url, None, error
@@ -2252,16 +2277,19 @@ def build_parser():
                         "a live preview-deploy grant for the project, "
                         "prod/service refuse non-operators always)")
     p.add_argument("--channel",
-                   choices=["prod", "preview", "service"],
+                   choices=["prod", "preview", "service", "dev"],
                    default=None,
-                   help="preview = cloudzy preview environment "
+                   help="dev = cloudzy dev environment "
+                        "(unbudgeted, explicit only, never bare "
+                        "default; <label>.dev host); preview = "
+                        "cloudzy preview environment "
                         "(unbudgeted, default when the manifest "
                         "has a preview path); service = systemd "
                         "service from manifest service spec "
                         "(unbudgeted, default when service-only); "
                         "prod = retired vercel channel, "
                         "hard-refused naming the box channel")
-    p.add_argument("--environment", choices=["production", "preview"], default=None,
+    p.add_argument("--environment", choices=["production", "preview", "dev"], default=None,
                    help="legacy; derived from --channel when unset "
                         "(production only with --channel service)")
     p.add_argument("--borrow-from",
@@ -2380,11 +2408,11 @@ def main(argv=None):
                 "vercel prod channel; use --channel service "
                 "for a canonical service deploy, or "
                 "--channel preview")
-        if args.environment == "preview" and \
-                args.channel != "preview":
+        if args.environment in ("preview", "dev") and \
+                args.channel != args.environment:
             raise UsageError("--channel and --environment disagree")
         environment = args.environment or (
-            "preview" if args.channel == "preview"
+            args.channel if args.channel in ("preview", "dev")
             else "production")
         result["environment"] = environment
         # prod: schema-validate only; the retired-channel
@@ -2487,6 +2515,8 @@ def main(argv=None):
                                   f"casuconsulto.click/",
                       preview_mode=entry.get("preview_mode")
                       or "generic",
+                      dev_url=f"https://{env_host(entry, label, 'dev')}/",
+                      dev_mode=entry.get("dev_mode") or "generic",
                       deploy_token=None)
         if args.channel == "service":
             spec = entry.get("service") or {}
@@ -2655,25 +2685,27 @@ def main(argv=None):
         outcome.update(status="requested-only", outcome="shadow" if mode == "shadow" else "not-deployed")
         note("--no-deploy: request recorded only, deploy not executed")
     else:
-        if args.channel == "preview":
+        if args.channel in ("preview", "dev"):
             ok, url, dep_id, error = run_preview_deploy(
-                args.project, entry, warnings, token_info)
+                args.project, entry, warnings, token_info,
+                env=args.channel)
         else:  # service; prod hard-refused above
             ok, url, dep_id, error = run_service_deploy(
                 args.project, entry, warnings, token_info)
         outcome.update(deployment_url=url, deployment_id=dep_id)
         result.update(deployed=ok, deployment_url=url, deployment_id=dep_id)
         if ok:
-            if args.channel == "preview":
-                spec = entry.get("preview_service") or {}
-                check_urls = entry.get("preview_verify_urls") \
+            if args.channel in ("preview", "dev"):
+                env = args.channel
+                spec = entry.get(f"{env}_service") or {}
+                host = env_host(entry, label, env)
+                check_urls = entry.get(f"{env}_verify_urls") \
                     or spec.get("verify_urls") or [
-                    f"https://{label}.preview.casuconsulto.click/"]
+                    f"https://{host}/"]
                 manifest_checks = (
-                    list(entry.get("preview_verify_checks") or [])
+                    list(entry.get(f"{env}_verify_checks") or [])
                     + list(spec.get("verify_checks") or []))
-                token_base = (f"https://{label}.preview."
-                              f"casuconsulto.click")
+                token_base = f"https://{host}"
             else:  # service
                 spec = entry.get("service") or {}
                 check_urls = spec.get("verify_urls") \

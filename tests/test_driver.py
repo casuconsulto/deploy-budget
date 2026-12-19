@@ -552,6 +552,57 @@ class DriverTest(unittest.TestCase):
         self.assertEqual(outcome["status"], "deployed")
         self.assertTrue(outcome["token_verified"])
 
+    def test_dev_channel_stages_token_and_records_unbudgeted(self):
+        # casu stage1: dev = explicit-only third environment,
+        # <label>.dev host, unbudgeted, switch check skipped
+        entry = self.base_entry(
+            channels=["dev", "preview"],
+            dev_host="testproj.dev.casuconsulto.click",
+            dev_mode="generic",
+            dev_verify_urls=[f"http://127.0.0.1:{self.api.port}/ok"])
+        self.write_registry({"testproj": entry})
+        target = Path(self.tmp.name) / "dev-dist"
+        self.api.token_file_serve = target / ".deploy-token"
+        code, out, _ = self.run_driver(
+            "testproj", *REASONS, "--channel", "dev",
+            env_extra={"DEPLOY_BUDGET_DEV_TARGET": str(target)})
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["channel"], "dev")
+        self.assertEqual(out["environment"], "dev")
+        self.assertEqual(out["deployment_url"],
+                         "https://testproj.dev.casuconsulto.click/")
+        self.assertTrue(out["token_verified"])
+        self.assertTrue(out["switch_check"]["match"])
+        token_file = (target / ".deploy-token").read_text()
+        self.assertIn("channel=dev", token_file)
+        req = self.api.posts("/requests")[0]
+        self.assertEqual(req["channel"], "dev")
+        self.assertEqual(req["environment"], "dev")
+
+    def test_dev_dry_run_and_bare_default_stays_preview(self):
+        entry = self.base_entry(channels=["dev", "preview"],
+                                dev_mode="generic")
+        self.write_registry({"testproj": entry})
+        code, out, _ = self.run_driver(
+            "testproj", *REASONS, "--channel", "dev", "--dry-run")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["dev_url"],
+                         "https://testproj.dev.casuconsulto.click/")
+        self.assertEqual(self.api.posts("/requests"), [])
+        code, out, _ = self.run_driver(
+            "testproj", *REASONS, "--dry-run")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["channel"], "preview")
+
+    def test_dev_service_mode_without_spec_refuses(self):
+        entry = self.base_entry(channels=["dev"], dev_mode="service")
+        self.write_registry({"testproj": entry})
+        code, out, _ = self.run_driver(
+            "testproj", *REASONS, "--channel", "dev")
+        self.assertEqual(code, 6)
+        self.assertIn("dev_service", out["error"])
+        self.assertEqual(self.api.posts("/requests"), [])
+
     def test_preview_shim_without_manifest_spec_refuses(self):
         # legacy shim with no preview_service spec: refused at
         # manifest validation, never run as a script
@@ -1073,7 +1124,7 @@ class DriverTest(unittest.TestCase):
                 continue
             self.assertTrue(entry["channels"], slug)
             self.assertTrue(
-                set(entry["channels"]) <= {"preview", "service"},
+                set(entry["channels"]) <= {"preview", "service", "dev"},
                 slug)
             self.assertTrue(driver.box_channels(entry), slug)
         hub = registry["projects-hub"]

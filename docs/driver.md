@@ -54,7 +54,7 @@ top-level entry fields; anything else is refused:
 |---|---|
 | `manifest_version` | optional per entry; must be 1 when present |
 | `label` | token label (root subdomain; `budget` for deploy-budget) |
-| `channels` | non-empty subset of `preview`, `service` (legacy `prod` still validates so residue entries load, but executing it hard-refuses); a channel outside it is refused; absent = legacy, bare deploy resolves preview/service from source/spec |
+| `channels` | non-empty subset of `dev`, `preview`, `service` (legacy `prod` still validates so residue entries load, but executing it hard-refuses); a channel outside it is refused; absent = legacy, bare deploy resolves preview/service from source/spec |
 | `vercel_project`, `source_dir`, `vercel_link_dir` | legacy identity/source/linkage (never staged or deployed to) |
 | `build` | argv-list build steps run in `source_dir` |
 | `deploy_set` | items staged for generic preview |
@@ -66,6 +66,7 @@ top-level entry fields; anything else is refused:
 | `preview_label`, `preview_host`, `preview_mode` | preview identity; mode `generic`, `service`, `manual`, or legacy `shim` (spec required) |
 | `preview_verify_urls`, `preview_verify_checks` | preview verification |
 | `preview_service` | preview service spec (below) |
+| `dev_host`, `dev_mode`, `dev_verify_urls`, `dev_verify_checks`, `dev_service` | dev environment mirrors of the preview fields (casu stage1 dec 19 2026); host default `<label>.dev.casuconsulto.click`, remote default `/srv/dev/<label>` |
 | `service` | service channel spec (below) |
 | `notes` | human notes; never executed |
 
@@ -193,6 +194,21 @@ build argv, stage `stage_items` or whole source minus
 caddy snippets applied, verify urls/checks run. manual mode
 refuses clearly. label = root subdomain (tunes, glitch,
 barback, hub for the apex).
+
+**dev** (unbudgeted, environment dev, casu stage1 dec 19
+2026): explicit `--channel dev` only, never the bare default
+(preview-first stands). mirrors preview generic/service
+execution from `dev_mode`/`dev_service`, host
+`<label>.dev.casuconsulto.click` (`dev_host` override),
+token verified at the dev host like preview. dev is never
+canonical-facing, so the switch target check is skipped
+(switch modes are prod/preview only). ledger channel/env
+`dev`, approved unbudgeted. casu deploy gates sit in front:
+dev unlimited with nag flags, preview oz-approved promotion,
+prod strict block (casu kb deploy/environments). dns:
+`*.preview` wildcard exists, `*.dev` owed at porkbun — until
+it lands, dev token/health proof is box-local and the driver
+reports public token unverified (exit 7), never faked.
 
 **service** (unbudgeted, environment production): executes
 the `service` spec on its box — sync sets rsynced (box data

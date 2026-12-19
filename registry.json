@@ -4446,6 +4446,7 @@
       "manifest_version": 1,
       "label": "infra",
       "channels": [
+        "dev",
         "preview"
       ],
       "source_dir": "~/workspace/casu",
@@ -4549,7 +4550,83 @@
           }
         ]
       },
-      "notes": "infra panel property (casu system), oz renamed panel property infra dec 19 2026. preview infra.preview only, canonical infra.casuconsulto.click reserved/no flip oz call, casu.preview redirect alias transition. bun-built shell/snapshot registry/doctor + dynamic preview server fetching api.casuconsulto.click/casu/*.json live at request time cloudzy:8095, under-dev pill, no actions/secrets. auth passkey/passcode owed before canonical. cloudzy counterpart/ec2 migration plan only, payment unreliable, delegate routing registry vs piece delegation. discord registry routing #git-log + #git-projects."
+      "notes": "infra panel property (casu system), oz renamed panel property infra dec 19 2026. preview infra.preview only, canonical infra.casuconsulto.click reserved/no flip oz call, casu.preview redirect alias transition. bun-built shell/snapshot registry/doctor + dynamic preview server fetching api.casuconsulto.click/casu/*.json live at request time cloudzy:8095, under-dev pill, no actions/secrets. auth passkey/passcode owed before canonical. cloudzy counterpart/ec2 migration plan only, payment unreliable, delegate routing registry vs piece delegation. discord registry routing #git-log + #git-projects. stage1 dec 19 2026: dev route infra.dev.casuconsulto.click (driver dev channel, /srv/dev/infra, dev-infra:8096), preview gates, prod block proof, rollback redeploy; canonical infra reserved switch preview, no flip; *.dev dns owed porkbun (no wildcard yet, box-local token/health proof until then).",
+      "dev_host": "infra.dev.casuconsulto.click",
+      "dev_mode": "service",
+      "dev_verify_urls": [
+        "https://infra.dev.casuconsulto.click/",
+        "https://infra.dev.casuconsulto.click/healthz"
+      ],
+      "dev_verify_checks": [
+        {
+          "url": "https://infra.dev.casuconsulto.click/",
+          "contains": [
+            "casu admin panel",
+            "under development",
+            "doctor debt ledger"
+          ]
+        }
+      ],
+      "dev_service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/dev/infra",
+        "stage_items": [
+          "preview-dist"
+        ],
+        "server_file": "scripts/preview-server.py",
+        "unit": {
+          "name": "dev-infra",
+          "description": "infra admin panel dev live server data read/audit v1 (casu stage1 dev route)",
+          "user": "tacitus",
+          "working_directory": "/srv/dev/infra",
+          "exec_start": [
+            "/usr/bin/python3",
+            "/srv/dev/infra/preview-server.py",
+            "--root",
+            "/srv/dev/infra/dist/preview-dist",
+            "--token",
+            "/srv/dev/infra/dist/.deploy-token",
+            "--port",
+            "8096"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "infra.dev.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# infra admin panel dev (dec 19, 2026 casu stage1) - read/audit, unlimited nag route, dns *.dev owed porkbun.\ninfra.dev.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8096\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "verify_urls": [
+          "https://infra.dev.casuconsulto.click/",
+          "https://infra.dev.casuconsulto.click/healthz"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://infra.dev.casuconsulto.click/",
+            "contains": [
+              "casu admin panel",
+              "under development",
+              "doctor debt ledger"
+            ]
+          }
+        ]
+      }
     },
     "casu-api-preview": {
       "manifest_version": 1,
