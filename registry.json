@@ -3897,9 +3897,9 @@
     "sigsegv": {
       "manifest_version": 1,
       "channels": [
-        "preview"
+        "preview",
+        "service"
       ],
-      "vercel_project": "sigsegv",
       "source_dir": "/home/hatch/workspace/sigsegv",
       "deploy_set": null,
       "verify_urls": [
@@ -3908,7 +3908,55 @@
       "canonical_host": "sigsegv.casuconsulto.click",
       "preview_label": "sigsegv",
       "preview_host": "sigsegv.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "preview_mode": "generic",
+      "notes": "prod flip oz-authorized 2026-12-19: canonical caddy -> ssr router (switch), prod = ingest bundle sigsegv, preview = generic preview origin. DNS: Porkbun CNAME sigsegv -> cloud.casuconsulto.click (browser task; no record existed dec 19). devpill preview-only in app.",
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/preview/sigsegv",
+        "sync_sets": [
+          {
+            "src": [
+              "index.html",
+              "style.css",
+              "data.js",
+              "game.js",
+              "sw.js",
+              "manifest.webmanifest",
+              "icon.svg",
+              "icon-192.png",
+              "icon-512.png"
+            ],
+            "dst": "/srv/canonical-statics/sigsegv",
+            "delete": true,
+            "sudo": true
+          }
+        ],
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "sigsegv.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# sigsegv canonical (dec 19 2026, oz prod flip): ssr router switch, prod=ingest bundle\nsigsegv.casuconsulto.click {\n\trewrite * /ssr/sigsegv{uri}\n\treverse_proxy https://api.casuconsulto.click {\n\t\theader_up Host api.casuconsulto.click\n\t}\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "health_urls": [
+          "https://api.casuconsulto.click/ssr/sigsegv/"
+        ],
+        "verify_urls": [
+          "https://api.casuconsulto.click/ssr/sigsegv/"
+        ],
+        "token_verify_base": "https://api.casuconsulto.click/ssr/sigsegv"
+      }
     },
     "blog-shell": {
       "manifest_version": 1,

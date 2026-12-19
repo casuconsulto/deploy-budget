@@ -180,6 +180,11 @@
    "preview_origin": "https://ai-or-nah.preview.casuconsulto.click",
    "prod_bundle": "ai-or-nah",
    "mechanism": "ssr"
+  },
+  "sigsegv": {
+   "canonical_host": "sigsegv.casuconsulto.click",
+   "preview_origin": "https://sigsegv.preview.casuconsulto.click",
+   "prod_bundle": "sigsegv"
   }
  }
 }
