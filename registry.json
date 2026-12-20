@@ -4467,7 +4467,9 @@
       "preview_mode": "service",
       "preview_verify_urls": [
         "https://infra.preview.casuconsulto.click/",
-        "https://infra.preview.casuconsulto.click/healthz"
+        "https://infra.preview.casuconsulto.click/healthz",
+        "https://infra.preview.casuconsulto.click/assets/og.png",
+        "https://infra.preview.casuconsulto.click/assets/manifest.webmanifest"
       ],
       "preview_verify_checks": [
         {
@@ -4476,7 +4478,10 @@
             "casu admin panel",
             "under development",
             "doctor debt ledger",
-            "unlock with passkey"
+            "unlock with passkey",
+            "og:image",
+            "twitter:card",
+            "manifest.webmanifest"
           ]
         },
         {
@@ -4556,7 +4561,9 @@
         },
         "verify_urls": [
           "https://infra.preview.casuconsulto.click/",
-          "https://infra.preview.casuconsulto.click/healthz"
+          "https://infra.preview.casuconsulto.click/healthz",
+          "https://infra.preview.casuconsulto.click/assets/og.png",
+          "https://infra.preview.casuconsulto.click/assets/manifest.webmanifest"
         ],
         "verify_checks": [
           {
@@ -4565,7 +4572,10 @@
               "casu admin panel",
               "under development",
               "doctor debt ledger",
-              "unlock with passkey"
+              "unlock with passkey",
+              "og:image",
+              "twitter:card",
+              "manifest.webmanifest"
             ]
           },
           {
@@ -4610,7 +4620,9 @@
       "dev_mode": "service",
       "dev_verify_urls": [
         "https://infra.dev.casuconsulto.click/",
-        "https://infra.dev.casuconsulto.click/healthz"
+        "https://infra.dev.casuconsulto.click/healthz",
+        "https://infra.dev.casuconsulto.click/assets/og.png",
+        "https://infra.dev.casuconsulto.click/assets/manifest.webmanifest"
       ],
       "dev_verify_checks": [
         {
@@ -4674,7 +4686,9 @@
         },
         "verify_urls": [
           "https://infra.dev.casuconsulto.click/",
-          "https://infra.dev.casuconsulto.click/healthz"
+          "https://infra.dev.casuconsulto.click/healthz",
+          "https://infra.dev.casuconsulto.click/assets/og.png",
+          "https://infra.dev.casuconsulto.click/assets/manifest.webmanifest"
         ],
         "verify_checks": [
           {
@@ -4706,7 +4720,9 @@
       },
       "verify_urls": [
         "https://infra.casuconsulto.click/",
-        "https://infra.casuconsulto.click/healthz"
+        "https://infra.casuconsulto.click/healthz",
+        "https://infra.casuconsulto.click/assets/og.png",
+        "https://infra.casuconsulto.click/assets/manifest.webmanifest"
       ],
       "verify_checks": [
         {
@@ -4714,7 +4730,10 @@
           "contains": [
             "casu admin panel",
             "doctor debt ledger",
-            "unlock with passkey"
+            "unlock with passkey",
+            "og:image",
+            "twitter:card",
+            "manifest.webmanifest"
           ]
         },
         {
@@ -4813,7 +4832,9 @@
           "reload_sudo": true
         },
         "health_urls": [
-          "https://infra.casuconsulto.click/healthz"
+          "https://infra.casuconsulto.click/healthz",
+          "https://infra.casuconsulto.click/assets/og.png",
+          "https://infra.casuconsulto.click/assets/manifest.webmanifest"
         ],
         "health_checks": [
           {
@@ -4830,7 +4851,9 @@
         ],
         "verify_urls": [
           "https://infra.casuconsulto.click/",
-          "https://infra.casuconsulto.click/healthz"
+          "https://infra.casuconsulto.click/healthz",
+          "https://infra.casuconsulto.click/assets/og.png",
+          "https://infra.casuconsulto.click/assets/manifest.webmanifest"
         ],
         "verify_checks": [
           {
@@ -4838,7 +4861,10 @@
             "contains": [
               "casu admin panel",
               "doctor debt ledger",
-              "unlock with passkey"
+              "unlock with passkey",
+              "og:image",
+              "twitter:card",
+              "manifest.webmanifest"
             ]
           },
           {
