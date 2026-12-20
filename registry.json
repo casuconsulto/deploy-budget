@@ -4447,7 +4447,8 @@
       "label": "infra",
       "channels": [
         "dev",
-        "preview"
+        "preview",
+        "service"
       ],
       "source_dir": "~/workspace/casu",
       "build": [
@@ -4474,13 +4475,26 @@
           "contains": [
             "casu admin panel",
             "under development",
-            "doctor debt ledger"
+            "doctor debt ledger",
+            "unlock with passkey"
           ]
         },
         {
           "url": "https://infra.preview.casuconsulto.click/healthz",
           "contains": [
-            "casu-admin-panel"
+            "casu-admin-panel",
+            "\"auth_configured\": true"
+          ]
+        },
+        {
+          "url": "https://infra.preview.casuconsulto.click/api/private.json",
+          "expect_status": 401
+        },
+        {
+          "url": "https://infra.preview.casuconsulto.click/api/auth",
+          "contains": [
+            "\"configured\": true",
+            "casuconsulto.click"
           ]
         }
       ],
@@ -4500,7 +4514,7 @@
         "server_file": "scripts/preview-server.py",
         "unit": {
           "name": "preview-infra",
-          "description": "infra admin panel preview live server data read/audit v1",
+          "description": "infra admin panel preview live server data read/audit public + gated private/actions (casu stage5 auth)",
           "user": "tacitus",
           "working_directory": "/srv/preview/infra",
           "exec_start": [
@@ -4514,7 +4528,12 @@
             "8095"
           ],
           "restart": "on-failure",
-          "restart_sec": 3
+          "restart_sec": 3,
+          "environment_file": "/srv/preview/infra/.env",
+          "environment": [
+            "CASU_PANEL_ENV=preview",
+            "CASU_AUTH_STORE=/srv/preview/infra/passkeys.json"
+          ]
         },
         "caddy": {
           "snippets": [
@@ -4545,12 +4564,48 @@
             "contains": [
               "casu admin panel",
               "under development",
-              "doctor debt ledger"
+              "doctor debt ledger",
+              "unlock with passkey"
+            ]
+          },
+          {
+            "url": "https://infra.preview.casuconsulto.click/healthz",
+            "contains": [
+              "casu-admin-panel",
+              "\"auth_configured\": true"
+            ]
+          },
+          {
+            "url": "https://infra.preview.casuconsulto.click/api/private.json",
+            "expect_status": 401
+          },
+          {
+            "url": "https://infra.preview.casuconsulto.click/api/auth",
+            "contains": [
+              "\"configured\": true",
+              "casuconsulto.click"
             ]
           }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
+            "env_var": "CASU_UI_PASSCODE_HASH",
+            "required": true
+          },
+          {
+            "local": "~/.config/casu/CASU_UI_SECRET",
+            "env_var": "CASU_UI_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "env_header": [
+          "# casu infra panel auth secrets - mode 600, never in git.",
+          "# assembled by driver from ~/.config/casu/<var>; passcode hash copied from dashboard hash file (same oz passcode), secret generated if absent."
         ]
       },
-      "notes": "infra panel property (casu system), oz renamed panel property infra dec 19 2026. preview infra.preview only, canonical infra.casuconsulto.click reserved/no flip oz call, casu.preview redirect alias transition. bun-built shell/snapshot registry/doctor + dynamic preview server fetching api.casuconsulto.click/casu/*.json live at request time cloudzy:8095, under-dev pill, no actions/secrets. auth passkey/passcode owed before canonical. cloudzy counterpart/ec2 migration plan only, payment unreliable, delegate routing registry vs piece delegation. discord registry routing #git-log + #git-projects. stage1 dec 19 2026: dev route infra.dev.casuconsulto.click (driver dev channel, /srv/dev/infra, dev-infra:8096), preview gates, prod block proof, rollback redeploy; canonical infra reserved switch preview, no flip; *.dev dns owed porkbun (no wildcard yet, box-local token/health proof until then).",
+      "notes": "infra panel property (casu system), oz renamed panel property infra dec 19 2026. preview infra.preview + dev infra.dev (dns *.dev owed porkbun, box-local proof) + canonical infra.casuconsulto.click service spec ready stage5 (unit infra:8098, /srv/projects/infra, caddy canonical snippet) \u2014 flip ONLY when casu canonical criterion flip_ready (oz: fully functional working as supposed); dns infra + *.dev porkbun browser task owed at stage5 proof. auth passcode/passkey (dashboard pattern, rp casuconsulto.click) gates private/actions, public read/audit open; env_files ~/.config/casu/CASU_UI_PASSCODE_HASH (copied dashboard hash, same oz passcode) + CASU_UI_SECRET generate-if-absent. bun-built shell/snapshot registry/doctor labeled + dynamic server fetching ec2 api.casuconsulto.click/casu/*.json + cloudzy casu-host.preview live at request time. casu.preview redirect alias transition. discord #git-misc + #git-projects.",
       "dev_host": "infra.dev.casuconsulto.click",
       "dev_mode": "service",
       "dev_verify_urls": [
@@ -4583,7 +4638,7 @@
         "server_file": "scripts/preview-server.py",
         "unit": {
           "name": "dev-infra",
-          "description": "infra admin panel dev live server data read/audit v1 (casu stage1 dev route)",
+          "description": "infra admin panel dev live server data read/audit public + gated private/actions (casu stage5 auth)",
           "user": "tacitus",
           "working_directory": "/srv/dev/infra",
           "exec_start": [
@@ -4597,7 +4652,12 @@
             "8096"
           ],
           "restart": "on-failure",
-          "restart_sec": 3
+          "restart_sec": 3,
+          "environment_file": "/srv/dev/infra/.env",
+          "environment": [
+            "CASU_PANEL_ENV=dev",
+            "CASU_AUTH_STORE=/srv/dev/infra/passkeys.json"
+          ]
         },
         "caddy": {
           "snippets": [
@@ -4625,7 +4685,176 @@
               "doctor debt ledger"
             ]
           }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
+            "env_var": "CASU_UI_PASSCODE_HASH",
+            "required": true
+          },
+          {
+            "local": "~/.config/casu/CASU_UI_SECRET",
+            "env_var": "CASU_UI_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "env_header": [
+          "# casu infra panel auth secrets - mode 600, never in git.",
+          "# assembled by driver from ~/.config/casu/<var>; passcode hash copied from dashboard hash file (same oz passcode), secret generated if absent."
         ]
+      },
+      "verify_urls": [
+        "https://infra.casuconsulto.click/",
+        "https://infra.casuconsulto.click/healthz"
+      ],
+      "verify_checks": [
+        {
+          "url": "https://infra.casuconsulto.click/",
+          "contains": [
+            "casu admin panel",
+            "doctor debt ledger",
+            "unlock with passkey"
+          ]
+        },
+        {
+          "url": "https://infra.casuconsulto.click/healthz",
+          "contains": [
+            "casu-admin-panel",
+            "\"auth_configured\": true",
+            "\"environment\": \"prod\""
+          ]
+        },
+        {
+          "url": "https://infra.casuconsulto.click/api/private.json",
+          "expect_status": 401
+        }
+      ],
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/projects/infra",
+        "mkdirs": [
+          "dist"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "preview-dist/"
+            ],
+            "dst": "dist/preview-dist",
+            "delete": true
+          },
+          {
+            "src": [
+              "scripts/preview-server.py"
+            ],
+            "dst": ""
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
+            "env_var": "CASU_UI_PASSCODE_HASH",
+            "required": true
+          },
+          {
+            "local": "~/.config/casu/CASU_UI_SECRET",
+            "env_var": "CASU_UI_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "env_header": [
+          "# casu infra panel auth secrets - mode 600, never in git.",
+          "# assembled by driver from ~/.config/casu/<var>; passcode hash copied from dashboard hash file (same oz passcode), secret generated if absent."
+        ],
+        "unit": {
+          "name": "infra",
+          "description": "infra admin panel canonical live server data read/audit public + gated private/actions (casu stage5)",
+          "user": "tacitus",
+          "working_directory": "/srv/projects/infra",
+          "environment": [
+            "CASU_PANEL_ENV=prod",
+            "CASU_AUTH_STORE=/srv/projects/infra/passkeys.json"
+          ],
+          "environment_file": "/srv/projects/infra/.env",
+          "exec_start": [
+            "/usr/bin/python3",
+            "/srv/projects/infra/preview-server.py",
+            "--root",
+            "/srv/projects/infra/dist/preview-dist",
+            "--token",
+            "/srv/projects/infra/.deploy-token",
+            "--port",
+            "8098"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "sudo": true
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "infra.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# infra admin panel canonical (casu stage5, flip only when fully functional per casu canonical) - read/audit public, private/actions passcode/passkey gated.\ninfra.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8098\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "health_urls": [
+          "https://infra.casuconsulto.click/healthz"
+        ],
+        "health_checks": [
+          {
+            "url": "https://infra.casuconsulto.click/healthz",
+            "contains": [
+              "casu-admin-panel",
+              "\"auth_configured\": true"
+            ]
+          },
+          {
+            "url": "https://infra.casuconsulto.click/api/private.json",
+            "expect_status": 401
+          }
+        ],
+        "verify_urls": [
+          "https://infra.casuconsulto.click/",
+          "https://infra.casuconsulto.click/healthz"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://infra.casuconsulto.click/",
+            "contains": [
+              "casu admin panel",
+              "doctor debt ledger",
+              "unlock with passkey"
+            ]
+          },
+          {
+            "url": "https://infra.casuconsulto.click/healthz",
+            "contains": [
+              "casu-admin-panel",
+              "\"auth_configured\": true",
+              "\"environment\": \"prod\""
+            ]
+          },
+          {
+            "url": "https://infra.casuconsulto.click/api/private.json",
+            "expect_status": 401
+          }
+        ],
+        "token_verify_base": "https://infra.casuconsulto.click"
       }
     },
     "casu-api-preview": {

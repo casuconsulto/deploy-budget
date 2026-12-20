@@ -685,6 +685,49 @@ class DriverTest(unittest.TestCase):
         req = self.api.posts("/requests")[0]
         self.assertEqual(req["channel"], "preview")
 
+
+    def test_preview_service_env_files_assembled(self):
+        # casu stage5: preview/dev service secrets via manifest
+        # env_files, same assembly as service channel.
+        secret = Path(self.tmp.name) / "ui-passcode-hash"
+        secret.write_text("deadbeefhash\n")
+        entry = self.preview_service_entry()
+        entry["preview_service"]["env_files"] = [{
+            "local": str(secret), "env_var": "CASU_UI_PASSCODE_HASH",
+            "required": True}]
+        entry["preview_service"]["unit"]["environment_file"] = \
+            "/srv/preview/testproj/.env"
+        self.write_registry({"testproj": entry})
+        target = Path(self.tmp.name) / "preview-remote-env"
+        target.mkdir()
+        (target / "Caddyfile").write_text(
+            "preview.example {\n\t@trackist path /trackist\n}\n")
+        code, out, _ = self.run_driver(
+            "testproj", *REASONS, "--channel", "preview",
+            env_extra={"DEPLOY_BUDGET_PREVIEW_TARGET": str(target)})
+        self.assertEqual(code, 0, out)
+        env_text = (target / ".env").read_text()
+        self.assertIn("CASU_UI_PASSCODE_HASH=deadbeefhash", env_text)
+        self.assertFalse((target / ".ui-passcode-hash-pending").exists())
+        unit = (target / "preview-testproj.service").read_text()
+        self.assertIn("EnvironmentFile=/srv/preview/testproj/.env", unit)
+
+    def test_preview_service_env_files_required_missing_refuses(self):
+        entry = self.preview_service_entry()
+        entry["preview_service"]["env_files"] = [{
+            "local": str(Path(self.tmp.name) / "nope"),
+            "env_var": "CASU_UI_PASSCODE_HASH", "required": True}]
+        self.write_registry({"testproj": entry})
+        target = Path(self.tmp.name) / "preview-remote-env-missing"
+        target.mkdir()
+        (target / "Caddyfile").write_text(
+            "preview.example {\n\t@trackist path /trackist\n}\n")
+        code, out, _ = self.run_driver(
+            "testproj", *REASONS, "--channel", "preview",
+            env_extra={"DEPLOY_BUDGET_PREVIEW_TARGET": str(target)})
+        self.assertNotEqual(code, 0)
+        self.assertIn("CASU_UI_PASSCODE_HASH", out["error"])
+
     def test_preview_legacy_shim_with_spec_accepted(self):
         self.write_registry(
             {"testproj": self.preview_service_entry(mode="shim")})

@@ -591,6 +591,9 @@ PREVIEW_SERVICE_KEYS = frozenset({
     "stage_excludes",
     "server_file", "server_dst", "unit", "caddy",
     "verify_urls", "verify_checks",
+    # casu stage5: preview/dev services may need secrets too
+    # (panel auth); same env assembly as the service channel.
+    "env_files", "env_header",
 })
 SERVICE_KEYS = frozenset({
     "ssh_host", "ssh_key", "ssh_options", "remote_dir", "mkdirs",
@@ -752,6 +755,22 @@ def _validate_checks(project, field, checks):
                         check.get("contains"))
 
 
+
+def _validate_env_files(project, field, env_files):
+    for i, env_file in enumerate(env_files or []):
+        if not isinstance(env_file, dict) \
+                or not env_file.get("local") \
+                or not env_file.get("env_var"):
+            _manifest_error(
+                project, f"{field}[{i}]",
+                "needs local and env_var")
+        if set(env_file) - {"local", "env_var", "required",
+                            "generate_if_absent"}:
+            _manifest_error(
+                project, f"{field}[{i}]",
+                "has keys outside {local, env_var, "
+                "required, generate_if_absent}")
+
 def validate_manifest(project, entry, channel=None):
     """Enforce the manifest schema for one registry entry.
 
@@ -848,6 +867,8 @@ def validate_manifest(project, entry, channel=None):
                             env_service.get("caddy"))
             _validate_checks(project, f"{env}_service.verify_checks",
                              env_service.get("verify_checks"))
+            _validate_env_files(project, f"{env}_service.env_files",
+                                env_service.get("env_files"))
     service = entry.get("service")
     if channel == "service" and not service:
         _manifest_error(
@@ -902,20 +923,8 @@ def validate_manifest(project, entry, channel=None):
                 project, sync,
                 f"service.sync_sets[{i}].excludes",
                 sync.get("excludes"))
-        for i, env_file in enumerate(
-                service.get("env_files") or []):
-            if not isinstance(env_file, dict) \
-                    or not env_file.get("local") \
-                    or not env_file.get("env_var"):
-                _manifest_error(
-                    project, f"service.env_files[{i}]",
-                    "needs local and env_var")
-            if set(env_file) - {"local", "env_var", "required",
-                                "generate_if_absent"}:
-                _manifest_error(
-                    project, f"service.env_files[{i}]",
-                    "has keys outside {local, env_var, "
-                    "required, generate_if_absent}")
+        _validate_env_files(project, "service.env_files",
+                            service.get("env_files"))
         for i, remote_env in enumerate(
                 service.get("env_from_remote") or []):
             if not isinstance(remote_env, dict) \
@@ -1200,6 +1209,91 @@ def _preview_spec(entry, label, env="preview"):
     return spec
 
 
+
+def _collect_env_files(spec, field):
+    """generate-if-absent + required check before anything ships,
+    so a missing secret fails the deploy before the box is
+    touched. returns (present [(env_file, local_path)], error)."""
+    present = []
+    for env_file in spec.get("env_files") or []:
+        local_path = Path(env_file["local"]).expanduser()
+        if not local_path.is_file() and \
+                env_file.get("generate_if_absent"):
+            local_path.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                os.chmod(local_path.parent, 0o700)
+            except OSError:
+                pass
+            local_path.write_text(
+                secrets.token_urlsafe(32) + "\n")
+            os.chmod(local_path, 0o600)
+            note(f"generated {local_path} (mode 600)")
+        if local_path.is_file():
+            try:
+                os.chmod(local_path, 0o600)
+            except OSError:
+                pass
+            present.append((env_file, local_path))
+        elif env_file.get("required"):
+            return None, (
+                f"{field}.env_files: required local file "
+                f"{env_file['local']} for {env_file['env_var']} "
+                f"not found")
+        else:
+            note(f"optional env file {env_file['local']} absent; "
+                 f"{env_file['env_var']} omitted")
+    return present, None
+
+
+def _build_env_config(spec, root, remote_dir, present, local_root,
+                      source_dir):
+    """pending secret files: scp/copy beside the env assembly,
+    payload reads + overwrites + removes them on the box.
+    values never print. returns (env_config, error)."""
+    if not (spec.get("env_files") or spec.get("env_from_remote")):
+        return None, None
+    files = []
+    for env_file, local_path in present:
+        pending_name = f".{local_path.name}-pending"
+        if local_root is not None:
+            shutil.copy2(local_path,
+                         local_root / pending_name)
+        else:
+            cmd = _scp_argv(spec) + [
+                str(local_path),
+                f"{spec['ssh_host']}:"
+                f"{remote_dir}/{pending_name}"]
+            ok, _, _, error = _run(cmd, source_dir)
+            if not ok:
+                return None, (
+                    f"scp pending env file failed: {error}")
+        files.append({"pending": pending_name,
+                      "env_var": env_file["env_var"],
+                      "required": bool(
+                          env_file.get("required"))})
+    from_remote = []
+    for remote_env in spec.get("env_from_remote") or []:
+        source_path = remote_env["remote_env_file"]
+        if local_root is not None and \
+                source_path.startswith("/") and \
+                not Path(source_path).exists():
+            source_path = str(
+                local_root / source_path.lstrip("/"))
+        from_remote.append({
+            "remote_env_file": source_path,
+            "vars": dict(remote_env["vars"]),
+            "required": list(remote_env.get("required") or []),
+        })
+    return {
+        "pending_dir": root,
+        "env_path": str(Path(root) / ".env"),
+        "header": spec.get("env_header") or [
+            "# secrets assembled by the deployment driver "
+            "from the manifest; mode 600, never in git."],
+        "files": files,
+        "from_remote": from_remote,
+    }, None
+
 def run_preview_service(project, entry, warnings, token_info,
                         env="preview"):
     """preview_mode=service (legacy shim with a manifest spec):
@@ -1218,6 +1312,9 @@ def run_preview_service(project, entry, warnings, token_info,
         return False, preview_url, None, error
     ok, error = run_build_steps(project, entry, spec, warnings)
     if not ok:
+        return False, preview_url, None, error
+    env_present, error = _collect_env_files(spec, f"{env}_service")
+    if error:
         return False, preview_url, None, error
     try:
         source_dir = _source_dir(project, entry)
@@ -1269,14 +1366,20 @@ def run_preview_service(project, entry, warnings, token_info,
                                local=local_root is not None)
             if not ok:
                 return False, preview_url, None, error
+        env_config, error = _build_env_config(
+            spec, str(local_root or remote_dir), remote_dir,
+            env_present, local_root, source_dir)
+        if error:
+            return False, preview_url, None, error
         config = {
             "remote_dir": str(local_root or remote_dir),
             "mkdirs": [str(local_root / spec["dist_subdir"])
                        if local_root is not None else dist_remote],
+            "env": env_config,
             "unit": _unit_config(spec.get("unit"), local_root),
             "caddy": _caddy_config(spec.get("caddy"), local_root),
         }
-        if config["unit"] or config["caddy"]:
+        if config["unit"] or config["caddy"] or env_config:
             ok, error = run_remote_payload(
                 config, spec, local=local_root is not None)
             if not ok:

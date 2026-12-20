@@ -75,7 +75,13 @@ top-level entry fields; anything else is refused:
 `dist`), `build`, `stage_mode` (`items`, `source`, or
 `deploy_set`), `stage_items`, `stage_excludes` (basename
 patterns, rsync-style), `server_file`, `server_dst`, `unit`,
-`caddy`, `verify_urls`, `verify_checks`.
+`caddy`, `verify_urls`, `verify_checks`, `env_files`,
+`env_header` (casu stage5 dec 19 2026: preview/dev services
+that need secrets — panel auth — get the same env assembly
+as the service channel: pending files scp'd beside
+`<remote_dir>/.env`, payload reads/overwrites/removes them,
+mode 600, values never printed; unit `environment_file`
+points at it. dev mirrors preview fields).
 
 `service` spec: `ssh_host`, `ssh_key`, `ssh_options`,
 `remote_dir` (absolute), `mkdirs`, `build`, `sync_sets`
