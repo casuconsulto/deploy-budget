@@ -19,7 +19,8 @@
         "BUILD-NOTES.md",
         "api",
         "assets",
-        "vercel.json"
+        "vercel.json",
+        "manifest.webmanifest"
       ],
       "verify_urls": [
         "https://dashboard.casuconsulto.click/"
@@ -36,7 +37,8 @@
         "data-seed.json",
         "index.html",
         "vercel.json",
-        "view.html"
+        "view.html",
+        "manifest.webmanifest"
       ],
       "service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
@@ -257,7 +259,8 @@
         "privacy",
         "vercel.json",
         "hub.json",
-        "hub.txt"
+        "hub.txt",
+        "manifest.webmanifest"
       ],
       "preview_verify_urls": [
         "https://hub.preview.casuconsulto.click/",
@@ -350,7 +353,8 @@
         "index.html",
         "presets",
         "test-frontend-dsl.mjs",
-        "vercel.json"
+        "vercel.json",
+        "manifest.webmanifest"
       ],
       "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/glitch/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug glitch via driver/switch.py. docs/toggle.md"
     },
@@ -678,7 +682,8 @@
         "lexicon-de.json",
         "lexicon.json",
         "rhyme.js",
-        "vercel.json"
+        "vercel.json",
+        "manifest.webmanifest"
       ],
       "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/barback/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug barback via driver/switch.py. docs/toggle.md"
     },
@@ -931,7 +936,8 @@
         "index.html",
         "make_og.py",
         "track",
-        "vercel.json"
+        "vercel.json",
+        "manifest.webmanifest"
       ],
       "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/music/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug music via driver/switch.py. docs/toggle.md DEC 18 2026 registry gap fix: service channel = canonical music api -> /srv/vercel-shim/music (incl _passkey, was missing live). no env_files: shim unit carries no env, handlers read process.env (pre-existing). token /api/music/.deploy-token.",
       "service": {
@@ -993,7 +999,8 @@
         "probes",
         "spec",
         "subsystems",
-        "vercel.json"
+        "vercel.json",
+        "manifest.webmanifest"
       ],
       "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/markus/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug markus via driver/switch.py. docs/toggle.md"
     },
@@ -1010,7 +1017,8 @@
         "assets",
         "toys",
         "lifelog.json",
-        "index-static.html"
+        "index-static.html",
+        "manifest.webmanifest"
       ],
       "verify_urls": [
         "https://daily.casuconsulto.click/",
@@ -1276,7 +1284,8 @@
       "deploy_set": [
         "vercel.json",
         "assets",
-        "tracks"
+        "tracks",
+        "manifest.webmanifest"
       ],
       "verify_urls": [
         "https://suno.casuconsulto.click/"
@@ -1291,7 +1300,8 @@
         "index.html",
         "static.css",
         "tracks",
-        "vercel.json"
+        "vercel.json",
+        "manifest.webmanifest"
       ],
       "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/suno/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug suno via driver/switch.py. docs/toggle.md"
     },
@@ -1326,7 +1336,10 @@
         "scripts",
         "src",
         "tsconfig.json",
-        "vercel.json"
+        "vercel.json",
+        "manifest.webmanifest",
+        "icon-192.png",
+        "icon-512.png"
       ],
       "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/kinesys/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug kinesys via driver/switch.py. docs/toggle.md"
     },
@@ -1344,7 +1357,8 @@
         "entries",
         "index.html",
         "plates",
-        "static.css"
+        "static.css",
+        "manifest.webmanifest"
       ],
       "verify_urls": [
         "https://wiki.casuconsulto.click/"
@@ -1376,7 +1390,8 @@
         "build",
         "index.html",
         "plates",
-        "vercel.json"
+        "vercel.json",
+        "manifest.webmanifest"
       ],
       "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/plates/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug plates via driver/switch.py. docs/toggle.md"
     },
@@ -1406,7 +1421,8 @@
         "index.html",
         "lyrics",
         "media-generation-lyrics-og-1796537102.json",
-        "vercel.json"
+        "vercel.json",
+        "manifest.webmanifest"
       ],
       "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/lyrics/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug lyrics via driver/switch.py. docs/toggle.md"
     },
@@ -1425,7 +1441,8 @@
         "populate-search.js",
         "scans",
         "search-source.json",
-        "middleware.js"
+        "middleware.js",
+        "manifest.webmanifest"
       ],
       "verify_urls": [
         "https://journal.casuconsulto.click/"
@@ -1459,7 +1476,8 @@
         "catalog.json",
         "index.html",
         "style.css",
-        "vercel.json"
+        "vercel.json",
+        "manifest.webmanifest"
       ],
       "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/recomp/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug recomp via driver/switch.py. docs/toggle.md"
     },
@@ -1480,7 +1498,8 @@
         "render.js",
         "summaries-draft.json",
         "template.html",
-        "middleware.js"
+        "middleware.js",
+        "manifest.webmanifest"
       ],
       "verify_urls": [
         "https://essays.casuconsulto.click/"
@@ -1516,7 +1535,8 @@
         "index.html",
         "ipa-core.js",
         "lexicon.json",
-        "vercel.json"
+        "vercel.json",
+        "manifest.webmanifest"
       ],
       "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/ipa/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug ipa via driver/switch.py. docs/toggle.md"
     },
@@ -1539,7 +1559,8 @@
       "preview_set": [
         "assets",
         "index.html",
-        "vercel.json"
+        "vercel.json",
+        "manifest.webmanifest"
       ],
       "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/orchestration/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug orchestration via driver/switch.py. docs/toggle.md"
     },
