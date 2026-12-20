@@ -1,0 +1,12 @@
+{
+ "embed": {
+  "declarations": [
+   {
+    "applies_to": [
+     "blog-shell"
+    ],
+    "exempt": "switch proxy shell only: shell/canonical-shell.mjs pipes the blog prod/preview origins through untouched and serves no html of its own (/.deploy-token excepted); embed identity is the blog property's, rendered by blog web/render.py"
+   }
+  ]
+ }
+}
