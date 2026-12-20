@@ -88,7 +88,7 @@ that hasn't restored is a rumor.
    move `config/ssr-projects.json` to `service/`,
    `config/registry.json` to repo root if the clone is stale.
 3. recreate `~/.config/deploy-budget/` credential files on the
-   vm (budget token, vercel token, backup keys) — these are
+   vm (budget token, backup keys) — these are
    the one thing backup deliberately does not contain.
 4. deploy through the driver service channel
    (`driver/deploy.py deploy-budget --channel service ...`):
@@ -103,8 +103,9 @@ that hasn't restored is a rumor.
 5. verify: `/budget/health`, `/ingest/health`, `/ssr/rng/`,
    `/ssr/trackist/`, canonical rng + trackist headers
    (`x-served-from`), `driver/backup.py run` succeeds and
-   status goes fresh. shell rewrites on vercel need no change —
-   they point at api.casuconsulto.click, which dns moved.
+   status goes fresh. canonicals are box-direct since the dec 16
+   2026 vercel exit (casu kb vercel-exit); no vercel shell rewrites
+   remain in the restore path.
 
 ## preview side (cloudzy): reproducible by design
 
@@ -113,7 +114,7 @@ is the durability strategy there. rebuild sequence:
 
 1. new box, caddy installed. dns: `*.preview` + `preview` +
    `cloud` records to the new box (porkbun).
-2. clone ozmos343/preview-host: `deploy.sh` installs
+2. clone casuconsulto/preview-host: `deploy.sh` installs
    preview-host.service; `Caddyfile.cloudzy` in that repo is
    the live caddy config snapshot (checked: no secrets) —
    install to `/etc/caddy/Caddyfile`, validate, reload.

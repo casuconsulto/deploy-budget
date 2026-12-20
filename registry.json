@@ -1853,7 +1853,7 @@
         "preview"
       ],
       "vercel_project": "game",
-      "source_dir": "/home/hatch/workspace/incremental-game",
+      "source_dir": "~/workspace/incremental-game",
       "deploy_set": [
         "index.html",
         "assets",
@@ -3275,7 +3275,7 @@
     "roland-rack": {
       "manifest_version": 1,
       "vercel_project": "roland-rack",
-      "source_dir": "/home/hatch/workspace/roland-in-the-deep/rack",
+      "source_dir": "~/workspace/roland-in-the-deep/rack",
       "deploy_set": [
         "vercel.json"
       ],
@@ -3722,7 +3722,7 @@
     "tacitus": {
       "manifest_version": 1,
       "vercel_project": "tacitus",
-      "source_dir": "/home/hatch/workspace/tacitus/site",
+      "source_dir": "~/workspace/tacitus/site",
       "deploy_set": [
         "vercel.json"
       ],
@@ -4100,7 +4100,7 @@
         "preview",
         "service"
       ],
-      "source_dir": "/home/hatch/workspace/sigsegv",
+      "source_dir": "~/workspace/sigsegv",
       "deploy_set": null,
       "verify_urls": [
         "https://sigsegv.casuconsulto.click/"
@@ -5366,6 +5366,66 @@
         },
         "token_path": "/home/ubuntu/clown-deploy-token.txt",
         "token_verify_base": "https://api.casuconsulto.click/clown"
+      }
+    },
+    "casu-gitlog": {
+      "manifest_version": 1,
+      "label": "casu-gitlog",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/casu-gitlog",
+      "verify_urls": [
+        "https://api.casuconsulto.click/gitlog/health"
+      ],
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "casu-gitlog",
+      "preview_host": "api.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "discord git feed receiver ec2 :8024 handle /gitlog* (dec 14 2026, registry entry encoded dec 20 2026 closing tabula g8 owed). env file on box assembled separately, secrets never transit git; deploy/deploy.sh is the historical bootstrap, driver service channel is the route now. webhooks/forum sync scripts stay manual ops steps per README.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/casu-gitlog",
+        "build": [
+          [
+            "/home/hatch/workspace/go-toolchain/go/bin/go",
+            "build",
+            "-o",
+            "casu-gitlog",
+            "."
+          ]
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "casu-gitlog",
+              "allowlist-seed.json",
+              "misc-repos.json",
+              "deploy/register-webhooks.sh",
+              "deploy/casu-gitlog.service"
+            ],
+            "dst": ""
+          }
+        ],
+        "unit_file": "casu-gitlog.service",
+        "caddy": {
+          "site": "api.casuconsulto.click",
+          "handles": [
+            {
+              "path": "/gitlog*",
+              "upstream": "127.0.0.1:8024",
+              "comment": "casu-gitlog github push receiver ec2 :8024 no prefix strip"
+            }
+          ]
+        },
+        "health_urls": [
+          "https://api.casuconsulto.click/gitlog/health"
+        ],
+        "verify_urls": [
+          "https://api.casuconsulto.click/gitlog/health"
+        ],
+        "token_verify_base": "https://api.casuconsulto.click/gitlog"
       }
     }
   }
