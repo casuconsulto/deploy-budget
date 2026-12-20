@@ -2100,7 +2100,10 @@ def _scp_argv(spec):
         argv += ["-i", str(Path(spec["ssh_key"]).expanduser()),
                  "-o", "IdentitiesOnly=yes"]
     argv += ["-o", "StrictHostKeyChecking=accept-new"]
-    argv += list(spec.get("ssh_options") or [])
+    # ssh_options are ssh-shaped; scp spells port -P, not -p
+    # (preview specs carry "-p", "22" — casu stage5 env scp).
+    opts = list(spec.get("ssh_options") or [])
+    argv += ["-P" if o == "-p" else o for o in opts]
     return argv
 
 

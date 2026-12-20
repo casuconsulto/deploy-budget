@@ -728,6 +728,19 @@ class DriverTest(unittest.TestCase):
         self.assertNotEqual(code, 0)
         self.assertIn("CASU_UI_PASSCODE_HASH", out["error"])
 
+
+    def test_scp_argv_translates_ssh_port_flag(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "deploy_driver", Path(__file__).parent.parent
+            / "driver" / "deploy.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        argv = mod._scp_argv({"ssh_options": ["-o", "ProxyCommand=none",
+                                              "-p", "22"]})
+        self.assertIn("-P", argv)
+        self.assertNotIn("-p", argv)
+
     def test_preview_legacy_shim_with_spec_accepted(self):
         self.write_registry(
             {"testproj": self.preview_service_entry(mode="shim")})
