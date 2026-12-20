@@ -5234,16 +5234,17 @@
         "caddy": {
           "snippets": [
             {
-              "marker": "casu-clown deploy token",
+              "marker": "casu-clown deploy token v2",
               "anchor": "\thandle /gitlog* {",
               "position": "before",
-              "text": "\t# casu-clown deploy token (dec 20 2026) - public proof-of-deploy nonce only, file written by driver into gigglebitch-api tree.\n\thandle /clown/.deploy-token {\n\t\troot * /home/ubuntu/gigglebitch-api\n\t\trewrite * /.deploy-token\n\t\tfile_server\n\t}\n\n"
+              "text": "\t# casu-clown deploy token v2 (dec 20 2026; v1 root inside gigglebitch-api tree was 403, dir not caddy-traversable) - public proof-of-deploy nonce only, file written by driver into gigglebitch-api tree.\n\thandle /clown/.deploy-token {\n\t\troot * /home/ubuntu\n\t\trewrite * /clown-deploy-token.txt\n\t\tfile_server\n\t}\n\n"
             }
           ],
           "sudo": true,
           "validate_sudo": true,
           "reload_sudo": true
         },
+        "token_path": "/home/ubuntu/clown-deploy-token.txt",
         "token_verify_base": "https://api.casuconsulto.click/clown"
       }
     }
