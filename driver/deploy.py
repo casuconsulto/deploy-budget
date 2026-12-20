@@ -1345,7 +1345,7 @@ def run_preview_service(project, entry, warnings, token_info,
                 return False, preview_url, None, error
             dist_dst = f"{spec['ssh_host']}:{dist_remote}/"
         ok, error = _rsync(spec, [f"{stage}/"], dist_dst,
-                           delete=True,
+                           delete=True, world_readable=True,
                            local=local_root is not None)
         if not ok:
             return False, preview_url, None, error
@@ -1444,7 +1444,8 @@ def run_preview_deploy(project, entry, warnings, token_info,
             return False, preview_url, None, error
         ok, error = _rsync(
             spec, [f"{stage}/"],
-            f"{spec['ssh_host']}:{remote_dir}/", delete=True)
+            f"{spec['ssh_host']}:{remote_dir}/", delete=True,
+            world_readable=True)
         return ok, preview_url, None, error
     finally:
         shutil.rmtree(stage_parent, ignore_errors=True)
@@ -2136,12 +2137,16 @@ def run_remote_payload(config, spec=None, local=False):
 
 
 def _rsync(spec, srcs, dst, delete=False, excludes=None,
-           local=False, sudo=False):
+           local=False, sudo=False, world_readable=False):
     cmd = ["rsync", "-az"]
     if sudo and not local:
         cmd.append("--rsync-path=sudo rsync")
-        # caddy-owned statics: source modes (660) would 403 the
-        # file server; world-readable is the serving contract
+    if (sudo and not local) or world_readable:
+        # caddy-owned statics + preview dist trees: staged modes
+        # (mkdtemp 700, source 660) 403/404 the caddy file server
+        # on canonical roots under /srv/preview/<label>/dist
+        # (wiki/journal/essays/game/themes, dec 20 2026);
+        # world-readable is the serving contract for public trees
         cmd.append("--chmod=a+rX")
     if delete:
         cmd.append("--delete")

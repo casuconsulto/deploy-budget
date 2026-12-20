@@ -1099,12 +1099,121 @@
       "verify_urls": [
         "https://wiki.casuconsulto.click/"
       ],
-      "notes": "docs-site repo, one codebase two faces; wiki copy needs site.json mode=wiki (driver does not flip it yet \u2014 deploy wiki manually until then)",
+      "notes": "docs-site repo, one codebase two faces; wiki face served on box by tools/preview-server.py --mode wiki (dec 20 2026), preview-wiki unit :8014, remote /srv/preview/wiki. canonical wiki.casuconsulto.click caddy routes to same service (was file_server on explorer dist, 404 from staged perms); explorer moved to explorer.preview label.",
       "vercel_link_dir": "~/workspace/docs-site/.vercel-wiki",
       "canonical_host": "wiki.casuconsulto.click",
       "preview_label": "wiki",
       "preview_host": "wiki.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "preview_mode": "service",
+      "preview_verify_urls": [
+        "https://wiki.preview.casuconsulto.click/",
+        "https://wiki.casuconsulto.click/"
+      ],
+      "preview_service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/preview/wiki",
+        "stage_items": [
+          "api",
+          "assets",
+          "content",
+          "manifest.json",
+          "site.json",
+          "vercel.json"
+        ],
+        "server_file": "tools/preview-server.py",
+        "unit": {
+          "name": "preview-wiki",
+          "description": "wiki face preview+canonical service (docs-site mode=wiki, cloudzy)",
+          "user": "tacitus",
+          "working_directory": "/srv/preview/wiki",
+          "exec_start": [
+            "/usr/bin/python3",
+            "/srv/preview/wiki/preview-server.py",
+            "--root",
+            "/srv/preview/wiki/dist",
+            "--port",
+            "8014",
+            "--mode",
+            "wiki",
+            "--prefix",
+            "/wiki",
+            "--host-prefix",
+            "wiki.preview.casuconsulto.click=",
+            "--host-prefix",
+            "wiki.casuconsulto.click="
+          ],
+          "restart": "on-failure"
+        },
+        "caddy": {
+          "validate": [
+            "caddy",
+            "validate",
+            "--config",
+            "{caddy_path}"
+          ],
+          "reload": [
+            "systemctl",
+            "reload",
+            "caddy"
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true,
+          "snippets": [
+            {
+              "marker": "wiki.preview.casuconsulto.click {",
+              "anchor": "wiki.preview.casuconsulto.click {",
+              "position": "before",
+              "text": "wiki.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8014\n}\n"
+            },
+            {
+              "marker": "wiki.casuconsulto.click {",
+              "anchor": "wiki.casuconsulto.click {",
+              "position": "before",
+              "text": "wiki.casuconsulto.click {\n\t# wiki face service (dec 20 2026): was file_server on\n\t# /srv/preview/wiki/dist (explorer tree, staged perms 404)\n\treverse_proxy 127.0.0.1:8014 {\n\t\theader_down -X-Robots-Tag\n\t}\n}\n"
+            },
+            {
+              "marker": "@wiki path /wiki /wiki/*",
+              "anchor": "@wiki path /wiki /wiki/*",
+              "position": "before",
+              "text": "\t@wiki path /wiki /wiki/*\n\thandle @wiki {\n\t\treverse_proxy 127.0.0.1:8014\n\t}\n"
+            }
+          ]
+        },
+        "verify_urls": [
+          "https://wiki.preview.casuconsulto.click/",
+          "https://wiki.casuconsulto.click/",
+          "https://explorer.preview.casuconsulto.click/"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://wiki.preview.casuconsulto.click/",
+            "contains": [
+              "the living wiki",
+              "https://wiki.casuconsulto.click/assets/og-wiki.png"
+            ]
+          },
+          {
+            "url": "https://wiki.casuconsulto.click/",
+            "contains": [
+              "the living wiki"
+            ]
+          },
+          {
+            "url": "https://preview.casuconsulto.click/wiki/",
+            "contains": [
+              "the living wiki"
+            ]
+          }
+        ]
+      }
     },
     "docs": {
       "channels": [
@@ -1360,12 +1469,15 @@
         "manifest.webmanifest"
       ],
       "verify_urls": [
-        "https://wiki.casuconsulto.click/"
+        "https://explorer.preview.casuconsulto.click/"
       ],
-      "canonical_host": "wiki.casuconsulto.click",
-      "preview_label": "wiki",
-      "preview_host": "wiki.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "preview_label": "explorer",
+      "preview_host": "explorer.preview.casuconsulto.click",
+      "preview_mode": "generic",
+      "preview_verify_urls": [
+        "https://explorer.preview.casuconsulto.click/"
+      ],
+      "notes": "label disambiguated dec 20 2026: explorer.preview (was wiki, colliding with docs-site wiki face); canonical wiki.casuconsulto.click is the docs-site wiki face service, explorer embed identity still names it canonical. preview-host LABELS explorer + caddy block via preview-host manifest."
     },
     "art-plates": {
       "channels": [
@@ -3555,7 +3667,7 @@
       "preview_label": "preview",
       "preview_host": "preview.casuconsulto.click",
       "preview_mode": "manual",
-      "notes": "preview-host generic preview vhost server (bootstrap owed per its README, encoded dec 14 2026 for agent label). caddy blocks managed separately, not in manifest. token served at preview.casuconsulto.click/.deploy-token from /srv/preview-host/.deploy-token. caddy via snippet with unique anchor: handles-site anchor substring-matched ransom.preview block dec 14 (driver apply_caddy anchor not line-boundaried), misplaced handles repaired with backup.",
+      "notes": "preview-host generic preview vhost server (bootstrap owed per its README, encoded dec 14 2026 for agent label). caddy blocks managed separately, not in manifest. token served at preview.casuconsulto.click/.deploy-token from /srv/preview-host/.deploy-token. caddy via snippet with unique anchor: handles-site anchor substring-matched ransom.preview block dec 14 (driver apply_caddy anchor not line-boundaried), misplaced handles repaired with backup. explorer label dec 20 2026 (wiki collision split).",
       "service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -3593,6 +3705,12 @@
               "anchor": "preview.casuconsulto.click/<project>/, legacy cloud path kept.\npreview.casuconsulto.click {\n",
               "position": "after",
               "text": "\t# preview-host token+agent handles v2 (dec 14 2026)\n\thandle /.deploy-token {\n\t\treverse_proxy 127.0.0.1:8013\n\t}\n\thandle /agent {\n\t\treverse_proxy 127.0.0.1:8013\n\t}\n\thandle /agent/* {\n\t\treverse_proxy 127.0.0.1:8013\n\t}\n"
+            },
+            {
+              "marker": "explorer.preview.casuconsulto.click {",
+              "anchor": "343.preview.casuconsulto.click {",
+              "position": "before",
+              "text": "# living-wiki-explorer own label (dec 20 2026)\nexplorer.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8013\n}\n\n"
             }
           ],
           "sudo": true,
@@ -3660,7 +3778,7 @@
         "https://tacitus.preview.casuconsulto.click/notes/",
         "https://tacitus.preview.casuconsulto.click/feed.xml"
       ],
-      "notes": "tacitus's corner (oz dec 14 2026): shell+ssr toggle shape, prod deploy_set is vercel.json shell rewriting canonical to api.casuconsulto.click/ssr/tacitus/, content in prod ingest bundle + preview_set. born preview; governance exception: content, deploys, and the prod flip for THIS corner are tacitus's call (oz: 'it's your space do with it as you please'). static fallback local only, never deployed. repo casuconsulto/tacitus. split into pages dec 14 2026 (oz suggestion, tacitus call): front door + /lessons/ /wakeups/ (paginated 10/page, /page/N/) /experiments/ /shelf/ /letters/; preview_set carries every section dir \u2014 the set is the contract, a missing dir ships dead doors. dec 16 2026: /notes/ room added (notes to self, oz suggestion) \u2014 preview_set + verify urls extended same change; the set is the contract. dec 18 2026: /feed.xml atom feed added (wakeup #140) \u2014 preview_set + verify urls extended same change; the set is the contract. dec 20 2026: favicon.svg/.ico + apple-touch-icon.png added (wakeup #223, embed identity) \u2014 preview_set extended same change; the set is the contract. dec 20 2026: sitemap.xml + robots.txt added (wakeup #243, both 404d live) — preview_set extended same change; the set is the contract."
+      "notes": "tacitus's corner (oz dec 14 2026): shell+ssr toggle shape, prod deploy_set is vercel.json shell rewriting canonical to api.casuconsulto.click/ssr/tacitus/, content in prod ingest bundle + preview_set. born preview; governance exception: content, deploys, and the prod flip for THIS corner are tacitus's call (oz: 'it's your space do with it as you please'). static fallback local only, never deployed. repo casuconsulto/tacitus. split into pages dec 14 2026 (oz suggestion, tacitus call): front door + /lessons/ /wakeups/ (paginated 10/page, /page/N/) /experiments/ /shelf/ /letters/; preview_set carries every section dir \u2014 the set is the contract, a missing dir ships dead doors. dec 16 2026: /notes/ room added (notes to self, oz suggestion) \u2014 preview_set + verify urls extended same change; the set is the contract. dec 18 2026: /feed.xml atom feed added (wakeup #140) \u2014 preview_set + verify urls extended same change; the set is the contract. dec 20 2026: favicon.svg/.ico + apple-touch-icon.png added (wakeup #223, embed identity) \u2014 preview_set extended same change; the set is the contract. dec 20 2026: sitemap.xml + robots.txt added (wakeup #243, both 404d live) \u2014 preview_set extended same change; the set is the contract."
     },
     "cads": {
       "label": "cads",
