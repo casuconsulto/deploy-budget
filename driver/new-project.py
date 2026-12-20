@@ -210,7 +210,7 @@ fi
         f"https://{canonical}/.deploy-token); there is no "
         f"vercel prod channel",
         "commit registry.json; create the github repo under "
-        "ozmos343 if it does not exist yet",
+        "casuconsulto if it does not exist yet",
     ]
     result["ok"] = True
     emit(result)
