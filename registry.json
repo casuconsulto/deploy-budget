@@ -381,7 +381,11 @@
         "index.html",
         "og-image.png",
         "scripts",
-        "vercel.json"
+        "vercel.json",
+        "favicon.svg",
+        "manifest.webmanifest",
+        "icon-192.png",
+        "icon-512.png"
       ],
       "notes": "toggle shell project (dec 12 2026, first): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/rng/, api+/s/ stay vercel); index/assets/og live in the prod ingest bundle + preview_set for preview deploys. shell prod deploy needs oz approval (daytime rule); switch flips via driver/switch.py. docs/toggle.md DEC 18 2026 registry gap fix: service channel = canonical rng api -> /srv/vercel-shim/rng. token /api/.deploy-token.",
       "service": {
@@ -686,7 +690,12 @@
       "deploy_set": [
         "index.html",
         "add.css",
-        "add.js"
+        "add.js",
+        "og-image.png",
+        "favicon.svg",
+        "manifest.webmanifest",
+        "icon-192.png",
+        "icon-512.png"
       ],
       "verify_urls": [],
       "notes": "source found dec 18 2026 architecture sweep; page unserved until host chosen (was vercel 402). preview-only, no canonical flip.",
@@ -801,7 +810,11 @@
         "living-background.css",
         "SPEC-V2.md",
         "build_v2.py",
-        "v2"
+        "v2",
+        "favicon.svg",
+        "manifest.webmanifest",
+        "icon-192.png",
+        "icon-512.png"
       ],
       "verify_urls": [
         "https://themes.casuconsulto.click/"
@@ -1242,7 +1255,8 @@
         "images",
         "index.html",
         "style.css",
-        "vercel.json"
+        "vercel.json",
+        "manifest.webmanifest"
       ],
       "verify_urls": [
         "https://343.casuconsulto.click/",
@@ -1713,7 +1727,12 @@
         "assets",
         "middleware.js",
         "vercel.json",
-        "package.json"
+        "package.json",
+        "og-image.png",
+        "favicon.svg",
+        "manifest.webmanifest",
+        "icon-192.png",
+        "icon-512.png"
       ],
       "verify_urls": [
         "https://game.casuconsulto.click/"
@@ -1724,7 +1743,12 @@
       "preview_mode": "generic",
       "preview_set": [
         "index.html",
-        "assets"
+        "assets",
+        "og-image.png",
+        "favicon.svg",
+        "manifest.webmanifest",
+        "icon-192.png",
+        "icon-512.png"
       ],
       "preview_verify_urls": [
         "https://game.preview.casuconsulto.click/",
@@ -3137,7 +3161,12 @@
       "preview_set": [
         "index.html",
         "js",
-        "vercel.json"
+        "vercel.json",
+        "og-image.png",
+        "favicon.svg",
+        "manifest.webmanifest",
+        "icon-192.png",
+        "icon-512.png"
       ],
       "preview_verify_urls": [
         "https://roland-rack.preview.casuconsulto.click/",
@@ -3472,7 +3501,12 @@
         "proposals",
         "authority.json",
         "authority.txt",
-        "audit"
+        "audit",
+        "og-image.png",
+        "favicon.svg",
+        "manifest.webmanifest",
+        "icon-192.png",
+        "icon-512.png"
       ],
       "preview_verify_urls": [
         "https://agent.preview.casuconsulto.click/",
@@ -3590,7 +3624,8 @@
         "feed.xml",
         "favicon.svg",
         "favicon.ico",
-        "apple-touch-icon.png"
+        "apple-touch-icon.png",
+        "manifest.webmanifest"
       ],
       "preview_verify_urls": [
         "https://tacitus.preview.casuconsulto.click/",
@@ -3770,7 +3805,9 @@
       ],
       "preview_set": [
         "index.html",
-        "assets"
+        "assets",
+        "og-image.png",
+        "manifest.webmanifest"
       ],
       "verify_urls": [
         "https://ai-or-nah.casuconsulto.click/"
@@ -3793,7 +3830,12 @@
         "web",
         "src",
         "generated",
-        "vendor"
+        "vendor",
+        "og-image.png",
+        "favicon.svg",
+        "manifest.webmanifest",
+        "icon-192.png",
+        "icon-512.png"
       ],
       "verify_urls": [
         "https://euthymia.casuconsulto.click/"
@@ -3807,7 +3849,12 @@
         "web",
         "src",
         "generated",
-        "vendor"
+        "vendor",
+        "og-image.png",
+        "favicon.svg",
+        "manifest.webmanifest",
+        "icon-192.png",
+        "icon-512.png"
       ],
       "preview_verify_urls": [
         "https://euthymia.preview.casuconsulto.click/"
@@ -3824,7 +3871,12 @@
       "deploy_set": [
         "index.html",
         "app.js",
-        "parser.js"
+        "parser.js",
+        "og-image.png",
+        "favicon.svg",
+        "manifest.webmanifest",
+        "icon-192.png",
+        "icon-512.png"
       ],
       "preview_label": "poop-structures",
       "preview_host": "poop-structures.preview.casuconsulto.click",
@@ -3832,7 +3884,12 @@
       "preview_set": [
         "index.html",
         "app.js",
-        "parser.js"
+        "parser.js",
+        "og-image.png",
+        "favicon.svg",
+        "manifest.webmanifest",
+        "icon-192.png",
+        "icon-512.png"
       ],
       "preview_verify_urls": [
         "https://poop-structures.preview.casuconsulto.click/"
@@ -3932,7 +3989,8 @@
               "manifest.webmanifest",
               "icon.svg",
               "icon-192.png",
-              "icon-512.png"
+              "icon-512.png",
+              "og-image.png"
             ],
             "dst": "/srv/canonical-statics/sigsegv",
             "delete": true,
@@ -3959,7 +4017,19 @@
           "https://api.casuconsulto.click/ssr/sigsegv/"
         ],
         "token_verify_base": "https://api.casuconsulto.click/ssr/sigsegv"
-      }
+      },
+      "preview_set": [
+        "index.html",
+        "style.css",
+        "data.js",
+        "game.js",
+        "sw.js",
+        "manifest.webmanifest",
+        "icon.svg",
+        "icon-192.png",
+        "icon-512.png",
+        "og-image.png"
+      ]
     },
     "blog-shell": {
       "manifest_version": 1,
