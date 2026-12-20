@@ -2278,12 +2278,22 @@ def verify_checks(checks, auth_token=None):
             try:
                 with opener.open(req, timeout=15) as resp:
                     status = resp.status
-                    body = resp.read(262144).decode(
+                    # read in chunks: a single read(n) can return
+                    # a short buffer (64k) and contains checks
+                    # past it false-fail (casu stage5 panel pill).
+                    chunks, total = [], 0
+                    while total < 2097152:
+                        chunk = resp.read(65536)
+                        if not chunk:
+                            break
+                        chunks.append(chunk)
+                        total += len(chunk)
+                    body = b"".join(chunks).decode(
                         errors="replace")
             except urllib.error.HTTPError as e:
                 status = e.code
                 try:
-                    body = e.read(262144).decode(errors="replace")
+                    body = e.read(2097152).decode(errors="replace")
                 except Exception:
                     body = ""
             except (urllib.error.URLError, OSError,
