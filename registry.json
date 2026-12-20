@@ -5179,6 +5179,73 @@
         "token_verify_base": "https://casu-host.preview.casuconsulto.click"
       },
       "notes": "casu stage4 cloudzy counterpart (oz approved order dec 19 2026 17:29 cst): same server/app.py read-only inventory as ec2 casu-api, source label cloudzy, preview property only (wildcard *.preview dns), no canonical/actions/secrets/log content/process args. migration plan casu workpath cloudzy-to-ec2, execute on trigger/oz go."
+    },
+    "casu-clown": {
+      "manifest_version": 1,
+      "label": "casu-clown",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/casu-clown",
+      "preview_mode": "manual",
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "casu-clown",
+      "preview_host": "casu-clown.preview.casuconsulto.click",
+      "notes": "mu the clown, chat interface for the fun things (renamed from gigglebitch-bot dec 20 2026, oz option c toy platform; discord handle mu unchanged). onboarded to driver dec 20: code syncs into existing /home/ubuntu/gigglebitch-api tree (shared .env + clown-state with gigglebitch-api; NO env_files/env_from_remote on purpose so driver never rewrites shared .env), restart-only existing gigglebitch-discord unit (unit rename deferred, invisible). token served at api.casuconsulto.click/clown/.deploy-token via caddy snippet file_server on remote_dir/.deploy-token (public nonce). seam loopback 127.0.0.1:8025 hmac, no public health url; verify via journal + discord readback.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/gigglebitch-api",
+        "sync_sets": [
+          {
+            "src": [
+              "bot.py",
+              "DSL-CHEAT-SHEET.md",
+              "palettes.json",
+              "primitives.json"
+            ],
+            "dst": "",
+            "delete": false
+          },
+          {
+            "src": [
+              "clown/"
+            ],
+            "dst": "clown",
+            "delete": false,
+            "excludes": [
+              "__pycache__"
+            ]
+          },
+          {
+            "src": [
+              "toys.d/"
+            ],
+            "dst": "toys.d",
+            "delete": false
+          }
+        ],
+        "unit": {
+          "name": "gigglebitch-discord",
+          "install": false,
+          "restart_service": true,
+          "sudo": true
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "casu-clown deploy token",
+              "anchor": "\thandle /gitlog* {",
+              "position": "before",
+              "text": "\t# casu-clown deploy token (dec 20 2026) - public proof-of-deploy nonce only, file written by driver into gigglebitch-api tree.\n\thandle /clown/.deploy-token {\n\t\troot * /home/ubuntu/gigglebitch-api\n\t\trewrite * /.deploy-token\n\t\tfile_server\n\t}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "token_verify_base": "https://api.casuconsulto.click/clown"
+      }
     }
   }
 }
