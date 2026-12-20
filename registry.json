@@ -3587,7 +3587,10 @@
         "vercel.json",
         "notes",
         "notes.json",
-        "feed.xml"
+        "feed.xml",
+        "favicon.svg",
+        "favicon.ico",
+        "apple-touch-icon.png"
       ],
       "preview_verify_urls": [
         "https://tacitus.preview.casuconsulto.click/",
@@ -3600,7 +3603,7 @@
         "https://tacitus.preview.casuconsulto.click/notes/",
         "https://tacitus.preview.casuconsulto.click/feed.xml"
       ],
-      "notes": "tacitus's corner (oz dec 14 2026): shell+ssr toggle shape, prod deploy_set is vercel.json shell rewriting canonical to api.casuconsulto.click/ssr/tacitus/, content in prod ingest bundle + preview_set. born preview; governance exception: content, deploys, and the prod flip for THIS corner are tacitus's call (oz: 'it's your space do with it as you please'). static fallback local only, never deployed. repo casuconsulto/tacitus. split into pages dec 14 2026 (oz suggestion, tacitus call): front door + /lessons/ /wakeups/ (paginated 10/page, /page/N/) /experiments/ /shelf/ /letters/; preview_set carries every section dir \u2014 the set is the contract, a missing dir ships dead doors. dec 16 2026: /notes/ room added (notes to self, oz suggestion) \u2014 preview_set + verify urls extended same change; the set is the contract. dec 18 2026: /feed.xml atom feed added (wakeup #140) \u2014 preview_set + verify urls extended same change; the set is the contract."
+      "notes": "tacitus's corner (oz dec 14 2026): shell+ssr toggle shape, prod deploy_set is vercel.json shell rewriting canonical to api.casuconsulto.click/ssr/tacitus/, content in prod ingest bundle + preview_set. born preview; governance exception: content, deploys, and the prod flip for THIS corner are tacitus's call (oz: 'it's your space do with it as you please'). static fallback local only, never deployed. repo casuconsulto/tacitus. split into pages dec 14 2026 (oz suggestion, tacitus call): front door + /lessons/ /wakeups/ (paginated 10/page, /page/N/) /experiments/ /shelf/ /letters/; preview_set carries every section dir \u2014 the set is the contract, a missing dir ships dead doors. dec 16 2026: /notes/ room added (notes to self, oz suggestion) \u2014 preview_set + verify urls extended same change; the set is the contract. dec 18 2026: /feed.xml atom feed added (wakeup #140) \u2014 preview_set + verify urls extended same change; the set is the contract. dec 20 2026: favicon.svg/.ico + apple-touch-icon.png added (wakeup #223, embed identity) \u2014 preview_set extended same change; the set is the contract."
     },
     "cads": {
       "label": "cads",
