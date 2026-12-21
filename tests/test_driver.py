@@ -1069,6 +1069,39 @@ class DriverTest(unittest.TestCase):
             json.loads(b64.b64decode(arg)), config)
         self.assertIn("b64decode", captured["input"])
 
+    def test_rsync_world_readable_chmod_for_caddy_statics(self):
+        # regression dec 20-21 2026: staged 700/660 modes under
+        # /srv/preview/<label>/dist 404d caddy file_server
+        # canonical roots (journal/essays/game/themes) while
+        # preview-host (tacitus) served previews fine. preview
+        # dist ingest must carry --chmod=a+rX; plain service
+        # syncs must not (secrets-adjacent trees stay tight),
+        # sudo caddy statics must.
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "deploy_driver", DRIVER)
+        driver = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(driver)
+        calls = []
+        real_run = driver._run
+        driver._run = lambda cmd, cwd: (
+            calls.append(cmd), (True, "", "", None))[1]
+        try:
+            driver._rsync({"ssh_host": "box"}, ["stage/"],
+                          "box:/srv/preview/x/dist/",
+                          delete=True, world_readable=True)
+            driver._rsync({"ssh_host": "box"}, ["app.py"],
+                          "box:/srv/app/")
+            driver._rsync({"ssh_host": "box"}, ["assets/"],
+                          "box:/srv/canonical-statics/x/assets",
+                          sudo=True)
+        finally:
+            driver._run = real_run
+        self.assertIn("--chmod=a+rX", calls[0])
+        self.assertNotIn("--chmod=a+rX", calls[1])
+        self.assertIn("--chmod=a+rX", calls[2])
+        self.assertIn("--rsync-path=sudo rsync", calls[2])
+
     def test_sync_pending_dedupes_by_deploy_token(self):
         # pending entry whose ledger request already landed
         # (lost response) syncs by token: outcome recorded,
