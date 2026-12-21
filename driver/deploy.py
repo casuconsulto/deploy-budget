@@ -571,7 +571,7 @@ def load_registry(path):
 
 MANIFEST_VERSION = 1
 MANIFEST_CHANNELS = ("prod", "preview", "service", "dev")
-PREVIEW_MODES = ("generic", "service", "manual", "shim")
+PREVIEW_MODES = ("generic", "service", "manual", "shim", "service-instance")
 ENTRY_KEYS = frozenset({
     "manifest_version", "label", "channels", "vercel_project",
     "source_dir", "vercel_link_dir", "build", "deploy_set",
@@ -593,6 +593,13 @@ PREVIEW_SERVICE_KEYS = frozenset({
     # casu stage5: preview/dev services may need secrets too
     # (panel auth); same env assembly as the service channel.
     "env_files", "env_header",
+    # service-instance mode: preview environment is a full
+    # service spec (sync_sets/unit_file/...), same shape as
+    # the service channel. preview is an environment, not a
+    # separate property (oz, dec 21 2026).
+    "mkdirs", "sync_sets", "env_from_remote", "remote_steps",
+    "cron", "unit_file", "health_urls", "health_checks",
+    "token_verify_base", "token_path",
 })
 SERVICE_KEYS = frozenset({
     "ssh_host", "ssh_key", "ssh_options", "remote_dir", "mkdirs",
@@ -1405,6 +1412,13 @@ def run_preview_deploy(project, entry, warnings, token_info,
     if mode in ("service", "shim"):
         return run_preview_service(project, entry, warnings,
                                    token_info, env=env)
+    if mode == "service-instance":
+        # preview environment = full service instance spec in
+        # <env>_service; deploy through service machinery.
+        ok, _base, dep, error = run_service_deploy(
+            project, entry, warnings, token_info,
+            spec_key=f"{env}_service")
+        return ok, preview_url, dep, error
     error = check_forbidden(project, entry)
     if error:
         return False, preview_url, None, error
@@ -1450,7 +1464,7 @@ def run_preview_deploy(project, entry, warnings, token_info,
         shutil.rmtree(stage_parent, ignore_errors=True)
 
 
-def run_service_deploy(project, entry, warnings, token_info):
+def run_service_deploy(project, entry, warnings, token_info, spec_key="service"):
     """service channel: a systemd service deployed entirely from
     its manifest spec — sync sets rsynced, .env assembled on the
     box from pending secret files (mode 600, values never
@@ -1462,7 +1476,7 @@ def run_service_deploy(project, entry, warnings, token_info):
     no ssh/systemctl. box data (db, ingest store) is never in a
     sync set, so redeploys cannot overwrite it.
     returns (ok, token_verify_base, None, error)."""
-    spec = entry["service"]
+    spec = entry[spec_key]
     remote_dir = spec["remote_dir"]
     token_base = spec["token_verify_base"]
     error = check_forbidden(project, entry)
@@ -1475,7 +1489,7 @@ def run_service_deploy(project, entry, warnings, token_info):
         source_dir = _source_dir(project, entry)
     except ValueError as e:
         return False, token_base, None, str(e)
-    local_target = os.environ.get("DEPLOY_BUDGET_SERVICE_TARGET")
+    local_target = os.environ.get("DEPLOY_BUDGET_SERVICE_TARGET" if spec_key == "service" else "DEPLOY_BUDGET_PREVIEW_TARGET")
     local_root = (Path(local_target).expanduser()
                   if local_target else None)
     root = str(local_root or remote_dir)
@@ -2825,7 +2839,7 @@ def main(argv=None):
                 manifest_checks = (
                     list(entry.get(f"{env}_verify_checks") or [])
                     + list(spec.get("verify_checks") or []))
-                token_base = f"https://{host}"
+                token_base = spec.get("token_verify_base") or f"https://{host}"
             else:  # service
                 spec = entry.get("service") or {}
                 check_urls = spec.get("verify_urls") \

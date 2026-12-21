@@ -2015,7 +2015,8 @@
     "ransom": {
       "label": "ransom",
       "channels": [
-        "service"
+        "service",
+        "preview"
       ],
       "source_dir": "~/workspace/audio-ransom-note",
       "verify_urls": [
@@ -2024,8 +2025,8 @@
       "canonical_host": "ransom.casuconsulto.click",
       "preview_label": "ransom",
       "preview_host": "ransom.preview.casuconsulto.click",
-      "preview_mode": "manual",
-      "notes": "audio ransom note say-driver (oz dec 12-13 2026): prod service on cloudzy :8077, preview is separate ransom-preview instance :8086 sharing corpus via symlinks (blobs 5.7g, no second copy). content served via api.casuconsulto.click/ransom (+/ransom-preview); canonical page is a shell calling the api host. ?env=preview|prod|clear override per toggle contract. passcode+guest gated, private_only corpus. db/blobs/renders data never in sync sets.",
+      "preview_mode": "service-instance",
+      "notes": "audio ransom note say-driver (oz dec 12-13 2026): prod service on cloudzy :8077, preview is separate ransom-preview instance :8086 sharing corpus via symlinks (blobs 5.7g, no second copy). content served via api.casuconsulto.click/ransom (+/ransom-preview); canonical page is a shell calling the api host. ?env=preview|prod|clear override per toggle contract. passcode+guest gated, private_only corpus. db/blobs/renders data never in sync sets. [dec 21 2026: ransom-preview merged in \u2014 preview is an environment (preview_service), not a separate property.]",
       "service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -2112,7 +2113,97 @@
           "https://ransom.casuconsulto.click/"
         ],
         "token_verify_base": "https://ransom.casuconsulto.click"
-      }
+      },
+      "preview_service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/projects/ransom-preview",
+        "mkdirs": [
+          "blobs",
+          "renders"
+        ],
+        "sync_sets": [
+          {
+            "src": "web/",
+            "dst": "web/",
+            "delete": true,
+            "excludes": [
+              "__pycache__/"
+            ]
+          },
+          {
+            "src": "ransom_note/",
+            "dst": "ransom_note/",
+            "delete": true,
+            "excludes": [
+              "__pycache__/",
+              "_transcribe_worker.py"
+            ]
+          },
+          {
+            "src": [
+              "README.md",
+              "ransom-preview.service"
+            ],
+            "dst": ""
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/ransom/passcode-hash",
+            "env_var": "RANSOM_PASSCODE_HASH",
+            "required": true
+          },
+          {
+            "local": "~/.config/ransom/guest-passcode-hash",
+            "env_var": "RANSOM_GUEST_PASSCODE_HASH",
+            "required": false
+          },
+          {
+            "local": "~/.config/ransom/guest2-passcode-hash",
+            "env_var": "RANSOM_GUEST2_PASSCODE_HASH",
+            "required": false
+          },
+          {
+            "local": "~/.config/ransom/service-token",
+            "env_var": "RANSOM_SERVICE_TOKEN",
+            "required": true
+          }
+        ],
+        "env_header": [
+          "# ransom secrets - mode 600, never in git.",
+          "# written by the deployment driver from the manifest."
+        ],
+        "unit_file": "ransom-preview.service",
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "ransom.preview.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# ransom preview instance (dec 13, 2026) - second service,\n# shared corpus via symlinks, own renders.\nransom.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8086\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "health_urls": [
+          "https://ransom.preview.casuconsulto.click/health"
+        ],
+        "verify_urls": [
+          "https://ransom.preview.casuconsulto.click/health",
+          "https://ransom.preview.casuconsulto.click/"
+        ],
+        "token_verify_base": "https://ransom.preview.casuconsulto.click"
+      },
+      "preview_verify_urls": [
+        "https://ransom.preview.casuconsulto.click/health"
+      ]
     },
     "aohell": {
       "manifest_version": 1,
@@ -2250,7 +2341,8 @@
     "discourse": {
       "label": "discourse",
       "channels": [
-        "service"
+        "service",
+        "preview"
       ],
       "source_dir": "~/workspace/discourse-api",
       "verify_urls": [
@@ -2260,8 +2352,8 @@
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "discourse",
       "preview_host": "discourse.preview.casuconsulto.click",
-      "preview_mode": "manual",
-      "notes": "site-wide discourse layer (oz dec 13, 2026): living summaries + turn-by-turn dialectic history attachable to any property subject, annotation pins, visitor commentary retained raw/private and integrated by hand. private by default, serve-time redaction. preview instance is the separate discourse-preview service entry (ec2 :8015, /discourse-preview) because an api-path service has no cloudzy preview vhost shape; box db data/discourse.db never in a sync set.",
+      "preview_mode": "service-instance",
+      "notes": "site-wide discourse layer (oz dec 13, 2026): living summaries + turn-by-turn dialectic history attachable to any property subject, annotation pins, visitor commentary retained raw/private and integrated by hand. private by default, serve-time redaction. preview instance is the separate discourse-preview service entry (ec2 :8015, /discourse-preview) because an api-path service has no cloudzy preview vhost shape; box db data/discourse.db never in a sync set. [dec 21 2026: discourse-preview merged in \u2014 preview is an environment (preview_service), not a separate property.]",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -2325,23 +2417,8 @@
           "https://api.casuconsulto.click/discourse/manifest.json"
         ],
         "token_verify_base": "https://api.casuconsulto.click/discourse"
-      }
-    },
-    "discourse-preview": {
-      "label": "discourse-preview",
-      "channels": [
-        "service"
-      ],
-      "source_dir": "~/workspace/discourse-api",
-      "verify_urls": [
-        "https://api.casuconsulto.click/discourse-preview/health"
-      ],
-      "canonical_host": "api.casuconsulto.click",
-      "preview_label": "discourse-preview",
-      "preview_host": "discourse-preview.preview.casuconsulto.click",
-      "preview_mode": "manual",
-      "notes": "preview instance of discourse (dec 13, 2026): same code, separate db/unit/port (:8015), mounted /discourse-preview via DISCOURSE_BASE. preview-first verification surface for the discourse service; box db never in a sync set.",
-      "service": {
+      },
+      "preview_service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "remote_dir": "/home/ubuntu/discourse-preview",
@@ -2404,12 +2481,16 @@
           "https://api.casuconsulto.click/discourse-preview/manifest.json"
         ],
         "token_verify_base": "https://api.casuconsulto.click/discourse-preview"
-      }
+      },
+      "preview_verify_urls": [
+        "https://api.casuconsulto.click/discourse-preview/health"
+      ]
     },
     "tasks": {
       "label": "tasks",
       "channels": [
-        "service"
+        "service",
+        "preview"
       ],
       "source_dir": "~/workspace/tasks-api",
       "verify_urls": [
@@ -2418,8 +2499,8 @@
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "tasks",
       "preview_host": "tasks.preview.casuconsulto.click",
-      "preview_mode": "manual",
-      "notes": "durable task store for the muse dash (dec 9, 2026): fastapi+sqlite ec2 :8005, /tasks on api router, never-delete lifecycle, dispatch via bidipoqo. onboarded to the driver dec 13, 2026 after env_from_remote/remote_steps/cron extensions; preview instance is the separate tasks-preview entry (ec2 :8016, tasks.preview host, empty store, no seed sync). box data/ + exports/ never in a sync set. deploy.sh in repo is retired by this manifest. passkey sign-in+enrollment dec 17, 2026: passkey.py in sync set; PASSKEY_STATE=/home/ubuntu/passkeys/passkeys.json set via Environment= in tasks.service (driver has no plain-env field for unit_file services), shared with tasks-preview so a passkey enrolled on either signs in on both.",
+      "preview_mode": "service-instance",
+      "notes": "durable task store for the muse dash (dec 9, 2026): fastapi+sqlite ec2 :8005, /tasks on api router, never-delete lifecycle, dispatch via bidipoqo. onboarded to the driver dec 13, 2026 after env_from_remote/remote_steps/cron extensions; preview instance is the separate tasks-preview entry (ec2 :8016, tasks.preview host, empty store, no seed sync). box data/ + exports/ never in a sync set. deploy.sh in repo is retired by this manifest. passkey sign-in+enrollment dec 17, 2026: passkey.py in sync set; PASSKEY_STATE=/home/ubuntu/passkeys/passkeys.json set via Environment= in tasks.service (driver has no plain-env field for unit_file services), shared with tasks-preview so a passkey enrolled on either signs in on both. [dec 21 2026: tasks-preview merged in \u2014 preview is an environment (preview_service), not a separate property.]",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -2518,23 +2599,8 @@
           "https://api.casuconsulto.click/tasks/health"
         ],
         "token_verify_base": "https://api.casuconsulto.click/tasks"
-      }
-    },
-    "tasks-preview": {
-      "label": "tasks-preview",
-      "channels": [
-        "service"
-      ],
-      "source_dir": "~/workspace/tasks-api",
-      "verify_urls": [
-        "https://tasks.preview.casuconsulto.click/tasks/health"
-      ],
-      "canonical_host": "api.casuconsulto.click",
-      "preview_label": "tasks-preview",
-      "preview_host": "tasks.preview.casuconsulto.click",
-      "preview_mode": "manual",
-      "notes": "preview instance of tasks (dec 13, 2026): same code, separate unit/port (:8016)/store under tasks.preview.casuconsulto.click so /tasks paths stay intact; seed.json deliberately not synced, store starts empty; same passcode/tokens as prod via env assembly. passkey dec 17, 2026: passkey.py in sync set, unit environment PASSKEY_STATE=/home/ubuntu/passkeys/passkeys.json (shared registry with prod).",
-      "service": {
+      },
+      "preview_service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "remote_dir": "/home/ubuntu/tasks-preview",
@@ -2644,114 +2710,16 @@
           "https://tasks.preview.casuconsulto.click/tasks/health"
         ],
         "token_verify_base": "https://tasks.preview.casuconsulto.click/tasks"
-      }
-    },
-    "ransom-preview": {
-      "label": "ransom-preview",
-      "channels": [
-        "service"
-      ],
-      "source_dir": "~/workspace/audio-ransom-note",
-      "verify_urls": [
-        "https://ransom.preview.casuconsulto.click/health"
-      ],
-      "canonical_host": "ransom.preview.casuconsulto.click",
-      "preview_label": "ransom",
-      "preview_host": "ransom.preview.casuconsulto.click",
-      "preview_mode": "manual",
-      "notes": "ransom preview instance (oz dec 13 2026, phase 5): second service :8086, own code/renders/env/token, corpus shared read-mostly via symlinks to /srv/projects/ransom (ransom.db, blobs). deploy here first, verify, then prod. api route api.casuconsulto.click/ransom-preview.",
-      "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
-        "ssh_options": [
-          "-o",
-          "ProxyCommand=none"
-        ],
-        "remote_dir": "/srv/projects/ransom-preview",
-        "mkdirs": [
-          "blobs",
-          "renders"
-        ],
-        "sync_sets": [
-          {
-            "src": "web/",
-            "dst": "web/",
-            "delete": true,
-            "excludes": [
-              "__pycache__/"
-            ]
-          },
-          {
-            "src": "ransom_note/",
-            "dst": "ransom_note/",
-            "delete": true,
-            "excludes": [
-              "__pycache__/",
-              "_transcribe_worker.py"
-            ]
-          },
-          {
-            "src": [
-              "README.md",
-              "ransom-preview.service"
-            ],
-            "dst": ""
-          }
-        ],
-        "env_files": [
-          {
-            "local": "~/.config/ransom/passcode-hash",
-            "env_var": "RANSOM_PASSCODE_HASH",
-            "required": true
-          },
-          {
-            "local": "~/.config/ransom/guest-passcode-hash",
-            "env_var": "RANSOM_GUEST_PASSCODE_HASH",
-            "required": false
-          },
-          {
-            "local": "~/.config/ransom/guest2-passcode-hash",
-            "env_var": "RANSOM_GUEST2_PASSCODE_HASH",
-            "required": false
-          },
-          {
-            "local": "~/.config/ransom/service-token",
-            "env_var": "RANSOM_SERVICE_TOKEN",
-            "required": true
-          }
-        ],
-        "env_header": [
-          "# ransom secrets - mode 600, never in git.",
-          "# written by the deployment driver from the manifest."
-        ],
-        "unit_file": "ransom-preview.service",
-        "caddy": {
-          "snippets": [
-            {
-              "marker": "ransom.preview.casuconsulto.click {",
-              "anchor": "up.casuconsulto.click {",
-              "position": "before",
-              "text": "# ransom preview instance (dec 13, 2026) - second service,\n# shared corpus via symlinks, own renders.\nransom.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8086\n}\n\n"
-            }
-          ],
-          "sudo": true,
-          "validate_sudo": true,
-          "reload_sudo": true
-        },
-        "health_urls": [
-          "https://ransom.preview.casuconsulto.click/health"
-        ],
-        "verify_urls": [
-          "https://ransom.preview.casuconsulto.click/health",
-          "https://ransom.preview.casuconsulto.click/"
-        ],
-        "token_verify_base": "https://ransom.preview.casuconsulto.click"
-      }
+      },
+      "preview_verify_urls": [
+        "https://tasks.preview.casuconsulto.click/tasks/health"
+      ]
     },
     "registry": {
       "label": "registry",
       "channels": [
-        "service"
+        "service",
+        "preview"
       ],
       "source_dir": "~/workspace/registry-api",
       "verify_urls": [
@@ -2761,8 +2729,8 @@
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "registry",
       "preview_host": "registry.preview.casuconsulto.click",
-      "preview_mode": "manual",
-      "notes": "site-wide registry service (oz dec 13, 2026): one record per project plus categories/stats/now, readable by every property, computed github rows, hub bundle + hub-cards fragment. api-path service exception like discourse (no subdomain/middleware front: no canonical page to flip, consumers address it by api path); preview instance is the separate registry-preview entry (ec2 :8018, /registry-preview). box db data/registry.db never in a sync set; seed.json seeds first boot only.",
+      "preview_mode": "service-instance",
+      "notes": "site-wide registry service (oz dec 13, 2026): one record per project plus categories/stats/now, readable by every property, computed github rows, hub bundle + hub-cards fragment. api-path service exception like discourse (no subdomain/middleware front: no canonical page to flip, consumers address it by api path); preview instance is the separate registry-preview entry (ec2 :8018, /registry-preview). box db data/registry.db never in a sync set; seed.json seeds first boot only. [dec 21 2026: registry-preview merged in \u2014 preview is an environment (preview_service), not a separate property.]",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -2827,24 +2795,8 @@
           "https://api.casuconsulto.click/registry/manifest.json"
         ],
         "token_verify_base": "https://api.casuconsulto.click/registry"
-      }
-    },
-    "registry-preview": {
-      "label": "registry-preview",
-      "channels": [
-        "service"
-      ],
-      "source_dir": "~/workspace/registry-api",
-      "verify_urls": [
-        "https://api.casuconsulto.click/registry-preview/health",
-        "https://api.casuconsulto.click/registry-preview/manifest.json"
-      ],
-      "canonical_host": "api.casuconsulto.click",
-      "preview_label": "registry-preview",
-      "preview_host": "registry-preview.preview.casuconsulto.click",
-      "preview_mode": "manual",
-      "notes": "preview instance of registry (dec 13, 2026): same code, separate db/unit/port (:8018), mounted /registry-preview via REGISTRY_BASE. preview-first verification surface for the registry service; box db never in a sync set.",
-      "service": {
+      },
+      "preview_service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "remote_dir": "/home/ubuntu/registry-preview",
@@ -2908,7 +2860,11 @@
           "https://api.casuconsulto.click/registry-preview/manifest.json"
         ],
         "token_verify_base": "https://api.casuconsulto.click/registry-preview"
-      }
+      },
+      "preview_verify_urls": [
+        "https://api.casuconsulto.click/registry-preview/health",
+        "https://api.casuconsulto.click/registry-preview/manifest.json"
+      ]
     },
     "hardchats": {
       "manifest_version": 1,
@@ -3037,7 +2993,8 @@
     "player-api": {
       "label": "player-api",
       "channels": [
-        "service"
+        "service",
+        "preview"
       ],
       "source_dir": "~/workspace/vercel-apps/player",
       "verify_urls": [
@@ -3046,8 +3003,8 @@
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "player",
       "preview_host": "player.preview.casuconsulto.click",
-      "preview_mode": "manual",
-      "notes": "la.playa api on api box (oz dec 13 2026): node zero-dep adapter over player handler modules, file store, docs/api-box-migration.md in player repo.",
+      "preview_mode": "service-instance",
+      "notes": "la.playa api on api box (oz dec 13 2026): node zero-dep adapter over player handler modules, file store, docs/api-box-migration.md in player repo. [dec 21 2026: player-api-preview merged in \u2014 preview is an environment (preview_service), not a separate property.]",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -3136,23 +3093,8 @@
             }
           ]
         }
-      }
-    },
-    "player-api-preview": {
-      "label": "player-api-preview",
-      "channels": [
-        "service"
-      ],
-      "source_dir": "~/workspace/vercel-apps/player",
-      "verify_urls": [
-        "https://api.casuconsulto.click/player-preview/health"
-      ],
-      "canonical_host": "api.casuconsulto.click",
-      "preview_label": "player",
-      "preview_host": "api.casuconsulto.click",
-      "preview_mode": "manual",
-      "notes": "la.playa api on api box (oz dec 13 2026): node zero-dep adapter over player handler modules, file store, docs/api-box-migration.md in player repo. preview mounts api.casuconsulto.click/player-preview (player.preview dns points at cloudzy wildcard; explicit record owed if subdomain wanted).",
-      "service": {
+      },
+      "preview_service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "remote_dir": "/home/ubuntu/player-api-preview",
@@ -3240,7 +3182,10 @@
             }
           ]
         }
-      }
+      },
+      "preview_verify_urls": [
+        "https://api.casuconsulto.click/player-preview/health"
+      ]
     },
     "roland-rack": {
       "manifest_version": 1,
@@ -3278,7 +3223,8 @@
     "blog-api": {
       "label": "blog-api",
       "channels": [
-        "service"
+        "service",
+        "preview"
       ],
       "source_dir": "~/workspace/blog",
       "verify_urls": [
@@ -3288,8 +3234,8 @@
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "blog-api",
       "preview_host": "blog-api.preview.casuconsulto.click",
-      "preview_mode": "manual",
-      "notes": "blog api (oz dec 13, 2026): posts/topics/daily-skips store, draft gate, archive provenance. preview instance is blog-api-preview (ec2 :8022, /blog-preview). box db data/blog.db never in a sync set. write token ~/.config/blog/write-token.",
+      "preview_mode": "service-instance",
+      "notes": "blog api (oz dec 13, 2026): posts/topics/daily-skips store, draft gate, archive provenance. preview instance is blog-api-preview (ec2 :8022, /blog-preview). box db data/blog.db never in a sync set. write token ~/.config/blog/write-token. [dec 21 2026: blog-api-preview merged in \u2014 preview is an environment (preview_service), not a separate property.]",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -3351,24 +3297,8 @@
           "https://api.casuconsulto.click/blog/health"
         ],
         "token_verify_base": "https://api.casuconsulto.click/blog"
-      }
-    },
-    "blog-api-preview": {
-      "label": "blog-api-preview",
-      "channels": [
-        "service"
-      ],
-      "source_dir": "~/workspace/blog",
-      "verify_urls": [
-        "https://api.casuconsulto.click/blog-preview/health",
-        "https://api.casuconsulto.click/blog-preview/manifest.json"
-      ],
-      "canonical_host": "api.casuconsulto.click",
-      "preview_label": "blog-api-preview",
-      "preview_host": "blog-api-preview.preview.casuconsulto.click",
-      "preview_mode": "manual",
-      "notes": "blog api (oz dec 13, 2026): posts/topics/daily-skips store, draft gate, archive provenance. preview instance is blog-api-preview (ec2 :8022, /blog-preview). box db data/blog.db never in a sync set. write token ~/.config/blog/write-token.",
-      "service": {
+      },
+      "preview_service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "remote_dir": "/home/ubuntu/blog-preview",
@@ -3429,7 +3359,11 @@
           "https://api.casuconsulto.click/blog-preview/health"
         ],
         "token_verify_base": "https://api.casuconsulto.click/blog-preview"
-      }
+      },
+      "preview_verify_urls": [
+        "https://api.casuconsulto.click/blog-preview/health",
+        "https://api.casuconsulto.click/blog-preview/manifest.json"
+      ]
     },
     "blog": {
       "manifest_version": 1,
@@ -3749,7 +3683,8 @@
     "cads": {
       "label": "cads",
       "channels": [
-        "service"
+        "service",
+        "preview"
       ],
       "source_dir": "~/workspace/cads-api",
       "verify_urls": [
@@ -3759,8 +3694,8 @@
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "cads",
       "preview_host": "cads.preview.casuconsulto.click",
-      "preview_mode": "manual",
-      "notes": "the battery (dec 14, 2026): stdlib python + sqlite ec2 :8006, /cads on api router. onboarded to the driver dec 14 for the battery build (spec named registry bootstrap as prerequisite); preview instance is the separate cads-preview entry (ec2 :8026, empty store). box data/ never in a sync set; db migration additive in app connect(). deploy.sh in repo retired by this manifest.",
+      "preview_mode": "service-instance",
+      "notes": "the battery (dec 14, 2026): stdlib python + sqlite ec2 :8006, /cads on api router. onboarded to the driver dec 14 for the battery build (spec named registry bootstrap as prerequisite); preview instance is the separate cads-preview entry (ec2 :8026, empty store). box data/ never in a sync set; db migration additive in app connect(). deploy.sh in repo retired by this manifest. [dec 21 2026: cads-preview merged in \u2014 preview is an environment (preview_service), not a separate property.]",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -3812,23 +3747,8 @@
             }
           ]
         }
-      }
-    },
-    "cads-preview": {
-      "label": "cads-preview",
-      "channels": [
-        "service"
-      ],
-      "source_dir": "~/workspace/cads-api",
-      "verify_urls": [
-        "https://cads.preview.casuconsulto.click/cads/health"
-      ],
-      "canonical_host": "api.casuconsulto.click",
-      "preview_label": "cads-preview",
-      "preview_host": "cads.preview.casuconsulto.click",
-      "preview_mode": "manual",
-      "notes": "preview instance of cads (dec 14, 2026): same code, separate unit/port (:8026)/empty store under cads.preview.casuconsulto.click so /cads paths stay intact; no seed sync, store starts empty; same write token via env assembly.",
-      "service": {
+      },
+      "preview_service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "remote_dir": "/home/ubuntu/cads-preview",
@@ -3896,7 +3816,10 @@
             }
           ]
         }
-      }
+      },
+      "preview_verify_urls": [
+        "https://cads.preview.casuconsulto.click/cads/health"
+      ]
     },
     "ai-or-nah": {
       "manifest_version": 1,
@@ -5061,71 +4984,12 @@
         "token_verify_base": "https://infra.casuconsulto.click"
       }
     },
-    "casu-api-preview": {
-      "manifest_version": 1,
-      "label": "casu-api-preview",
-      "channels": [
-        "service"
-      ],
-      "source_dir": "~/workspace/casu",
-      "verify_urls": [
-        "https://api.casuconsulto.click/casu-preview/health",
-        "https://api.casuconsulto.click/casu-preview/manifest.json"
-      ],
-      "canonical_host": "api.casuconsulto.click",
-      "preview_label": "casu-api-preview",
-      "preview_host": "api.casuconsulto.click",
-      "preview_mode": "manual",
-      "notes": "casu server read-only slice v1 (oz dec 19 2026): structure/status/process/store/log inventory under existing api host /casu-preview, ec2 :8033, GET/HEAD only public summary sensitive excluded, auth owed actions/private v2. panel gathers status.json.",
-      "service": {
-        "ssh_host": "ubuntu@54.204.96.124",
-        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
-        "remote_dir": "/home/ubuntu/casu-preview",
-        "sync_sets": [
-          {
-            "src": [
-              "server/app.py",
-              "server/README.md",
-              "server/casu-preview.service"
-            ],
-            "dst": ""
-          }
-        ],
-        "unit_file": "casu-preview.service",
-        "caddy": {
-          "site": "api.casuconsulto.click",
-          "handles": [
-            {
-              "path": "/casu-preview*",
-              "upstream": "127.0.0.1:8033",
-              "comment": "casu server read-only /casu-preview ec2 :8033 no prefix strip"
-            }
-          ]
-        },
-        "health_urls": [
-          "https://api.casuconsulto.click/casu-preview/health"
-        ],
-        "health_checks": [
-          {
-            "url": "https://api.casuconsulto.click/casu-preview/status.json",
-            "contains": [
-              "casu-server",
-              "read-only"
-            ]
-          }
-        ],
-        "verify_urls": [
-          "https://api.casuconsulto.click/casu-preview/health",
-          "https://api.casuconsulto.click/casu-preview/manifest.json"
-        ],
-        "token_verify_base": "https://api.casuconsulto.click/casu-preview"
-      }
-    },
     "casu-api": {
       "manifest_version": 1,
       "label": "casu-api",
       "channels": [
-        "service"
+        "service",
+        "preview"
       ],
       "source_dir": "~/workspace/casu",
       "verify_urls": [
@@ -5135,8 +4999,8 @@
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "casu-api",
       "preview_host": "api.casuconsulto.click",
-      "preview_mode": "manual",
-      "notes": "casu server read-only slice v1 (oz dec 19 2026): structure/status/process/store/log inventory under existing api host /casu, ec2 :8034, GET/HEAD only public summary sensitive excluded, auth owed actions/private v2. panel gathers status.json.",
+      "preview_mode": "service-instance",
+      "notes": "casu server read-only slice v1 (oz dec 19 2026): structure/status/process/store/log inventory under existing api host /casu, ec2 :8034, GET/HEAD only public summary sensitive excluded, auth owed actions/private v2. panel gathers status.json. [dec 21 2026: casu-api-preview merged in \u2014 preview is an environment (preview_service), not a separate property.]",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -5179,7 +5043,54 @@
           "https://api.casuconsulto.click/casu/manifest.json"
         ],
         "token_verify_base": "https://api.casuconsulto.click/casu"
-      }
+      },
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/casu-preview",
+        "sync_sets": [
+          {
+            "src": [
+              "server/app.py",
+              "server/README.md",
+              "server/casu-preview.service"
+            ],
+            "dst": ""
+          }
+        ],
+        "unit_file": "casu-preview.service",
+        "caddy": {
+          "site": "api.casuconsulto.click",
+          "handles": [
+            {
+              "path": "/casu-preview*",
+              "upstream": "127.0.0.1:8033",
+              "comment": "casu server read-only /casu-preview ec2 :8033 no prefix strip"
+            }
+          ]
+        },
+        "health_urls": [
+          "https://api.casuconsulto.click/casu-preview/health"
+        ],
+        "health_checks": [
+          {
+            "url": "https://api.casuconsulto.click/casu-preview/status.json",
+            "contains": [
+              "casu-server",
+              "read-only"
+            ]
+          }
+        ],
+        "verify_urls": [
+          "https://api.casuconsulto.click/casu-preview/health",
+          "https://api.casuconsulto.click/casu-preview/manifest.json"
+        ],
+        "token_verify_base": "https://api.casuconsulto.click/casu-preview"
+      },
+      "preview_verify_urls": [
+        "https://api.casuconsulto.click/casu-preview/health",
+        "https://api.casuconsulto.click/casu-preview/manifest.json"
+      ]
     },
     "casu-host-cloudzy": {
       "label": "casu-host",
