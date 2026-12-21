@@ -11,7 +11,11 @@
   "trackist": {
    "canonical_host": "trackist.casuconsulto.click",
    "preview_origin": "https://trackist.preview.casuconsulto.click",
-   "prod_bundle": "trackist"
+   "prod_bundle": "trackist",
+   "og": {
+    "data": "api/song-data.json",
+    "origin": "https://trackist.casuconsulto.click"
+   }
   },
   "dashboard": {
    "canonical_host": "dashboard.casuconsulto.click",

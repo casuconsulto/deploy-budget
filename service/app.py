@@ -1689,6 +1689,58 @@ class Handler(BaseHTTPRequestHandler):
             b"<!doctype html><title>not found</title>"
             b"<p>not found in the prod bundle.</p>"), None
 
+    _og_data_cache = {}
+
+    def _serve_song_og(self, conn, config, rest):
+        """Per-song og injection for og-configured projects
+        (trackist): /player/<id> serves player.html, /<id> and
+        /tracker/<id> serve index.html, meta rewritten from the
+        bundle's song-data.json. /player alone serves player.html
+        (its own player og). None = not a song path, fall through.
+        any failure falls through too — generic embed beats 500."""
+        og = config.get("og")
+        if not og or not config.get("prod_bundle"):
+            return None
+        m = re.fullmatch(r"(player|tracker)/([^/]+)/?", rest or "")
+        root_id = re.fullmatch(
+            r"([0-9A-Za-z]{8}|[a-z0-9]+(?:-[a-z0-9]+)+)/?",
+            rest or "")
+        if m:
+            mode = "player" if m.group(1) == "player" else "editor"
+            raw_id = m.group(2)
+        elif root_id and "." not in rest:
+            mode, raw_id = "editor", root_id.group(1)
+        elif rest in ("player", "player/"):
+            mode, raw_id = "player", None
+        else:
+            return None
+        root = self._ingest_root()
+        page_name = "player.html" if mode == "player" else "index.html"
+        found = ingest_channel.active_file(
+            conn, root, config["prod_bundle"], page_name)
+        if found is None:
+            return None
+        data, ctype, bundle_id, _sha = found
+        if raw_id:
+            cache_key = (config["prod_bundle"], bundle_id)
+            song_data = self._og_data_cache.get(cache_key)
+            if song_data is None:
+                raw = ingest_channel.active_file(
+                    conn, root, config["prod_bundle"],
+                    og.get("data", "api/song-data.json"))
+                if raw is None:
+                    return None
+                try:
+                    song_data = json.loads(raw[0])
+                except ValueError:
+                    return None
+                self._og_data_cache = {cache_key: song_data}
+            origin = og.get("origin") or (
+                "https://" + config.get("canonical_host", ""))
+            data = toggle.inject_song_og(
+                data, song_data, raw_id, mode, origin)
+        return 200, ctype, data, bundle_id
+
     def _serve_ssr(self, slug, rest, query, head_only=False):
         """GET/HEAD /ssr/<slug>/<path> — the toggle router.
 
@@ -1750,8 +1802,9 @@ class Handler(BaseHTTPRequestHandler):
                         extra_headers={"Location":
                             config["prod_fallback_url"]
                             + path + "?env=prod"}, slug=slug)
-                status, ctype, body, bundle_id = \
-                    self._serve_prod_bundle(conn, config, rest)
+                status, ctype, body, bundle_id = (
+                    self._serve_song_og(conn, config, rest)
+                    or self._serve_prod_bundle(conn, config, rest))
                 return self._send_bytes(
                     status, body, ctype, "prod-fallback", source,
                     set_cookie=set_cookie, head_only=head_only, slug=slug,
@@ -1767,8 +1820,9 @@ class Handler(BaseHTTPRequestHandler):
                     extra_headers={"Location":
                         config["prod_fallback_url"] + path},
                     slug=slug)
-            status, ctype, body, bundle_id = \
-                self._serve_prod_bundle(conn, config, rest)
+            status, ctype, body, bundle_id = (
+                self._serve_song_og(conn, config, rest)
+                or self._serve_prod_bundle(conn, config, rest))
             return self._send_bytes(
                 status, body, ctype, "prod", source,
                 set_cookie=set_cookie, head_only=head_only, slug=slug,

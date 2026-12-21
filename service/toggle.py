@@ -22,6 +22,7 @@ switch flips are ledger-recorded by app.py (channel=switch,
 charge unbudgeted) so every flip is auditable with who/why.
 """
 
+import html as _html
 import json
 import os
 import re
@@ -189,3 +190,85 @@ def ssr_projects():
             return json.load(fh).get("projects", {})
     except (OSError, ValueError):
         return {}
+
+
+# ---------------------------------------------------------- song og
+# per-song embed injection (oz dec 21 2026: track/player pages
+# unfurled with generic editor copy). ported from trackist
+# tools/preview-server.py, which had it right on preview; the
+# canonical ssr bundle path never injected. config-driven:
+# ssr-projects.json project "og": {data: bundle path to
+# song-data.json, origin}. data shape {songs, aliases, shortById}.
+
+def _lower(s):
+    return str(s or "").strip().lower()
+
+
+def song_og_title(song, mode):
+    name = _lower(song.get("title")) or "untitled"
+    artist = _lower(song.get("artist"))
+    where = "trackist player" if mode == "player" else "trackist editor"
+    return f"{name} — {artist} · {where}" if artist else f"{name} · {where}"
+
+
+def song_og_description(song, mode):
+    bits = []
+    if song.get("format"):
+        bits.append(f"{_lower(song['format'])} module")
+    if song.get("channels"):
+        bits.append(f"{song['channels']} channels")
+    if song.get("patterns"):
+        bits.append(f"{song['patterns']} patterns")
+    if song.get("instruments"):
+        bits.append(f"{song['instruments']} instruments")
+    if song.get("size"):
+        bits.append(f"{max(1, round(song['size'] / 1024))} kb")
+    if song.get("game"):
+        bits.append(f"from {_lower(song['game'])}")
+    verb = ("listen in trackist player, multitrack exposed"
+            if mode == "player" else "open in the trackist editor")
+    desc = " · ".join(bits)
+    desc = f"{desc} — {verb}." if desc else f"{verb}."
+    if song.get("message"):
+        desc += f" \u201c{_lower(song['message'])}\u201d"
+    return desc[:297].rstrip() + "…" if len(desc) > 300 else desc
+
+
+def inject_song_og(html_bytes, data, raw_id, mode, origin):
+    """Rewrite title/description/og/twitter meta for one song.
+    unknown id: page unchanged (generic embed, honest fallback)."""
+    semantic = data.get("aliases", {}).get(raw_id)
+    song = data.get("songs", {}).get(semantic) if semantic else None
+    if not song:
+        return html_bytes
+    short = data["shortById"][semantic]
+    title = song_og_title(song, mode)
+    desc = song_og_description(song, mode)
+    url = (f"{origin}/player/{short}" if mode == "player"
+           else f"{origin}/{short}")
+    image = (f"{origin}/assets/og-image-player.png" if mode == "player"
+             else f"{origin}/assets/og-image.png")
+    esc = lambda v: _html.escape(str(v), quote=True)
+    page = html_bytes.decode("utf-8", "replace")
+    subs = [
+        (r"<title>[^<]*</title>", f"<title>{esc(title)}</title>"),
+        (r'(<meta name="description" content=")[^"]*(")',
+         rf"\g<1>{esc(desc)}\g<2>"),
+        (r'(<meta property="og:url" content=")[^"]*(")',
+         rf"\g<1>{esc(url)}\g<2>"),
+        (r'(<meta property="og:title" content=")[^"]*(")',
+         rf"\g<1>{esc(title)}\g<2>"),
+        (r'(<meta property="og:description" content=")[^"]*(")',
+         rf"\g<1>{esc(desc)}\g<2>"),
+        (r'(<meta property="og:image" content=")[^"]*(")',
+         rf"\g<1>{esc(image)}\g<2>"),
+        (r'(<meta name="twitter:title" content=")[^"]*(")',
+         rf"\g<1>{esc(title)}\g<2>"),
+        (r'(<meta name="twitter:description" content=")[^"]*(")',
+         rf"\g<1>{esc(desc)}\g<2>"),
+        (r'(<meta name="twitter:image" content=")[^"]*(")',
+         rf"\g<1>{esc(image)}\g<2>"),
+    ]
+    for pat, rep in subs:
+        page = re.sub(pat, rep, page, count=1)
+    return page.encode()

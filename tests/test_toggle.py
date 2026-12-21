@@ -465,5 +465,48 @@ class TestSwitchApi(ToggleCase):
             self.assertEqual(headers["Location"], location)
 
 
+class SongOgCase(unittest.TestCase):
+    DATA = {
+        "songs": {"xm-138": {"title": "Dead Feelings",
+                             "artist": "Carter", "format": "xm",
+                             "channels": 6, "patterns": 39,
+                             "instruments": 31, "size": 84828}},
+        "aliases": {"carter-dead-feelings": "xm-138",
+                    "xm-138": "xm-138"},
+        "shortById": {"xm-138": "AUJwv9Mo"},
+    }
+    PAGE = (b'<html><head><title>trackist</title>'
+            b'<meta name="description" content="generic" />'
+            b'<meta property="og:url" content="https://x/" />'
+            b'<meta property="og:title" content="generic" />'
+            b'<meta property="og:description" content="generic" />'
+            b'<meta property="og:image" content="https://x/a.png" />'
+            b'<meta name="twitter:title" content="generic" />'
+            b'<meta name="twitter:description" content="generic" />'
+            b'<meta name="twitter:image" content="https://x/a.png" />'
+            b'</head></html>')
+
+    def test_player_song_og(self):
+        out = toggle.inject_song_og(
+            self.PAGE, self.DATA, "carter-dead-feelings", "player",
+            "https://trackist.casuconsulto.click").decode()
+        self.assertIn("dead feelings — carter · trackist player", out)
+        self.assertIn("/player/AUJwv9Mo", out)
+        self.assertIn("og-image-player.png", out)
+        self.assertIn("xm module · 6 channels", out)
+        self.assertNotIn('content="generic"', out)
+
+    def test_editor_song_og_and_unknown_id(self):
+        out = toggle.inject_song_og(
+            self.PAGE, self.DATA, "xm-138", "editor",
+            "https://trackist.casuconsulto.click").decode()
+        self.assertIn("dead feelings — carter · trackist editor", out)
+        self.assertIn('content="https://trackist.casuconsulto.click/AUJwv9Mo"', out)
+        same = toggle.inject_song_og(
+            self.PAGE, self.DATA, "nope-nope", "player",
+            "https://trackist.casuconsulto.click")
+        self.assertEqual(same, self.PAGE)
+
+
 if __name__ == "__main__":
     unittest.main()
