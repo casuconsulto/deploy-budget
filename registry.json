@@ -3680,6 +3680,12 @@
               "anchor": "343.preview.casuconsulto.click {",
               "position": "before",
               "text": "# living-wiki-explorer own label (dec 20 2026)\nexplorer.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8013\n}\n\n"
+            },
+            {
+              "marker": "suno-explorer.preview.casuconsulto.click {",
+              "anchor": "343.preview.casuconsulto.click {",
+              "position": "before",
+              "text": "# suno explorer ssr preview, property name not backend (dec 21 2026 backend-name-leak fix)\nsuno-explorer.preview.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\trewrite * /ssr-host{uri}\n\treverse_proxy https://api.casuconsulto.click {\n\t\theader_up Host api.casuconsulto.click\n\t}\n}\n\n"
             }
           ],
           "sudo": true,
@@ -4503,10 +4509,10 @@
         "https://api.casuconsulto.click/ssr-host/"
       ],
       "canonical_host": "api.casuconsulto.click",
-      "preview_label": "ssr-host",
-      "preview_host": "ssr-host.preview.casuconsulto.click",
+      "preview_label": "suno-explorer",
+      "preview_host": "suno-explorer.preview.casuconsulto.click",
       "preview_mode": "manual",
-      "notes": "generalized node ssr host + explorer module #1 (oz dec 18 2026 23:26 cst, spec in repo spec.md). PREVIEW ONLY: SSR_PREVIEW=1 pill+noindex, canonical suno.casuconsulto.click untouched until oz flips. ec2 :8032, db copy at modules/explorer/data/ozmos.db is box data, never in sync sets. ssr-host.preview dns A record to ec2 owed (porkbun, tasks.preview precedent); until then api handle is verification-only (absolute links assume root). scratch fault module enabled on preview for isolation proof.",
+      "notes": "generalized node ssr host + explorer module #1 (oz dec 18 2026 23:26 cst, spec in repo spec.md). PREVIEW ONLY: SSR_PREVIEW=1 pill+noindex, canonical suno.casuconsulto.click untouched until oz flips. ec2 :8032, db copy at modules/explorer/data/ozmos.db is box data, never in sync sets. backend-name-leak fix dec 21 2026 (oz FIX): public preview renamed ssr-host.preview -> suno-explorer.preview (property name), cloudzy caddy proxy via preview-host snippet to api /ssr-host handle; ec2 backend vhost removed. scratch fault module enabled on preview for isolation proof.",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -4573,12 +4579,6 @@
         },
         "caddy": {
           "snippets": [
-            {
-              "marker": "ssr-host.preview.casuconsulto.click {",
-              "anchor": "tasks.preview.casuconsulto.click {",
-              "position": "before",
-              "text": "# ssr host preview (dec 18, 2026) - explorer module #1, backend on :8032.\nssr-host.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8032\n}\n\n"
-            },
             {
               "marker": "handle /ssr-host*",
               "anchor": "\thandle /gitlog* {",
