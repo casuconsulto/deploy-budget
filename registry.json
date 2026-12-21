@@ -4223,7 +4223,6 @@
       ],
       "canonical_host": "aohell.casuconsulto.click",
       "preview_label": "aohell-shell",
-      "preview_host": "aohell-shell.preview.casuconsulto.click",
       "preview_mode": "manual",
       "notes": "aohell canonical shell (dec 18 2026 vercel exit): caddy aohell.casuconsulto.click -> canonical-shell :8092, switch-aware streaming proxy prod :8078 / preview :8079, NO ssr-router detour (GET/HEAD buffered detour kills POST /_aohell/connect + streamed generation). badge cookie aohell-env-mode=<mode> every response (shell pill), x-canonical-preview overridden, noindex stripped on canonical preview, no-store. switch KEEPS preview (oz dec 13: keep switch on preview, iterating); shell deploy is not a flip, ?env=prod reaches prod origin.",
       "service": {
@@ -5583,7 +5582,6 @@
       ],
       "canonical_host": "approve.casuconsulto.click",
       "preview_label": "approve",
-      "preview_host": "approve.preview.casuconsulto.click",
       "preview_mode": "manual",
       "notes": "approve passkey approval page (local-agent phone approval + deck cards). static only: index.html + assets/ + icons/ + manifest.webmanifest + sw.js to cloudzy caddy root /srv/approve-prod/www (vhost + sw.js no-store managed on box, not in manifest; no unit, no env). manifest encoded dec 20 2026 from the README rsync precedent so deploys go through the driver service channel; tests/tools/.vercel never sync. token at approve.casuconsulto.click/.deploy-token from www root. verify checks pin live passkey shape (residentKey required, transports internal+hybrid).",
       "service": {
