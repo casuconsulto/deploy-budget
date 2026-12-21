@@ -23,6 +23,12 @@
 // preview upstream failure on GET/HEAD fails open to prod with
 // x-served-from: prod-fallback (toggle contract); other methods
 // are never replayed — a failed POST is a 502, not a duplicate.
+// failure includes connection error, 5xx status, and no response
+// headers within SHELL_PREVIEW_TIMEOUT_MS (default 10000): tunes
+// preview ssr renders used to hang ~31s into a 501 under load
+// (dec 20 2026) and the shell faithfully proxied the hang + 501
+// onto the canonical url. prod 5xx passes through untouched —
+// fallback is preview-only, and only once.
 //
 // env: SHELL_SLUG, SHELL_PORT, SHELL_PROD, SHELL_PREVIEW,
 // SHELL_ALWAYS_PROD_PREFIXES (comma list; tunes /api/player/ —
@@ -51,6 +57,8 @@ const NO_STORE = process.env.SHELL_NO_STORE === '1';
 const TOKEN_FILE = process.env.SHELL_TOKEN_FILE || '';
 const ALWAYS_PROD = (process.env.SHELL_ALWAYS_PROD_PREFIXES || '')
   .split(',').map((p) => p.trim()).filter(Boolean);
+const PREVIEW_TIMEOUT_MS = Number(
+  process.env.SHELL_PREVIEW_TIMEOUT_MS || 10000);
 
 // byte-identical to service/toggle.py BADGE_HTML (ssr-kit too).
 export const BADGE_HTML = '<a id="casu-preview-badge" href="?env=clear" '
@@ -115,10 +123,28 @@ function proxy(req, res, upstream, mode, source, setCookies, isFallback) {
   headers['x-canonical-preview'] = mode === 'preview' ? '1' : '0';
   headers['x-forwarded-host'] = req.headers.host || '';
   headers.host = upstream.host;
+  // preview GET/HEAD may fail open to prod exactly once, on
+  // error, 5xx, or header timeout — whichever comes first.
+  const canFallback = mode === 'preview' && !isFallback
+    && (req.method === 'GET' || req.method === 'HEAD');
+  let settled = false;
+  const failOpen = () => {
+    if (settled || res.headersSent) return false;
+    settled = true;
+    req.resume();
+    proxy(req, res, PROD, 'prod', source, setCookies, true);
+    return true;
+  };
   const up = http.request({
     hostname: upstream.hostname, port: upstream.port,
     path: req.url, method: req.method, headers,
   }, (upRes) => {
+    if (canFallback && upRes.statusCode >= 500) {
+      upRes.destroy();
+      failOpen();
+      return;
+    }
+    settled = true;
     const out = { ...upRes.headers };
     if (mode === 'preview') delete out['x-robots-tag'];
     out['x-served-from'] = isFallback ? 'prod-fallback' : mode;
@@ -147,15 +173,25 @@ function proxy(req, res, upstream, mode, source, setCookies, isFallback) {
       res.end(body);
     });
   });
+  if (canFallback && PREVIEW_TIMEOUT_MS > 0) {
+    // no headers within budget = preview wedged; do not proxy
+    // the hang onto canonical. cleared once headers arrive
+    // (settled), so slow streaming bodies are untouched.
+    up.setTimeout(PREVIEW_TIMEOUT_MS, () => {
+      if (settled) return;
+      up.destroy();
+      if (!failOpen() && !res.headersSent) {
+        res.writeHead(502, { 'content-type': 'text/plain',
+          'x-served-from': mode, 'x-env-source': source });
+        res.end('canonical shell: upstream timeout\n');
+      }
+    });
+  }
   up.on('error', () => {
-    if (mode === 'preview' && (req.method === 'GET' || req.method === 'HEAD')
-        && !res.headersSent) {
-      // fail open: preview origin down must never take the
-      // canonical url down with it (toggle contract).
-      req.resume();
-      proxy(req, res, PROD, 'prod', source, setCookies, true);
-      return;
-    }
+    if (canFallback && failOpen()) return;
+    // settled: fallback proxy or the streamed response owns res;
+    // a destroy-triggered error must not race either with a 502.
+    if (settled) { if (res.headersSent) res.end(); return; }
     if (!res.headersSent) {
       res.writeHead(502, { 'content-type': 'text/plain',
         'x-served-from': mode, 'x-env-source': source });

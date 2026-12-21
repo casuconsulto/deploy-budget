@@ -38,6 +38,13 @@ test('proxy: switch, badge cookie, streaming post, fail-open', async (t) => {
     let body = '';
     req.on('data', (c) => { body += c; });
     req.on('end', () => {
+      // preview failure shapes (tunes 501, dec 20 2026)
+      if (name === 'preview' && req.url === '/broken') {
+        res.writeHead(501, { 'content-type': 'application/json' });
+        res.end('{"ok":false}');
+        return;
+      }
+      if (name === 'preview' && req.url === '/hang') return; // never
       res.setHeader('content-type', 'text/html');
       res.setHeader('x-robots-tag', 'noindex');
       // chunked stream: two writes with a tick between
@@ -57,6 +64,7 @@ test('proxy: switch, badge cookie, streaming post, fail-open', async (t) => {
       SHELL_PROD: `http://127.0.0.1:${prodPort}`,
       SHELL_PREVIEW: `http://127.0.0.1:${prevPort}`,
       SHELL_MODE_URL: `http://127.0.0.1:${modePort}/mode`,
+      SHELL_PREVIEW_TIMEOUT_MS: '300',
       SHELL_BADGE_COOKIE: 'aohell-env-mode', SHELL_NO_STORE: '1' },
     stdio: 'inherit',
   });
@@ -84,6 +92,25 @@ test('proxy: switch, badge cookie, streaming post, fail-open', async (t) => {
   // POST body + streaming preserved to preview (aohell connect shape)
   r = await fetch(base + '/_aohell/connect', { method: 'POST', body: 'dial' });
   assert.match(await r.text(), /preview POST dial/);
+
+  // preview 501 on GET fails open to prod (tunes shell 501 fix)
+  r = await fetch(base + '/broken');
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('x-served-from'), 'prod-fallback');
+  assert.match(await r.text(), /prod GET .*xcp=0 tail/);
+
+  // preview 501 on POST is never replayed to prod
+  r = await fetch(base + '/broken', { method: 'POST', body: 'dial' });
+  assert.equal(r.status, 501);
+  assert.equal(r.headers.get('x-served-from'), 'preview');
+  await r.text();
+
+  // preview hang (no headers in budget) fails open, fast
+  const t0 = Date.now();
+  r = await fetch(base + '/hang');
+  assert.equal(r.headers.get('x-served-from'), 'prod-fallback');
+  assert.ok(Date.now() - t0 < 5000, 'hang fallback must not hang');
+  await r.text();
 
   // switch flips to prod: next request follows, no redeploy
   switchMode = 'prod';
