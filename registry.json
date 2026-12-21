@@ -783,7 +783,6 @@
       ],
       "canonical_host": "add.casuconsulto.click",
       "preview_label": "add",
-      "preview_host": "add.preview.casuconsulto.click",
       "preview_mode": "manual",
       "notes": "retention pond / tunes-add master (bootstrapped dec 17 2026, oz tapped bootstrap): ec2 :8471 behind add.casuconsulto.click. state jsons (queue/library/history/ledger/delegates/tag-cache), cookies.txt and .env are box data, never in sync sets; no env_files/env_from_remote on purpose so driver leaves live .env untouched. retention-pond-page slug above is a different vercel page.",
       "service": {
@@ -1757,7 +1756,6 @@
       ],
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "budget",
-      "preview_host": "budget.preview.casuconsulto.click",
       "preview_mode": "manual",
       "notes": "the budget+ingest service itself, deployed by the driver service channel from this manifest (dec 11 2026); deploy.sh retired to archive/. first service deploy bootstraps against the old api (channel=service rejected, ledgered after deploy). box db/ledger under data/ is never in a sync set. backup: hourly budget-backup.timer POSTs /budget/backup; units sync via manifest, enabled once via ssh (driver installs one unit); s3 live, r2 env files optional until oz supplies cloudflare token.",
       "service": {
@@ -1941,7 +1939,6 @@
       ],
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "digest",
-      "preview_host": "digest.preview.casuconsulto.click",
       "preview_mode": "manual",
       "notes": "daily tech digest editions api (dec 12, 2026): public reads (editions already public on dashboard /view), bearer-token ingest via publish.py from the space db; dashboard _sections-live fetches /digest/latest.json. box db data/digest.db never in a sync set.",
       "service": {
@@ -2011,7 +2008,6 @@
       ],
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "agenda",
-      "preview_host": "agenda.preview.casuconsulto.click",
       "preview_mode": "manual",
       "notes": "calendar extras api (dec 12, 2026): birthdays + one-off events, title/time only, bearer-gated reads; dedicated google oauth refresh token in box data/ (never in sync set), client id/secret optional env_files until oz provisions the oauth client; dashboard _sections-live fetches /agenda/extras.json server-side, snapshot fallback stale-marked.",
       "service": {
@@ -4142,7 +4138,6 @@
       ],
       "canonical_host": "blog.casuconsulto.click",
       "preview_label": "blog-shell",
-      "preview_host": "blog-shell.preview.casuconsulto.click",
       "preview_mode": "manual",
       "notes": "blog canonical shell (dec 18 2026 vercel exit): caddy blog.casuconsulto.click -> canonical-shell :8091 (deploy-budget shell/canonical-shell.mjs), switch-aware proxy prod origin :8087 / preview :8088, query>cookie>switch, x-canonical-preview always overridden (pill/noindex), blog-env-mode retired cookie expired, no-store (old vercel.json shell header). replaces vercel middleware shell; dec 16 caddy hard-wired prod and ignored the switch. plain /.deploy-token = shell token, ?env=prod|preview = origin token. switch stays prod (oz dec 14 flip); shell deploy is not a flip.",
       "service": {
@@ -4303,7 +4298,6 @@
       ],
       "canonical_host": "tunes.casuconsulto.click",
       "preview_label": "tunes-shell",
-      "preview_host": "tunes-shell.preview.casuconsulto.click",
       "preview_mode": "manual",
       "notes": "tunes canonical shell (dec 18 2026 vercel exit): caddy tunes.casuconsulto.click -> canonical-shell :8093, switch-aware proxy prod origin player-prod :8094 / preview :8012, badge injected into preview html (ssr router used to), noindex stripped on canonical preview. replaces vercel middleware detour + dec 16 caddy hard-wire to preview origin (canonical /api/player/* 501'd, ?env=prod ignored). switch KEEPS preview; shell deploy is not a flip.",
       "service": {
@@ -5257,7 +5251,6 @@
       "preview_mode": "manual",
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "casu-clown",
-      "preview_host": "casu-clown.preview.casuconsulto.click",
       "notes": "mu the clown, chat interface for the fun things (renamed from gigglebitch-bot dec 20 2026, oz option c toy platform; discord handle mu unchanged). onboarded to driver dec 20: code syncs into existing /home/ubuntu/gigglebitch-api tree (shared .env + clown-state with gigglebitch-api; NO env_files/env_from_remote on purpose so driver never rewrites shared .env), restart-only existing gigglebitch-discord unit (unit rename deferred, invisible). token served at api.casuconsulto.click/clown/.deploy-token via caddy snippet file_server on remote_dir/.deploy-token (public nonce). seam loopback 127.0.0.1:8025 hmac, no public health url; verify via journal + discord readback.",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
