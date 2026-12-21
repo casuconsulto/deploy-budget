@@ -5564,6 +5564,78 @@
         ],
         "token_verify_base": "https://harness.casuconsulto.click"
       }
+    },
+    "approve": {
+      "manifest_version": 1,
+      "label": "approve",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/vercel-apps/approve",
+      "verify_urls": [
+        "https://approve.casuconsulto.click/"
+      ],
+      "verify_checks": [
+        {
+          "url": "https://approve.casuconsulto.click/assets/deck.js",
+          "contains": [
+            "residentKey: \"required\"",
+            "transports: [\"internal\", \"hybrid\"]",
+            "getTransports"
+          ]
+        },
+        {
+          "url": "https://approve.casuconsulto.click/assets/registries.js",
+          "contains": [
+            "PASSKEY_TRANSPORTS = [\"internal\", \"hybrid\"]",
+            "DEVICE_BOUND_NOTE"
+          ]
+        },
+        {
+          "url": "https://approve.casuconsulto.click/assets/app.js",
+          "contains": [
+            "residentKey: \"required\""
+          ]
+        }
+      ],
+      "canonical_host": "approve.casuconsulto.click",
+      "preview_label": "approve",
+      "preview_host": "approve.preview.casuconsulto.click",
+      "preview_mode": "manual",
+      "notes": "approve passkey approval page (local-agent phone approval + deck cards). static only: index.html + assets/ + icons/ + manifest.webmanifest + sw.js to cloudzy caddy root /srv/approve-prod/www (vhost + sw.js no-store managed on box, not in manifest; no unit, no env). manifest encoded dec 20 2026 from the README rsync precedent so deploys go through the driver service channel; tests/tools/.vercel never sync. token at approve.casuconsulto.click/.deploy-token from www root. verify checks pin live passkey shape (residentKey required, transports internal+hybrid).",
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/approve-prod/www",
+        "sync_sets": [
+          {
+            "src": [
+              "index.html",
+              "manifest.webmanifest",
+              "sw.js"
+            ],
+            "dst": ""
+          },
+          {
+            "src": "assets/",
+            "dst": "assets/",
+            "delete": true
+          },
+          {
+            "src": "icons/",
+            "dst": "icons/",
+            "delete": true
+          }
+        ],
+        "verify_urls": [
+          "https://approve.casuconsulto.click/"
+        ],
+        "token_verify_base": "https://approve.casuconsulto.click"
+      }
     }
   }
 }
