@@ -1,5 +1,10 @@
 # deploy-budget + blog-shell + aohell-shell + tunes-shell — index
 
+what it is (deploy-budget): the deploy driver + budget service: manifests in, verified deploys out, ledger kept.
+what it is (blog-shell): canonical shell for blog: switch-aware routing between prod and preview origins.
+what it is (aohell-shell): canonical shell for aohell: switch-aware streaming proxy, badge cookie, no ssr detour.
+what it is (tunes-shell): canonical shell for tunes: switch-aware routing to the player origins.
+
 agents: read this first. generated 2026-12-20 from deploy-budget registry + directory listing (casu doctor debt batch); edit freely, facts over prose.
 
 readme heading: deploy-budget
