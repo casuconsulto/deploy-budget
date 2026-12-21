@@ -4979,7 +4979,7 @@
           "working_directory": "/srv/projects/infra",
           "environment": [
             "CASU_PANEL_ENV=prod",
-            "CASU_AUTH_STORE=/srv/projects/infra/passkeys.json"
+            "CASU_AUTH_STORE=/srv/projects/casu-auth/passkeys.json"
           ],
           "environment_file": "/srv/projects/infra/.env",
           "exec_start": [
@@ -5484,7 +5484,7 @@
           "working_directory": "/srv/projects/harness-gate",
           "environment": [
             "CASU_PANEL_ENV=prod",
-            "CASU_AUTH_STORE=/srv/projects/harness-gate/passkeys.json",
+            "CASU_AUTH_STORE=/srv/projects/casu-auth/passkeys.json",
             "CASU_PASSKEY_ORIGINS=https://harness.casuconsulto.click"
           ],
           "environment_file": "/srv/projects/harness-gate/.env",
