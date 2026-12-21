@@ -3244,7 +3244,8 @@
           "environment": {
             "PORT": "8020",
             "PLAYER_STORE_FILE": "/home/ubuntu/player-api-preview/data/store.json",
-            "ADD_SERVICE_URL": "https://add.casuconsulto.click"
+            "ADD_SERVICE_URL": "https://add.casuconsulto.click",
+            "LIBRARY_SUBSCRIBE": "1"
           },
           "environment_file": "-/home/ubuntu/player-api-preview/.env",
           "exec_start": [
