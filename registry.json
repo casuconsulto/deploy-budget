@@ -3140,7 +3140,8 @@
           "environment": {
             "PORT": "8019",
             "PLAYER_STORE_FILE": "/home/ubuntu/player-api/data/store.json",
-            "ADD_SERVICE_URL": "https://add.casuconsulto.click"
+            "ADD_SERVICE_URL": "https://add.casuconsulto.click",
+            "LIBRARY_SUBSCRIBE": "1"
           },
           "environment_file": "-/home/ubuntu/player-api/.env",
           "exec_start": [
@@ -4497,7 +4498,8 @@
           "environment": {
             "PORT": "8094",
             "PLAYER_ROOT": "/srv/player-prod",
-            "ADD_SERVICE_URL": "https://add.casuconsulto.click"
+            "ADD_SERVICE_URL": "https://add.casuconsulto.click",
+            "LIBRARY_SUBSCRIBE": "1"
           }
         },
         "caddy": {
