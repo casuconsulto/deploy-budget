@@ -1,7 +1,7 @@
 {
   "_meta": {
     "manifest_version": 1,
-    "note": "deployment manifests, manifest_version 1 (oz dec 11 2026 ~23:54 cst: no per-project deployment scripts, just deployment manifests). schema + enforcement: docs/driver.md; driver validate_manifest() refuses *_script keys, shell-string build commands, unknown channel/mode/schema keys exit 6. seeded dec 11 2026 from ~/workspace/vercel-apps on disk; verify urls from each project's own og:url. null = not found on disk, not invented. deploy_set excludes .git/.vercel (never staged; vercel prod retired dec 18 2026), .env*, node_modules, __pycache__, tests, *.log, .passcode-hash.",
+    "note": "deployment manifests, manifest_version 1 (oz dec 11 2026 ~23:54 cst: no per-project deployment scripts, just deployment manifests). schema + enforcement: docs/driver.md; driver validate_manifest() refuses *_script keys, shell-string build commands, unknown channel/mode/schema keys exit 6. seeded dec 11 2026 from ~/workspace/vercel-apps on disk; verify urls from each project's own og:url. null = not found on disk, not invented. deploy_set excludes .git/.vercel (never staged; vercel prod retired dec 18 2026), .env*, node_modules, __pycache__, tests, *.log, .passcode-hash. vercel_project/vercel_link_dir fields removed 2026-12-20 (doctor debt batch; driver falls back to project name). vercel.json in deploy/preview sets is shell rewrite/header config consumed by the box shim, named exception, not residue (casu kb vercel-exit).",
     "scope": "ozmos",
     "preview": "preview_label = root subdomain (oz dec 11 2026; hub apex exception, retention-pond-page preview-only); preview_mode generic = driver rsyncs staged deploy set to /srv/preview/<label>/dist/ on cloudzy, service = manifest preview_service spec executed by the driver (trackist/tunes/docs; legacy shim accepted only with a spec), manual = no source yet",
     "channels": "preview = cloudzy preview (unbudgeted, bare-deploy default), service = systemd service manifest deploy (unbudgeted); prod = retired vercel channel (dec 18 2026), hard-refused by the driver \u2014 no entries list it"
@@ -13,7 +13,6 @@
         "preview",
         "service"
       ],
-      "vercel_project": "dashboard",
       "source_dir": "~/workspace/vercel-apps/dashboard",
       "deploy_set": [
         "BUILD-NOTES.md",
@@ -171,7 +170,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "wordspace",
       "source_dir": "~/workspace/vercel-apps/wordspace",
       "deploy_set": [
         "vercel.json"
@@ -201,7 +199,6 @@
         "preview",
         "service"
       ],
-      "vercel_project": "projects-hub",
       "source_dir": "~/workspace/vercel-apps/projects-hub",
       "deploy_set": [
         "api",
@@ -333,7 +330,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "gigglebitch",
       "source_dir": "~/workspace/vercel-apps/gigglebitch",
       "deploy_set": [
         "vercel.json"
@@ -363,7 +359,6 @@
         "preview",
         "service"
       ],
-      "vercel_project": "rng",
       "source_dir": "~/workspace/vercel-apps/rng",
       "deploy_set": [
         "README.md",
@@ -425,7 +420,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "renoise-tracker",
       "source_dir": "~/workspace/trackist-themes-build/renoise-tracker",
       "deploy_set": [
         "README.md",
@@ -438,7 +432,6 @@
       "verify_urls": [
         "https://trackist.casuconsulto.click/"
       ],
-      "vercel_link_dir": "~/workspace/vercel-apps/renoise-tracker",
       "notes": "toggle shell project (dec 12 2026, second after rng): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/trackist/, player/tracker/song-id stay api/song for og injection, fonts/chiptunes shell static); html/css/js/assets live in prod ingest bundle (project trackist) + preview_set. source build dir has no .vercel linkage; driver copies it from vercel_link_dir. switch slug trackist via driver/switch.py. docs/toggle.md",
       "canonical_host": "trackist.casuconsulto.click",
       "preview_label": "trackist",
@@ -547,7 +540,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "player",
       "source_dir": "~/workspace/vercel-apps/player",
       "deploy_set": [
         "README.md",
@@ -654,7 +646,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "rhymecrafter",
       "source_dir": "~/workspace/vercel-apps/rhymecrafter",
       "deploy_set": [
         "vercel.json",
@@ -791,7 +782,6 @@
         "preview",
         "service"
       ],
-      "vercel_project": "themes",
       "source_dir": "~/workspace/themes",
       "deploy_set": [
         "CONTRACT.md",
@@ -914,7 +904,6 @@
         "preview",
         "service"
       ],
-      "vercel_project": "music",
       "source_dir": "~/workspace/vercel-apps/music",
       "deploy_set": [
         "vercel.json",
@@ -972,7 +961,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "markus-mirror",
       "source_dir": "~/workspace/vercel-apps/markus-mirror",
       "deploy_set": [
         "vercel.json",
@@ -1008,7 +996,6 @@
         "preview",
         "service"
       ],
-      "vercel_project": "daily",
       "source_dir": "~/workspace/vercel-apps/daily",
       "deploy_set": [
         "api",
@@ -1086,7 +1073,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "wiki",
       "source_dir": "~/workspace/docs-site",
       "deploy_set": [
         "api",
@@ -1100,7 +1086,6 @@
         "https://wiki.casuconsulto.click/"
       ],
       "notes": "docs-site repo, one codebase two faces; wiki face served on box by tools/preview-server.py --mode wiki (dec 20 2026), preview-wiki unit :8014, remote /srv/preview/wiki. canonical wiki.casuconsulto.click caddy routes to same service (was file_server on explorer dist, 404 from staged perms); explorer moved to explorer.preview label.",
-      "vercel_link_dir": "~/workspace/docs-site/.vercel-wiki",
       "canonical_host": "wiki.casuconsulto.click",
       "preview_label": "wiki",
       "preview_host": "wiki.preview.casuconsulto.click",
@@ -1219,7 +1204,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "docs",
       "source_dir": "~/workspace/docs-site",
       "deploy_set": [
         "api",
@@ -1234,7 +1218,6 @@
         "https://docs.casuconsulto.click/projects/deployment-budget/"
       ],
       "notes": "docs-site repo; deploy set per its README toggle middleware project (dec 13 2026): middleware.js asks budget service mode; prod pass-through to functions, preview detours page requests to ssr router. switch slug docs via driver/switch.py. docs/toggle.md",
-      "vercel_link_dir": "~/workspace/docs-site/.vercel-docs",
       "canonical_host": "docs.casuconsulto.click",
       "preview_label": "docs",
       "preview_host": "docs.preview.casuconsulto.click",
@@ -1361,7 +1344,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "ozmos-343",
       "source_dir": "~/workspace/343-reactivity-header",
       "deploy_set": [
         "README.md",
@@ -1387,7 +1369,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "suno-explorer",
       "source_dir": "~/workspace/vercel-apps/suno-explorer",
       "deploy_set": [
         "vercel.json",
@@ -1417,7 +1398,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "kinesys",
       "source_dir": "~/workspace/vercel-apps/kinesys",
       "deploy_set": [
         "vercel.json",
@@ -1455,7 +1435,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "living-wiki-explorer",
       "source_dir": "~/workspace/vercel-apps/living-wiki-explorer",
       "deploy_set": [
         "app.js",
@@ -1483,7 +1462,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "art-plates",
       "source_dir": "~/workspace/vercel-apps/art-plates",
       "deploy_set": [
         "vercel.json"
@@ -1510,7 +1488,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "lyrics-database",
       "source_dir": "~/workspace/vercel-apps/lyrics-database",
       "deploy_set": [
         "vercel.json"
@@ -1541,7 +1518,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "journal-reader",
       "source_dir": "~/workspace/vercel-apps/journal-reader",
       "deploy_set": [
         "api",
@@ -1569,7 +1545,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "recomp-launcher",
       "source_dir": "~/workspace/vercel-apps/recomp-launcher",
       "deploy_set": [
         "vercel.json"
@@ -1596,7 +1571,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "essays-reader",
       "source_dir": "~/workspace/vercel-apps/essays-reader",
       "deploy_set": [
         "api",
@@ -1626,7 +1600,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "ipa-playground",
       "source_dir": "~/workspace/vercel-apps/ipa-playground",
       "deploy_set": [
         "vercel.json"
@@ -1655,7 +1628,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "orchestration",
       "source_dir": "~/workspace/vercel-apps/orchestration",
       "deploy_set": [
         "vercel.json"
@@ -1679,7 +1651,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "cybergnosis",
       "source_dir": "~/workspace/vercel-apps/cybergnosis",
       "deploy_set": [
         "vercel.json"
@@ -1852,7 +1823,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "game",
       "source_dir": "~/workspace/incremental-game",
       "deploy_set": [
         "index.html",
@@ -2151,7 +2121,6 @@
         "preview",
         "service"
       ],
-      "vercel_project": "aohell",
       "source_dir": "~/workspace/aohell",
       "deploy_set": [
         "middleware.js",
@@ -2947,7 +2916,6 @@
         "preview",
         "service"
       ],
-      "vercel_project": "hardchats",
       "source_dir": "~/workspace/hardchats",
       "deploy_set": [
         "index.html",
@@ -3276,7 +3244,6 @@
     },
     "roland-rack": {
       "manifest_version": 1,
-      "vercel_project": "roland-rack",
       "source_dir": "~/workspace/roland-in-the-deep/rack",
       "deploy_set": [
         "vercel.json"
@@ -3471,7 +3438,6 @@
         "preview",
         "service"
       ],
-      "vercel_project": "blog",
       "source_dir": "~/workspace/blog",
       "deploy_set": [
         "middleware.js",
@@ -3596,7 +3562,6 @@
     },
     "agent-onboarding": {
       "manifest_version": 1,
-      "vercel_project": "agent-onboarding",
       "source_dir": "~/workspace/agent-onboarding/site",
       "deploy_set": [
         "vercel.json"
@@ -3723,7 +3688,6 @@
     },
     "tacitus": {
       "manifest_version": 1,
-      "vercel_project": "tacitus",
       "source_dir": "~/workspace/tacitus/site",
       "deploy_set": [
         "vercel.json"
@@ -3939,7 +3903,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "ai-or-nah",
       "source_dir": "~/workspace/ai-or-nah",
       "deploy_set": [
         "middleware.js",
@@ -3965,7 +3928,6 @@
       "channels": [
         "preview"
       ],
-      "vercel_project": "euthymia",
       "source_dir": "~/workspace/euthymia",
       "deploy_set": [
         "index.html",
