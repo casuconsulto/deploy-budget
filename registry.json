@@ -766,7 +766,7 @@
         "icon-512.png"
       ],
       "verify_urls": [],
-      "notes": "source found dec 18 2026 architecture sweep; page unserved until host chosen (was vercel 402). preview-only, no canonical flip.",
+      "notes": "source found dec 18 2026 architecture sweep; preview-only at retention-pond-page.preview.casuconsulto.click (200 verified 2026-12-21), no canonical flip. enrolled own repo casuconsulto/retention-pond-page 2026-12-21, source_dir unchanged.",
       "canonical_host": null,
       "preview_label": "retention-pond-page",
       "preview_host": "retention-pond-page.preview.casuconsulto.click",
