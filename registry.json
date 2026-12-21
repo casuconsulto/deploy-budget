@@ -418,7 +418,8 @@
     },
     "trackist": {
       "channels": [
-        "preview"
+        "preview",
+        "service"
       ],
       "source_dir": "~/workspace/trackist-themes-build/renoise-tracker",
       "deploy_set": [
@@ -432,11 +433,82 @@
       "verify_urls": [
         "https://trackist.casuconsulto.click/"
       ],
-      "notes": "toggle shell project (dec 12 2026, second after rng): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/trackist/, player/tracker/song-id stay api/song for og injection, fonts/chiptunes shell static); html/css/js/assets live in prod ingest bundle (project trackist) + preview_set. source build dir has no .vercel linkage; driver copies it from vercel_link_dir. switch slug trackist via driver/switch.py. docs/toggle.md",
+      "notes": "toggle shell project (dec 12 2026, second after rng): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/trackist/, player/tracker/song-id stay api/song for og injection, fonts/chiptunes shell static); html/css/js/assets live in prod ingest bundle (project trackist) + preview_set. source build dir has no .vercel linkage; driver copies it from vercel_link_dir. switch slug trackist via driver/switch.py. docs/toggle.md DEC 21 2026 fix (oz: every track fails): canonical ssr bundle never contained chiptunes/ (47mb), fonts/ (36mb), demo.xrns \u2014 bundle cap 50mb, so all module/font fetches 404'd on canonical while preview worked. service channel now syncs those to /srv/canonical-statics/trackist and caddy handles /chiptunes/* /fonts/* /demo.xrns /.deploy-token there; shell stays ssr bundle. tracker alias same shape.",
       "canonical_host": "trackist.casuconsulto.click",
       "preview_label": "trackist",
       "switch_slug": "trackist",
       "preview_host": "trackist.preview.casuconsulto.click",
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/home/tacitus/trackist-service",
+        "sync_sets": [
+          {
+            "src": [
+              "chiptunes/"
+            ],
+            "dst": "/srv/canonical-statics/trackist/chiptunes",
+            "sudo": true,
+            "delete": true
+          },
+          {
+            "src": [
+              "fonts/"
+            ],
+            "dst": "/srv/canonical-statics/trackist/fonts",
+            "sudo": true,
+            "delete": true
+          },
+          {
+            "src": [
+              "demo.xrns"
+            ],
+            "dst": "/srv/canonical-statics/trackist",
+            "sudo": true,
+            "delete": false
+          }
+        ],
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "trackist.casuconsulto.click {",
+              "anchor": "trackist.casuconsulto.click {",
+              "position": "before",
+              "text": "# trackist.casuconsulto.click canonical (dec 21 2026 fix): binary assets (chiptunes/fonts/demo.xrns, 83mb > 50mb ingest bundle cap) served from canonical-statics via service sync; shell via ssr ingest bundle.\ntrackist.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\thandle /chiptunes/* {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /fonts/* {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /demo.xrns {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /.deploy-token {\n\t\troot * /home/tacitus/trackist-service\n\t\tfile_server\n\t}\n\thandle {\n\t\trewrite * /ssr/trackist{uri}\n\t\treverse_proxy https://api.casuconsulto.click {\n\t\t\theader_up Host api.casuconsulto.click\n\t\t}\n\t}\n}\n\n"
+            },
+            {
+              "marker": "tracker.casuconsulto.click {",
+              "anchor": "tracker.casuconsulto.click {",
+              "position": "before",
+              "text": "# tracker.casuconsulto.click canonical (dec 21 2026 fix): binary assets (chiptunes/fonts/demo.xrns, 83mb > 50mb ingest bundle cap) served from canonical-statics via service sync; shell via ssr ingest bundle.\ntracker.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\thandle /chiptunes/* {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /fonts/* {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /demo.xrns {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /.deploy-token {\n\t\troot * /home/tacitus/trackist-service\n\t\tfile_server\n\t}\n\thandle {\n\t\trewrite * /ssr/trackist{uri}\n\t\treverse_proxy https://api.casuconsulto.click {\n\t\t\theader_up Host api.casuconsulto.click\n\t\t}\n\t}\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "health_urls": [
+          "https://trackist.casuconsulto.click/",
+          "https://trackist.casuconsulto.click/demo.xrns"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://trackist.casuconsulto.click/demo.xrns",
+            "expect_status": 200
+          },
+          {
+            "url": "https://trackist.casuconsulto.click/chiptunes/SPC/smbb-04.spc",
+            "expect_status": 200
+          }
+        ],
+        "token_verify_base": "https://trackist.casuconsulto.click"
+      },
       "preview_mode": "service",
       "preview_service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
