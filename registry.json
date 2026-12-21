@@ -5627,6 +5627,46 @@
           ]
         ]
       }
+    },
+    "rd2000-image-player": {
+      "manifest_version": 1,
+      "channels": [
+        "preview"
+      ],
+      "source_dir": "/home/hatch/workspace/rd2000-image-player/web",
+      "deploy_set": [
+        "index.html",
+        "app.js",
+        "style.css",
+        "og.svg",
+        "favicon.svg",
+        "core",
+        "manifest.webmanifest"
+      ],
+      "verify_urls": [
+        "https://rd2000.casuconsulto.click/"
+      ],
+      "canonical_host": "rd2000.casuconsulto.click",
+      "preview_label": "rd2000",
+      "preview_host": "rd2000.preview.casuconsulto.click",
+      "preview_mode": "generic",
+      "label": "rd2000",
+      "build": [
+        [
+          "node",
+          "../tools/build-web.mjs"
+        ]
+      ],
+      "preview_verify_checks": [
+        {
+          "url": "https://rd2000.preview.casuconsulto.click/",
+          "expect_status": 200,
+          "contains": [
+            "rd-2000 image player"
+          ]
+        }
+      ],
+      "notes": "slice 1 (2026-12-21): rd-exp .bin reader + multisample player, static web/ only; player loads images locally in-browser, no roland binaries in repo or deploy set. preview only, oz approved 2026-12-21; canonical rd2000.casuconsulto.click reserved, not flipped, no dns/service yet."
     }
   }
 }
