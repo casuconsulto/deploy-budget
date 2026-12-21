@@ -5634,7 +5634,15 @@
         "verify_urls": [
           "https://approve.casuconsulto.click/"
         ],
-        "token_verify_base": "https://approve.casuconsulto.click"
+        "token_verify_base": "https://approve.casuconsulto.click",
+        "remote_steps": [
+          [
+            "chmod",
+            "-R",
+            "a+rX",
+            "."
+          ]
+        ]
       }
     }
   }
