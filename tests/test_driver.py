@@ -1194,7 +1194,7 @@ class DriverTest(unittest.TestCase):
         daily = registry["daily"]
         self.assertEqual(daily["forbidden_items"], ["index.html"])
         self.assertNotIn("index.html", daily["deploy_set"])
-        for slug in ("renoise-tracker", "player", "docs"):
+        for slug in ("trackist", "player", "docs"):
             self.assertEqual(
                 registry[slug]["preview_mode"], "service", slug)
             self.assertIn("preview_service", registry[slug])

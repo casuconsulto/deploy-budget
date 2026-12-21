@@ -219,8 +219,7 @@ def deploy_target_env(project, channel):
 
 def switch_slug_for(project, registry):
     """budget switch slug: explicit manifest switch_slug wins
-    (registry name != switch slug for renoise-tracker/trackist,
-    player/tunes, gigglebitch/glitch, ...); preview sibling
+    (registry name != switch slug for player/tunes, gigglebitch/glitch, ...); preview sibling
     instances (ransom-preview) map to their canonical slug."""
     entry = registry.get(project) or {}
     if entry.get("switch_slug"):
@@ -264,7 +263,7 @@ def switch_target_check(project, channel, registry, fetch=None):
     out["match"] = (mode == target)
     if not out["match"]:
         # suggestion names a registry project, never the switch
-        # slug (they differ: renoise-tracker vs trackist)
+        # slug (they differ: player vs tunes)
         if mode == "preview":
             sib = project + "-preview"
             out["suggestion"] = ((sib, "service") if sib in registry

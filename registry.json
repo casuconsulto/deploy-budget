@@ -416,7 +416,7 @@
         "token_verify_base": "https://rng.casuconsulto.click/api"
       }
     },
-    "renoise-tracker": {
+    "trackist": {
       "channels": [
         "preview"
       ],
