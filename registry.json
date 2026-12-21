@@ -5641,7 +5641,8 @@
         "og.svg",
         "favicon.svg",
         "core",
-        "manifest.webmanifest"
+        "manifest.webmanifest",
+        "meme.bin"
       ],
       "verify_urls": [
         "https://rd2000.casuconsulto.click/"
@@ -5655,6 +5656,10 @@
         [
           "node",
           "../tools/build-web.mjs"
+        ],
+        [
+          "node",
+          "../tools/make-meme-image.ts"
         ]
       ],
       "preview_verify_checks": [
@@ -5666,7 +5671,7 @@
           ]
         }
       ],
-      "notes": "slice 1 (2026-12-21): rd-exp .bin reader + multisample player, static web/ only; player loads images locally in-browser, no roland binaries in repo or deploy set. preview only, oz approved 2026-12-21; canonical rd2000.casuconsulto.click reserved, not flipped, no dns/service yet."
+      "notes": "slice 2 (2026-12-21): writer + synthesized meme board demo (hosted, ours, meme.bin generated at build time deterministically) + local slicer/export. no roland binaries or corpus audio in repo or deploy set; private corpus bin lives outside repo, never deployed. preview only; canonical reserved, not flipped."
     }
   }
 }
