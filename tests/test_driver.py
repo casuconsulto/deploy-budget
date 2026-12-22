@@ -1259,7 +1259,7 @@ class DriverTest(unittest.TestCase):
         env["DEPLOY_BUDGET_PREVIEW_TARGET_ROOT"] = str(root)
         proc = subprocess.run(
             [sys.executable, str(bootstrap), "newthing",
-             "--source-dir", "~/workspace/vercel-apps/newthing"],
+             "--source-dir", "~/workspace/taskitus/newthing"],
             capture_output=True, text=True, env=env, timeout=60)
         out = json.loads(proc.stdout)
         self.assertEqual(proc.returncode, 0, out)

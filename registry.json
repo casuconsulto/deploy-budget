@@ -13,7 +13,7 @@
         "preview",
         "service"
       ],
-      "source_dir": "~/workspace/vercel-apps/dashboard",
+      "source_dir": "~/workspace/taskitus/dashboard",
       "deploy_set": [
         "BUILD-NOTES.md",
         "api",
@@ -170,7 +170,7 @@
       "channels": [
         "preview"
       ],
-      "source_dir": "~/workspace/vercel-apps/wordspace",
+      "source_dir": "~/workspace/taskitus/wordspace",
       "deploy_set": [
         "vercel.json"
       ],
@@ -199,7 +199,7 @@
         "preview",
         "service"
       ],
-      "source_dir": "~/workspace/vercel-apps/projects-hub",
+      "source_dir": "~/workspace/taskitus/projects-hub",
       "deploy_set": [
         "api",
         "vercel.json",
@@ -330,7 +330,7 @@
       "channels": [
         "preview"
       ],
-      "source_dir": "~/workspace/vercel-apps/gigglebitch",
+      "source_dir": "~/workspace/taskitus/gigglebitch",
       "deploy_set": [
         "vercel.json"
       ],
@@ -359,7 +359,7 @@
         "preview",
         "service"
       ],
-      "source_dir": "~/workspace/vercel-apps/rng",
+      "source_dir": "~/workspace/taskitus/rng",
       "deploy_set": [
         "README.md",
         "api",
@@ -612,7 +612,7 @@
       "channels": [
         "preview"
       ],
-      "source_dir": "~/workspace/vercel-apps/player",
+      "source_dir": "~/workspace/taskitus/player",
       "deploy_set": [
         "README.md",
         "add",
@@ -718,7 +718,7 @@
       "channels": [
         "preview"
       ],
-      "source_dir": "~/workspace/vercel-apps/rhymecrafter",
+      "source_dir": "~/workspace/taskitus/rhymecrafter",
       "deploy_set": [
         "vercel.json",
         "analogy-index.json",
@@ -975,7 +975,7 @@
         "preview",
         "service"
       ],
-      "source_dir": "~/workspace/vercel-apps/music",
+      "source_dir": "~/workspace/taskitus/music",
       "deploy_set": [
         "vercel.json",
         "api"
@@ -1032,7 +1032,7 @@
       "channels": [
         "preview"
       ],
-      "source_dir": "~/workspace/vercel-apps/markus-mirror",
+      "source_dir": "~/workspace/taskitus/markus-mirror",
       "deploy_set": [
         "vercel.json",
         "api"
@@ -1067,7 +1067,7 @@
         "preview",
         "service"
       ],
-      "source_dir": "~/workspace/vercel-apps/daily",
+      "source_dir": "~/workspace/taskitus/daily",
       "deploy_set": [
         "api",
         "vercel.json",
@@ -1440,7 +1440,7 @@
       "channels": [
         "preview"
       ],
-      "source_dir": "~/workspace/vercel-apps/suno-explorer",
+      "source_dir": "~/workspace/taskitus/suno-explorer",
       "deploy_set": [
         "vercel.json",
         "assets",
@@ -1469,7 +1469,7 @@
       "channels": [
         "preview"
       ],
-      "source_dir": "~/workspace/vercel-apps/kinesys",
+      "source_dir": "~/workspace/taskitus/kinesys",
       "deploy_set": [
         "vercel.json",
         "api",
@@ -1506,7 +1506,7 @@
       "channels": [
         "preview"
       ],
-      "source_dir": "~/workspace/vercel-apps/living-wiki-explorer",
+      "source_dir": "~/workspace/taskitus/living-wiki-explorer",
       "deploy_set": [
         "app.js",
         "assets",
@@ -1533,7 +1533,7 @@
       "channels": [
         "preview"
       ],
-      "source_dir": "~/workspace/vercel-apps/art-plates",
+      "source_dir": "~/workspace/taskitus/art-plates",
       "deploy_set": [
         "vercel.json"
       ],
@@ -1559,7 +1559,7 @@
       "channels": [
         "preview"
       ],
-      "source_dir": "~/workspace/vercel-apps/lyrics-database",
+      "source_dir": "~/workspace/taskitus/lyrics-database",
       "deploy_set": [
         "vercel.json"
       ],
@@ -1589,7 +1589,7 @@
       "channels": [
         "preview"
       ],
-      "source_dir": "~/workspace/vercel-apps/journal-reader",
+      "source_dir": "~/workspace/taskitus/journal-reader",
       "deploy_set": [
         "api",
         "assets",
@@ -1616,7 +1616,7 @@
       "channels": [
         "preview"
       ],
-      "source_dir": "~/workspace/vercel-apps/recomp-launcher",
+      "source_dir": "~/workspace/taskitus/recomp-launcher",
       "deploy_set": [
         "vercel.json"
       ],
@@ -1642,7 +1642,7 @@
       "channels": [
         "preview"
       ],
-      "source_dir": "~/workspace/vercel-apps/essays-reader",
+      "source_dir": "~/workspace/taskitus/essays-reader",
       "deploy_set": [
         "api",
         "assets",
@@ -1671,7 +1671,7 @@
       "channels": [
         "preview"
       ],
-      "source_dir": "~/workspace/vercel-apps/ipa-playground",
+      "source_dir": "~/workspace/taskitus/ipa-playground",
       "deploy_set": [
         "vercel.json"
       ],
@@ -1699,7 +1699,7 @@
       "channels": [
         "preview"
       ],
-      "source_dir": "~/workspace/vercel-apps/orchestration",
+      "source_dir": "~/workspace/taskitus/orchestration",
       "deploy_set": [
         "vercel.json"
       ],
@@ -1722,7 +1722,7 @@
       "channels": [
         "preview"
       ],
-      "source_dir": "~/workspace/vercel-apps/cybergnosis",
+      "source_dir": "~/workspace/taskitus/cybergnosis",
       "deploy_set": [
         "vercel.json"
       ],
@@ -3135,7 +3135,7 @@
         "service",
         "preview"
       ],
-      "source_dir": "~/workspace/vercel-apps/player",
+      "source_dir": "~/workspace/taskitus/player",
       "verify_urls": [
         "https://api.casuconsulto.click/player/health"
       ],
@@ -4455,7 +4455,7 @@
       "channels": [
         "service"
       ],
-      "source_dir": "~/workspace/vercel-apps/player",
+      "source_dir": "~/workspace/taskitus/player",
       "verify_urls": [
         "https://tunes-prod.preview.casuconsulto.click/health",
         "https://tunes.casuconsulto.click/?env=prod"
@@ -5748,7 +5748,7 @@
       "channels": [
         "service"
       ],
-      "source_dir": "~/workspace/vercel-apps/approve",
+      "source_dir": "~/workspace/taskitus/approve",
       "verify_urls": [
         "https://approve.casuconsulto.click/"
       ],
