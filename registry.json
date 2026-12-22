@@ -3812,6 +3812,9 @@
         "token_verify_base": "https://api.casuconsulto.click/cads",
         "unit_file": "cads.service",
         "caddy": {
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true,
           "site": "api.casuconsulto.click",
           "handles": [
             {
@@ -3880,6 +3883,9 @@
           "restart_sec": 5
         },
         "caddy": {
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true,
           "site": "api.casuconsulto.click",
           "snippets": [
             {
