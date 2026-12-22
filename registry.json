@@ -5308,6 +5308,93 @@
         "token_verify_base": "https://api.casuconsulto.click/clown"
       }
     },
+    "casu-dl": {
+      "manifest_version": 1,
+      "label": "casu-dl",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/casu-dl",
+      "preview_mode": "manual",
+      "notes": "dl toy service for casu-clown (mu), extracted dec 21 2026 per PLATFORM-SPEC 8.3: loopback 127.0.0.1:8028 (8026 is cads-preview), hmac generic invoke, no public surface/no caddy. secret CLOWN_TOY_SECRET from ~/.config/casu-dl/toy-secret generate_if_absent; same value must exist as MU_TOY_DL_SECRET in clown shared .env (appended by hand, driver never rewrites that env). verify via journal + signed seam/health reads, no public health url.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/casu-dl",
+        "sync_sets": [
+          {
+            "src": [
+              "service.py",
+              "dl.py",
+              "manifest.json",
+              "requirements.txt",
+              "README.md"
+            ],
+            "dst": "",
+            "delete": false
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/casu-dl/toy-secret",
+            "env_var": "CLOWN_TOY_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "remote_steps": [
+          [
+            "python3",
+            "-m",
+            "venv",
+            "venv"
+          ],
+          [
+            "venv/bin/pip",
+            "install",
+            "-q",
+            "-r",
+            "requirements.txt"
+          ]
+        ],
+        "unit": {
+          "name": "casu-dl",
+          "description": "casu-dl toy service for casu-clown mu (loopback 127.0.0.1:8028)",
+          "user": "ubuntu",
+          "working_directory": "/home/ubuntu/casu-dl",
+          "exec_start": [
+            "/home/ubuntu/casu-dl/venv/bin/python",
+            "service.py"
+          ],
+          "restart": "always",
+          "restart_sec": 3,
+          "environment": {
+            "CASU_DL_PORT": "8028"
+          },
+          "environment_file": "/home/ubuntu/casu-dl/.env",
+          "wanted_by": "multi-user.target",
+          "install": true,
+          "enable": true,
+          "restart_service": true,
+          "sudo": true
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "casu-dl deploy token",
+              "anchor": "\thandle /gitlog* {",
+              "position": "before",
+              "text": "\t# casu-dl deploy token (dec 21 2026) - public proof-of-deploy nonce only.\n\thandle /dl/.deploy-token {\n\t\troot * /home/ubuntu\n\t\trewrite * /dl-deploy-token.txt\n\t\tfile_server\n\t}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "token_path": "/home/ubuntu/dl-deploy-token.txt",
+        "token_verify_base": "https://api.casuconsulto.click/dl"
+      }
+    },
     "casu-gitlog": {
       "manifest_version": 1,
       "label": "casu-gitlog",
