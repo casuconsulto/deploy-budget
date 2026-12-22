@@ -5787,7 +5787,7 @@
         "https://metapoiesis.preview.casuconsulto.click/healthz.json"
       ],
       "dev_host": "metapoiesis.dev.casuconsulto.click",
-      "dev_mode": "generic",
+      "dev_mode": "service",
       "dev_verify_urls": [
         "https://metapoiesis.dev.casuconsulto.click/",
         "https://metapoiesis.dev.casuconsulto.click/healthz.json",
@@ -5805,7 +5805,69 @@
           ]
         }
       ],
-      "notes": "stage0 slice1 tool-building loop terminal (oz go 2026-12-21); dev only, preview promotion oz-approved, canonical reserved not live"
+      "notes": "stage0 slice1 tool-building loop terminal (oz go 2026-12-21); dev only, preview promotion oz-approved, canonical reserved not live",
+      "dev_service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/dev/metapoiesis",
+        "stage_items": [
+          "index.html",
+          "assets",
+          "src",
+          "healthz.json",
+          "fallback.html"
+        ],
+        "server_file": "scripts/dev-server.py",
+        "unit": {
+          "name": "dev-metapoiesis",
+          "description": "metapoiesis stage0 slice1 terminal dev static server",
+          "user": "tacitus",
+          "working_directory": "/srv/dev/metapoiesis",
+          "exec_start": [
+            "/usr/bin/python3",
+            "/srv/dev/metapoiesis/dev-server.py",
+            "--root",
+            "/srv/dev/metapoiesis/dist",
+            "--port",
+            "8123"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "metapoiesis.dev.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# metapoiesis stage0 slice1 dev (dec 21, 2026) - static terminal, dev only.\nmetapoiesis.dev.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8123\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "verify_urls": [
+          "https://metapoiesis.dev.casuconsulto.click/",
+          "https://metapoiesis.dev.casuconsulto.click/healthz.json"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://metapoiesis.dev.casuconsulto.click/",
+            "contains": [
+              "metapoiesis",
+              "taciturn",
+              "prosthetic"
+            ]
+          }
+        ]
+      }
     }
   }
 }
