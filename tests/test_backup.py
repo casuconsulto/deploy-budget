@@ -219,6 +219,36 @@ class TestStatusAndEnv(BackupCase):
         self.assertIn("/b2/", dests["r2"]._url("some/key"))
         self.assertIn("b1.s3.us-east-1", dests["s3"]._url("k"))
 
+    def test_prune_tmp_snapshots_keeps_newest(self):
+        parent = tempfile.mkdtemp(prefix="prune-test-",
+                                   dir=self.tmp)
+        made = []
+        for i in range(15):
+            path = os.path.join(parent, f"deploy-backup-{i:02d}")
+            os.makedirs(path)
+            with open(os.path.join(path, "budget.db"), "wb") as fh:
+                fh.write(b"x")
+            os.utime(path, (1000 + i, 1000 + i))
+            made.append(path)
+        other = os.path.join(parent, "unrelated-dir")
+        os.makedirs(other)
+        removed = backup.prune_tmp_snapshots(keep=10,
+                                             parent=parent)
+        self.assertEqual(removed, 5)
+        left = sorted(os.listdir(parent))
+        self.assertEqual(left, ["deploy-backup-%02d" % i
+                                for i in range(5, 15)]
+                         + ["unrelated-dir"])
+
+    def test_collect_leaves_no_tmp_snapshot(self):
+        before = {n for n in os.listdir(tempfile.gettempdir())
+                  if n.startswith("deploy-backup-")}
+        result = self.run_backup({"s3": MockS3()})
+        self.assertTrue(result["ok"])
+        after = {n for n in os.listdir(tempfile.gettempdir())
+                 if n.startswith("deploy-backup-")}
+        self.assertTrue(after <= before)
+
     def test_budget_state_carries_backup(self):
         conn = app.connect(self.db)
         state = app.budget_state(conn)

@@ -56,6 +56,7 @@ import http.client
 import hmac
 import json
 import os
+import shutil
 import socket
 import sqlite3
 import sys
@@ -68,6 +69,11 @@ from datetime import datetime, timezone
 
 PREFIX = "deploy-backup/v1/"
 STALE_AFTER_SECONDS = 2 * 3600
+# local snapshot scratch dirs (/tmp/deploy-backup-*): each run
+# deletes its own; this cap prunes leftovers from crashed runs
+# so they cannot regrow unbounded (148 dirs / 649M on ec2,
+# dec 22 2026).
+TMP_SNAPSHOT_KEEP = 10
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -302,6 +308,35 @@ def snapshot_db(db_path, dest_path):
         src.close()
 
 
+def prune_tmp_snapshots(keep=TMP_SNAPSHOT_KEEP, parent=None):
+    """Delete oldest /tmp/deploy-backup-* scratch dirs beyond
+    the newest `keep`. returns count removed; failures ignored
+    (a dir another run is using must not fail this backup)."""
+    parent = parent or tempfile.gettempdir()
+    try:
+        names = [n for n in os.listdir(parent)
+                 if n.startswith("deploy-backup-")]
+    except OSError:
+        return 0
+    dirs = []
+    for name in names:
+        path = os.path.join(parent, name)
+        try:
+            if os.path.isdir(path):
+                dirs.append((os.path.getmtime(path), path))
+        except OSError:
+            continue
+    dirs.sort(reverse=True)
+    removed = 0
+    for _, path in dirs[max(keep, 0):]:
+        try:
+            shutil.rmtree(path)
+            removed += 1
+        except OSError:
+            pass
+    return removed
+
+
 def collect(db_path, ingest_root, config_files=None):
     """Gather everything a restore needs, as {key: (bytes, sha)}.
 
@@ -361,9 +396,12 @@ def collect(db_path, ingest_root, config_files=None):
             with open(path, "rb") as fh:
                 raw = fh.read()
             items[f"config/{label}"] = (raw, sha256_hex(raw))
+    # snapshot bytes are in memory now; the scratch dir must not
+    # outlive collect (it leaked 5.4M/run before dec 22 2026)
+    shutil.rmtree(tmp, ignore_errors=True)
     return {"items": items, "objects": objects, "counts": counts,
             "pointers": pointers, "switches": switches,
-            "tmp": tmp}
+            "tmp": None}
 
 
 def _json_item(obj):
@@ -476,8 +514,10 @@ def run_backup(db_path, ingest_root, destinations=None, at=None,
         return {"ok": False, "error": "no backup destination "
                 "configured (BACKUP_S3_BUCKET / BACKUP_R2_BUCKET)",
                 "destinations": {}}
+    prune_tmp_snapshots()
     collected = collect(db_path, ingest_root,
                         config_files or default_config_files())
+    prune_tmp_snapshots()
     host = socket.gethostname()
     results = {}
     for name, client in sorted(destinations.items()):
