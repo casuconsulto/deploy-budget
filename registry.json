@@ -5663,6 +5663,62 @@
         }
       ],
       "notes": "slice 2 (2026-12-21): writer + synthesized meme board demo (hosted, ours, meme.bin generated at build time deterministically) + local slicer/export. no roland binaries or corpus audio in repo or deploy set; private corpus bin lives outside repo, never deployed. preview only; canonical reserved, not flipped."
+    },
+    "metapoiesis": {
+      "manifest_version": 1,
+      "label": "metapoiesis",
+      "channels": [
+        "dev"
+      ],
+      "source_dir": "~/workspace/metapoiesis",
+      "build": [
+        [
+          "python3",
+          "scripts/build-fallback.py"
+        ]
+      ],
+      "deploy_set": [
+        "index.html",
+        "assets",
+        "src",
+        "healthz.json",
+        "fallback.html"
+      ],
+      "canonical_host": "metapoiesis.casuconsulto.click",
+      "preview_label": "metapoiesis",
+      "preview_host": "metapoiesis.preview.casuconsulto.click",
+      "preview_mode": "generic",
+      "preview_set": [
+        "index.html",
+        "assets",
+        "src",
+        "healthz.json",
+        "fallback.html"
+      ],
+      "preview_verify_urls": [
+        "https://metapoiesis.preview.casuconsulto.click/",
+        "https://metapoiesis.preview.casuconsulto.click/healthz.json"
+      ],
+      "dev_host": "metapoiesis.dev.casuconsulto.click",
+      "dev_mode": "generic",
+      "dev_verify_urls": [
+        "https://metapoiesis.dev.casuconsulto.click/",
+        "https://metapoiesis.dev.casuconsulto.click/healthz.json",
+        "https://metapoiesis.dev.casuconsulto.click/assets/og.png"
+      ],
+      "dev_verify_checks": [
+        {
+          "url": "https://metapoiesis.dev.casuconsulto.click/",
+          "contains": [
+            "metapoiesis",
+            "taciturn",
+            "prosthetic",
+            "under development",
+            "og:image"
+          ]
+        }
+      ],
+      "notes": "stage0 slice1 tool-building loop terminal (oz go 2026-12-21); dev only, preview promotion oz-approved, canonical reserved not live"
     }
   }
 }
