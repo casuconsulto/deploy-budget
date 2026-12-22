@@ -4807,22 +4807,22 @@
           "reload_sudo": true
         },
         "verify_urls": [
-          "https://infra.preview.casuconsulto.click/",
+          "https://infra.preview.casuconsulto.click/login",
           "https://infra.preview.casuconsulto.click/healthz",
           "https://infra.preview.casuconsulto.click/assets/og.png",
           "https://infra.preview.casuconsulto.click/assets/manifest.webmanifest"
         ],
         "verify_checks": [
           {
-            "url": "https://infra.preview.casuconsulto.click/",
+            "url": "https://infra.preview.casuconsulto.click/login",
             "contains": [
-              "casu admin panel",
-              "under development",
-              "doctor debt ledger",
+              "casu admin panel \u2014 login",
               "unlock with passkey",
+              "enroll passkey on this device",
               "og:image",
               "twitter:card",
-              "manifest.webmanifest"
+              "manifest.webmanifest",
+              "under development"
             ]
           },
           {
@@ -4940,18 +4940,22 @@
           "reload_sudo": true
         },
         "verify_urls": [
-          "https://infra.dev.casuconsulto.click/",
+          "https://infra.dev.casuconsulto.click/login",
           "https://infra.dev.casuconsulto.click/healthz",
           "https://infra.dev.casuconsulto.click/assets/og.png",
           "https://infra.dev.casuconsulto.click/assets/manifest.webmanifest"
         ],
         "verify_checks": [
           {
-            "url": "https://infra.dev.casuconsulto.click/",
+            "url": "https://infra.dev.casuconsulto.click/login",
             "contains": [
-              "casu admin panel",
-              "under development",
-              "doctor debt ledger"
+              "casu admin panel \u2014 login",
+              "unlock with passkey",
+              "enroll passkey on this device",
+              "og:image",
+              "twitter:card",
+              "manifest.webmanifest",
+              "under development"
             ]
           }
         ],
@@ -5109,18 +5113,18 @@
           }
         ],
         "verify_urls": [
-          "https://infra.casuconsulto.click/",
+          "https://infra.casuconsulto.click/login",
           "https://infra.casuconsulto.click/healthz",
           "https://infra.casuconsulto.click/assets/og.png",
           "https://infra.casuconsulto.click/assets/manifest.webmanifest"
         ],
         "verify_checks": [
           {
-            "url": "https://infra.casuconsulto.click/",
+            "url": "https://infra.casuconsulto.click/login",
             "contains": [
-              "casu admin panel",
-              "doctor debt ledger",
+              "casu admin panel \u2014 login",
               "unlock with passkey",
+              "enroll passkey on this device",
               "og:image",
               "twitter:card",
               "manifest.webmanifest"
