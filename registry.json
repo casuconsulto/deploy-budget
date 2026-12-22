@@ -1997,6 +1997,77 @@
         "token_verify_base": "https://api.casuconsulto.click/digest"
       }
     },
+    "affect-api": {
+      "label": "affect",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/affect-api",
+      "verify_urls": [
+        "https://api.casuconsulto.click/affect/health"
+      ],
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "affect",
+      "preview_mode": "manual",
+      "notes": "tacitus track-1 affect readout api (dec 21, 2026, slice A shadow only through baseline 2026-12-22..2027-01-05): public CORS reads (corner pet + dash fetch readout.json browser-side), bearer-token ingest from casu affect publish (src/affect-producers.js); state computed in casu, service stores/serves latest readout only, honest 404 before first ingest. box data/readout.json never in a sync set. spec casuconsulto/specs affect-state-chassis.md v0.4, casu kb affect-state.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/affect",
+        "mkdirs": [
+          "data"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "app.py",
+              "affect.service",
+              "README.md"
+            ],
+            "dst": ""
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/affect/write-token",
+            "env_var": "AFFECT_WRITE_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "env_header": [
+          "# affect-api secrets - mode 600, never in git.",
+          "# written by the deployment driver from the manifest."
+        ],
+        "unit_file": "affect.service",
+        "caddy": {
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true,
+          "site": "api.casuconsulto.click",
+          "handles": [
+            {
+              "path": "/affect*",
+              "upstream": "127.0.0.1:8029",
+              "comment": "affect api (dec 21, 2026) - tacitus track-1 readout, shadow only, backend on :8029. no prefix strip."
+            }
+          ]
+        },
+        "health_urls": [
+          "https://api.casuconsulto.click/affect/health"
+        ],
+        "health_checks": [
+          {
+            "url": "https://api.casuconsulto.click/affect/nope",
+            "expect_status": 404
+          }
+        ],
+        "verify_urls": [
+          "https://api.casuconsulto.click/affect/health"
+        ],
+        "token_verify_base": "https://api.casuconsulto.click/affect"
+      }
+    },
     "agenda": {
       "label": "agenda",
       "channels": [
