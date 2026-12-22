@@ -5874,6 +5874,107 @@
           }
         ]
       }
+    },
+    "reaction-prosthesis": {
+      "manifest_version": 1,
+      "label": "reaction-prosthesis",
+      "channels": [
+        "dev"
+      ],
+      "source_dir": "~/workspace/reaction-prosthesis",
+      "deploy_set": [
+        "index.html",
+        "catalog.json",
+        "assets"
+      ],
+      "canonical_host": "reaction-prosthesis.casuconsulto.click",
+      "preview_label": "reaction-prosthesis",
+      "preview_host": "reaction-prosthesis.preview.casuconsulto.click",
+      "preview_mode": "generic",
+      "preview_set": [
+        "index.html",
+        "catalog.json",
+        "assets"
+      ],
+      "dev_host": "reaction-prosthesis.dev.casuconsulto.click",
+      "dev_mode": "service",
+      "dev_verify_urls": [
+        "https://reaction-prosthesis.dev.casuconsulto.click/",
+        "https://reaction-prosthesis.dev.casuconsulto.click/healthz",
+        "https://reaction-prosthesis.dev.casuconsulto.click/assets/og.png",
+        "https://reaction-prosthesis.dev.casuconsulto.click/catalog.json"
+      ],
+      "dev_verify_checks": [
+        {
+          "url": "https://reaction-prosthesis.dev.casuconsulto.click/",
+          "contains": [
+            "reaction-prosthesis",
+            "autocomplete for affect",
+            "under development",
+            "og:image"
+          ]
+        }
+      ],
+      "notes": "reactive reaction image prosthesis v1 (oz go dec 21 2026); dev only, preview promotion oz-approved, canonical reserved not live",
+      "dev_service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/dev/reaction-prosthesis",
+        "stage_items": [
+          "index.html",
+          "catalog.json",
+          "assets"
+        ],
+        "server_file": "server/dev-server.py",
+        "unit": {
+          "name": "dev-reaction-prosthesis",
+          "description": "reaction-prosthesis dev static server",
+          "user": "tacitus",
+          "working_directory": "/srv/dev/reaction-prosthesis",
+          "exec_start": [
+            "/usr/bin/python3",
+            "/srv/dev/reaction-prosthesis/dev-server.py",
+            "--root",
+            "/srv/dev/reaction-prosthesis/dist",
+            "--port",
+            "8125"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "reaction-prosthesis.dev.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# reaction-prosthesis dev (dec 21, 2026) - static prosthesis ui, dev only.\nreaction-prosthesis.dev.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\treverse_proxy 127.0.0.1:8125\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "verify_urls": [
+          "https://reaction-prosthesis.dev.casuconsulto.click/",
+          "https://reaction-prosthesis.dev.casuconsulto.click/healthz"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://reaction-prosthesis.dev.casuconsulto.click/",
+            "contains": [
+              "reaction-prosthesis",
+              "autocomplete for affect"
+            ]
+          }
+        ]
+      }
     }
   }
 }
