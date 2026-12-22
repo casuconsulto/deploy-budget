@@ -5369,6 +5369,24 @@
           "sudo": true
         },
         "caddy": {
+          "site": "api.casuconsulto.click",
+          "handles": [
+            {
+              "path": "/clown/toys/bacalima/jobs/next",
+              "upstream": "127.0.0.1:8025",
+              "comment": "bacalima toy claim (casu-clown slice 5) - exact path only, hmac in seam, no prefix strip."
+            },
+            {
+              "path": "/clown/toys/bacalima/jobs/ack",
+              "upstream": "127.0.0.1:8025",
+              "comment": "bacalima toy ack - exact path only."
+            },
+            {
+              "path": "/clown/toys/bacalima/post",
+              "upstream": "127.0.0.1:8025",
+              "comment": "bacalima toy post - exact path only, channel-locked in seam."
+            }
+          ],
           "snippets": [
             {
               "marker": "casu-clown deploy token v2",
