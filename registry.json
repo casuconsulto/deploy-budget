@@ -6064,6 +6064,39 @@
           }
         ]
       }
+    },
+    "redline": {
+      "manifest_version": 1,
+      "channels": [
+        "dev",
+        "preview"
+      ],
+      "source_dir": "~/workspace/redline",
+      "deploy_set": [
+        "index.html",
+        "assets",
+        "docs",
+        "healthz.json"
+      ],
+      "preview_label": "redline",
+      "preview_host": "redline.preview.casuconsulto.click",
+      "preview_mode": "generic",
+      "preview_set": [
+        "index.html",
+        "assets",
+        "docs",
+        "healthz.json"
+      ],
+      "preview_verify_urls": [
+        "https://redline.preview.casuconsulto.click/",
+        "https://redline.preview.casuconsulto.click/assets/game.js"
+      ],
+      "dev_host": "redline.dev.casuconsulto.click",
+      "dev_mode": "generic",
+      "dev_verify_urls": [
+        "https://redline.dev.casuconsulto.click/"
+      ],
+      "notes": "redline: continuous weapon-evolution runner (oz riff dec 12 2026, go dec 21 2026). preview only, no canonical/prod flip without oz. spec docs/spec.md in repo + specs history."
     }
   }
 }
