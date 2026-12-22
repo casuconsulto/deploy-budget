@@ -4784,7 +4784,8 @@
           "environment_file": "/srv/preview/infra/.env",
           "environment": [
             "CASU_PANEL_ENV=preview",
-            "CASU_AUTH_STORE=/srv/preview/infra/passkeys.json"
+            "CASU_AUTH_STORE=/srv/preview/infra/passkeys.json",
+            "CASU_PANEL_ORIGIN_HOST=infra.preview.casuconsulto.click"
           ]
         },
         "caddy": {
@@ -5064,7 +5065,8 @@
           "working_directory": "/srv/projects/infra",
           "environment": [
             "CASU_PANEL_ENV=prod",
-            "CASU_AUTH_STORE=/srv/projects/casu-auth/passkeys.json"
+            "CASU_AUTH_STORE=/srv/projects/casu-auth/passkeys.json",
+            "CASU_PANEL_ORIGIN_HOST=infra.casuconsulto.click"
           ],
           "environment_file": "/srv/projects/infra/.env",
           "exec_start": [
