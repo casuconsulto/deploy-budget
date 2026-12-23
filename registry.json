@@ -6216,6 +6216,123 @@
           }
         ]
       }
+    },
+    "ratify": {
+      "manifest_version": 1,
+      "label": "ratify",
+      "channels": [
+        "dev"
+      ],
+      "source_dir": "~/workspace/ratify",
+      "deploy_set": [
+        "assets"
+      ],
+      "canonical_host": "ratify.casuconsulto.click",
+      "preview_label": "ratify",
+      "preview_host": "ratify.preview.casuconsulto.click",
+      "preview_mode": "generic",
+      "preview_set": [
+        "assets"
+      ],
+      "dev_host": "ratify.dev.casuconsulto.click",
+      "dev_mode": "service",
+      "dev_verify_urls": [
+        "https://ratify.dev.casuconsulto.click/",
+        "https://ratify.dev.casuconsulto.click/healthz",
+        "https://ratify.dev.casuconsulto.click/assets/og.png"
+      ],
+      "dev_verify_checks": [
+        {
+          "url": "https://ratify.dev.casuconsulto.click/",
+          "contains": [
+            "ratify",
+            "passcode",
+            "og:image"
+          ]
+        }
+      ],
+      "notes": "general oz feedback/ratification system (oz dec 22 2026 formalize); dev only, prod flip oz call; sqlite on box outside dist",
+      "dev_service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/dev/ratify",
+        "stage_items": [
+          "assets"
+        ],
+        "server_file": "server/app.py",
+        "unit": {
+          "name": "dev-ratify",
+          "description": "ratify dev feedback service",
+          "user": "tacitus",
+          "working_directory": "/srv/dev/ratify",
+          "exec_start": [
+            "/usr/bin/python3",
+            "/srv/dev/ratify/app.py",
+            "--root",
+            "/srv/dev/ratify/dist",
+            "--port",
+            "8127",
+            "--db",
+            "/srv/dev/ratify/ratify.db",
+            "--env",
+            "/srv/dev/ratify/.env"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "environment_file": "/srv/dev/ratify/.env"
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "ratify.dev.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# ratify dev (dec 22, 2026) - oz feedback sessions, dev only.\nratify.dev.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\treverse_proxy 127.0.0.1:8127\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "verify_urls": [
+          "https://ratify.dev.casuconsulto.click/",
+          "https://ratify.dev.casuconsulto.click/healthz"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://ratify.dev.casuconsulto.click/",
+            "contains": [
+              "ratify",
+              "passcode"
+            ]
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
+            "env_var": "CASU_UI_PASSCODE_HASH",
+            "required": true
+          },
+          {
+            "local": "~/.config/ratify/secret",
+            "env_var": "RATIFY_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/ratify/agent-token",
+            "env_var": "RATIFY_AGENT_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ]
+      }
     }
   }
 }
