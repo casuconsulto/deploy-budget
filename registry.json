@@ -5105,6 +5105,16 @@
             "env_var": "CASU_UI_SECRET",
             "required": true,
             "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/CASU_HARNESS_URL",
+            "env_var": "CASU_HARNESS_URL",
+            "required": true
+          },
+          {
+            "local": "~/.config/casu/HARNESS_OPERATOR_TOKEN",
+            "env_var": "CASU_HARNESS_TOKEN",
+            "required": true
           }
         ],
         "env_header": [
@@ -5220,6 +5230,16 @@
             "env_var": "CASU_UI_SECRET",
             "required": true,
             "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/CASU_HARNESS_URL",
+            "env_var": "CASU_HARNESS_URL",
+            "required": true
+          },
+          {
+            "local": "~/.config/casu/HARNESS_OPERATOR_TOKEN",
+            "env_var": "CASU_HARNESS_TOKEN",
+            "required": true
           }
         ],
         "env_header": [
@@ -5301,6 +5321,16 @@
             "env_var": "CASU_UI_SECRET",
             "required": true,
             "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/CASU_HARNESS_URL",
+            "env_var": "CASU_HARNESS_URL",
+            "required": true
+          },
+          {
+            "local": "~/.config/casu/HARNESS_OPERATOR_TOKEN",
+            "env_var": "CASU_HARNESS_TOKEN",
+            "required": true
           }
         ],
         "env_header": [
