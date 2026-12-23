@@ -515,6 +515,26 @@ class TestCaching(ToggleCase):
             headers["Cache-Control"],
             "public, max-age=31536000, immutable")
 
+    def test_if_none_match_caddy_encoding_suffix(self):
+        etag = app.etag_for(b"shell")
+        inner = etag[1:-1]
+        for header in (etag, f'"{inner}-gzip"',
+                       f'"{inner}-zstd"', f'W/"{inner}-gzip"',
+                       f'"other", "{inner}-gzip"', "*"):
+            self.assertTrue(
+                app.if_none_match_matches(header, etag), header)
+        for header in ('"other"', f'"{inner}-gzipx"', "", None):
+            self.assertFalse(
+                app.if_none_match_matches(header, etag), header)
+        # end to end: suffixed INM 304s a compressed-type body
+        _, headers, _ = self.get("/ssr/rng/assets/data.json")
+        suffixed = '"' + headers["ETag"][1:-1] + '-gzip"'
+        status, _, body = self.get(
+            "/ssr/rng/assets/data.json",
+            {"If-None-Match": suffixed})
+        self.assertEqual(status, 304)
+        self.assertEqual(body, b"")
+
     def test_hashed_asset_detection(self):
         self.assertTrue(
             app._is_hashed_asset("assets/index-B5uJnMn8.js"))

@@ -1358,7 +1358,11 @@ def etag_for(data):
 
 
 def if_none_match_matches(header, etag):
-    """RFC 9110 weak comparison for If-None-Match on GET/HEAD."""
+    """RFC 9110 weak comparison for If-None-Match on GET/HEAD.
+    caddy encode suffixes the etag it forwards ("<sha>-gzip"),
+    so browsers revalidate with the suffixed form; strip the
+    encoding suffix or compressed bodies never 304 (verified
+    live dec 22: shell INM returned the full 4.7MB)."""
     if not header:
         return False
     for candidate in header.split(","):
@@ -1369,6 +1373,13 @@ def if_none_match_matches(header, etag):
             candidate = candidate[2:]
         if candidate == etag:
             return True
+        if len(candidate) > 2 and candidate[0] == '"' \
+                and candidate[-1] == '"':
+            inner = candidate[1:-1]
+            for suffix in ("-gzip", "-zstd", "-br"):
+                if inner.endswith(suffix) and \
+                        '"' + inner[:-len(suffix)] + '"' == etag:
+                    return True
     return False
 
 
