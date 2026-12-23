@@ -6932,14 +6932,7 @@
           ]
         }
       ],
-      "notes": "trackist p-<id> project backend (oz yes dec 23 2026); preview/dev first, canonical flip oz call; sqlite on box outside dist; agent proposals versioned, accept oz-session only; frontend p-<id> load named gap",
-      "interfaces": [
-        "http-api"
-      ],
-      "mcp": {
-        "status": "covered",
-        "endpoint": "https://mcp.casuconsulto.click/trackist"
-      }
+      "notes": "trackist p-<id> project backend (oz yes dec 23 2026); preview/dev first, canonical flip oz call; sqlite on box outside dist; agent proposals versioned, accept oz-session only; frontend p-<id> load named gap"
     }
   }
 }
