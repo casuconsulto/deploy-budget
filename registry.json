@@ -6532,7 +6532,7 @@
           "expect_status": 401
         }
       ],
-      "notes": "structured elicitation for oz (ratification one session type); renamed from ratify oz dec 22 2026 23:04 cst 'call it elicit', prod flip same night oz go; canonical service unit elicit :8131 /srv/projects/elicit db seeded from pre-rename dev db so live sessions survived; dev unit dev-elicit :8127 /srv/dev/elicit own db; ratify.dev redirects canonical (snippet in service spec); sqlite on box outside dist; env ELICIT_* from ~/.config/elicit (values carried blind from ~/.config/ratify, token unchanged for casu-mcp upstream)",
+      "notes": "structured elicitation for oz (ratification one session type); renamed from ratify oz dec 22 2026 23:04 cst 'call it elicit', prod flip same night oz go; canonical service unit elicit :8131 /srv/projects/elicit db seeded from pre-rename dev db so live sessions survived; dev unit dev-elicit :8127 /srv/dev/elicit own db; ratify.dev redirect snippet held out of service spec until canonical dns lands (porkbun A elicit 172.86.85.253 owed; applying redirect before dns breaks old link to NXDOMAIN) then re-add + redeploy; sqlite on box outside dist; env ELICIT_* from ~/.config/elicit (values carried blind from ~/.config/ratify, token unchanged for casu-mcp upstream)",
       "dev_service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -6697,12 +6697,6 @@
               "anchor": "up.casuconsulto.click {",
               "position": "before",
               "text": "# elicit (dec 22, 2026) - structured elicitation, canonical.\nelicit.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\treverse_proxy 127.0.0.1:8131\n}\n\n"
-            },
-            {
-              "marker": "ratify.dev.casuconsulto.click {",
-              "anchor": "up.casuconsulto.click {",
-              "position": "before",
-              "text": "# ratify.dev retired dec 22 2026 (oz: call it elicit) - old links land canonical.\nratify.dev.casuconsulto.click {\n\tredir https://elicit.casuconsulto.click{uri} permanent\n}\n\n"
             }
           ],
           "sudo": true,
