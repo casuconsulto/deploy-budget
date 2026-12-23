@@ -1344,6 +1344,30 @@ class CaddyHandleUpdateTest(unittest.TestCase):
         self.assertFalse(changed2)
         self.assertEqual(again, new)
 
+    def test_same_path_other_site_not_rewired(self):
+        # dec 22 2026 markus: preview + canonical both handle
+        # /api/respond with different upstreams; global search
+        # rewired preview to prod and never inserted canonical.
+        mod = self._mod()
+        old = ("markus.preview.example {\n"
+               "\thandle /api/respond {\n"
+               "\t\treverse_proxy 127.0.0.1:8129\n"
+               "\t}\n}\n"
+               "markus.example {\n"
+               "\trewrite * /ssr/markus{uri}\n"
+               "\treverse_proxy https://api.example\n}\n")
+        caddy = {"site": "markus.example",
+                 "handles": [{"path": "/api/respond",
+                              "upstream": "127.0.0.1:8130"}]}
+        new, changed = mod.apply_caddy(old, caddy)
+        self.assertTrue(changed)
+        self.assertIn("reverse_proxy 127.0.0.1:8129", new)
+        self.assertIn("reverse_proxy 127.0.0.1:8130", new)
+        self.assertEqual(new.count("handle /api/respond"), 2)
+        again, changed2 = mod.apply_caddy(new, caddy)
+        self.assertFalse(changed2)
+        self.assertEqual(again, new)
+
     def test_handle_without_reverse_proxy_refused(self):
         mod = self._mod()
         old = ("api.example {\n"

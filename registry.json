@@ -1030,7 +1030,9 @@
     },
     "markus-mirror": {
       "channels": [
-        "preview"
+        "preview",
+        "dev",
+        "service"
       ],
       "source_dir": "~/workspace/taskitus/markus-mirror",
       "deploy_set": [
@@ -1044,7 +1046,7 @@
       "preview_label": "markus",
       "switch_slug": "markus",
       "preview_host": "markus.preview.casuconsulto.click",
-      "preview_mode": "generic",
+      "preview_mode": "service",
       "preview_set": [
         "MARKUS_SYSTEM_SPEC.md",
         "README.md",
@@ -1060,7 +1062,254 @@
         "vercel.json",
         "manifest.webmanifest"
       ],
-      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/markus/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug markus via driver/switch.py. docs/toggle.md"
+      "notes": "toggle shell page (dec 13 2026) + api service (dec 22 2026, oz blind a/b ultra 8/12 flip): canonical page = ssr ingest bundle, /api/respond caddy-handled to markus-mirror-api service (harness child-lane nvidia-ultra entry preferred, negotiated gemini fallback); dev markus.dev + preview service same shape ports 8128/8129/8130. switch slug markus via driver/switch.py. docs/toggle.md",
+      "preview_verify_urls": [
+        "https://markus.preview.casuconsulto.click/",
+        "https://markus.preview.casuconsulto.click/healthz"
+      ],
+      "preview_service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/preview/markus",
+        "stage_items": [
+          "MARKUS_SYSTEM_SPEC.md",
+          "README.md",
+          "api",
+          "assets",
+          "canon",
+          "index.html",
+          "media-generation-markus-og-1796537107.json",
+          "positioning",
+          "probes",
+          "spec",
+          "subsystems",
+          "vercel.json",
+          "manifest.webmanifest",
+          "server"
+        ],
+        "server_file": "server/app.py",
+        "unit": {
+          "name": "preview-markus",
+          "description": "markus mirror api+page service",
+          "user": "tacitus",
+          "working_directory": "/srv/preview/markus",
+          "exec_start": [
+            "/usr/bin/python3",
+            "/srv/preview/markus/app.py",
+            "--root",
+            "/srv/preview/markus/dist",
+            "--port",
+            "8129",
+            "--env",
+            "/srv/preview/markus/.env"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "environment_file": "/srv/preview/markus/.env"
+        },
+        "env_files": [
+          {
+            "local": "~/.config/casu/HARNESS_OPERATOR_TOKEN",
+            "env_var": "HARNESS_TOKEN",
+            "required": true
+          },
+          {
+            "local": "~/.config/markus-mirror/gemini-api-key",
+            "env_var": "GEMINI_API_KEY",
+            "required": true
+          }
+        ],
+        "caddy": {
+          "site": "markus.preview.casuconsulto.click",
+          "handles": [
+            {
+              "path": "/api/respond",
+              "upstream": "127.0.0.1:8129",
+              "comment": "markus mirror api (dec 22 2026 ultra flip); preview static host 501s POST"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        }
+      },
+      "dev_host": "markus.dev.casuconsulto.click",
+      "dev_mode": "service",
+      "dev_verify_urls": [
+        "https://markus.dev.casuconsulto.click/",
+        "https://markus.dev.casuconsulto.click/healthz"
+      ],
+      "dev_service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/dev/markus",
+        "stage_items": [
+          "MARKUS_SYSTEM_SPEC.md",
+          "README.md",
+          "api",
+          "assets",
+          "canon",
+          "index.html",
+          "media-generation-markus-og-1796537107.json",
+          "positioning",
+          "probes",
+          "spec",
+          "subsystems",
+          "vercel.json",
+          "manifest.webmanifest",
+          "server"
+        ],
+        "server_file": "server/app.py",
+        "unit": {
+          "name": "dev-markus",
+          "description": "markus mirror api+page service",
+          "user": "tacitus",
+          "working_directory": "/srv/dev/markus",
+          "exec_start": [
+            "/usr/bin/python3",
+            "/srv/dev/markus/app.py",
+            "--root",
+            "/srv/dev/markus/dist",
+            "--port",
+            "8128",
+            "--env",
+            "/srv/dev/markus/.env"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "environment_file": "/srv/dev/markus/.env"
+        },
+        "env_files": [
+          {
+            "local": "~/.config/casu/HARNESS_OPERATOR_TOKEN",
+            "env_var": "HARNESS_TOKEN",
+            "required": true
+          },
+          {
+            "local": "~/.config/markus-mirror/gemini-api-key",
+            "env_var": "GEMINI_API_KEY",
+            "required": true
+          }
+        ],
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "markus.dev.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# markus mirror dev (dec 22, 2026) - ultra-preferred mirror api.\nmarkus.dev.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\treverse_proxy 127.0.0.1:8128\n}\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        }
+      },
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/projects/markus-mirror",
+        "unit": {
+          "name": "markus-mirror-api",
+          "description": "markus mirror api+page service",
+          "user": "tacitus",
+          "working_directory": "/srv/projects/markus-mirror",
+          "exec_start": [
+            "/usr/bin/python3",
+            "/srv/projects/markus-mirror/app.py",
+            "--root",
+            "/srv/projects/markus-mirror/dist",
+            "--port",
+            "8130",
+            "--env",
+            "/srv/projects/markus-mirror/.env"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "environment_file": "/srv/projects/markus-mirror/.env"
+        },
+        "env_files": [
+          {
+            "local": "~/.config/casu/HARNESS_OPERATOR_TOKEN",
+            "env_var": "HARNESS_TOKEN",
+            "required": true
+          },
+          {
+            "local": "~/.config/markus-mirror/gemini-api-key",
+            "env_var": "GEMINI_API_KEY",
+            "required": true
+          }
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "api/"
+            ],
+            "dst": "dist/api",
+            "delete": true
+          },
+          {
+            "src": [
+              "server/app.py"
+            ],
+            "dst": "",
+            "delete": false
+          },
+          {
+            "src": [
+              "MARKUS_SYSTEM_SPEC.md",
+              "index.html"
+            ],
+            "dst": "dist",
+            "delete": false
+          }
+        ],
+        "health_urls": [
+          "https://markus.casuconsulto.click/api/healthz"
+        ],
+        "token_verify_base": "https://markus.casuconsulto.click/api",
+        "caddy": {
+          "site": "markus.casuconsulto.click",
+          "handles": [
+            {
+              "path": "/api/respond",
+              "upstream": "127.0.0.1:8130",
+              "comment": "markus mirror api (dec 22 2026 ultra flip, oz a/b 8/12); ssr rewrite 401d api before"
+            },
+            {
+              "path": "/api/healthz",
+              "upstream": "127.0.0.1:8130",
+              "comment": "markus mirror api health"
+            },
+            {
+              "path": "/api/.deploy-token",
+              "upstream": "127.0.0.1:8130",
+              "comment": "driver deploy token for markus-mirror service"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        }
+      }
     },
     "daily": {
       "channels": [

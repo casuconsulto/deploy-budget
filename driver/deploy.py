@@ -1759,11 +1759,48 @@ def apply_caddy(text, caddy):
     # a block shape the manifest does not understand (no
     # reverse_proxy, or several) is refused, not guessed at.
     import re as _re
+    # handle search is scoped to the manifest site block: the same
+    # path in another site (dec 22 2026 markus preview vs canonical
+    # /api/respond, different upstreams) is a different handle, and
+    # a global search rewired the preview block to the prod port.
+    site_span = None
+    if caddy.get("handles"):
+        anchor = f"{caddy['site']} {{\n"
+        if anchor not in text:
+            raise ValueError(
+                f"caddy site anchor {anchor.strip()!r} not found")
+        start = text.index(anchor)
+        brace = text.index("{", start)
+        depth = 0
+        end = brace
+        while end < len(text):
+            if text[end] == "{":
+                depth += 1
+            elif text[end] == "}":
+                depth -= 1
+                if depth == 0:
+                    end += 1
+                    break
+            end += 1
+        if depth != 0:
+            raise ValueError(
+                f"caddy site {caddy['site']!r} has unbalanced braces")
+        site_span = (start, end)
     missing = []
     for handle in caddy.get("handles") or []:
         match = _re.search(
             r"(?m)^([ \t]*)handle[ \t]+"
-            + _re.escape(handle["path"]) + r"[ \t]*\{", text)
+            + _re.escape(handle["path"]) + r"[ \t]*\{",
+            text[site_span[0]:site_span[1]])
+        if match:  # rebase offsets onto the full text
+            class _M:
+                def __init__(self, m, off):
+                    self._m, self._off = m, off
+                def start(self, *a):
+                    return self._m.start(*a) + self._off
+                def end(self, *a):
+                    return self._m.end(*a) + self._off
+            match = _M(match, site_span[0])
         if not match:
             missing.append(handle)
             continue
