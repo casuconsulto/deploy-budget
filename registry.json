@@ -6119,6 +6119,103 @@
         "https://redline.dev.casuconsulto.click/"
       ],
       "notes": "redline: continuous weapon-evolution runner (oz riff dec 12 2026, go dec 21 2026). preview only, no canonical/prod flip without oz. spec docs/spec.md in repo + specs history."
+    },
+    "markus-judge": {
+      "manifest_version": 1,
+      "label": "markus-judge",
+      "channels": [
+        "dev"
+      ],
+      "source_dir": "~/workspace/markus-judge",
+      "deploy_set": [
+        "index.html",
+        "assets"
+      ],
+      "canonical_host": "markus-judge.casuconsulto.click",
+      "preview_label": "markus-judge",
+      "preview_host": "markus-judge.preview.casuconsulto.click",
+      "preview_mode": "generic",
+      "preview_set": [
+        "index.html",
+        "assets"
+      ],
+      "dev_host": "markus-judge.dev.casuconsulto.click",
+      "dev_mode": "service",
+      "dev_verify_urls": [
+        "https://markus-judge.dev.casuconsulto.click/",
+        "https://markus-judge.dev.casuconsulto.click/healthz",
+        "https://markus-judge.dev.casuconsulto.click/assets/og.png"
+      ],
+      "dev_verify_checks": [
+        {
+          "url": "https://markus-judge.dev.casuconsulto.click/",
+          "contains": [
+            "markus mirror",
+            "blind a/b",
+            "pair 12",
+            "og:image"
+          ]
+        }
+      ],
+      "notes": "markus mirror blind a/b judge (oz dec 22 2026 build it properly); static-first, dev only, mapping sealed outside repo",
+      "dev_service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/dev/markus-judge",
+        "stage_items": [
+          "index.html",
+          "assets"
+        ],
+        "server_file": "server/dev-server.py",
+        "unit": {
+          "name": "dev-markus-judge",
+          "description": "markus-judge dev static server",
+          "user": "tacitus",
+          "working_directory": "/srv/dev/markus-judge",
+          "exec_start": [
+            "/usr/bin/python3",
+            "/srv/dev/markus-judge/dev-server.py",
+            "--root",
+            "/srv/dev/markus-judge/dist",
+            "--port",
+            "8126"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "markus-judge.dev.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# markus-judge dev (dec 22, 2026) - blind a/b judge, dev only.\nmarkus-judge.dev.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\treverse_proxy 127.0.0.1:8126\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "verify_urls": [
+          "https://markus-judge.dev.casuconsulto.click/",
+          "https://markus-judge.dev.casuconsulto.click/healthz"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://markus-judge.dev.casuconsulto.click/",
+            "contains": [
+              "markus mirror",
+              "blind a/b"
+            ]
+          }
+        ]
+      }
     }
   }
 }
