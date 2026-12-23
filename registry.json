@@ -5114,6 +5114,16 @@
             "local": "~/.config/casu/HARNESS_OPERATOR_TOKEN",
             "env_var": "CASU_HARNESS_TOKEN",
             "required": true
+          },
+          {
+            "local": "~/.config/casu/CASU_ELICIT_URL",
+            "env_var": "CASU_ELICIT_URL",
+            "required": true
+          },
+          {
+            "local": "~/.config/elicit/agent-token",
+            "env_var": "CASU_ELICIT_TOKEN",
+            "required": true
           }
         ],
         "env_header": [
@@ -5239,6 +5249,16 @@
             "local": "~/.config/casu/HARNESS_OPERATOR_TOKEN",
             "env_var": "CASU_HARNESS_TOKEN",
             "required": true
+          },
+          {
+            "local": "~/.config/casu/CASU_ELICIT_URL",
+            "env_var": "CASU_ELICIT_URL",
+            "required": true
+          },
+          {
+            "local": "~/.config/elicit/agent-token",
+            "env_var": "CASU_ELICIT_TOKEN",
+            "required": true
           }
         ],
         "env_header": [
@@ -5329,6 +5349,16 @@
           {
             "local": "~/.config/casu/HARNESS_OPERATOR_TOKEN",
             "env_var": "CASU_HARNESS_TOKEN",
+            "required": true
+          },
+          {
+            "local": "~/.config/casu/CASU_ELICIT_URL",
+            "env_var": "CASU_ELICIT_URL",
+            "required": true
+          },
+          {
+            "local": "~/.config/elicit/agent-token",
+            "env_var": "CASU_ELICIT_TOKEN",
             "required": true
           }
         ],
