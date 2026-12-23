@@ -6933,6 +6933,145 @@
         }
       ],
       "notes": "trackist p-<id> project backend (oz yes dec 23 2026); preview/dev first, canonical flip oz call; sqlite on box outside dist; agent proposals versioned, accept oz-session only; frontend p-<id> load named gap"
+    },
+    "vault": {
+      "manifest_version": 1,
+      "label": "vault",
+      "channels": [
+        "dev"
+      ],
+      "source_dir": "~/workspace/vault",
+      "deploy_set": [
+        "assets"
+      ],
+      "canonical_host": "vault.casuconsulto.click",
+      "preview_label": "vault",
+      "preview_host": "vault.preview.casuconsulto.click",
+      "preview_mode": "generic",
+      "preview_set": [
+        "assets"
+      ],
+      "dev_host": "vault.dev.casuconsulto.click",
+      "dev_mode": "service",
+      "dev_service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/dev/vault",
+        "stage_items": [
+          "assets"
+        ],
+        "server_file": "server/app.py",
+        "env_files": [
+          {
+            "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
+            "env_var": "CASU_UI_PASSCODE_HASH",
+            "required": true
+          },
+          {
+            "local": "~/.config/vault/secret",
+            "env_var": "VAULT_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/vault/agent-token",
+            "env_var": "VAULT_AGENT_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "unit": {
+          "name": "dev-vault",
+          "description": "vault dev ciphertext-only secret store",
+          "user": "tacitus",
+          "working_directory": "/srv/dev/vault",
+          "exec_start": [
+            "/usr/bin/python3",
+            "/srv/dev/vault/app.py",
+            "--root",
+            "/srv/dev/vault/dist",
+            "--port",
+            "8142",
+            "--db",
+            "/srv/dev/vault/vault.db",
+            "--env",
+            "/srv/dev/vault/.env"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "environment_file": "/srv/dev/vault/.env",
+          "environment": [
+            "VAULT_CHANNEL=dev",
+            "VAULT_PUBLIC_BASE=https://vault.dev.casuconsulto.click"
+          ]
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "vault.dev.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# vault dev (dec 23, 2026) - ciphertext-only secret store, dev first.\nvault.dev.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\treverse_proxy 127.0.0.1:8142\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "verify_urls": [
+          "https://vault.dev.casuconsulto.click/",
+          "https://vault.dev.casuconsulto.click/healthz"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://vault.dev.casuconsulto.click/",
+            "contains": [
+              "vault"
+            ]
+          },
+          {
+            "url": "https://vault.dev.casuconsulto.click/api/requests",
+            "expect_status": 401
+          },
+          {
+            "url": "https://vault.dev.casuconsulto.click/healthz",
+            "contains": [
+              "vault",
+              "\"auth_configured\": true"
+            ]
+          }
+        ]
+      },
+      "dev_verify_urls": [
+        "https://vault.dev.casuconsulto.click/",
+        "https://vault.dev.casuconsulto.click/healthz"
+      ],
+      "dev_verify_checks": [
+        {
+          "url": "https://vault.dev.casuconsulto.click/",
+          "contains": [
+            "vault"
+          ]
+        },
+        {
+          "url": "https://vault.dev.casuconsulto.click/api/requests",
+          "expect_status": 401
+        },
+        {
+          "url": "https://vault.dev.casuconsulto.click/healthz",
+          "contains": [
+            "vault",
+            "\"auth_configured\": true"
+          ]
+        }
+      ],
+      "notes": "trackist ciphertext-only secret store (oz yes dec 23 2026); preview/dev first, canonical flip oz call; sqlite on box outside dist; agent proposals versioned, accept oz-session only; frontend p-<id> load named gap"
     }
   }
 }
