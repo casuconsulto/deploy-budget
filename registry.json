@@ -6500,7 +6500,7 @@
           ]
         }
       ],
-      "notes": "general oz feedback/ratification system (oz dec 22 2026 formalize); dev only, prod flip oz call; sqlite on box outside dist",
+      "notes": "general oz feedback/ratification system (oz dec 22 2026 formalize); dev only, prod flip oz call; sqlite on box outside dist; renamed elicit (oz dec 22 2026 23:04 cst 'call it elicit') \u2014 see elicit entry; this entry + dev service retire at flip",
       "dev_service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -6582,6 +6582,41 @@
           }
         ]
       }
+    },
+    "elicit": {
+      "manifest_version": 1,
+      "label": "elicit",
+      "channels": [
+        "dev"
+      ],
+      "source_dir": "~/workspace/elicit",
+      "deploy_set": [
+        "assets"
+      ],
+      "canonical_host": "elicit.casuconsulto.click",
+      "preview_label": "elicit",
+      "preview_host": "elicit.preview.casuconsulto.click",
+      "preview_mode": "generic",
+      "preview_set": [
+        "assets"
+      ],
+      "dev_host": "elicit.dev.casuconsulto.click",
+      "dev_verify_urls": [
+        "https://elicit.dev.casuconsulto.click/",
+        "https://elicit.dev.casuconsulto.click/healthz",
+        "https://elicit.dev.casuconsulto.click/assets/og.png"
+      ],
+      "dev_verify_checks": [
+        {
+          "url": "https://elicit.dev.casuconsulto.click/",
+          "contains": [
+            "elicit",
+            "passcode",
+            "og:image"
+          ]
+        }
+      ],
+      "notes": "general oz feedback system, renamed from ratify (oz dec 22 2026 23:04 cst 'call it elicit'); registry/dns prep only \u2014 source_dir is the anticipated rename target (confirm at flip), dev_service/service specs + prod flip owned by flip slice, ratify entry/dev service stay live until flip retires them; dns at prep: elicit.dev + elicit.preview resolve via *.dev/*.preview wildcards A 172.86.85.253 ttl600, canonical elicit.casuconsulto.click NXDOMAIN, needs porkbun A 172.86.85.253 ttl600 before token verify; sqlite on box outside dist"
     }
   }
 }
