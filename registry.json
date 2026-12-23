@@ -6793,6 +6793,153 @@
         "token_verify_base": "https://elicit.casuconsulto.click",
         "token_path": "/srv/projects/elicit/dist/.deploy-token"
       }
+    },
+    "trackist-projects": {
+      "manifest_version": 1,
+      "label": "trackist-projects",
+      "channels": [
+        "dev"
+      ],
+      "source_dir": "~/workspace/trackist-projects",
+      "deploy_set": [
+        "assets"
+      ],
+      "canonical_host": "trackist-projects.casuconsulto.click",
+      "preview_label": "trackist-projects",
+      "preview_host": "trackist-projects.preview.casuconsulto.click",
+      "preview_mode": "generic",
+      "preview_set": [
+        "assets"
+      ],
+      "dev_host": "trackist-projects.dev.casuconsulto.click",
+      "dev_mode": "service",
+      "dev_service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/dev/trackist-projects",
+        "stage_items": [
+          "assets"
+        ],
+        "server_file": "server/app.py",
+        "env_files": [
+          {
+            "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
+            "env_var": "CASU_UI_PASSCODE_HASH",
+            "required": true
+          },
+          {
+            "local": "~/.config/trackist-projects/secret",
+            "env_var": "TRACKIST_PROJECTS_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/trackist-projects/agent-token",
+            "env_var": "TRACKIST_PROJECTS_AGENT_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "unit": {
+          "name": "dev-trackist-projects",
+          "description": "trackist-projects dev project backend",
+          "user": "tacitus",
+          "working_directory": "/srv/dev/trackist-projects",
+          "exec_start": [
+            "/usr/bin/python3",
+            "/srv/dev/trackist-projects/app.py",
+            "--root",
+            "/srv/dev/trackist-projects/dist",
+            "--port",
+            "8141",
+            "--db",
+            "/srv/dev/trackist-projects/trackist-projects.db",
+            "--env",
+            "/srv/dev/trackist-projects/.env"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "environment_file": "/srv/dev/trackist-projects/.env",
+          "environment": [
+            "TRACKIST_PROJECTS_CHANNEL=dev",
+            "TRACKIST_PROJECTS_SECURE=1",
+            "TRACKIST_PROJECTS_PUBLIC_BASE=https://trackist-projects.dev.casuconsulto.click"
+          ]
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "trackist-projects.dev.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# trackist-projects dev (dec 23, 2026) - p-<id> project backend, preview-first.\ntrackist-projects.dev.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\treverse_proxy 127.0.0.1:8141\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "verify_urls": [
+          "https://trackist-projects.dev.casuconsulto.click/",
+          "https://trackist-projects.dev.casuconsulto.click/healthz"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://trackist-projects.dev.casuconsulto.click/",
+            "contains": [
+              "trackist projects"
+            ]
+          },
+          {
+            "url": "https://trackist-projects.dev.casuconsulto.click/api/projects",
+            "expect_status": 401
+          },
+          {
+            "url": "https://trackist-projects.dev.casuconsulto.click/healthz",
+            "contains": [
+              "trackist-projects",
+              "\"auth_configured\": true"
+            ]
+          }
+        ]
+      },
+      "dev_verify_urls": [
+        "https://trackist-projects.dev.casuconsulto.click/",
+        "https://trackist-projects.dev.casuconsulto.click/healthz"
+      ],
+      "dev_verify_checks": [
+        {
+          "url": "https://trackist-projects.dev.casuconsulto.click/",
+          "contains": [
+            "trackist projects"
+          ]
+        },
+        {
+          "url": "https://trackist-projects.dev.casuconsulto.click/api/projects",
+          "expect_status": 401
+        },
+        {
+          "url": "https://trackist-projects.dev.casuconsulto.click/healthz",
+          "contains": [
+            "trackist-projects",
+            "\"auth_configured\": true"
+          ]
+        }
+      ],
+      "notes": "trackist p-<id> project backend (oz yes dec 23 2026); preview/dev first, canonical flip oz call; sqlite on box outside dist; agent proposals versioned, accept oz-session only; frontend p-<id> load named gap",
+      "interfaces": [
+        "http-api"
+      ],
+      "mcp": {
+        "status": "covered",
+        "endpoint": "https://mcp.casuconsulto.click/trackist"
+      }
     }
   }
 }
