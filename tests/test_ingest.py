@@ -362,7 +362,9 @@ class TestActivation(IngestHttp):
         self.assertIn("text/html", headers["Content-Type"])
         self.assertEqual(headers["X-Ingest-Bundle"],
                          first["bundle_id"])
-        self.assertIn("must-revalidate", headers["Cache-Control"])
+        # html revalidates every load (no-cache + etag 304);
+        # asset tiers live in test_toggle.TestCaching
+        self.assertEqual(headers["Cache-Control"], "no-cache")
         # etag revalidation
         code, payload, _ = self.call(
             "GET", "/ingest/hub/active/sub/page.html", token=None,

@@ -147,7 +147,9 @@ when, shipped by whom" view (provenance inside `active`).
 ### `GET /ingest/<project>/active/<path>` — public
 
 one file from the active bundle, content-type by extension,
-`Cache-Control: public, max-age=60, must-revalidate`, `ETag` =
+tiered `Cache-Control` (html `no-cache`, hashed names
+immutable, fonts/wasm a week, images a day, else 60s
+must-revalidate; token `no-store`), `ETag` =
 the file's sha256 (304 on revalidation), `X-Ingest-Bundle` names
 the bundle that served. lookup is by exact manifest path, so
 traversal spellings simply 404. this is the api-origin proof

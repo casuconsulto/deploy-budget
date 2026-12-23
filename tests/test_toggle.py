@@ -71,6 +71,9 @@ class PreviewStub(BaseHTTPRequestHandler):
                                b"token=rng-previewtoken\n"),
             "/assets/app.js": (200, "text/javascript",
                                b"console.log('preview')"),
+            "/assets/index-B5uJnMn8.js": (
+                200, "text/javascript",
+                b"console.log('preview hashed')"),
         }
         if self.path.startswith("/runtime"):
             # runtime renderer stand-in: marker names the registry
@@ -155,7 +158,12 @@ class ToggleCase(unittest.TestCase):
             "view.html": b"<html><body>prod view</body></html>",
             "sub/index.html": b"<html><body>prod sub</body></html>",
             ".deploy-token": b"token=rng-prodtoken\n",
-            "assets/app.js": b"console.log('prod')"}))
+            ".well-known/security.txt": b"Contact: mailto:x@y.z\n",
+            "assets/app.js": b"console.log('prod')",
+            "assets/index-B5uJnMn8.js": b"console.log('hashed')",
+            "assets/data.json": b'{"rows": []}',
+            "assets/og-image.png": b"\x89PNGfake",
+            "assets/fonts/symbols-regular.woff2": b"wOF2fake"}))
         ingest.activate(conn, root, "rng", result["bundle_id"],
                         lambda fields, at: 1)
         conn.close()
@@ -399,6 +407,125 @@ class TestSsrRouter(ToggleCase):
         self.assertEqual(status, 200)
         self.assertEqual(headers["X-Served-From"], "prod")
         self.assertIn(b"prod view", body)
+
+
+class TestCaching(ToggleCase):
+    """egress audit dec 22 2026: etag/304 + cache tiers +
+    scanner-probe 404s (shells were answering .git/config)."""
+
+    def test_html_no_cache_etag_304_flip_still_instant(self):
+        status, headers, body = self.get("/ssr/rng/")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Cache-Control"], "no-cache")
+        etag = headers["ETag"]
+        self.assertTrue(etag)
+        status, headers, body = self.get(
+            "/ssr/rng/", {"If-None-Match": etag})
+        self.assertEqual(status, 304)
+        self.assertEqual(body, b"")
+        # a flip changes the body, so the cached etag misses
+        # and the new surface serves in full on the next load
+        self.flip("rng", "preview")
+        status, headers, body = self.get(
+            "/ssr/rng/", {"If-None-Match": etag})
+        self.assertEqual(status, 200)
+        self.assertIn(b"preview build", body)
+
+    def test_asset_tiers_prod(self):
+        cases = {
+            "/ssr/rng/assets/fonts/symbols-regular.woff2":
+                "public, max-age=604800, must-revalidate",
+            "/ssr/rng/assets/og-image.png":
+                "public, max-age=86400, must-revalidate",
+            "/ssr/rng/assets/index-B5uJnMn8.js":
+                "public, max-age=31536000, immutable",
+            "/ssr/rng/assets/app.js":
+                "public, max-age=60, must-revalidate",
+            "/ssr/rng/assets/data.json":
+                "public, max-age=60, must-revalidate",
+        }
+        for path, cache in cases.items():
+            status, headers, body = self.get(path)
+            self.assertEqual(status, 200, path)
+            self.assertEqual(headers["Cache-Control"], cache, path)
+            self.assertTrue(headers["ETag"], path)
+            status, _, body = self.get(
+                path, {"If-None-Match": headers["ETag"]})
+            self.assertEqual(status, 304, path)
+            self.assertEqual(body, b"", path)
+
+    def test_preview_assets_cap_short_except_hashed(self):
+        self.flip("rng", "preview")
+        status, headers, _ = self.get("/ssr/rng/assets/app.js")
+        self.assertEqual(
+            headers["Cache-Control"],
+            "public, max-age=60, must-revalidate")
+        self.assertTrue(headers["ETag"])
+        status, headers, _ = self.get(
+            "/ssr/rng/assets/index-B5uJnMn8.js")
+        self.assertEqual(
+            headers["Cache-Control"],
+            "public, max-age=31536000, immutable")
+
+    def test_token_never_caches(self):
+        status, headers, body = self.get("/ssr/rng/.deploy-token")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertIsNone(headers.get("ETag"))
+
+    def test_probe_paths_404_no_shell(self):
+        for path in ("/ssr/rng/.git/config", "/ssr/rng/.env",
+                     "/ssr/rng/@vite/client",
+                     "/ssr/rng/app/@id/__vite-browser-external:x",
+                     "/ssr/rng/.well-known/openid-configuration"):
+            status, _, body = self.get(path)
+            self.assertEqual(status, 404, path)
+            self.assertNotIn(b"prod rng", body, path)
+        # exact bundle dotfiles still serve
+        status, _, body = self.get(
+            "/ssr/rng/.well-known/security.txt")
+        self.assertEqual(status, 200)
+        self.assertIn(b"Contact:", body)
+        # preview mode: probes 404 at the router, token exempt
+        self.flip("rng", "preview")
+        for path in ("/ssr/rng/.git/config",
+                     "/ssr/rng/@vite/client"):
+            status, _, body = self.get(path)
+            self.assertEqual(status, 404, path)
+            self.assertNotIn(b"preview build", body, path)
+        status, _, body = self.get("/ssr/rng/.deploy-token")
+        self.assertEqual(status, 200)
+        self.assertIn(b"rng-previewtoken", body)
+
+    def test_ingest_active_tiers(self):
+        path = ("/ingest/rng/active/assets/fonts/"
+                "symbols-regular.woff2")
+        status, headers, _ = self.get(path)
+        self.assertEqual(status, 200)
+        self.assertEqual(
+            headers["Cache-Control"],
+            "public, max-age=604800, must-revalidate")
+        status, _, body = self.get(
+            path, {"If-None-Match": headers["ETag"]})
+        self.assertEqual(status, 304)
+        self.assertEqual(body, b"")
+        status, headers, _ = self.get(
+            "/ingest/rng/active/assets/index-B5uJnMn8.js")
+        self.assertEqual(
+            headers["Cache-Control"],
+            "public, max-age=31536000, immutable")
+
+    def test_hashed_asset_detection(self):
+        self.assertTrue(
+            app._is_hashed_asset("assets/index-B5uJnMn8.js"))
+        self.assertTrue(
+            app._is_hashed_asset("chunk-ABC12345.css"))
+        for plain in ("assets/fonts/symbols-regular.woff2",
+                      "assets/og-image.png",
+                      "assets/fonts/gohufont-uni-14.woff2",
+                      "assets/my-longfilename.js",
+                      "assets/data.json", "", None):
+            self.assertFalse(app._is_hashed_asset(plain), plain)
 
 
 class TestSwitchApi(ToggleCase):

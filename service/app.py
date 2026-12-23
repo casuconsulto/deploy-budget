@@ -81,6 +81,7 @@ secret for the ci webhook stub), INGEST_PUBLIC_ORIGIN (origin
 for relative verify urls).
 """
 
+import hashlib
 import hmac
 import inspect
 import json
@@ -1297,6 +1298,90 @@ def run_backup_now(conn, payload=None, at=None):
     return summary
 
 
+# ------------------------------------------------------------ caching
+# egress audit dec 22 2026: /ssr assets shipped max-age=60 with no
+# etag, so every repeat load refetched fonts/og/json in full
+# (symbols font 1.2MB x14 in 10h, og png 554KB x13 facebook).
+# tiers: content-hashed filenames immutable; fonts/wasm a week,
+# images a day (og swaps stay visible); js/css/json stay 60s
+# because unhashed names change under a stable path on deploy --
+# the etag makes that revalidation a 304 instead of a body.
+# preview-served assets cap at 60s+etag (freshness/token proof);
+# hashed names are safe immutable even there (new build, new url).
+_HASHED_ASSET = re.compile(
+    r"[-.]([A-Za-z0-9_-]{8,})\.[A-Za-z0-9]+$")
+
+
+def _is_hashed_asset(relpath):
+    """Vite/webpack content-hash filename (index-B5uJnMn8.js).
+    the hash segment must mix letters+digits so plain long words
+    (symbols-regular.woff2, og-image.png) never match."""
+    if not relpath:
+        return False
+    match = _HASHED_ASSET.search(relpath.rsplit("/", 1)[-1])
+    if not match:
+        return False
+    seg = match.group(1)
+    return any(c.isdigit() for c in seg) and \
+        any(c.isalpha() for c in seg)
+
+
+def cache_control_for(content_type, relpath=None,
+                      served_from="prod"):
+    """Cache-Control for one served file (see tiers above).
+    html is no-cache, not no-store: revalidation hits the router
+    every load (switch read per request, flip is instant) and
+    the etag turns an unchanged shell into a 304."""
+    ctype = (content_type or "").split(";")[0].strip().lower()
+    if (relpath or "").rsplit("/", 1)[-1] == ".deploy-token":
+        return "no-store"
+    if ctype == "text/html":
+        return "no-cache"
+    if ctype.startswith("text/plain"):
+        return "no-store"
+    if _is_hashed_asset(relpath):
+        return "public, max-age=31536000, immutable"
+    if served_from == "preview":
+        return "public, max-age=60, must-revalidate"
+    if ctype.startswith("font/") or \
+            ctype in ("application/wasm", "application/font-woff",
+                      "application/font-woff2",
+                      "application/vnd.ms-fontobject"):
+        return "public, max-age=604800, must-revalidate"
+    if ctype.startswith(("image/", "audio/", "video/")):
+        return "public, max-age=86400, must-revalidate"
+    return "public, max-age=60, must-revalidate"
+
+
+def etag_for(data):
+    return '"' + hashlib.sha256(data).hexdigest() + '"'
+
+
+def if_none_match_matches(header, etag):
+    """RFC 9110 weak comparison for If-None-Match on GET/HEAD."""
+    if not header:
+        return False
+    for candidate in header.split(","):
+        candidate = candidate.strip()
+        if candidate == "*":
+            return True
+        if candidate.startswith("W/"):
+            candidate = candidate[2:]
+        if candidate == etag:
+            return True
+    return False
+
+
+def is_probe_path(relpath):
+    """Scanner-probe shape: a dot-segment (.git/config, .env) or
+    vite-dev segment (@vite/client, @id/...) anywhere in the
+    path. exact bundle files still serve (.deploy-token,
+    .well-known/security.txt); only the spa shell fallback is
+    refused -- probes were pulling full shells (~39MB/day)."""
+    return any(seg.startswith((".", "@"))
+               for seg in (relpath or "").split("/") if seg)
+
+
 class Handler(BaseHTTPRequestHandler):
     """HTTP routing. one handler, explicit routes, no magic.
 
@@ -1401,10 +1486,11 @@ class Handler(BaseHTTPRequestHandler):
     def _serve_active(self, project, relpath, head_only=False):
         """Public: one file from a project's active bundle.
 
-        cache: short max-age + must-revalidate + etag (the sha256),
-        because the path is stable while the pointer flips under
-        it; activation is the invalidation and revalidation is
-        cheap. x-ingest-bundle names what actually served.
+        cache: tiered max-age + etag (the sha256) per
+        cache_control_for; unhashed paths stay short because the
+        pointer flips under them, activation is the invalidation
+        and revalidation is a 304. x-ingest-bundle names what
+        actually served.
         """
         conn = connect()
         try:
@@ -1417,19 +1503,19 @@ class Handler(BaseHTTPRequestHandler):
                 404, {"error": "no such file in the active bundle"})
         data, content_type, bundle_id, sha = found
         etag = f'"{sha}"'
-        if self.headers.get("If-None-Match") == etag:
+        cache = cache_control_for(content_type, relpath)
+        if cache != "no-store" and if_none_match_matches(
+                self.headers.get("If-None-Match"), etag):
             self.send_response(304)
             self.send_header("ETag", etag)
-            self.send_header("Cache-Control",
-                             "public, max-age=60, must-revalidate")
+            self.send_header("Cache-Control", cache)
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
         self.send_response(200)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control",
-                         "public, max-age=60, must-revalidate")
+        self.send_header("Cache-Control", cache)
         self.send_header("ETag", etag)
         self.send_header("X-Ingest-Bundle", bundle_id)
         self.end_headers()
@@ -1572,21 +1658,27 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send_bytes(self, code, data, content_type, served_from,
                     source, set_cookie=None, head_only=False,
-                    extra_headers=None, slug=None):
+                    extra_headers=None, slug=None, relpath=None):
+        # cache tiers + etag: cache_control_for above. html
+        # revalidates every load (no-cache), so a switch flip is
+        # still instant; unchanged bodies answer 304. errors,
+        # redirects and text/plain (deploy token) never cache.
+        cache = cache_control_for(content_type, relpath,
+                                  served_from) \
+            if code == 200 else "no-store"
+        etag = etag_for(data) if cache != "no-store" else None
+        if etag and if_none_match_matches(
+                self.headers.get("If-None-Match"), etag):
+            code, data = 304, b""
         self.send_response(code)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length",
                          "0" if head_only else str(len(data)))
         self.send_header("X-Served-From", served_from)
         self.send_header("X-Env-Source", source)
-        # html/token must flip instantly with the switch; assets
-        # may cache briefly (content changes ride new deploys).
-        if "text/html" in content_type or \
-                content_type.startswith("text/plain"):
-            self.send_header("Cache-Control", "no-store")
-        else:
-            self.send_header("Cache-Control",
-                             "public, max-age=60, must-revalidate")
+        self.send_header("Cache-Control", cache)
+        if etag:
+            self.send_header("ETag", etag)
         if set_cookie:
             self.send_header("Set-Cookie", set_cookie)
         if slug:
@@ -1672,7 +1764,8 @@ class Handler(BaseHTTPRequestHandler):
         paths fall back to the root index (spa shape)."""
         root = self._ingest_root()
         candidates = [relpath] if relpath else ["index.html"]
-        if relpath and "." not in relpath.rsplit("/", 1)[-1]:
+        if relpath and not is_probe_path(relpath) and \
+                "." not in relpath.rsplit("/", 1)[-1]:
             if not relpath.endswith("/"):
                 candidates.append(relpath + ".html")
             # multi-page static bundles (hub): /hardchats/ is
@@ -1765,6 +1858,18 @@ class Handler(BaseHTTPRequestHandler):
                 slug, switch["mode"], query,
                 self.headers.get("Cookie", ""))
             path = "/" + rest if rest else "/"
+            if is_probe_path(rest) and rest != ".deploy-token" \
+                    and not rest.startswith(".well-known/") \
+                    and (mode == "preview"
+                         or not config.get("prod_bundle")):
+                # scanner probe: preview origins and middleware
+                # fallbacks would answer with a full shell.
+                # prod-bundle projects fall through instead --
+                # exact bundle files serve, the rest 404 there.
+                return self._send_bytes(
+                    404, b'{"error": "not found"}',
+                    "application/json", mode, source,
+                    head_only=head_only, slug=slug)
             runtime = self._fetch_runtime(config, mode, path)
             if runtime is not None:
                 status, ctype, body, rheaders = runtime
@@ -1777,6 +1882,7 @@ class Handler(BaseHTTPRequestHandler):
                         rheaders.get("X-Hub-Runtime")
                 return self._send_bytes(
                     status, body, ctype, mode, source,
+                    relpath=rest,
                     set_cookie=set_cookie, head_only=head_only, slug=slug,
                     extra_headers=extra or None)
             if mode == "preview":
@@ -1788,6 +1894,7 @@ class Handler(BaseHTTPRequestHandler):
                         body = toggle.inject_badge(body)
                     return self._send_bytes(
                         status, body, ctype, "preview", source,
+                        relpath=rest,
                         set_cookie=set_cookie, head_only=head_only, slug=slug)
                 # fail open: preview origin down must never take
                 # the canonical url down with it.
@@ -1807,6 +1914,7 @@ class Handler(BaseHTTPRequestHandler):
                     or self._serve_prod_bundle(conn, config, rest))
                 return self._send_bytes(
                     status, body, ctype, "prod-fallback", source,
+                    relpath=rest,
                     set_cookie=set_cookie, head_only=head_only, slug=slug,
                     extra_headers={"X-Ingest-Bundle": bundle_id}
                     if bundle_id else None)
@@ -1825,6 +1933,7 @@ class Handler(BaseHTTPRequestHandler):
                 or self._serve_prod_bundle(conn, config, rest))
             return self._send_bytes(
                 status, body, ctype, "prod", source,
+                relpath=rest,
                 set_cookie=set_cookie, head_only=head_only, slug=slug,
                 extra_headers={"X-Ingest-Bundle": bundle_id}
                 if bundle_id else None)

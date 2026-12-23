@@ -113,8 +113,18 @@ driver/switch.py flip rng prod --reason "verified, back to prod"
   forwarded) when preview serves canonically. og/canonical
   urls in the content already point at prod and stay prod.
 - assets/non-html pass through unmodified; content types
-  preserved. html + token responses are `no-store` so flips
-  are instant; assets cache 60s must-revalidate.
+  preserved. caching (egress audit dec 22 2026): html is
+  `no-cache` + etag -- revalidation hits the router every load
+  (switch read per request, flips instant) and an unchanged
+  shell answers 304; token/text/plain stay `no-store`.
+  content-hashed asset names are immutable for a year,
+  fonts/wasm a week, images a day, other assets (unhashed
+  js/css/json) 60s must-revalidate + etag; preview-served
+  assets cap at 60s + etag except hashed names. scanner
+  probes (dot-segments like `.git/config`, `@vite/client`)
+  404 instead of pulling the spa shell; exact bundle
+  dotfiles (`.deploy-token`, `.well-known/security.txt`)
+  still serve.
 - `/.deploy-token` serves the token of whichever surface
   actually served (prod bundle token in prod mode, preview
   origin token in preview mode) so driver verification stays
