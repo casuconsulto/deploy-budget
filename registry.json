@@ -6466,128 +6466,12 @@
         ]
       }
     },
-    "ratify": {
-      "manifest_version": 1,
-      "label": "ratify",
-      "channels": [
-        "dev"
-      ],
-      "source_dir": "~/workspace/ratify",
-      "deploy_set": [
-        "assets"
-      ],
-      "canonical_host": "ratify.casuconsulto.click",
-      "preview_label": "ratify",
-      "preview_host": "ratify.preview.casuconsulto.click",
-      "preview_mode": "generic",
-      "preview_set": [
-        "assets"
-      ],
-      "dev_host": "ratify.dev.casuconsulto.click",
-      "dev_mode": "service",
-      "dev_verify_urls": [
-        "https://ratify.dev.casuconsulto.click/",
-        "https://ratify.dev.casuconsulto.click/healthz",
-        "https://ratify.dev.casuconsulto.click/assets/og.png"
-      ],
-      "dev_verify_checks": [
-        {
-          "url": "https://ratify.dev.casuconsulto.click/",
-          "contains": [
-            "ratify",
-            "passcode",
-            "og:image"
-          ]
-        }
-      ],
-      "notes": "general oz feedback/ratification system (oz dec 22 2026 formalize); dev only, prod flip oz call; sqlite on box outside dist; renamed elicit (oz dec 22 2026 23:04 cst 'call it elicit') \u2014 see elicit entry; this entry + dev service retire at flip",
-      "dev_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
-        "ssh_options": [
-          "-o",
-          "ProxyCommand=none",
-          "-p",
-          "22"
-        ],
-        "remote_dir": "/srv/dev/ratify",
-        "stage_items": [
-          "assets"
-        ],
-        "server_file": "server/app.py",
-        "unit": {
-          "name": "dev-ratify",
-          "description": "ratify dev feedback service",
-          "user": "tacitus",
-          "working_directory": "/srv/dev/ratify",
-          "exec_start": [
-            "/usr/bin/python3",
-            "/srv/dev/ratify/app.py",
-            "--root",
-            "/srv/dev/ratify/dist",
-            "--port",
-            "8127",
-            "--db",
-            "/srv/dev/ratify/ratify.db",
-            "--env",
-            "/srv/dev/ratify/.env"
-          ],
-          "restart": "on-failure",
-          "restart_sec": 3,
-          "environment_file": "/srv/dev/ratify/.env"
-        },
-        "caddy": {
-          "snippets": [
-            {
-              "marker": "ratify.dev.casuconsulto.click {",
-              "anchor": "up.casuconsulto.click {",
-              "position": "before",
-              "text": "# ratify dev (dec 22, 2026) - oz feedback sessions, dev only.\nratify.dev.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\treverse_proxy 127.0.0.1:8127\n}\n\n"
-            }
-          ],
-          "sudo": true,
-          "validate_sudo": true,
-          "reload_sudo": true
-        },
-        "verify_urls": [
-          "https://ratify.dev.casuconsulto.click/",
-          "https://ratify.dev.casuconsulto.click/healthz"
-        ],
-        "verify_checks": [
-          {
-            "url": "https://ratify.dev.casuconsulto.click/",
-            "contains": [
-              "ratify",
-              "passcode"
-            ]
-          }
-        ],
-        "env_files": [
-          {
-            "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
-            "env_var": "CASU_UI_PASSCODE_HASH",
-            "required": true
-          },
-          {
-            "local": "~/.config/ratify/secret",
-            "env_var": "RATIFY_SECRET",
-            "required": true,
-            "generate_if_absent": true
-          },
-          {
-            "local": "~/.config/ratify/agent-token",
-            "env_var": "RATIFY_AGENT_TOKEN",
-            "required": true,
-            "generate_if_absent": true
-          }
-        ]
-      }
-    },
     "elicit": {
       "manifest_version": 1,
       "label": "elicit",
       "channels": [
-        "dev"
+        "dev",
+        "service"
       ],
       "source_dir": "~/workspace/elicit",
       "deploy_set": [
@@ -6600,7 +6484,35 @@
       "preview_set": [
         "assets"
       ],
+      "verify_urls": [
+        "https://elicit.casuconsulto.click/",
+        "https://elicit.casuconsulto.click/healthz",
+        "https://elicit.casuconsulto.click/assets/og.png"
+      ],
+      "verify_checks": [
+        {
+          "url": "https://elicit.casuconsulto.click/",
+          "contains": [
+            "elicit",
+            "passcode",
+            "og:image"
+          ]
+        },
+        {
+          "url": "https://elicit.casuconsulto.click/api/sessions",
+          "expect_status": 401
+        },
+        {
+          "url": "https://elicit.casuconsulto.click/healthz",
+          "contains": [
+            "elicit",
+            "\"channel\": \"prod\"",
+            "\"auth_configured\": true"
+          ]
+        }
+      ],
       "dev_host": "elicit.dev.casuconsulto.click",
+      "dev_mode": "service",
       "dev_verify_urls": [
         "https://elicit.dev.casuconsulto.click/",
         "https://elicit.dev.casuconsulto.click/healthz",
@@ -6614,9 +6526,214 @@
             "passcode",
             "og:image"
           ]
+        },
+        {
+          "url": "https://elicit.dev.casuconsulto.click/api/sessions",
+          "expect_status": 401
         }
       ],
-      "notes": "general oz feedback system, renamed from ratify (oz dec 22 2026 23:04 cst 'call it elicit'); registry/dns prep only \u2014 source_dir is the anticipated rename target (confirm at flip), dev_service/service specs + prod flip owned by flip slice, ratify entry/dev service stay live until flip retires them; dns at prep: elicit.dev + elicit.preview resolve via *.dev/*.preview wildcards A 172.86.85.253 ttl600, canonical elicit.casuconsulto.click NXDOMAIN, needs porkbun A 172.86.85.253 ttl600 before token verify; sqlite on box outside dist"
+      "notes": "structured elicitation for oz (ratification one session type); renamed from ratify oz dec 22 2026 23:04 cst 'call it elicit', prod flip same night oz go; canonical service unit elicit :8131 /srv/projects/elicit db seeded from pre-rename dev db so live sessions survived; dev unit dev-elicit :8127 /srv/dev/elicit own db; ratify.dev redirects canonical (snippet in service spec); sqlite on box outside dist; env ELICIT_* from ~/.config/elicit (values carried blind from ~/.config/ratify, token unchanged for casu-mcp upstream)",
+      "dev_service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/dev/elicit",
+        "stage_items": [
+          "assets"
+        ],
+        "server_file": "server/app.py",
+        "unit": {
+          "name": "dev-elicit",
+          "description": "elicit dev structured elicitation service",
+          "user": "tacitus",
+          "working_directory": "/srv/dev/elicit",
+          "exec_start": [
+            "/usr/bin/python3",
+            "/srv/dev/elicit/app.py",
+            "--root",
+            "/srv/dev/elicit/dist",
+            "--port",
+            "8127",
+            "--db",
+            "/srv/dev/elicit/elicit.db",
+            "--env",
+            "/srv/dev/elicit/.env"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "environment_file": "/srv/dev/elicit/.env",
+          "environment": [
+            "ELICIT_CHANNEL=dev"
+          ]
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "elicit.dev.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# elicit dev (dec 22, 2026) - structured elicitation, dev instance.\nelicit.dev.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\treverse_proxy 127.0.0.1:8127\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "verify_urls": [
+          "https://elicit.dev.casuconsulto.click/",
+          "https://elicit.dev.casuconsulto.click/healthz"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://elicit.dev.casuconsulto.click/",
+            "contains": [
+              "elicit",
+              "passcode"
+            ]
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
+            "env_var": "CASU_UI_PASSCODE_HASH",
+            "required": true
+          },
+          {
+            "local": "~/.config/elicit/secret",
+            "env_var": "ELICIT_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/elicit/agent-token",
+            "env_var": "ELICIT_AGENT_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ]
+      },
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/projects/elicit",
+        "mkdirs": [
+          "dist"
+        ],
+        "sync_sets": [
+          {
+            "src": "assets/",
+            "dst": "dist/assets/",
+            "delete": true
+          },
+          {
+            "src": [
+              "server/app.py"
+            ],
+            "dst": ""
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
+            "env_var": "CASU_UI_PASSCODE_HASH",
+            "required": true
+          },
+          {
+            "local": "~/.config/elicit/secret",
+            "env_var": "ELICIT_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/elicit/agent-token",
+            "env_var": "ELICIT_AGENT_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "env_header": [
+          "# elicit secrets - mode 600, never in git.",
+          "# assembled by driver from ~/.config/elicit + casu passcode hash."
+        ],
+        "unit": {
+          "name": "elicit",
+          "description": "elicit structured elicitation service",
+          "user": "tacitus",
+          "working_directory": "/srv/projects/elicit",
+          "exec_start": [
+            "/usr/bin/python3",
+            "/srv/projects/elicit/app.py",
+            "--root",
+            "/srv/projects/elicit/dist",
+            "--port",
+            "8131",
+            "--db",
+            "/srv/projects/elicit/elicit.db",
+            "--env",
+            "/srv/projects/elicit/.env"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "environment_file": "/srv/projects/elicit/.env",
+          "environment": [
+            "ELICIT_CHANNEL=prod"
+          ]
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "elicit.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# elicit (dec 22, 2026) - structured elicitation, canonical.\nelicit.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\treverse_proxy 127.0.0.1:8131\n}\n\n"
+            },
+            {
+              "marker": "ratify.dev.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# ratify.dev retired dec 22 2026 (oz: call it elicit) - old links land canonical.\nratify.dev.casuconsulto.click {\n\tredir https://elicit.casuconsulto.click{uri} permanent\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "health_urls": [
+          "https://elicit.casuconsulto.click/healthz"
+        ],
+        "verify_urls": [
+          "https://elicit.casuconsulto.click/",
+          "https://elicit.casuconsulto.click/healthz",
+          "https://elicit.casuconsulto.click/assets/og.png"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://elicit.casuconsulto.click/",
+            "contains": [
+              "elicit",
+              "passcode",
+              "og:image"
+            ]
+          },
+          {
+            "url": "https://elicit.casuconsulto.click/api/sessions",
+            "expect_status": 401
+          }
+        ],
+        "token_verify_base": "https://elicit.casuconsulto.click",
+        "token_path": "/srv/projects/elicit/dist/.deploy-token"
+      }
     }
   }
 }
