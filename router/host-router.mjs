@@ -6,6 +6,7 @@
 // query>cookie>switch, x-served-from/x-env-source, x-canonical-preview
 // overridden, badge cookie/inject, noindex on preview, deploy-token.
 import http from 'node:http';
+import https from 'node:https';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -19,8 +20,10 @@ const TYPES = { '.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; 
 
 async function switchMode(tenant) {
   const url = tenant.mode_url || `https://api.casuconsulto.click/budget/switch/${tenant.slug}/mode`;
-  try { const r = await fetch(url, { cache:'no-store', signal: AbortSignal.timeout(2500) });
-    if (r.ok) { const m = (await r.json()).mode; if (m==='preview'||m==='prod') return m; } } catch {}
+  try { const m = await new Promise((resolve,reject)=>{ const u=new URL(url);
+    const q=(u.protocol==='https:'?https:http).get(u,{timeout:2500},r=>{let b='';r.on('data',c=>b+=c);r.on('end',()=>{try{resolve(JSON.parse(b).mode)}catch{resolve(null)}});});
+    q.on('timeout',()=>q.destroy(new Error('timeout'))); q.on('error',reject); });
+    if (m==='preview'||m==='prod') return m; } catch {}
   return 'prod';
 }
 
