@@ -7548,9 +7548,10 @@
         ],
         "remote_dir": "/srv/dev/trackist-projects",
         "stage_items": [
-          "assets"
+          "assets",
+          "server/render.mjs",
+          "server/vendor"
         ],
-        "server_file": "server/app.py",
         "env_files": [
           {
             "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
