@@ -8164,7 +8164,8 @@
             "PP_HOST": "127.0.0.1",
             "PP_PASSKEY_STORE": "/srv/projects/phone-pentest-preview/data/passkeys.json",
             "PP_AUDIT_LOG": "/srv/projects/phone-pentest-preview/data/audit.log",
-            "PP_TOKEN_FILE": "/srv/projects/phone-pentest-preview/app/.deploy-token"
+            "PP_TOKEN_FILE": "/srv/projects/phone-pentest-preview/app/.deploy-token",
+            "PP_LAB_PROXY_HOST": "juice.preview.casuconsulto.click"
           },
           "environment_file": "/srv/projects/phone-pentest-preview/.env"
         },
@@ -8175,6 +8176,12 @@
               "anchor": "up.casuconsulto.click {",
               "position": "before",
               "text": "# phone pentest preview (dec 24, 2026)\npentest.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8146\n}\n\n"
+            },
+            {
+              "marker": "juice.preview.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# phone pentest gated lab proxy (dec 24, 2026) passkey-session only, session-bound\njuice.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8146\n}\n\n"
             }
           ],
           "sudo": true,
@@ -8188,6 +8195,10 @@
         "verify_checks": [
           {
             "url": "https://pentest.preview.casuconsulto.click/api/state",
+            "expect_status": 401
+          },
+          {
+            "url": "https://juice.preview.casuconsulto.click/",
             "expect_status": 401
           }
         ]
