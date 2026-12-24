@@ -475,8 +475,27 @@
           "restart_service": true,
           "sudo": true
         },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "@rng_direct",
+              "anchor": "\t@fn path /api/* /s/*\n",
+              "position": "before",
+              "text": "\t# rng direct entry (dec 24 2026): /?direct=1 302s to /api/direct, query preserved. was a vercel.json redirect; vercel retired, caddy owns it now.\n\t@rng_direct {\n\t\tpath /\n\t\tquery direct=1\n\t}\n\tredir @rng_direct /api/direct?{query} 302\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
         "health_urls": [
           "https://rng.casuconsulto.click/"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://rng.casuconsulto.click/?direct=1",
+            "expect_status": 302
+          }
         ],
         "token_verify_base": "https://rng.casuconsulto.click/api"
       },
