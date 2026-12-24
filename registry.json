@@ -5291,6 +5291,29 @@
       }
     },
     "infra": {
+     "auth": {
+      "mode": "passkey+passcode",
+      "surfaces": [
+       {
+        "host": "infra.casuconsulto.click",
+        "store": "/srv/projects/casu-auth/passkeys.json",
+        "status_url": "https://infra.casuconsulto.click/api/auth",
+        "passkey_url": "https://infra.casuconsulto.click/api/auth/passkey"
+       },
+       {
+        "host": "infra.preview.casuconsulto.click",
+        "store": "/srv/preview/infra/passkeys.json",
+        "status_url": "https://infra.preview.casuconsulto.click/api/auth",
+        "passkey_url": "https://infra.preview.casuconsulto.click/api/auth/passkey"
+       },
+       {
+        "host": "infra.dev.casuconsulto.click",
+        "store": "/srv/dev/infra/passkeys.json",
+        "status_url": "https://infra.dev.casuconsulto.click/api/auth",
+        "passkey_url": "https://infra.dev.casuconsulto.click/api/auth/passkey"
+       }
+      ]
+     },
       "manifest_version": 1,
       "label": "infra",
       "channels": [
@@ -6303,6 +6326,15 @@
       }
     },
     "harness-gate": {
+     "auth": {
+      "mode": "passkey+passcode",
+      "surfaces": [
+       {
+        "host": "harness.casuconsulto.click",
+        "store": "/srv/projects/casu-auth/passkeys.json"
+       }
+      ]
+     },
       "manifest_version": 1,
       "label": "harness-gate",
       "channels": [
@@ -6481,6 +6513,17 @@
       }
     },
     "approve": {
+     "auth": {
+      "mode": "passkey+passcode",
+      "surfaces": [
+       {
+        "host": "approve.casuconsulto.click",
+        "store": "casu-mcp state/passkeys.json (approve-login registry, scope approve)",
+        "passkey_url": "https://mcp.casuconsulto.click/deck-cards/v1/passkey/login/options",
+        "login_options_body": {}
+       }
+      ]
+     },
       "manifest_version": 1,
       "label": "approve",
       "channels": [
@@ -8019,6 +8062,15 @@
       }
     },
     "pentest": {
+     "auth": {
+      "mode": "passkey+passcode",
+      "surfaces": [
+       {
+        "host": "pentest.preview.casuconsulto.click",
+        "store": "/srv/projects/phone-pentest-preview/data/passkeys.json"
+       }
+      ]
+     },
       "manifest_version": 1,
       "label": "pentest",
       "channels": [
