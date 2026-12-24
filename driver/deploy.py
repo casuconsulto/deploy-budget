@@ -582,7 +582,7 @@ ENTRY_KEYS = frozenset({
     "preview_verify_checks", "preview_service", "service",
     "dev_host", "dev_mode", "dev_verify_urls",
     "dev_verify_checks", "dev_service",
-    "notes", "lazy",
+    "notes", "lazy", "auth",
 })
 PREVIEW_SERVICE_KEYS = frozenset({
     "ssh_host", "ssh_key", "ssh_options", "remote_dir",
@@ -815,6 +815,19 @@ def validate_manifest(project, entry, channel=None):
                 project, "channels",
                 f"does not include {channel!r} "
                 f"(manifest channels: {channels})")
+    auth = entry.get("auth")
+    if auth is not None:
+        # auth declaration (kb/auth): mode + surfaces host/store/
+        # status/passkey urls for casu doctor per-host rp probe.
+        # expected rp is the host by rule, never a free field.
+        _check_keys(project, "auth", auth, {"mode", "surfaces"})
+        for i, surf in enumerate(auth.get("surfaces") or []):
+            _check_keys(project, f"auth.surfaces[{i}]", surf,
+                        {"host", "store", "status_url",
+                         "passkey_url", "login_options_body"})
+            if not surf.get("host"):
+                _manifest_error(project, f"auth.surfaces[{i}].host",
+                                "is required")
     lazy = entry.get("lazy")
     if lazy is not None:
         if not isinstance(lazy, dict):
