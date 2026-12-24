@@ -4257,7 +4257,8 @@
     "euthymia": {
       "manifest_version": 1,
       "channels": [
-        "preview"
+        "preview",
+        "service"
       ],
       "source_dir": "~/workspace/euthymia",
       "deploy_set": [
@@ -4270,10 +4271,12 @@
         "favicon.svg",
         "manifest.webmanifest",
         "icon-192.png",
-        "icon-512.png"
+        "icon-512.png",
+        "healthz.json"
       ],
       "verify_urls": [
-        "https://euthymia.casuconsulto.click/"
+        "https://euthymia.casuconsulto.click/",
+        "https://euthymia.casuconsulto.click/healthz.json"
       ],
       "canonical_host": "euthymia.casuconsulto.click",
       "preview_label": "euthymia",
@@ -4289,12 +4292,82 @@
         "favicon.svg",
         "manifest.webmanifest",
         "icon-192.png",
-        "icon-512.png"
+        "icon-512.png",
+        "healthz.json"
       ],
       "preview_verify_urls": [
         "https://euthymia.preview.casuconsulto.click/"
       ],
-      "notes": "preview-only (oz slice 2, 2026-12-16): first gadget faces xy+sequencer; prod flip is oz's call, canonical host reserved not live"
+      "notes": "preview-only (oz slice 2, 2026-12-16): first gadget faces xy+sequencer; prod flip is oz's call, canonical host reserved not live; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/euthymia/dist, no always-on process; preview generic retained; switch slug euthymia",
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/projects/euthymia/dist",
+        "sync_sets": [
+          {
+            "src": [
+              "index.html",
+              "web",
+              "src",
+              "generated",
+              "vendor",
+              "og-image.png",
+              "favicon.svg",
+              "manifest.webmanifest",
+              "icon-192.png",
+              "icon-512.png",
+              "healthz.json"
+            ],
+            "dst": "",
+            "delete": true
+          }
+        ],
+        "remote_steps": [
+          [
+            "chmod",
+            "-R",
+            "a+rX",
+            "."
+          ]
+        ],
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "euthymia.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# euthymia canonical (dec 23, 2026, oz do-all flip): static file_server, no always-on process (laziness)\neuthymia.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\troot * /srv/projects/euthymia/dist\n\tfile_server\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "health_urls": [
+          "https://euthymia.casuconsulto.click/healthz.json"
+        ],
+        "verify_urls": [
+          "https://euthymia.casuconsulto.click/",
+          "https://euthymia.casuconsulto.click/healthz.json",
+          "https://euthymia.casuconsulto.click/og-image.png"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://euthymia.casuconsulto.click/",
+            "expect_status": 200,
+            "contains": [
+              "euthymia",
+              "og:image"
+            ]
+          }
+        ],
+        "token_verify_base": "https://euthymia.casuconsulto.click",
+        "token_path": "/srv/projects/euthymia/dist/.deploy-token"
+      }
     },
     "poop-structures": {
       "manifest_version": 1,
@@ -6172,7 +6245,8 @@
     "rd2000-image-player": {
       "manifest_version": 1,
       "channels": [
-        "preview"
+        "preview",
+        "service"
       ],
       "source_dir": "/home/hatch/workspace/rd2000-image-player/web",
       "deploy_set": [
@@ -6183,10 +6257,13 @@
         "favicon.svg",
         "core",
         "manifest.webmanifest",
-        "meme.bin"
+        "meme.bin",
+        "healthz.json",
+        "og-image.png"
       ],
       "verify_urls": [
-        "https://rd2000.casuconsulto.click/"
+        "https://rd2000.casuconsulto.click/",
+        "https://rd2000.casuconsulto.click/healthz.json"
       ],
       "canonical_host": "rd2000.casuconsulto.click",
       "preview_label": "rd2000",
@@ -6212,13 +6289,83 @@
           ]
         }
       ],
-      "notes": "slice 2 (2026-12-21): writer + synthesized meme board demo (hosted, ours, meme.bin generated at build time deterministically) + local slicer/export. no roland binaries or corpus audio in repo or deploy set; private corpus bin lives outside repo, never deployed. preview only; canonical reserved, not flipped."
+      "notes": "slice 2 (2026-12-21): writer + synthesized meme board demo (hosted, ours, meme.bin generated at build time deterministically) + local slicer/export. no roland binaries or corpus audio in repo or deploy set; private corpus bin lives outside repo, never deployed. preview only; canonical reserved, not flipped.; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/rd2000/dist, no always-on process; preview generic retained; meme.bin is synthesized demo only, no roland binaries/corpus hosted; switch slug rd2000",
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/projects/rd2000/dist",
+        "sync_sets": [
+          {
+            "src": [
+              "index.html",
+              "app.js",
+              "style.css",
+              "og.svg",
+              "favicon.svg",
+              "core",
+              "manifest.webmanifest",
+              "meme.bin",
+              "healthz.json",
+              "og-image.png"
+            ],
+            "dst": "",
+            "delete": true
+          }
+        ],
+        "remote_steps": [
+          [
+            "chmod",
+            "-R",
+            "a+rX",
+            "."
+          ]
+        ],
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "rd2000.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# rd2000 canonical (dec 23, 2026, oz do-all flip): static file_server, no always-on process (laziness)\nrd2000.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\troot * /srv/projects/rd2000/dist\n\tfile_server\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "health_urls": [
+          "https://rd2000.casuconsulto.click/healthz.json"
+        ],
+        "verify_urls": [
+          "https://rd2000.casuconsulto.click/",
+          "https://rd2000.casuconsulto.click/healthz.json",
+          "https://rd2000.casuconsulto.click/og-image.png"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://rd2000.casuconsulto.click/",
+            "expect_status": 200,
+            "contains": [
+              "rd-2000 image player",
+              "og:image"
+            ]
+          }
+        ],
+        "token_verify_base": "https://rd2000.casuconsulto.click",
+        "token_path": "/srv/projects/rd2000/dist/.deploy-token"
+      },
+      "switch_slug": "rd2000"
     },
     "metapoiesis": {
       "manifest_version": 1,
       "label": "metapoiesis",
       "channels": [
-        "dev"
+        "dev",
+        "service"
       ],
       "source_dir": "~/workspace/metapoiesis",
       "build": [
@@ -6268,7 +6415,7 @@
           ]
         }
       ],
-      "notes": "stage0 slice1 tool-building loop terminal (oz go 2026-12-21); dev only, preview promotion oz-approved, canonical reserved not live",
+      "notes": "stage0 slice1 tool-building loop terminal (oz go 2026-12-21); dev only, preview promotion oz-approved, canonical reserved not live; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/metapoiesis/dist, no always-on process; dev retained; switch slug metapoiesis",
       "dev_service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -6330,20 +6477,90 @@
             ]
           }
         ]
-      }
+      },
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/projects/metapoiesis/dist",
+        "sync_sets": [
+          {
+            "src": [
+              "index.html",
+              "assets",
+              "src",
+              "healthz.json",
+              "fallback.html"
+            ],
+            "dst": "",
+            "delete": true
+          }
+        ],
+        "remote_steps": [
+          [
+            "chmod",
+            "-R",
+            "a+rX",
+            "."
+          ]
+        ],
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "metapoiesis.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# metapoiesis canonical (dec 23, 2026, oz do-all flip): static file_server, no always-on process (laziness)\nmetapoiesis.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\troot * /srv/projects/metapoiesis/dist\n\tfile_server\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "health_urls": [
+          "https://metapoiesis.casuconsulto.click/healthz.json"
+        ],
+        "verify_urls": [
+          "https://metapoiesis.casuconsulto.click/",
+          "https://metapoiesis.casuconsulto.click/healthz.json",
+          "https://metapoiesis.casuconsulto.click/assets/og.png"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://metapoiesis.casuconsulto.click/",
+            "expect_status": 200,
+            "contains": [
+              "metapoiesis",
+              "taciturn",
+              "og:image"
+            ]
+          }
+        ],
+        "token_verify_base": "https://metapoiesis.casuconsulto.click",
+        "token_path": "/srv/projects/metapoiesis/dist/.deploy-token"
+      },
+      "verify_urls": [
+        "https://metapoiesis.casuconsulto.click/",
+        "https://metapoiesis.casuconsulto.click/healthz.json"
+      ]
     },
     "reaction-prosthesis": {
       "manifest_version": 1,
       "label": "reaction-prosthesis",
       "channels": [
-        "dev"
+        "dev",
+        "service"
       ],
       "source_dir": "~/workspace/reaction-prosthesis",
       "deploy_set": [
         "index.html",
         "catalog.json",
         "assets",
-        "collection"
+        "collection",
+        "healthz.json"
       ],
       "canonical_host": "reaction-prosthesis.casuconsulto.click",
       "preview_label": "reaction-prosthesis",
@@ -6353,7 +6570,8 @@
         "index.html",
         "catalog.json",
         "assets",
-        "collection"
+        "collection",
+        "healthz.json"
       ],
       "dev_host": "reaction-prosthesis.dev.casuconsulto.click",
       "dev_mode": "service",
@@ -6375,7 +6593,7 @@
           ]
         }
       ],
-      "notes": "reactive reaction image prosthesis v1 (oz go dec 21 2026); dev only, preview promotion oz-approved, canonical reserved not live; collection tier (slim catalog + thumbs, gitignored in source) hosted on dev per oz dec 22/23, seed fallback only",
+      "notes": "reactive reaction image prosthesis v1 (oz go dec 21 2026); dev only, preview promotion oz-approved, canonical reserved not live; collection tier (slim catalog + thumbs, gitignored in source) hosted on dev per oz dec 22/23, seed fallback only; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/reaction-prosthesis/dist, no always-on process; dev retained; collection tier hosted canonical+dev per oz dec 22/23; switch slug reaction-prosthesis",
       "dev_service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -6390,7 +6608,8 @@
           "index.html",
           "catalog.json",
           "assets",
-          "collection"
+          "collection",
+          "healthz.json"
         ],
         "server_file": "server/dev-server.py",
         "unit": {
@@ -6435,7 +6654,75 @@
             ]
           }
         ]
-      }
+      },
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/projects/reaction-prosthesis/dist",
+        "sync_sets": [
+          {
+            "src": [
+              "index.html",
+              "catalog.json",
+              "assets",
+              "collection",
+              "healthz.json"
+            ],
+            "dst": "",
+            "delete": true
+          }
+        ],
+        "remote_steps": [
+          [
+            "chmod",
+            "-R",
+            "a+rX",
+            "."
+          ]
+        ],
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "reaction-prosthesis.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# reaction-prosthesis canonical (dec 23, 2026, oz do-all flip): static file_server, no always-on process (laziness)\nreaction-prosthesis.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\troot * /srv/projects/reaction-prosthesis/dist\n\tfile_server\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "health_urls": [
+          "https://reaction-prosthesis.casuconsulto.click/healthz.json"
+        ],
+        "verify_urls": [
+          "https://reaction-prosthesis.casuconsulto.click/",
+          "https://reaction-prosthesis.casuconsulto.click/healthz.json",
+          "https://reaction-prosthesis.casuconsulto.click/assets/og.png"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://reaction-prosthesis.casuconsulto.click/",
+            "expect_status": 200,
+            "contains": [
+              "reaction-prosthesis",
+              "autocomplete for affect",
+              "og:image"
+            ]
+          }
+        ],
+        "token_verify_base": "https://reaction-prosthesis.casuconsulto.click",
+        "token_path": "/srv/projects/reaction-prosthesis/dist/.deploy-token"
+      },
+      "verify_urls": [
+        "https://reaction-prosthesis.casuconsulto.click/",
+        "https://reaction-prosthesis.casuconsulto.click/healthz.json"
+      ]
     },
     "redline": {
       "manifest_version": 1,
@@ -6474,12 +6761,14 @@
       "manifest_version": 1,
       "label": "markus-judge",
       "channels": [
-        "dev"
+        "dev",
+        "service"
       ],
       "source_dir": "~/workspace/markus-judge",
       "deploy_set": [
         "index.html",
-        "assets"
+        "assets",
+        "healthz.json"
       ],
       "canonical_host": "markus-judge.casuconsulto.click",
       "preview_label": "markus-judge",
@@ -6487,7 +6776,8 @@
       "preview_mode": "generic",
       "preview_set": [
         "index.html",
-        "assets"
+        "assets",
+        "healthz.json"
       ],
       "dev_host": "markus-judge.dev.casuconsulto.click",
       "dev_mode": "service",
@@ -6507,7 +6797,7 @@
           ]
         }
       ],
-      "notes": "markus mirror blind a/b judge (oz dec 22 2026 build it properly); static-first, dev only, mapping sealed outside repo",
+      "notes": "markus mirror blind a/b judge (oz dec 22 2026 build it properly); static-first, dev only, mapping sealed outside repo; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/markus-judge/dist, no always-on process; dev retained; mapping sealed outside repo; switch slug markus-judge",
       "dev_service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -6520,7 +6810,8 @@
         "remote_dir": "/srv/dev/markus-judge",
         "stage_items": [
           "index.html",
-          "assets"
+          "assets",
+          "healthz.json"
         ],
         "server_file": "server/dev-server.py",
         "unit": {
@@ -6565,7 +6856,73 @@
             ]
           }
         ]
-      }
+      },
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/projects/markus-judge/dist",
+        "sync_sets": [
+          {
+            "src": [
+              "index.html",
+              "assets",
+              "healthz.json"
+            ],
+            "dst": "",
+            "delete": true
+          }
+        ],
+        "remote_steps": [
+          [
+            "chmod",
+            "-R",
+            "a+rX",
+            "."
+          ]
+        ],
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "markus-judge.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# markus-judge canonical (dec 23, 2026, oz do-all flip): static file_server, no always-on process (laziness)\nmarkus-judge.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\troot * /srv/projects/markus-judge/dist\n\tfile_server\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "health_urls": [
+          "https://markus-judge.casuconsulto.click/healthz.json"
+        ],
+        "verify_urls": [
+          "https://markus-judge.casuconsulto.click/",
+          "https://markus-judge.casuconsulto.click/healthz.json",
+          "https://markus-judge.casuconsulto.click/assets/og.png"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://markus-judge.casuconsulto.click/",
+            "expect_status": 200,
+            "contains": [
+              "markus mirror",
+              "blind a/b",
+              "og:image"
+            ]
+          }
+        ],
+        "token_verify_base": "https://markus-judge.casuconsulto.click",
+        "token_path": "/srv/projects/markus-judge/dist/.deploy-token"
+      },
+      "verify_urls": [
+        "https://markus-judge.casuconsulto.click/",
+        "https://markus-judge.casuconsulto.click/healthz.json"
+      ]
     },
     "elicit": {
       "manifest_version": 1,
@@ -6973,7 +7330,6 @@
       "manifest_version": 1,
       "label": "vault",
       "channels": [
-        "dev",
         "service"
       ],
       "source_dir": "~/workspace/vault",
@@ -6987,127 +7343,7 @@
       "preview_set": [
         "assets"
       ],
-      "dev_host": "vault.dev.casuconsulto.click",
-      "dev_mode": "service",
-      "dev_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
-        "ssh_options": [
-          "-o",
-          "ProxyCommand=none",
-          "-p",
-          "22"
-        ],
-        "remote_dir": "/srv/dev/vault",
-        "stage_items": [
-          "assets"
-        ],
-        "server_file": "server/app.py",
-        "env_files": [
-          {
-            "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
-            "env_var": "CASU_UI_PASSCODE_HASH",
-            "required": true
-          },
-          {
-            "local": "~/.config/vault/secret",
-            "env_var": "VAULT_SECRET",
-            "required": true,
-            "generate_if_absent": true
-          },
-          {
-            "local": "~/.config/vault/agent-token",
-            "env_var": "VAULT_AGENT_TOKEN",
-            "required": true,
-            "generate_if_absent": true
-          }
-        ],
-        "unit": {
-          "name": "dev-vault",
-          "description": "vault dev ciphertext-only secret store",
-          "user": "tacitus",
-          "working_directory": "/srv/dev/vault",
-          "exec_start": [
-            "/usr/bin/python3",
-            "/srv/dev/vault/app.py",
-            "--root",
-            "/srv/dev/vault/dist",
-            "--port",
-            "8142",
-            "--db",
-            "/srv/dev/vault/vault.db",
-            "--env",
-            "/srv/dev/vault/.env"
-          ],
-          "restart": "on-failure",
-          "restart_sec": 3,
-          "environment_file": "/srv/dev/vault/.env",
-          "environment": [
-            "VAULT_CHANNEL=dev",
-            "VAULT_PUBLIC_BASE=https://vault.dev.casuconsulto.click"
-          ]
-        },
-        "caddy": {
-          "snippets": [
-            {
-              "marker": "vault.dev.casuconsulto.click {",
-              "anchor": "up.casuconsulto.click {",
-              "position": "before",
-              "text": "# vault dev (dec 23, 2026) - ciphertext-only secret store, dev first.\nvault.dev.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\treverse_proxy 127.0.0.1:8142\n}\n\n"
-            }
-          ],
-          "sudo": true,
-          "validate_sudo": true,
-          "reload_sudo": true
-        },
-        "verify_urls": [
-          "https://vault.dev.casuconsulto.click/",
-          "https://vault.dev.casuconsulto.click/healthz"
-        ],
-        "verify_checks": [
-          {
-            "url": "https://vault.dev.casuconsulto.click/",
-            "contains": [
-              "vault"
-            ]
-          },
-          {
-            "url": "https://vault.dev.casuconsulto.click/api/requests",
-            "expect_status": 401
-          },
-          {
-            "url": "https://vault.dev.casuconsulto.click/healthz",
-            "contains": [
-              "vault",
-              "\"auth_configured\": true"
-            ]
-          }
-        ]
-      },
-      "dev_verify_urls": [
-        "https://vault.dev.casuconsulto.click/",
-        "https://vault.dev.casuconsulto.click/healthz"
-      ],
-      "dev_verify_checks": [
-        {
-          "url": "https://vault.dev.casuconsulto.click/",
-          "contains": [
-            "vault"
-          ]
-        },
-        {
-          "url": "https://vault.dev.casuconsulto.click/api/requests",
-          "expect_status": 401
-        },
-        {
-          "url": "https://vault.dev.casuconsulto.click/healthz",
-          "contains": [
-            "vault",
-            "\"auth_configured\": true"
-          ]
-        }
-      ],
-      "notes": "trackist ciphertext-only secret store (oz yes dec 23 2026); preview/dev first, canonical flip oz call; sqlite on box outside dist; agent proposals versioned, accept oz-session only; frontend p-<id> load named gap; canonical flip oz authorized dec 23 2026: service unit vault :8143 /srv/projects/vault, db+identity seeded from dev so requests/pins survive, same agent token/secret env files as dev; dns A vault landed same night via casu dns ensure-host; casu client default + infra tenant CASU_VAULT_URL point canonical",
+      "notes": "vault ciphertext-only secret store (oz yes dec 23 2026); preview/dev first, canonical flip oz call; sqlite on box outside dist; agent proposals versioned, accept oz-session only; frontend p-<id> load named gap; canonical flip oz authorized dec 23 2026: service unit vault :8143 /srv/projects/vault, db+identity seeded from dev so requests/pins survive, same agent token/secret env files as dev; dns A vault landed same night via casu dns ensure-host; casu client default + infra tenant CASU_VAULT_URL point canonical; dev channel retired dec 23 2026: unit dev-vault stopped+disabled on box, dev manifest fields removed, clients (casu default, casu-mcp module default+env migration, infra tenant CASU_VAULT_URL, vault server public-base default) all canonical; /srv/dev/vault left on box as cold history, caddy dev block left routing to dead :8142 (502) pending dns/caddy cleanup",
       "verify_urls": [
         "https://vault.casuconsulto.click/",
         "https://vault.casuconsulto.click/healthz",
