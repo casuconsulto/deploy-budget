@@ -164,7 +164,12 @@
           "data"
         ]
       },
-      "notes": "toggle shell project (dec 12 2026, third after rng/trackist; oz picked ssr route after preview gate 501): prod deploy_set is vercel shell (rewrites canonical to api.casuconsulto.click/ssr/dashboard/, /view to view.html, api+assets stay vercel); index/view live in prod ingest bundle + preview_set (kanban-board branch). default env preview while under active development (oz dec 12 15:45); flip prod for batched release via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical dns CNAME cloud.casuconsulto.click (cloudzy); caddy vhost /api/* -> vercel-shim :8090, /assets/* /srv/canonical-statics/dashboard, fallback rewrite /ssr/dashboard{uri} -> api host ssr (shell via ingest bundle, switch=prod). service channel syncs api/dashboard/ (incl _passkey) into /srv/vercel-shim/dashboard/api/dashboard + env_files ~/.config/dashboard/<var> -> remote .env (router.js loads it; shim unit has no env), restart-only shared vercel-shim unit (brief restart hits themes/rng/daily/hub/music too), no caddy edit (vhost exists; token at /api/dashboard/.deploy-token). router derives route from pathname (shim passes no ?route=; that was the unknown-route 404 anomaly). prod channel removed dec 18 2026 (oz: not using vercel; driver prod = legacy vercel deploy, fair-use blocked, morning sync rc5). prod shell ships driver/ingest.py ship dashboard bundle; prod api driver --channel service. dashboard_sync.py routes switch-prod to ingest, switch-preview to driver preview. DEC 18 2026 registry gap fix (oz fix it): /assets/* canonical-statics now a service sync_set (absolute dst + sudo rsync), no hand copy."
+      "notes": "toggle shell project (dec 12 2026, third after rng/trackist; oz picked ssr route after preview gate 501): prod deploy_set is vercel shell (rewrites canonical to api.casuconsulto.click/ssr/dashboard/, /view to view.html, api+assets stay vercel); index/view live in prod ingest bundle + preview_set (kanban-board branch). default env preview while under active development (oz dec 12 15:45); flip prod for batched release via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical dns CNAME cloud.casuconsulto.click (cloudzy); caddy vhost /api/* -> vercel-shim :8090, /assets/* /srv/canonical-statics/dashboard, fallback rewrite /ssr/dashboard{uri} -> api host ssr (shell via ingest bundle, switch=prod). service channel syncs api/dashboard/ (incl _passkey) into /srv/vercel-shim/dashboard/api/dashboard + env_files ~/.config/dashboard/<var> -> remote .env (router.js loads it; shim unit has no env), restart-only shared vercel-shim unit (brief restart hits themes/rng/daily/hub/music too), no caddy edit (vhost exists; token at /api/dashboard/.deploy-token). router derives route from pathname (shim passes no ?route=; that was the unknown-route 404 anomaly). prod channel removed dec 18 2026 (oz: not using vercel; driver prod = legacy vercel deploy, fair-use blocked, morning sync rc5). prod shell ships driver/ingest.py ship dashboard bundle; prod api driver --channel service. dashboard_sync.py routes switch-prod to ingest, switch-preview to driver preview. DEC 18 2026 registry gap fix (oz fix it): /assets/* canonical-statics now a service sync_set (absolute dst + sudo rsync), no hand copy.",
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "vercel-shim node tenant, shared runtime",
+        "idle_eviction": "10-15m"
+      }
     },
     "wordspace": {
       "channels": [
@@ -324,6 +329,11 @@
           }
         ],
         "token_verify_base": "https://casuconsulto.click/api/hub-runtime"
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "vercel-shim node tenant, shared runtime",
+        "idle_eviction": "10-15m"
       }
     },
     "gigglebitch": {
@@ -414,6 +424,11 @@
           "https://rng.casuconsulto.click/"
         ],
         "token_verify_base": "https://rng.casuconsulto.click/api"
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "vercel-shim node tenant, shared runtime",
+        "idle_eviction": "10-15m"
       }
     },
     "trackist": {
@@ -614,7 +629,12 @@
         "themes.css",
         "tools",
         "vercel.json"
-      ]
+      ],
+      "lazy": {
+        "mode": "static",
+        "evidence": "static frontend; projects api is lazy tenant under same host",
+        "cap_mb": 0
+      }
     },
     "player": {
       "channels": [
@@ -854,6 +874,11 @@
           }
         ],
         "token_verify_base": "https://add.casuconsulto.click"
+      },
+      "lazy": {
+        "mode": "socket-activated",
+        "evidence": "tunes-add ingest bursts; foot 40",
+        "idle_eviction": "10-15m"
       }
     },
     "themes": {
@@ -976,6 +1001,11 @@
           }
         ],
         "token_verify_base": "https://themes.casuconsulto.click/v1"
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "vercel-shim node tenant; 2035 req/24h",
+        "idle_eviction": "10-15m"
       }
     },
     "music": {
@@ -1034,6 +1064,11 @@
           "https://music.casuconsulto.click/"
         ],
         "token_verify_base": "https://music.casuconsulto.click/api/music"
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "vercel-shim node tenant, shared runtime",
+        "idle_eviction": "10-15m"
       }
     },
     "markus-mirror": {
@@ -1317,6 +1352,11 @@
           "validate_sudo": true,
           "reload_sudo": true
         }
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "python api tenant, cold (swap>>pss)",
+        "idle_eviction": "10-15m"
       }
     },
     "daily": {
@@ -1395,6 +1435,11 @@
           "validate_sudo": true,
           "reload_sudo": true
         }
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "vercel-shim node tenant, shared runtime",
+        "idle_eviction": "10-15m"
       }
     },
     "wiki": {
@@ -2143,6 +2188,11 @@
           "https://api.casuconsulto.click/ingest/health"
         ],
         "token_verify_base": "https://api.casuconsulto.click/budget"
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "budget/switch writer bearer-gated; foot 148 heap unknown named",
+        "idle_eviction": "10-15m"
       }
     },
     "game": {
@@ -2252,6 +2302,11 @@
           "https://api.casuconsulto.click/digest/health"
         ],
         "token_verify_base": "https://api.casuconsulto.click/digest"
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "python api tenant, cold",
+        "idle_eviction": "10-15m"
       }
     },
     "affect-api": {
@@ -2323,6 +2378,11 @@
           "https://api.casuconsulto.click/affect/health"
         ],
         "token_verify_base": "https://api.casuconsulto.click/affect"
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "python api tenant; inventory agenda/digest/affect foot 32 total, cold",
+        "idle_eviction": "10-15m"
       }
     },
     "agenda": {
@@ -2406,6 +2466,11 @@
           "https://api.casuconsulto.click/agenda/health"
         ],
         "token_verify_base": "https://api.casuconsulto.click/agenda"
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "python api tenant; cold, <10 req/day class",
+        "idle_eviction": "10-15m"
       }
     },
     "ransom": {
@@ -2599,7 +2664,12 @@
       },
       "preview_verify_urls": [
         "https://ransom.preview.casuconsulto.click/health"
-      ]
+      ],
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "static frontend + api; foot 218, 2812 req/24h, heap cap work named",
+        "idle_eviction": "10-15m"
+      }
     },
     "aohell": {
       "manifest_version": 1,
@@ -2732,6 +2802,11 @@
           "https://aohell-prod.preview.casuconsulto.click/"
         ],
         "token_verify_base": "https://aohell-prod.preview.casuconsulto.click"
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "static frontend + python api; aohell group foot 76, prod cold",
+        "idle_eviction": "10-15m"
       }
     },
     "discourse": {
@@ -2880,7 +2955,12 @@
       },
       "preview_verify_urls": [
         "https://api.casuconsulto.click/discourse-preview/health"
-      ]
+      ],
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "python api tenant; foot 28 env pair",
+        "idle_eviction": "10-15m"
+      }
     },
     "tasks": {
       "label": "tasks",
@@ -3109,7 +3189,12 @@
       },
       "preview_verify_urls": [
         "https://tasks.preview.casuconsulto.click/tasks/health"
-      ]
+      ],
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "python api tenant; foot 74 env pair, cold",
+        "idle_eviction": "10-15m"
+      }
     },
     "registry": {
       "label": "registry",
@@ -3260,7 +3345,12 @@
       "preview_verify_urls": [
         "https://api.casuconsulto.click/registry-preview/health",
         "https://api.casuconsulto.click/registry-preview/manifest.json"
-      ]
+      ],
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "python tenant or static file + router; foot 33",
+        "idle_eviction": "10-15m"
+      }
     },
     "hardchats": {
       "manifest_version": 1,
@@ -3384,6 +3474,11 @@
             "."
           ]
         ]
+      },
+      "lazy": {
+        "mode": "static",
+        "evidence": "static frontend sync set; relay is separate entry",
+        "cap_mb": 0
       }
     },
     "player-api": {
@@ -3581,7 +3676,12 @@
       },
       "preview_verify_urls": [
         "https://api.casuconsulto.click/player-preview/health"
-      ]
+      ],
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "node tenant; library-subscribe folds in as always-on tenant, not own proc; foot 117",
+        "idle_eviction": "10-15m"
+      }
     },
     "roland-rack": {
       "manifest_version": 1,
@@ -3759,7 +3859,12 @@
       "preview_verify_urls": [
         "https://api.casuconsulto.click/blog-preview/health",
         "https://api.casuconsulto.click/blog-preview/manifest.json"
-      ]
+      ],
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "python api tenant",
+        "idle_eviction": "10-15m"
+      }
     },
     "blog": {
       "manifest_version": 1,
@@ -3888,6 +3993,11 @@
           "https://blog-prod.preview.casuconsulto.click/"
         ],
         "token_verify_base": "https://blog-prod.preview.casuconsulto.click"
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "static frontend + api; blog group foot 197 env copies",
+        "idle_eviction": "10-15m"
       }
     },
     "agent-onboarding": {
@@ -4020,6 +4130,11 @@
           "validate_sudo": true,
           "reload_sudo": true
         }
+      },
+      "lazy": {
+        "mode": "static",
+        "evidence": "router seed, one instance; foot 47 x2",
+        "cap_mb": 35
       }
     },
     "tacitus": {
@@ -4227,7 +4342,12 @@
       },
       "preview_verify_urls": [
         "https://cads.preview.casuconsulto.click/cads/health"
-      ]
+      ],
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "python api tenant; cads foot 27 env pair",
+        "idle_eviction": "10-15m"
+      }
     },
     "ai-or-nah": {
       "manifest_version": 1,
@@ -4367,6 +4487,11 @@
         ],
         "token_verify_base": "https://euthymia.casuconsulto.click",
         "token_path": "/srv/projects/euthymia/dist/.deploy-token"
+      },
+      "lazy": {
+        "mode": "static",
+        "evidence": "canonical static file_server, no process",
+        "cap_mb": 0
       }
     },
     "poop-structures": {
@@ -4460,7 +4585,13 @@
         ],
         "token_verify_base": "https://hardchats.casuconsulto.click/api/bouncer"
       },
-      "notes": "bouncer api relay on ec2 api host (dec 16 2026 vercel exit): cloudzy caddy proxies hardchats + hub /api/bouncer* here; relay/server.js dispatches api/bouncer/router.js, kv.json + relay.env on box never in sync set, no env assembly (relay.env untouched). passkey routes dec 17 (129bafc) ship via this entry; token served by relay at /api/bouncer/.deploy-token. relay/deploy.sh legacy harness-topology script, not the deploy path."
+      "notes": "bouncer api relay on ec2 api host (dec 16 2026 vercel exit): cloudzy caddy proxies hardchats + hub /api/bouncer* here; relay/server.js dispatches api/bouncer/router.js, kv.json + relay.env on box never in sync set, no env assembly (relay.env untouched). passkey routes dec 17 (129bafc) ship via this entry; token served by relay at /api/bouncer/.deploy-token. relay/deploy.sh legacy harness-topology script, not the deploy path.",
+      "lazy": {
+        "mode": "always-on",
+        "evidence": "websocket relay, connections held; foot 70",
+        "reason": "websocket relay, connections held; foot 70",
+        "cap_mb": 25
+      }
     },
     "sigsegv": {
       "manifest_version": 1,
@@ -4537,7 +4668,12 @@
         "icon-192.png",
         "icon-512.png",
         "og-image.png"
-      ]
+      ],
+      "lazy": {
+        "mode": "static",
+        "evidence": "static game sync set, no unit",
+        "cap_mb": 0
+      }
     },
     "blog-shell": {
       "manifest_version": 1,
@@ -4617,6 +4753,11 @@
           }
         ],
         "token_verify_base": "https://blog.casuconsulto.click"
+      },
+      "lazy": {
+        "mode": "static",
+        "evidence": "canonical shell = router feature; shell foot 48",
+        "cap_mb": 0
       }
     },
     "aohell-shell": {
@@ -4697,6 +4838,11 @@
           }
         ],
         "token_verify_base": "https://aohell.casuconsulto.click"
+      },
+      "lazy": {
+        "mode": "static",
+        "evidence": "canonical shell = router feature, 0 marginal; shell foot 51",
+        "cap_mb": 0
       }
     },
     "tunes-shell": {
@@ -4777,6 +4923,11 @@
           }
         ],
         "token_verify_base": "https://tunes.casuconsulto.click"
+      },
+      "lazy": {
+        "mode": "static",
+        "evidence": "canonical shell = router feature; shell foot 68",
+        "cap_mb": 0
       }
     },
     "player-prod": {
@@ -4903,6 +5054,11 @@
           }
         ],
         "token_verify_base": "https://tunes-prod.preview.casuconsulto.click"
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "static frontend + node api; tunes/player foot 425 group",
+        "idle_eviction": "10-15m"
       }
     },
     "ssr-host": {
@@ -5013,6 +5169,11 @@
           "https://api.casuconsulto.click/ssr-host/tracks/ac083b08-db09-4f7b-8805-541297421383"
         ],
         "token_verify_base": "https://api.casuconsulto.click/ssr-host"
+      },
+      "lazy": {
+        "mode": "static",
+        "evidence": "folds into host-router; foot 65 cold",
+        "cap_mb": 0
       }
     },
     "infra": {
@@ -5565,6 +5726,11 @@
           }
         ],
         "token_verify_base": "https://infra.casuconsulto.click"
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "static dist + python api; infra x3 foot 79 env copies",
+        "idle_eviction": "10-15m"
       }
     },
     "casu-api": {
@@ -5673,7 +5839,12 @@
       "preview_verify_urls": [
         "https://api.casuconsulto.click/casu-preview/health",
         "https://api.casuconsulto.click/casu-preview/manifest.json"
-      ]
+      ],
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "casu server foot 108 x3 env copies, env as data",
+        "idle_eviction": "10-15m"
+      }
     },
     "casu-host-cloudzy": {
       "label": "casu-host",
@@ -5757,7 +5928,12 @@
         ],
         "token_verify_base": "https://casu-host.preview.casuconsulto.click"
       },
-      "notes": "casu stage4 cloudzy counterpart (oz approved order dec 19 2026 17:29 cst): same server/app.py read-only inventory as ec2 casu-api, source label cloudzy, preview property only (wildcard *.preview dns), no canonical/actions/secrets/log content/process args. migration plan casu workpath cloudzy-to-ec2, execute on trigger/oz go."
+      "notes": "casu stage4 cloudzy counterpart (oz approved order dec 19 2026 17:29 cst): same server/app.py read-only inventory as ec2 casu-api, source label cloudzy, preview property only (wildcard *.preview dns), no canonical/actions/secrets/log content/process args. migration plan casu workpath cloudzy-to-ec2, execute on trigger/oz go.",
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "casu server cloudzy counterpart; env as data, foot 36",
+        "idle_eviction": "10-15m"
+      }
     },
     "casu-clown": {
       "manifest_version": 1,
@@ -5842,6 +6018,12 @@
         },
         "token_path": "/home/ubuntu/clown-deploy-token.txt",
         "token_verify_base": "https://api.casuconsulto.click/clown"
+      },
+      "lazy": {
+        "mode": "always-on",
+        "evidence": "discord gateway connection held (gigglebitch-discord foot 39)",
+        "reason": "discord gateway connection held (gigglebitch-discord foot 39)",
+        "cap_mb": 20
       }
     },
     "casu-dl": {
@@ -5929,6 +6111,11 @@
         },
         "token_path": "/home/ubuntu/dl-deploy-token.txt",
         "token_verify_base": "https://api.casuconsulto.click/dl"
+      },
+      "lazy": {
+        "mode": "socket-activated",
+        "evidence": "download bursts; casu-dl+bgutil foot 101, pure cold",
+        "idle_eviction": "10-15m"
       }
     },
     "casu-gitlog": {
@@ -5989,6 +6176,12 @@
           "https://api.casuconsulto.click/gitlog/health"
         ],
         "token_verify_base": "https://api.casuconsulto.click/gitlog"
+      },
+      "lazy": {
+        "mode": "always-on",
+        "evidence": "discord webhook receiver + in-memory 3m rollup coalescing",
+        "reason": "discord webhook receiver + in-memory 3m rollup coalescing",
+        "cap_mb": 11
       }
     },
     "harness-gate": {
@@ -6161,6 +6354,12 @@
           }
         ],
         "token_verify_base": "https://harness.casuconsulto.click"
+      },
+      "lazy": {
+        "mode": "always-on",
+        "evidence": "auth boundary passkey gate; socket-activatable later, foot 17",
+        "reason": "auth boundary passkey gate; socket-activatable later, foot 17",
+        "cap_mb": 8
       }
     },
     "approve": {
@@ -6240,6 +6439,11 @@
             "."
           ]
         ]
+      },
+      "lazy": {
+        "mode": "static",
+        "evidence": "static sync set index/assets/icons, no unit",
+        "cap_mb": 0
       }
     },
     "rd2000-image-player": {
@@ -6358,7 +6562,12 @@
         "token_verify_base": "https://rd2000.casuconsulto.click",
         "token_path": "/srv/projects/rd2000/dist/.deploy-token"
       },
-      "switch_slug": "rd2000"
+      "switch_slug": "rd2000",
+      "lazy": {
+        "mode": "static",
+        "evidence": "canonical static file_server, no process",
+        "cap_mb": 0
+      }
     },
     "metapoiesis": {
       "manifest_version": 1,
@@ -6545,7 +6754,12 @@
       "verify_urls": [
         "https://metapoiesis.casuconsulto.click/",
         "https://metapoiesis.casuconsulto.click/healthz.json"
-      ]
+      ],
+      "lazy": {
+        "mode": "static",
+        "evidence": "canonical static file_server, no process",
+        "cap_mb": 0
+      }
     },
     "reaction-prosthesis": {
       "manifest_version": 1,
@@ -6722,7 +6936,12 @@
       "verify_urls": [
         "https://reaction-prosthesis.casuconsulto.click/",
         "https://reaction-prosthesis.casuconsulto.click/healthz.json"
-      ]
+      ],
+      "lazy": {
+        "mode": "static",
+        "evidence": "canonical static dist; dev api lazy separately",
+        "cap_mb": 0
+      }
     },
     "redline": {
       "manifest_version": 1,
@@ -6922,7 +7141,12 @@
       "verify_urls": [
         "https://markus-judge.casuconsulto.click/",
         "https://markus-judge.casuconsulto.click/healthz.json"
-      ]
+      ],
+      "lazy": {
+        "mode": "static",
+        "evidence": "canonical static file_server, no process",
+        "cap_mb": 0
+      }
     },
     "elicit": {
       "manifest_version": 1,
@@ -7191,6 +7415,11 @@
         ],
         "token_verify_base": "https://elicit.casuconsulto.click",
         "token_path": "/srv/projects/elicit/dist/.deploy-token"
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "python tenant; elicit foot 38, 2551 req/24h bursty taps",
+        "idle_eviction": "10-15m"
       }
     },
     "trackist-projects": {
@@ -7324,7 +7553,12 @@
           ]
         }
       ],
-      "notes": "trackist p-<id> project backend, part of trackist (oz ruling dec 23 2026: no own canonical/preview subdomain; public api under trackist host /api/projects/*, preview trackist.preview.../api/projects/*, canonical caddy live since dec 23 2026 flip). this entry is the dev backend only: trackist-projects.dev.casuconsulto.click :8141 stays as dev backend/direct host. sqlite on box outside dist; agent proposals versioned, accept oz-session only"
+      "notes": "trackist p-<id> project backend, part of trackist (oz ruling dec 23 2026: no own canonical/preview subdomain; public api under trackist host /api/projects/*, preview trackist.preview.../api/projects/*, canonical caddy live since dec 23 2026 flip). this entry is the dev backend only: trackist-projects.dev.casuconsulto.click :8141 stays as dev backend/direct host. sqlite on box outside dist; agent proposals versioned, accept oz-session only",
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "projects api tenant under trackist host; dev backend foot 13",
+        "idle_eviction": "10-15m"
+      }
     },
     "vault": {
       "manifest_version": 1,
@@ -7490,6 +7724,11 @@
         ],
         "token_verify_base": "https://vault.casuconsulto.click",
         "token_path": "/srv/projects/vault/dist/.deploy-token"
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "python tenant, auth boundary env-partitioned module; foot 28",
+        "idle_eviction": "10-15m"
       }
     }
   }

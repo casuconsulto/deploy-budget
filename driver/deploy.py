@@ -582,7 +582,7 @@ ENTRY_KEYS = frozenset({
     "preview_verify_checks", "preview_service", "service",
     "dev_host", "dev_mode", "dev_verify_urls",
     "dev_verify_checks", "dev_service",
-    "notes",
+    "notes", "lazy",
 })
 PREVIEW_SERVICE_KEYS = frozenset({
     "ssh_host", "ssh_key", "ssh_options", "remote_dir",
@@ -619,6 +619,12 @@ CADDY_KEYS = frozenset({
     "site", "handles", "snippets", "path", "validate", "reload",
     "sudo", "validate_sudo", "reload_sudo",
 })
+
+
+LAZY_MODES = ("static", "lazy-module", "socket-activated",
+              "always-on")
+LAZY_KEYS = frozenset({"mode", "idle_eviction", "reason",
+                       "evidence", "cap_mb"})
 
 
 def _manifest_error(project, field, why):
@@ -809,6 +815,27 @@ def validate_manifest(project, entry, channel=None):
                 project, "channels",
                 f"does not include {channel!r} "
                 f"(manifest channels: {channels})")
+    lazy = entry.get("lazy")
+    if lazy is not None:
+        if not isinstance(lazy, dict):
+            _manifest_error(project, "lazy", "must be an object")
+        _check_keys(project, "lazy", lazy, LAZY_KEYS)
+        if lazy.get("mode") not in LAZY_MODES:
+            _manifest_error(
+                project, "lazy.mode",
+                f"is {lazy.get('mode')!r}; must be one of "
+                f"{list(LAZY_MODES)} (kb/laziness S/L/K/A)")
+        if lazy["mode"] == "always-on" and not lazy.get("reason"):
+            _manifest_error(
+                project, "lazy.reason",
+                "is required for always-on: name the held "
+                "thing (connection/subscription/spool)")
+        cap = lazy.get("cap_mb")
+        if cap is not None and (not isinstance(cap, (int, float))
+                                or isinstance(cap, bool)
+                                or cap < 0):
+            _manifest_error(project, "lazy.cap_mb",
+                            "must be a non-negative number")
     _check_argv_list(project, "build", entry.get("build"))
     for field in ("deploy_set", "preview_set", "forbidden_items",
                   "verify_urls",
