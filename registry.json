@@ -543,6 +543,14 @@
             "dst": "/srv/canonical-statics/trackist",
             "sudo": true,
             "delete": false
+          },
+          {
+            "src": [
+              "instrument-schema.json"
+            ],
+            "dst": "/srv/canonical-statics/trackist",
+            "sudo": true,
+            "delete": false
           }
         ],
         "caddy": {
@@ -551,13 +559,13 @@
               "marker": "trackist.casuconsulto.click {",
               "anchor": "trackist.casuconsulto.click {",
               "position": "before",
-              "text": "# trackist.casuconsulto.click canonical (dec 21 2026 fix): binary assets (chiptunes/fonts/demo.xrns, 83mb > 50mb ingest bundle cap) served from canonical-statics via service sync; shell via ssr ingest bundle. /api/projects* + /api/session + /login -> trackist-projects backend :8141 (oz ruling dec 23 2026: projects part of trackist, no own canonical subdomain; live since dec 23 2026 flip).\ntrackist.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\thandle /chiptunes/* {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /fonts/* {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /demo.xrns {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /api/projects* {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /api/session {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /login {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /.deploy-token {\n\t\troot * /home/tacitus/trackist-service\n\t\tfile_server\n\t}\n\thandle {\n\t\trewrite * /ssr/trackist{uri}\n\t\treverse_proxy https://api.casuconsulto.click {\n\t\t\theader_up Host api.casuconsulto.click\n\t\t}\n\t}\n}\n\n"
+              "text": "# trackist.casuconsulto.click canonical (dec 21 2026 fix): binary assets (chiptunes/fonts/demo.xrns, 83mb > 50mb ingest bundle cap) served from canonical-statics via service sync; shell via ssr ingest bundle. /api/projects* + /api/session + /login -> trackist-projects backend :8141 (oz ruling dec 23 2026: projects part of trackist, no own canonical subdomain; live since dec 23 2026 flip). instruments phase 1-1d canonical flip dec 23 2026 night (oz): /instrument-schema.json from canonical-statics, /api/templates + /api/assets/* -> :8141.\ntrackist.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\thandle /chiptunes/* {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /fonts/* {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /demo.xrns {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /api/projects* {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /api/session {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /login {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /instrument-schema.json {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /api/templates {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /api/assets/* {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /.deploy-token {\n\t\troot * /home/tacitus/trackist-service\n\t\tfile_server\n\t}\n\thandle {\n\t\trewrite * /ssr/trackist{uri}\n\t\treverse_proxy https://api.casuconsulto.click {\n\t\t\theader_up Host api.casuconsulto.click\n\t\t}\n\t}\n}\n\n"
             },
             {
               "marker": "tracker.casuconsulto.click {",
               "anchor": "tracker.casuconsulto.click {",
               "position": "before",
-              "text": "# tracker.casuconsulto.click canonical (dec 21 2026 fix): binary assets (chiptunes/fonts/demo.xrns, 83mb > 50mb ingest bundle cap) served from canonical-statics via service sync; shell via ssr ingest bundle. /api/projects* + /api/session + /login -> trackist-projects backend :8141 (oz ruling dec 23 2026: projects part of trackist, no own canonical subdomain; live since dec 23 2026 flip).\ntracker.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\thandle /chiptunes/* {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /fonts/* {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /demo.xrns {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /api/projects* {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /api/session {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /login {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /.deploy-token {\n\t\troot * /home/tacitus/trackist-service\n\t\tfile_server\n\t}\n\thandle {\n\t\trewrite * /ssr/trackist{uri}\n\t\treverse_proxy https://api.casuconsulto.click {\n\t\t\theader_up Host api.casuconsulto.click\n\t\t}\n\t}\n}\n\n"
+              "text": "# tracker.casuconsulto.click canonical (dec 21 2026 fix): binary assets (chiptunes/fonts/demo.xrns, 83mb > 50mb ingest bundle cap) served from canonical-statics via service sync; shell via ssr ingest bundle. /api/projects* + /api/session + /login -> trackist-projects backend :8141 (oz ruling dec 23 2026: projects part of trackist, no own canonical subdomain; live since dec 23 2026 flip). instruments phase 1-1d canonical flip dec 23 2026 night (oz): /instrument-schema.json from canonical-statics, /api/templates + /api/assets/* -> :8141.\ntracker.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\thandle /chiptunes/* {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /fonts/* {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /demo.xrns {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /api/projects* {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /api/session {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /login {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /instrument-schema.json {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /api/templates {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /api/assets/* {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /.deploy-token {\n\t\troot * /home/tacitus/trackist-service\n\t\tfile_server\n\t}\n\thandle {\n\t\trewrite * /ssr/trackist{uri}\n\t\treverse_proxy https://api.casuconsulto.click {\n\t\t\theader_up Host api.casuconsulto.click\n\t\t}\n\t}\n}\n\n"
             }
           ],
           "sudo": true,
@@ -580,6 +588,14 @@
           {
             "url": "https://trackist.casuconsulto.click/api/projects",
             "expect_status": 401
+          },
+          {
+            "url": "https://trackist.casuconsulto.click/instrument-schema.json",
+            "expect_status": 200
+          },
+          {
+            "url": "https://trackist.casuconsulto.click/api/templates",
+            "expect_status": 200
           }
         ],
         "token_verify_base": "https://trackist.casuconsulto.click"
