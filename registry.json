@@ -8228,6 +8228,168 @@
         "evidence": "websocket pubsub relay, slice 1; heap capped 32mb",
         "cap_mb": 35
       }
+    },
+    "diglet": {
+      "manifest_version": 1,
+      "label": "diglet",
+      "channels": [
+        "preview",
+        "service"
+      ],
+      "source_dir": "~/workspace/diglet",
+      "canonical_host": "diglet.casuconsulto.click",
+      "preview_label": "diglet",
+      "preview_host": "diglet.preview.casuconsulto.click",
+      "preview_mode": "service",
+      "preview_verify_urls": [
+        "https://diglet.preview.casuconsulto.click/healthz",
+        "https://diglet.preview.casuconsulto.click/",
+        "https://diglet.preview.casuconsulto.click/og.png"
+      ],
+      "preview_verify_checks": [
+        {
+          "url": "https://diglet.preview.casuconsulto.click/",
+          "contains": [
+            "diglet",
+            "og:image"
+          ]
+        },
+        {
+          "url": "https://diglet.casuconsulto.click/healthz",
+          "contains": [
+            "\"ok\":true"
+          ]
+        }
+      ],
+      "verify_urls": [
+        "https://diglet.casuconsulto.click/",
+        "https://diglet.casuconsulto.click/healthz",
+        "https://diglet.casuconsulto.click/og.png"
+      ],
+      "notes": "layer 0 file forensics (oz dec 24 2026 named diglet.casuconsulto.click for the interface). one node unit serves preview + canonical; canonical serves the preview build, switch defaults preview, no separate prod build exists. service channel = same unit redeployed as prod env after an oz switch flip. stateless: uploads processed in a worker (256mb cap) and discarded, nothing stored. box node is v18; code uses no >18 runtime features. og identity generated in-repo (tools/make-og.mjs).",
+      "preview_service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/projects/diglet",
+        "dist_subdir": "app",
+        "stage_items": [
+          "src",
+          "public",
+          "bin",
+          "package.json"
+        ],
+        "unit": {
+          "name": "diglet",
+          "description": "diglet file forensics applet (stateless api + drop zone)",
+          "user": "tacitus",
+          "working_directory": "/srv/projects/diglet/app",
+          "exec_start": [
+            "/usr/bin/node",
+            "--max-old-space-size=64",
+            "src/server.js"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "environment": {
+            "PORT": "8147",
+            "HOST": "127.0.0.1",
+            "DIGLET_TOKEN_FILE": "/srv/projects/diglet/app/.deploy-token"
+          }
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "diglet.preview.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# diglet preview (dec 24, 2026)\ndiglet.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8147\n}\n\n"
+            },
+            {
+              "marker": "diglet.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# diglet canonical (dec 24, 2026, oz named the host; serves the preview build, switch defaults preview, no separate prod build)\ndiglet.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8147\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "verify_urls": [
+          "https://diglet.preview.casuconsulto.click/healthz",
+          "https://diglet.casuconsulto.click/healthz"
+        ]
+      },
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/projects/diglet",
+        "sync_sets": [
+          {
+            "src": [
+              "src/",
+              "public/",
+              "bin/",
+              "package.json"
+            ],
+            "dst": "app",
+            "delete": true
+          }
+        ],
+        "unit": {
+          "name": "diglet",
+          "description": "diglet file forensics applet (stateless api + drop zone)",
+          "user": "tacitus",
+          "working_directory": "/srv/projects/diglet/app",
+          "exec_start": [
+            "/usr/bin/node",
+            "--max-old-space-size=64",
+            "src/server.js"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "environment": {
+            "PORT": "8147",
+            "HOST": "127.0.0.1",
+            "DIGLET_TOKEN_FILE": "/srv/projects/diglet/app/.deploy-token"
+          }
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "diglet.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# diglet canonical (dec 24, 2026, oz named the host; serves the preview build, switch defaults preview, no separate prod build)\ndiglet.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8147\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "health_urls": [
+          "https://diglet.casuconsulto.click/healthz"
+        ],
+        "verify_urls": [
+          "https://diglet.casuconsulto.click/",
+          "https://diglet.casuconsulto.click/og.png"
+        ],
+        "token_verify_base": "https://diglet.casuconsulto.click"
+      },
+      "lazy": {
+        "mode": "always-on",
+        "reason": "stateless upload api must answer whenever a file is dropped; no socket-activation shape in the driver unit spec for a node http service, and idle eviction would drop in-flight parses",
+        "evidence": "zero-dep node, host heap capped 64mb, parse worker capped 256mb old-gen, 64mb upload cap",
+        "cap_mb": 320
+      }
     }
   }
 }
