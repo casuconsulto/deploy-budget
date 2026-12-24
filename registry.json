@@ -168,7 +168,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "vercel-shim node tenant, shared runtime",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 12
       }
     },
     "wordspace": {
@@ -333,7 +334,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "vercel-shim node tenant, shared runtime",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 12
       }
     },
     "gigglebitch": {
@@ -428,7 +430,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "vercel-shim node tenant, shared runtime",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 12
       }
     },
     "trackist": {
@@ -740,7 +743,12 @@
           }
         ]
       },
-      "notes": "toggle middleware project (dec 13 2026): middleware.js asks budget service mode; prod pass-through to functions, preview detours page requests to ssr router. switch slug tunes via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical is tunes-shell switch proxy (prod origin player-prod :8094 cloudzy, preview :8012); switch keeps preview. this entry is preview channel only; prod origin deploys as player-prod service, shell as tunes-shell service. middleware.js/vercel.json retired artifacts (rewrites now in player-prod.js)."
+      "notes": "toggle middleware project (dec 13 2026): middleware.js asks budget service mode; prod pass-through to functions, preview detours page requests to ssr router. switch slug tunes via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical is tunes-shell switch proxy (prod origin player-prod :8094 cloudzy, preview :8012); switch keeps preview. this entry is preview channel only; prod origin deploys as player-prod service, shell as tunes-shell service. middleware.js/vercel.json retired artifacts (rewrites now in player-prod.js).",
+      "lazy": {
+        "mode": "static",
+        "evidence": "preview-player unit folds into router; player-prod/api lazy",
+        "cap_mb": 0
+      }
     },
     "rhymecrafter": {
       "channels": [
@@ -878,7 +886,8 @@
       "lazy": {
         "mode": "socket-activated",
         "evidence": "tunes-add ingest bursts; foot 40",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 32
       }
     },
     "themes": {
@@ -1005,7 +1014,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "vercel-shim node tenant; 2035 req/24h",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 12
       }
     },
     "music": {
@@ -1068,7 +1078,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "vercel-shim node tenant, shared runtime",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 12
       }
     },
     "markus-mirror": {
@@ -1356,7 +1367,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "python api tenant, cold (swap>>pss)",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 15
       }
     },
     "daily": {
@@ -1439,7 +1451,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "vercel-shim node tenant, shared runtime",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 12
       }
     },
     "wiki": {
@@ -1571,6 +1584,11 @@
             ]
           }
         ]
+      },
+      "lazy": {
+        "mode": "static",
+        "evidence": "preview-wiki unit folds into router",
+        "cap_mb": 0
       }
     },
     "docs": {
@@ -1711,6 +1729,11 @@
             ]
           }
         ]
+      },
+      "lazy": {
+        "mode": "static",
+        "evidence": "preview-docs unit folds into router",
+        "cap_mb": 0
       }
     },
     "ozmos-343": {
@@ -1802,7 +1825,13 @@
         "icon-192.png",
         "icon-512.png"
       ],
-      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/kinesys/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug kinesys via driver/switch.py. docs/toggle.md"
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/kinesys/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug kinesys via driver/switch.py. docs/toggle.md",
+      "lazy": {
+        "mode": "socket-activated",
+        "evidence": "job-shaped; foot 36/11",
+        "cap_mb": 40,
+        "idle_eviction": "10-15m"
+      }
     },
     "living-wiki-explorer": {
       "channels": [
@@ -2192,7 +2221,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "budget/switch writer bearer-gated; foot 148 heap unknown named",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 25
       }
     },
     "game": {
@@ -2306,7 +2336,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "python api tenant, cold",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 8
       }
     },
     "affect-api": {
@@ -2382,7 +2413,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "python api tenant; inventory agenda/digest/affect foot 32 total, cold",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 8
       }
     },
     "agenda": {
@@ -2470,7 +2502,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "python api tenant; cold, <10 req/day class",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 8
       }
     },
     "ransom": {
@@ -2668,7 +2701,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "static frontend + api; foot 218, 2812 req/24h, heap cap work named",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 40
       }
     },
     "aohell": {
@@ -2806,7 +2840,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "static frontend + python api; aohell group foot 76, prod cold",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 15
       }
     },
     "discourse": {
@@ -2959,7 +2994,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "python api tenant; foot 28 env pair",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 10
       }
     },
     "tasks": {
@@ -3193,7 +3229,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "python api tenant; foot 74 env pair, cold",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 12
       }
     },
     "registry": {
@@ -3349,7 +3386,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "python tenant or static file + router; foot 33",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 8
       }
     },
     "hardchats": {
@@ -3680,7 +3718,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "node tenant; library-subscribe folds in as always-on tenant, not own proc; foot 117",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 35
       }
     },
     "roland-rack": {
@@ -3863,7 +3902,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "python api tenant",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 25
       }
     },
     "blog": {
@@ -3997,7 +4037,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "static frontend + api; blog group foot 197 env copies",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 25
       }
     },
     "agent-onboarding": {
@@ -4346,7 +4387,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "python api tenant; cads foot 27 env pair",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 10
       }
     },
     "ai-or-nah": {
@@ -5058,7 +5100,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "static frontend + node api; tunes/player foot 425 group",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 35
       }
     },
     "ssr-host": {
@@ -5730,7 +5773,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "static dist + python api; infra x3 foot 79 env copies",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 25
       }
     },
     "casu-api": {
@@ -5843,7 +5887,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "casu server foot 108 x3 env copies, env as data",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 30
       }
     },
     "casu-host-cloudzy": {
@@ -5932,7 +5977,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "casu server cloudzy counterpart; env as data, foot 36",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 30
       }
     },
     "casu-clown": {
@@ -6115,7 +6161,8 @@
       "lazy": {
         "mode": "socket-activated",
         "evidence": "download bursts; casu-dl+bgutil foot 101, pure cold",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 32
       }
     },
     "casu-gitlog": {
@@ -7419,7 +7466,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "python tenant; elicit foot 38, 2551 req/24h bursty taps",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 15
       }
     },
     "trackist-projects": {
@@ -7557,7 +7605,8 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "projects api tenant under trackist host; dev backend foot 13",
-        "idle_eviction": "10-15m"
+        "idle_eviction": "10-15m",
+        "cap_mb": 12
       }
     },
     "vault": {
@@ -7728,6 +7777,171 @@
       "lazy": {
         "mode": "lazy-module",
         "evidence": "python tenant, auth boundary env-partitioned module; foot 28",
+        "idle_eviction": "10-15m",
+        "cap_mb": 12
+      }
+    },
+    "bidipoqo": {
+      "manifest_version": 1,
+      "label": "bidipoqo",
+      "preview_mode": "manual",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit bidipoqo; source box-only /home/ubuntu/bidipoqo, enroll or accept source-missing",
+      "lazy": {
+        "mode": "always-on",
+        "evidence": "wake spool held; foot 33/pss 8; timer+socket eval wave 4",
+        "cap_mb": 15,
+        "reason": "wake spool held; foot 33/pss 8; timer+socket eval wave 4"
+      }
+    },
+    "tcpbot": {
+      "manifest_version": 1,
+      "label": "tcpbot",
+      "preview_mode": "manual",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit tcpbot; source box-only /srv/projects/tcpbot",
+      "lazy": {
+        "mode": "always-on",
+        "evidence": "irc connection held (ruby); foot 91/27",
+        "cap_mb": 30,
+        "reason": "irc connection held (ruby); foot 91/27"
+      }
+    },
+    "bownser": {
+      "manifest_version": 1,
+      "label": "bownser",
+      "preview_mode": "manual",
+      "source_dir": "~/workspace/bownser",
+      "notes": "wave0 reconcile 2026-12-23: ec2 units bouncer-brain + bouncer-holder",
+      "lazy": {
+        "mode": "always-on",
+        "evidence": "irc connection holder+brain; group foot 37/24",
+        "cap_mb": 18,
+        "reason": "irc connection holder+brain; group foot 37/24"
+      }
+    },
+    "bownser-archive": {
+      "manifest_version": 1,
+      "label": "bownser-archive",
+      "preview_mode": "manual",
+      "source_dir": "~/workspace/bownser",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit archive",
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "scrollback query api; foot 18/7",
+        "cap_mb": 10,
+        "idle_eviction": "10-15m"
+      }
+    },
+    "casu-mcp": {
+      "manifest_version": 1,
+      "label": "casu-mcp",
+      "preview_mode": "manual",
+      "source_dir": "~/workspace/casu-mcp",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit casu-mcp",
+      "lazy": {
+        "mode": "always-on",
+        "evidence": "mcp sessions, hottest service; foot 90/32",
+        "cap_mb": 40,
+        "reason": "mcp sessions, hottest service; foot 90/32"
+      }
+    },
+    "casu-discord-admin": {
+      "manifest_version": 1,
+      "label": "casu-discord-admin",
+      "preview_mode": "manual",
+      "source_dir": "~/workspace/casu-discord-admin",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit casu-discord-admin",
+      "lazy": {
+        "mode": "always-on",
+        "evidence": "discord admin gateway; foot 9/8",
+        "cap_mb": 9,
+        "reason": "discord admin gateway; foot 9/8"
+      }
+    },
+    "gigglebitch-api": {
+      "manifest_version": 1,
+      "label": "gigglebitch-api",
+      "preview_mode": "manual",
+      "source_dir": "~/workspace/gigglebitch-api",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit gigglebitch-api",
+      "lazy": {
+        "mode": "socket-activated",
+        "evidence": "foot 149/27; K only if L cap 25 unmeetable",
+        "cap_mb": 48,
+        "idle_eviction": "10-15m"
+      }
+    },
+    "gigglebitch-renderer": {
+      "manifest_version": 1,
+      "label": "gigglebitch-renderer",
+      "preview_mode": "manual",
+      "source_dir": "~/workspace/gigglebitch-api",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit gigglebitch-renderer",
+      "lazy": {
+        "mode": "socket-activated",
+        "evidence": "render spike, idle shutdown 10m; foot 85/4",
+        "cap_mb": 64,
+        "idle_eviction": "10-15m"
+      }
+    },
+    "bgutil-pot": {
+      "manifest_version": 1,
+      "label": "bgutil-pot",
+      "preview_mode": "manual",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit bgutil-pot; source box-only third-party /home/ubuntu/bgutil-pot-provider",
+      "lazy": {
+        "mode": "socket-activated",
+        "evidence": "pure cold, 6 cpu-s/257h; foot 90/2",
+        "cap_mb": 48,
+        "idle_eviction": "10-15m"
+      }
+    },
+    "343-harness": {
+      "manifest_version": 1,
+      "label": "343-harness",
+      "preview_mode": "manual",
+      "source_dir": "~/workspace/343-harness",
+      "notes": "wave0 reconcile 2026-12-23: cloudzy unit harness",
+      "lazy": {
+        "mode": "always-on",
+        "evidence": "agent harness state; foot 22/15; placement open call",
+        "cap_mb": 22,
+        "reason": "agent harness state; foot 22/15; placement open call"
+      }
+    },
+    "toys-host": {
+      "manifest_version": 1,
+      "label": "toys-host",
+      "preview_mode": "manual",
+      "source_dir": "~/workspace/toys",
+      "notes": "wave0 reconcile 2026-12-23: cloudzy unit toys-host",
+      "lazy": {
+        "mode": "static",
+        "evidence": "router tenant; foot 12/4",
+        "cap_mb": 0
+      }
+    },
+    "up": {
+      "manifest_version": 1,
+      "label": "up",
+      "preview_mode": "manual",
+      "source_dir": "~/workspace/up-service",
+      "notes": "wave0 reconcile 2026-12-23: cloudzy unit up; up-service no .git",
+      "lazy": {
+        "mode": "always-on",
+        "evidence": "audio streaming, buffers capped; foot 39/9; socket eval wave 4",
+        "cap_mb": 15,
+        "reason": "audio streaming, buffers capped; foot 39/9; socket eval wave 4"
+      }
+    },
+    "vercel-shim": {
+      "manifest_version": 1,
+      "label": "vercel-shim",
+      "preview_mode": "manual",
+      "notes": "wave0 reconcile 2026-12-23: cloudzy unit vercel-shim; source box-only /srv/vercel-shim/server.mjs",
+      "lazy": {
+        "mode": "lazy-module",
+        "evidence": "shared node tenant host, tenants capped 12 ea; foot 72/25",
+        "cap_mb": 70,
         "idle_eviction": "10-15m"
       }
     }
