@@ -7,6 +7,60 @@
     "channels": "preview = cloudzy preview (unbudgeted, bare-deploy default), service = systemd service manifest deploy (unbudgeted); prod = retired vercel channel (dec 18 2026), hard-refused by the driver \u2014 no entries list it"
   },
   "projects": {
+    "host-router": {
+     "manifest_version": 1,
+     "label": "host-router",
+     "channels": [
+      "service"
+     ],
+     "source_dir": "~/workspace/deploy-budget",
+     "verify_urls": [
+      "https://preview.casuconsulto.click/.deploy-token"
+     ],
+     "canonical_host": "preview.casuconsulto.click",
+     "preview_label": "host-router",
+     "preview_mode": "manual",
+     "notes": "one-box wave 1 host-router ec2 :8145 folding canonical-shell x3 + preview-host statics + ssr proxy; no dns flip in proof, old units rollback. lazy static cap 35.",
+     "lazy": {
+      "mode": "static",
+      "cap_mb": 35,
+      "evidence": "one-box wave1 router bucket"
+     },
+     "service": {
+      "ssh_host": "ubuntu@54.204.96.124",
+      "ssh_key": "/home/hatch/.ssh/id_ed25519",
+      "ssh_options": [
+       "-o",
+       "ProxyCommand=none"
+      ],
+      "remote_dir": "/home/ubuntu/host-router",
+      "token_verify_base": "https://api.casuconsulto.click/host-router",
+      "verify_urls": ["https://api.casuconsulto.click/host-router/.router-health"],
+      "health_urls": ["http://127.0.0.1:8145/.router-health"],
+      "caddy": {"snippets": [{"marker": "handle /host-router*", "anchor": "\thandle /ssr-host* {", "position": "before", "text": "\t# host-router wave1 verification handle (dec 23 2026) - token/health only, no dns flip.\n\thandle /host-router* {\n\t\turi strip_prefix /host-router\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"}], "sudo": true, "validate_sudo": true, "reload_sudo": true},
+      "mkdirs": [],
+      "sync_sets": [{"src": ["router/host-router.mjs", "router/router.json", "router/README.md"], "dst": "router"}, {"src": ["shell/canonical-shell.mjs"], "dst": "shell"}],
+      "unit": {
+       "name": "host-router",
+       "description": "one-box host-router (shells+preview statics+ssr proxy) :8145",
+       "user": "ubuntu",
+       "working_directory": "/home/ubuntu/host-router",
+       "exec_start": ["/usr/bin/node", "--max-old-space-size=48", "router/host-router.mjs"],
+       "restart": "always",
+       "restart_sec": 3,
+       "environment": {
+        "ROUTER_PORT": "8145",
+        "ROUTER_CONFIG": "/home/ubuntu/host-router/router/router.json",
+        "MALLOC_ARENA_MAX": "2"
+       },
+       "wanted_by": "multi-user.target",
+       "install": true,
+       "enable": true,
+       "restart_service": true,
+       "sudo": true
+      }
+     }
+    },
     "dashboard": {
       "label": "dashboard",
       "channels": [

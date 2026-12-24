@@ -1,0 +1,89 @@
+{
+ "preview_root": "/srv/preview",
+ "token_file": "/home/ubuntu/host-router/.deploy-token",
+ "preview_labels": {
+  "343": "https://343.casuconsulto.click/",
+  "hardchats": "https://hardchats.casuconsulto.click/",
+  "roland-rack": "https://roland-rack.casuconsulto.click/",
+  "dashboard": "https://dashboard.casuconsulto.click/",
+  "wordspace": "https://wordspace.casuconsulto.click/",
+  "hub": "https://casuconsulto.click/",
+  "glitch": "https://glitch.casuconsulto.click/",
+  "rng": "https://rng.casuconsulto.click/",
+  "barback": "https://barback.casuconsulto.click/",
+  "themes": "https://themes.casuconsulto.click/",
+  "music": "https://music.casuconsulto.click/",
+  "markus": "https://markus.casuconsulto.click/",
+  "daily": "https://daily.casuconsulto.click/",
+  "wiki": "https://wiki.casuconsulto.click/",
+  "explorer": "https://wiki.casuconsulto.click/",
+  "suno": "https://suno.casuconsulto.click/",
+  "kinesys": "https://kinesys.casuconsulto.click/",
+  "plates": "https://plates.casuconsulto.click/",
+  "lyrics": "https://lyrics.casuconsulto.click/",
+  "journal": "https://journal.casuconsulto.click/",
+  "recomp": "https://recomp.casuconsulto.click/",
+  "essays": "https://essays.casuconsulto.click/",
+  "ipa": "https://ipa.casuconsulto.click/",
+  "orchestration": "https://orchestration.casuconsulto.click/",
+  "cybergnosis": "https://cybergnosis.casuconsulto.click/",
+  "game": "https://game.casuconsulto.click/",
+  "agent": "https://agent.casuconsulto.click/",
+  "tacitus": "https://tacitus.casuconsulto.click/",
+  "ai-or-nah": "https://ai-or-nah.casuconsulto.click/",
+  "euthymia": "https://euthymia.casuconsulto.click/",
+  "poop-structures": "https://poop-structures.casuconsulto.click/",
+  "sigsegv": "https://sigsegv.casuconsulto.click/",
+  "rd2000": "https://rd2000.casuconsulto.click/",
+  "retention-pond-page": "https://retention-pond-page.vercel.app/",
+  "baph": "https://baph.vercel.app/"
+ },
+ "tenants": [
+  {
+   "kind": "shell",
+   "host": "blog.casuconsulto.click",
+   "slug": "blog",
+   "prod": "http://127.0.0.1:8087/",
+   "preview": "http://127.0.0.1:8088/",
+   "token_file": "/srv/canonical-shell/blog/.deploy-token",
+   "badge_cookie": null,
+   "expire_cookie": "blog-env-mode",
+   "badge_inject": false,
+   "no_store": true,
+   "always_prod_prefixes": []
+  },
+  {
+   "kind": "shell",
+   "host": "aohell.casuconsulto.click",
+   "slug": "aohell",
+   "prod": "http://127.0.0.1:8078/",
+   "preview": "http://127.0.0.1:8079/",
+   "token_file": "/srv/canonical-shell/aohell/.deploy-token",
+   "badge_cookie": "aohell-env-mode",
+   "expire_cookie": null,
+   "badge_inject": false,
+   "no_store": true,
+   "always_prod_prefixes": []
+  },
+  {
+   "kind": "shell",
+   "host": "tunes.casuconsulto.click",
+   "slug": "tunes",
+   "prod": "http://127.0.0.1:8094/",
+   "preview": "http://127.0.0.1:8012/",
+   "token_file": "/srv/canonical-shell/tunes/.deploy-token",
+   "badge_cookie": null,
+   "expire_cookie": null,
+   "badge_inject": true,
+   "no_store": false,
+   "always_prod_prefixes": [
+    "/api/player/"
+   ]
+  },
+  {
+   "kind": "proxy",
+   "host": "suno-explorer.preview.casuconsulto.click",
+   "upstream": "http://127.0.0.1:8032"
+  }
+ ]
+}

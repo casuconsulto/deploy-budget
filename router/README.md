@@ -1,0 +1,16 @@
+# host-router
+
+one process folding canonical-shell ×3 (blog/aohell/tunes switch proxy),
+preview-host static preview trees, and the ssr-host proxy path — one-box
+wave 1 (specs/one-box-optimization-plan.md). target pss ≤35mb on ec2.
+
+routing table `router.json` is generated from the registry shell units +
+preview-host labels: `node router/generate-config.mjs`
+(`ROUTER_UPSTREAM_HOST` overrides shell origin host; default 127.0.0.1,
+the one-box end state).
+
+run: `ROUTER_PORT=8145 node router/host-router.mjs` (loopback).
+health: `/.router-health`. tests: `node --test router/host-router.test.mjs`.
+
+rollback: old shell/preview-host/ssr units stay installed; repoint caddy
+back to them. no dns flip is part of wave-1 proof.
