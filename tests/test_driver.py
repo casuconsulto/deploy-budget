@@ -708,9 +708,42 @@ class DriverTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         env_text = (target / ".env").read_text()
         self.assertIn("CASU_UI_PASSCODE_HASH=deadbeefhash", env_text)
-        self.assertFalse((target / ".ui-passcode-hash-pending").exists())
+        self.assertFalse((target / ".casu-ui-passcode-hash-pending").exists())
         unit = (target / "preview-testproj.service").read_text()
         self.assertIn("EnvironmentFile=/srv/preview/testproj/.env", unit)
+
+    def test_env_files_same_basename_do_not_collide(self):
+        # infra vault tenant (dec 23 2026): elicit + vault agent
+        # tokens share local basename agent-token; pending staging
+        # by basename consumed one and failed the other required.
+        dirs = []
+        for name, value in (("elicit", "elicit-token-value"),
+                            ("vault", "vault-token-value")):
+            d = Path(self.tmp.name) / name
+            d.mkdir()
+            (d / "agent-token").write_text(value + "\n")
+            dirs.append(d)
+        entry = self.preview_service_entry()
+        entry["preview_service"]["env_files"] = [
+            {"local": str(dirs[0] / "agent-token"),
+             "env_var": "CASU_ELICIT_TOKEN", "required": True},
+            {"local": str(dirs[1] / "agent-token"),
+             "env_var": "CASU_VAULT_TOKEN", "required": True}]
+        entry["preview_service"]["unit"]["environment_file"] = \
+            "/srv/preview/testproj/.env"
+        self.write_registry({"testproj": entry})
+        target = Path(self.tmp.name) / "preview-remote-env-collide"
+        target.mkdir()
+        (target / "Caddyfile").write_text(
+            "preview.example {\n\t@trackist path /trackist\n}\n")
+        code, out, _ = self.run_driver(
+            "testproj", *REASONS, "--channel", "preview",
+            env_extra={"DEPLOY_BUDGET_PREVIEW_TARGET": str(target)})
+        self.assertEqual(code, 0, out)
+        env_text = (target / ".env").read_text()
+        self.assertIn("CASU_ELICIT_TOKEN=elicit-token-value", env_text)
+        self.assertIn("CASU_VAULT_TOKEN=vault-token-value", env_text)
+        self.assertFalse(list(target.glob(".*-pending")))
 
     def test_preview_service_env_files_required_missing_refuses(self):
         entry = self.preview_service_entry()

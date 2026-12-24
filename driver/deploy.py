@@ -1260,7 +1260,11 @@ def _build_env_config(spec, root, remote_dir, present, local_root,
         return None, None
     files = []
     for env_file, local_path in present:
-        pending_name = f".{local_path.name}-pending"
+        # pending name from env_var, not local basename: two
+        # env_files can share a basename (elicit + vault both
+        # agent-token) and basename staging collides/consumes.
+        pending_name = ("." + env_file["env_var"].lower()
+                        .replace("_", "-") + "-pending")
         if local_root is not None:
             shutil.copy2(local_path,
                          local_root / pending_name)
@@ -1588,7 +1592,8 @@ def run_service_deploy(project, entry, warnings, token_info, spec_key="service")
     if spec.get("env_files") or spec.get("env_from_remote"):
         files = []
         for env_file, local_path in env_present:
-            pending_name = f".{local_path.name}-pending"
+            pending_name = ("." + env_file["env_var"].lower()
+                            .replace("_", "-") + "-pending")
             if local_root is not None:
                 shutil.copy2(local_path,
                              local_root / pending_name)
