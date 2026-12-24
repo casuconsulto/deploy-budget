@@ -9,8 +9,10 @@ preview-host labels: `node router/generate-config.mjs`
 (`ROUTER_UPSTREAM_HOST` overrides shell origin host; default 127.0.0.1,
 the one-box end state).
 
-run: `ROUTER_PORT=8145 node router/host-router.mjs` (loopback).
-health: `/.router-health`. tests: `node --test router/host-router.test.mjs`.
+run: `ROUTER_PORT=8145 python3 router/host_router.py` (loopback,
+stdlib only — the node original, `host-router.mjs`, left no room
+in the 35mb memory bucket). health: `/.router-health`. tests:
+`node --test router/host-router.test.mjs`.
 
 rollback: old shell/preview-host/ssr units stay installed; repoint caddy
 back to them. no dns flip is part of wave-1 proof.

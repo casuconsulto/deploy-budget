@@ -7,12 +7,12 @@ when, why, and whether it was actually verified live.
 
 the name is historical. it started as a budget over a hosting free
 tier's deployment limit (100 deployments per rolling 24h across
-everything, spent like a raccoon with a stolen credit card); that host
-is being exited, so the budget is now effectively unlimited and what
-remains is the part that turned out to matter: a consistent deploy
-shape, reasons on record, and proof. the legacy budget math is still
-in the code behind `BUDGET_UNLIMITED=0`, and the full story is in
-[docs/history.md](docs/history.md).
+everything, spent like a raccoon with a stolen credit card); that
+host (vercel) is retired, so the budget is effectively unlimited
+and what remains is the part that turned out to matter: a
+consistent deploy shape, reasons on record, and proof. the legacy
+budget math is still in the code behind `BUDGET_UNLIMITED=0`, and
+the full story is in [docs/history.md](docs/history.md).
 
 ## how a deploy works
 
@@ -25,9 +25,18 @@ in the code behind `BUDGET_UNLIMITED=0`, and the full story is in
    was verified — all required), and executes the manifest.
 3. channels: `preview` (the staging build, at
    `<label>.preview.casuconsulto.click`), `service` (systemd services
-   on a server), and `ingest` (content bundles, below). deploys are
-   preview-first; a bare deploy defaults to preview, never straight
-   to production.
+   on a server), `dev` (the dev environment at
+   `<label>.dev.casuconsulto.click`, explicit `--channel dev` only),
+   and `ingest` (content bundles, below). deploys are preview-first;
+   a bare deploy defaults to preview — service when the manifest is
+   service-only — never straight to production. `--channel prod`
+   is the retired vercel channel and hard-refuses, naming the box
+   channel to use instead. canonical surfaces ship through
+   preview/service plus ingest bundles, with the prod/preview
+   switch deciding what the canonical hostname serves.
+   acting identity is enforced too: `--as agent:<name>` needs a
+   live preview-deploy grant for the project, and service deploys
+   refuse non-operators.
 4. every deployment mints a unique token, injects it into the artifact
    as `/.deploy-token`, and counts as successful only when that exact
    token is fetched back from the live site. "the command exited zero"
@@ -37,7 +46,10 @@ in the code behind `BUDGET_UNLIMITED=0`, and the full story is in
 
 ## the pieces
 
-- `registry.json` — the project registry: one manifest per project.
+- `registry.json` — the project registry: one manifest per project,
+  including each service's laziness classification (`lazy.mode`:
+  static / lazy-module / socket-activated / always-on, with a
+  `cap_mb` memory cap) so the box loads nothing it doesn't need.
 - `driver/` — the command-line tools:
   - `deploy.py` — the deployment driver, the only sanctioned deploy path
   - `ingest.py` — client for the ingest channel (bundle / submit /
@@ -46,13 +58,19 @@ in the code behind `BUDGET_UNLIMITED=0`, and the full story is in
     production and preview builds
   - `backup.py` — run/status/drill for the off-box backup
   - `ci.py` — ci runner that ships green builds as ingest bundles
-  - `new-project.py` — scaffold a new registry entry
+  - `new-project.py` — scaffold a new registry entry (born on
+    preview, box-shaped)
+  - `api_transport.py` — the driver's client for the budget api
 - `service/` — the budget api service (python standard library only):
   the ledger, the ingest bundle store, the prod/preview switch, and
   backup, in one process. binds 127.0.0.1:8008 behind a reverse proxy;
   the public base is `https://api.casuconsulto.click/budget`.
-- `shell/` — the canonical-shell router that serves production or
-  preview per project switch.
+- `router/` — the host-router: one python-stdlib process folding
+  the canonical-shell switch proxies, the preview-host static
+  trees, and the ssr proxy path, with a generated routing table
+  (`router.json`, from the registry). see `router/README.md`.
+- `shell/` — the canonical-shell router the host-router folds in;
+  the old units stay installed as the rollback path.
 - `docs/` — contracts and runbooks: [driver.md](docs/driver.md)
   (manifest schema), [ingest.md](docs/ingest.md),
   [toggle.md](docs/toggle.md) (prod/preview switch),
@@ -96,7 +114,9 @@ deliberation.
 | `GET /budget/ledger` | entries newest first, filterable |
 | `GET /budget/requests/:id` | one entry |
 | `POST /budget/reconcile` | import/compare the host's deployment list; unmatched become `bypass` entries |
+| `GET /budget/switch` | every project's switch state |
 | `GET/POST /budget/switch/<slug>` | read/flip a project's prod/preview switch |
+| `GET /budget/switch/<slug>/mode` | just the mode (what the routers poll) |
 | `POST /budget/backup` | run the off-box backup |
 
 the full original api reference, including the legacy budget math and
