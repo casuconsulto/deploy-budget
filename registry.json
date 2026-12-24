@@ -8017,6 +8017,135 @@
         "cap_mb": 70,
         "idle_eviction": "10-15m"
       }
+    },
+    "pentest": {
+      "manifest_version": 1,
+      "label": "pentest",
+      "channels": [
+        "preview"
+      ],
+      "source_dir": "~/workspace/phone-pentest",
+      "canonical_host": "pentest.casuconsulto.click",
+      "preview_label": "pentest",
+      "preview_host": "pentest.preview.casuconsulto.click",
+      "preview_mode": "service",
+      "preview_verify_urls": [
+        "https://pentest.preview.casuconsulto.click/healthz",
+        "https://pentest.preview.casuconsulto.click/",
+        "https://pentest.preview.casuconsulto.click/og.png"
+      ],
+      "preview_verify_checks": [
+        {
+          "url": "https://pentest.preview.casuconsulto.click/",
+          "contains": [
+            "phone pentest",
+            "og:image"
+          ]
+        },
+        {
+          "url": "https://pentest.preview.casuconsulto.click/api/state",
+          "expect_status": 401
+        },
+        {
+          "url": "https://pentest.preview.casuconsulto.click/healthz",
+          "contains": [
+            "phone-pentest",
+            "\"configured\":true"
+          ]
+        }
+      ],
+      "notes": "phone-pentest slice 1 relay preview (oz 2026-12-24 stage preview deploy). preview only, canonical not flipped, no canonical dns. relay holds lenovo agent websocket; agent token hash provisioned via casu vault request qX3yzqC2Cs6wNUSw2_uyMDGT, redeploy after fill. passcode hash shared casu ui passcode. passkeys/audit in data/ outside app sync.",
+      "preview_service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/projects/phone-pentest-preview",
+        "dist_subdir": "app",
+        "stage_items": [
+          "src",
+          "public",
+          "package.json"
+        ],
+        "mkdirs": [
+          "data"
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
+            "env_var": "PP_PASSCODE_HASH",
+            "required": true
+          },
+          {
+            "local": "~/.config/phone-pentest/secret",
+            "env_var": "PP_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/phone-pentest/agent-token-hash",
+            "env_var": "PP_AGENT_TOKEN_HASH",
+            "required": false
+          }
+        ],
+        "env_header": [
+          "# phone-pentest preview secrets - mode 600, never in git."
+        ],
+        "unit": {
+          "name": "phone-pentest-preview",
+          "description": "phone pentest relay preview",
+          "user": "tacitus",
+          "working_directory": "/srv/projects/phone-pentest-preview/app",
+          "exec_start": [
+            "/usr/bin/node",
+            "--max-old-space-size=32",
+            "src/server.mjs"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "environment": {
+            "PP_PORT": "8146",
+            "PP_HOST": "127.0.0.1",
+            "PP_PASSKEY_STORE": "/srv/projects/phone-pentest-preview/data/passkeys.json",
+            "PP_AUDIT_LOG": "/srv/projects/phone-pentest-preview/data/audit.log",
+            "PP_TOKEN_FILE": "/srv/projects/phone-pentest-preview/app/.deploy-token"
+          },
+          "environment_file": "/srv/projects/phone-pentest-preview/.env"
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "pentest.preview.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# phone pentest preview (dec 24, 2026)\npentest.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8146\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "verify_urls": [
+          "https://pentest.preview.casuconsulto.click/healthz",
+          "https://pentest.preview.casuconsulto.click/"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://pentest.preview.casuconsulto.click/api/state",
+            "expect_status": 401
+          }
+        ]
+      },
+      "lazy": {
+        "mode": "always-on",
+        "reason": "holds the lenovo agent outbound websocket + live session state; idle eviction would drop the agent connection and session, which is the product",
+        "evidence": "websocket pubsub relay, slice 1; heap capped 32mb",
+        "cap_mb": 35
+      }
     }
   }
 }
