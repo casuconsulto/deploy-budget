@@ -13,12 +13,16 @@
 //   (client copies stripped in host_router.py). missing/mismatched
 //   assertion or undeclared env is a 403 refusal, never a fallback.
 //   per-instance env vars (data/secret dirs + that env's env_file)
-//   are applied to process.env around the handler call and restored
-//   after; calls for one tenant serialize on a mutex so an async
-//   handler never observes another env's vars. named limit: a
-//   tenant that reads process.env outside its handler call (timers,
-//   module top level after first import) is not partitionable here
-//   and stays its own unit.
+//   are applied to process.env around import and around the
+//   handler call, restored after both. ALL tenant calls serialize
+//   on one host mutex: process.env is process-global, so two
+//   tenants running concurrently would observe each other's vars
+//   (wave 2c audit; per-instance queues were not a partition).
+//   per-env module/tenant_dir overrides give prod and preview
+//   separate require-cache entries and module state. named
+//   limit: a tenant that reads process.env outside its handler
+//   call (timers) is not partitionable here and stays its own
+//   unit.
 // - accounting: GET /__lazy/accounting (loopback peer only).
 import http from 'node:http';
 import fs from 'node:fs';
@@ -67,6 +71,7 @@ export class LazyNodeHost {
     this.hotCapMb = cfg.hot_cap_mb ?? 40;
     this.idleTtlS = cfg.idle_ttl_s ?? 720;
     this.instances = new Map();
+    this.queue = Promise.resolve(); // global: process.env partition
     for (const [tenant, tcfg] of Object.entries(cfg.tenants)) {
       for (const env of Object.keys(tcfg.envs)) {
         if (!ENVS.includes(env)) throw new Error(`${tenant}: unknown env ${env}`);
@@ -103,6 +108,36 @@ export class LazyNodeHost {
     }
   }
 
+  modulePath(inst) {
+    return inst.cfg.envs[inst.env].module || inst.cfg.module;
+  }
+
+  tenantDir(inst) {
+    return inst.cfg.envs[inst.env].tenant_dir || inst.cfg.tenant_dir
+      || path.dirname(this.modulePath(inst));
+  }
+
+  withEnv(inst, fn) {
+    const env = this.instanceEnv(inst);
+    const saved = {};
+    for (const [k, v] of Object.entries(env)) {
+      saved[k] = process.env[k];
+      process.env[k] = v;
+    }
+    const restore = () => {
+      for (const k of Object.keys(env)) {
+        if (saved[k] === undefined) delete process.env[k];
+        else process.env[k] = saved[k];
+      }
+    };
+    let out;
+    try { out = fn(); } catch (e) { restore(); throw e; }
+    if (out && typeof out.then === 'function')
+      return out.finally(restore);
+    restore();
+    return out;
+  }
+
   residentCapMb() {
     let sum = 0;
     for (const inst of this.instances.values())
@@ -112,7 +147,7 @@ export class LazyNodeHost {
 
   evict(inst) {
     if (!inst.handler) return false;
-    const dir = inst.cfg.tenant_dir || path.dirname(inst.cfg.module);
+    const dir = this.tenantDir(inst);
     for (const key of Object.keys(require.cache))
       if (key.startsWith(dir + path.sep)) delete require.cache[key];
     inst.handler = null;
@@ -154,7 +189,7 @@ export class LazyNodeHost {
       this.ensureDirs(inst);
       let handler;
       try {
-        handler = require(inst.cfg.module);
+        handler = this.withEnv(inst, () => require(this.modulePath(inst)));
       } catch (e) {
         throw new Refusal(502, { ok: false, error:
           `tenant import failed: ${e.name}: ${e.message}` });
@@ -235,10 +270,10 @@ export class LazyNodeHost {
       throw e;
     }
     try {
-      // serialize per instance: process.env partition around the call
-      const run = inst.queue.then(() =>
+      // serialize host-wide: process.env partition around the call
+      const run = this.queue.then(() =>
         this.drive(inst, method, url, headers, body));
-      inst.queue = run.catch(() => {});
+      this.queue = run.catch(() => {});
       return await run;
     } finally {
       this.release(inst);
@@ -253,7 +288,8 @@ export class LazyNodeHost {
     const reqHeaders = { ...headers };
     delete reqHeaders['x-casu-tenant'];
     delete reqHeaders['x-casu-env'];
-    const req = { method, url: inner, headers: reqHeaders, query: {} };
+    const req = { method, url: inner, headers: reqHeaders,
+      query: Object.fromEntries(url.searchParams) };
     if (body && body.length) {
       req.body = body;
       if ((headers['content-type'] || '').includes('application/json')) {
@@ -262,7 +298,23 @@ export class LazyNodeHost {
     }
     const out = { status: 200, headers: [], chunks: [] };
     const res = {
+      get statusCode() { return out.status; },
+      set statusCode(code) { out.status = code; },
+      headersSent: false,
+      writableEnded: false,
       setHeader(k, v) { out.headers.push([k, String(v)]); return res; },
+      writeHead(code, hdrs) {
+        out.status = code;
+        for (const [k, v] of Object.entries(hdrs || {}))
+          res.setHeader(k, v);
+        return res;
+      },
+      write(data) {
+        if (data !== undefined)
+          out.chunks.push(Buffer.isBuffer(data)
+            ? data : Buffer.from(String(data)));
+        return true;
+      },
       getHeader(k) {
         const hit = out.headers.find(([h]) => h.toLowerCase() === k.toLowerCase());
         return hit && hit[1];
@@ -277,24 +329,14 @@ export class LazyNodeHost {
         out.chunks.push(Buffer.isBuffer(data) ? data : Buffer.from(String(data ?? '')));
         return res;
       },
-      end(data) { if (data !== undefined) res.send(data); return res; },
+      end(data) { res.writableEnded = true;
+        if (data !== undefined) res.send(data); return res; },
     };
-    const env = this.instanceEnv(inst);
-    const saved = {};
-    for (const [k, v] of Object.entries(env)) {
-      saved[k] = process.env[k];
-      process.env[k] = v;
-    }
     try {
-      await inst.handler(req, res);
+      await this.withEnv(inst, () => inst.handler(req, res));
     } catch (e) {
       return json(502, { ok: false, error:
         `tenant handler failed: ${e.name}: ${e.message}` });
-    } finally {
-      for (const k of Object.keys(env)) {
-        if (saved[k] === undefined) delete process.env[k];
-        else process.env[k] = saved[k];
-      }
     }
     return { status: out.status, headers: out.headers,
       body: Buffer.concat(out.chunks) };

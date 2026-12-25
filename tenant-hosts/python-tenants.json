@@ -58,6 +58,35 @@
    "handler": "Handler",
    "module": "/home/ubuntu/agenda/app.py"
   },
+  "cads": {
+   "cap_mb": 10,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/cads-preview/data",
+     "env_file": "/home/ubuntu/cads-preview/.env",
+     "secret_dir": "/home/ubuntu/cads-preview",
+     "vars": {
+      "CADS_DB": "/home/ubuntu/cads-preview/data/cads.db",
+      "CADS_DEPLOY_TOKEN_FILE": "/home/ubuntu/cads-preview/.deploy-token"
+     }
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/cads/data",
+     "env_file": "/home/ubuntu/cads/.env",
+     "secret_dir": "/home/ubuntu/cads",
+     "vars": {
+      "CADS_DB": "/home/ubuntu/cads/data/cads.db",
+      "CADS_DEPLOY_TOKEN_FILE": "/home/ubuntu/cads/.deploy-token"
+     }
+    }
+   },
+   "handler": "Handler",
+   "module": "/home/ubuntu/cads/app.py",
+   "siblings": [
+    "/home/ubuntu/cads/capture.py",
+    "/home/ubuntu/cads/redact.py"
+   ]
+  },
   "digest": {
    "cap_mb": 8,
    "envs": {
@@ -82,6 +111,61 @@
    },
    "handler": "Handler",
    "module": "/home/ubuntu/digest/app.py"
+  },
+  "discourse": {
+   "cap_mb": 10,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/discourse-preview/data",
+     "env_file": "/home/ubuntu/discourse-preview/.env",
+     "secret_dir": "/home/ubuntu/discourse-preview",
+     "vars": {
+      "DISCOURSE_DB": "/home/ubuntu/discourse-preview/data/discourse.db",
+      "DISCOURSE_DEPLOY_TOKEN_FILE": "/home/ubuntu/discourse-preview/.deploy-token"
+     }
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/discourse/data",
+     "env_file": "/home/ubuntu/discourse/.env",
+     "secret_dir": "/home/ubuntu/discourse",
+     "vars": {
+      "DISCOURSE_DB": "/home/ubuntu/discourse/data/discourse.db",
+      "DISCOURSE_DEPLOY_TOKEN_FILE": "/home/ubuntu/discourse/.deploy-token"
+     }
+    }
+   },
+   "handler": "Handler",
+   "module": "/home/ubuntu/discourse/app.py",
+   "siblings": [
+    "/home/ubuntu/discourse/redact.py"
+   ]
+  },
+  "registry": {
+   "cap_mb": 8,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/registry-preview/data",
+     "env_file": "/home/ubuntu/registry-preview/.env",
+     "secret_dir": "/home/ubuntu/registry-preview",
+     "vars": {
+      "REGISTRY_DB": "/home/ubuntu/registry-preview/data/registry.db",
+      "REGISTRY_DEPLOY_TOKEN_FILE": "/home/ubuntu/registry-preview/.deploy-token",
+      "REGISTRY_SEED": "/home/ubuntu/registry-preview/seed.json"
+     }
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/registry/data",
+     "env_file": "/home/ubuntu/registry/.env",
+     "secret_dir": "/home/ubuntu/registry",
+     "vars": {
+      "REGISTRY_DB": "/home/ubuntu/registry/data/registry.db",
+      "REGISTRY_DEPLOY_TOKEN_FILE": "/home/ubuntu/registry/.deploy-token",
+      "REGISTRY_SEED": "/home/ubuntu/registry/seed.json"
+     }
+    }
+   },
+   "handler": "Handler",
+   "module": "/home/ubuntu/registry/app.py"
   }
  },
  "token_file": "/home/ubuntu/lazy-python-host/.deploy-token"

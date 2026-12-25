@@ -93,14 +93,22 @@
    "tenants": [
     "agenda",
     "digest",
-    "affect"
+    "affect",
+    "registry",
+    "discourse",
+    "cads"
    ]
   },
   {
    "prefix": "/lazy-node",
    "upstream": "http://127.0.0.1:8147",
    "tenants": [
-    "rng"
+    "rng",
+    "dashboard",
+    "hub",
+    "themes",
+    "music",
+    "daily"
    ]
   }
  ]

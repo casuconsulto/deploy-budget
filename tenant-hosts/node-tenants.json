@@ -6,6 +6,102 @@
  "reaper_s": 5,
  "root_dir": "/home/ubuntu/lazy-node-host",
  "tenants": {
+  "daily": {
+   "cap_mb": 12,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/daily/preview",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/daily/preview/.env",
+     "module": "/home/ubuntu/lazy-node-host/tenants/daily/preview/api/router.js",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/daily/preview",
+     "tenant_dir": "/home/ubuntu/lazy-node-host/tenants/daily/preview",
+     "vars": {}
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/daily/prod",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/daily/prod/.env",
+     "module": "/home/ubuntu/lazy-node-host/tenants/daily/prod/api/router.js",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/daily/prod",
+     "tenant_dir": "/home/ubuntu/lazy-node-host/tenants/daily/prod",
+     "vars": {}
+    }
+   },
+   "strip_prefix": "/daily"
+  },
+  "dashboard": {
+   "cap_mb": 12,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/dashboard/preview",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/dashboard/preview/.env",
+     "module": "/home/ubuntu/lazy-node-host/tenants/dashboard/preview/api/dashboard/router.js",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/dashboard/preview",
+     "tenant_dir": "/home/ubuntu/lazy-node-host/tenants/dashboard/preview",
+     "vars": {
+      "DASHBOARD_STORE_FILE": "{data_dir}/store.json"
+     }
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/dashboard/prod",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/dashboard/prod/.env",
+     "module": "/home/ubuntu/lazy-node-host/tenants/dashboard/prod/api/dashboard/router.js",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/dashboard/prod",
+     "tenant_dir": "/home/ubuntu/lazy-node-host/tenants/dashboard/prod",
+     "vars": {
+      "DASHBOARD_STORE_FILE": "{data_dir}/store.json"
+     }
+    }
+   },
+   "strip_prefix": "/dashboard"
+  },
+  "hub": {
+   "cap_mb": 12,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/hub/preview",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/hub/preview/.env",
+     "module": "/home/ubuntu/lazy-node-host/tenants/hub/preview/hub-wrapper.js",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/hub/preview",
+     "tenant_dir": "/home/ubuntu/lazy-node-host/tenants/hub/preview",
+     "vars": {}
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/hub/prod",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/hub/prod/.env",
+     "module": "/home/ubuntu/lazy-node-host/tenants/hub/prod/hub-wrapper.js",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/hub/prod",
+     "tenant_dir": "/home/ubuntu/lazy-node-host/tenants/hub/prod",
+     "vars": {}
+    }
+   },
+   "strip_prefix": "/hub"
+  },
+  "music": {
+   "cap_mb": 12,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/music/preview",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/music/preview/.env",
+     "module": "/home/ubuntu/lazy-node-host/tenants/music/preview/api/music/router.js",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/music/preview",
+     "tenant_dir": "/home/ubuntu/lazy-node-host/tenants/music/preview",
+     "vars": {
+      "MUSIC_KV_FILE": "{data_dir}/music-kv.json"
+     }
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/music/prod",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/music/prod/.env",
+     "module": "/home/ubuntu/lazy-node-host/tenants/music/prod/api/music/router.js",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/music/prod",
+     "tenant_dir": "/home/ubuntu/lazy-node-host/tenants/music/prod",
+     "vars": {
+      "MUSIC_KV_FILE": "{data_dir}/music-kv.json"
+     }
+    }
+   },
+   "strip_prefix": "/music"
+  },
   "rng": {
    "cap_mb": 12,
    "envs": {
@@ -25,6 +121,28 @@
    "module": "/home/ubuntu/lazy-node-host/tenants/rng/api/router.js",
    "strip_prefix": "/rng",
    "tenant_dir": "/home/ubuntu/lazy-node-host/tenants/rng"
+  },
+  "themes": {
+   "cap_mb": 12,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/themes/preview",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/themes/preview/.env",
+     "module": "/home/ubuntu/lazy-node-host/tenants/themes/preview/themes-wrapper.cjs",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/themes/preview",
+     "tenant_dir": "/home/ubuntu/lazy-node-host/tenants/themes/preview",
+     "vars": {}
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/themes/prod",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/themes/prod/.env",
+     "module": "/home/ubuntu/lazy-node-host/tenants/themes/prod/themes-wrapper.cjs",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/themes/prod",
+     "tenant_dir": "/home/ubuntu/lazy-node-host/tenants/themes/prod",
+     "vars": {}
+    }
+   },
+   "strip_prefix": "/themes"
   }
  },
  "token_file": "/home/ubuntu/lazy-node-host/.deploy-token"

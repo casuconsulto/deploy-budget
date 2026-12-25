@@ -54,3 +54,55 @@ tests: `python3 tenant-hosts/test_python_host.py`,
 rollback: stop `lazy-python-host` / `lazy-node-host`, remove the
 `/lazy-py*` + `/lazy-node*` caddy handles; canonical units never
 stopped, nothing to restore.
+
+## wave 2c (2026-12-25)
+
+- python tenants now agenda/digest/affect/registry/discourse/
+  cads (caps 8/8/8/8/10/10). registry/discourse/cads prod
+  instances read the canonical dirs/data/secrets; preview
+  instances read the existing `*-preview` dirs — the
+  env-collapse parity proof. canonical + preview units
+  untouched, still serving; they are the rollback. sibling
+  modules (discourse/cads `redact.py`, cads `capture.py`) load
+  namespaced per instance.
+- node tenants now all six shim tenants: rng, dashboard, hub
+  (projects-hub iop/cad-pems/hub-runtime via
+  `wrappers/hub-wrapper.js`; bouncer is not shim-hosted),
+  themes (ESM router via `wrappers/themes-wrapper.cjs`, chdir
+  around the call; ESM graph stays in the loader cache after
+  eviction), music, daily. cap 12 each, hot cap 40 bounds
+  simultaneous residency — wake-all evicts coldest, it does
+  not hold all six. per-env tenant dirs give prod/preview
+  separate require-cache entries and module state.
+- partition fixes from the 2c audit: instance env is applied
+  around import as well as the handler call (dashboard
+  `_travel-live` reads env at top level), and tenant calls
+  serialize host-wide — per-instance queues let two tenants
+  observe each other's `process.env` concurrently.
+- no secrets copied for node tenants: secrets moves are oz
+  authority, so prod node instances run secretless until a
+  flip. dashboard health reports `kv:false`, music uses its
+  per-env file store (`MUSIC_KV_FILE` in its data dir, passkey
+  registry partitioned there), hub iop state 503s without kv
+  env exactly as the shim does today. dashboard's top-level
+  `../../.env` load finds no file in the tenant layout and
+  cannot leak another tenant's env into `process.env`.
+
+## env/secret audit — remaining lazy tenants
+
+not onboarded, blocker named (secrets column = env names only):
+
+- tasks — FastAPI; needs an ASGI adapter in the python host.
+  TASKS_READ_TOKEN, TASKS_BRIDGE_TOKEN.
+- infra / markus-mirror / elicit — static+api split unwired
+  (frontend S, api L). infra carries harness/elicit/vault
+  tokens; elicit passkey rp is host-derived, login proof owed
+  per property before any flip.
+- vault — partition proof gate: shared python host vs own
+  unit on ec2, oz call. VAULT_SECRET, VAULT_AGENT_TOKEN.
+- ransom / blog-api / aohell / player-api / deploy-budget /
+  casu-api — wave 3 cap work first (heap inspection verdicts
+  in the plan); deploy-budget also holds backup s3/r2 keys,
+  writer-only tenant.
+- trackist-projects — api tenant under trackist host once
+  router dispatch by property host exists.

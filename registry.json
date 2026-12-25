@@ -72,12 +72,15 @@
       "https://api.casuconsulto.click/lazy-py/__lazy/health",
       "https://api.casuconsulto.click/lazy-py/agenda/health",
       "https://api.casuconsulto.click/lazy-py/digest/health",
-      "https://api.casuconsulto.click/lazy-py/affect/health"
+      "https://api.casuconsulto.click/lazy-py/affect/health",
+      "https://api.casuconsulto.click/lazy-py/registry/health",
+      "https://api.casuconsulto.click/lazy-py/discourse/health",
+      "https://api.casuconsulto.click/lazy-py/cads/health"
      ],
      "canonical_host": "api.casuconsulto.click",
      "preview_label": "lazy-python-host",
      "preview_mode": "manual",
-     "notes": "one-box wave 2a lazy python tenant host ec2 :8146, import-on-hit + idle evict 12m + hot cap 75 + env partition (router-asserted, mismatch refusal). pilots agenda/digest/affect importing canonical app.py, prod data parity, preview partitioned empty. canonical units untouched = rollback, no canonical flip. verification via api /lazy-py handle through host-router.",
+     "notes": "one-box wave 2a lazy python tenant host ec2 :8146, import-on-hit + idle evict 12m + hot cap 75 + env partition (router-asserted, mismatch refusal). pilots agenda/digest/affect + wave2c registry/discourse/cads importing canonical app.py; prod instances read canonical data/secrets, preview instances read the existing *-preview data/secrets (env-collapse parity). canonical + preview units untouched = rollback, no canonical flip. verification via api /lazy-py handle through host-router.",
      "lazy": {
       "mode": "lazy-module",
       "cap_mb": 100,
@@ -97,13 +100,19 @@
        "https://api.casuconsulto.click/lazy-py/__lazy/health",
        "https://api.casuconsulto.click/lazy-py/agenda/health",
        "https://api.casuconsulto.click/lazy-py/digest/health",
-       "https://api.casuconsulto.click/lazy-py/affect/health"
+       "https://api.casuconsulto.click/lazy-py/affect/health",
+       "https://api.casuconsulto.click/lazy-py/registry/health",
+       "https://api.casuconsulto.click/lazy-py/discourse/health",
+       "https://api.casuconsulto.click/lazy-py/cads/health"
       ],
       "health_urls": [
        "https://api.casuconsulto.click/lazy-py/__lazy/health",
        "https://api.casuconsulto.click/lazy-py/agenda/health",
        "https://api.casuconsulto.click/lazy-py/digest/health",
-       "https://api.casuconsulto.click/lazy-py/affect/health"
+       "https://api.casuconsulto.click/lazy-py/affect/health",
+       "https://api.casuconsulto.click/lazy-py/registry/health",
+       "https://api.casuconsulto.click/lazy-py/discourse/health",
+       "https://api.casuconsulto.click/lazy-py/cads/health"
       ],
       "health_checks": [
        {
@@ -162,7 +171,7 @@
       ],
       "unit": {
        "name": "lazy-python-host",
-       "description": "one-box lazy python tenant host :8146 (agenda/digest/affect pilots)",
+       "description": "one-box lazy python tenant host :8146 (agenda/digest/affect/registry/discourse/cads)",
        "user": "ubuntu",
        "working_directory": "/home/ubuntu/lazy-python-host",
        "exec_start": [
@@ -199,7 +208,7 @@
      "canonical_host": "api.casuconsulto.click",
      "preview_label": "lazy-node-host",
      "preview_mode": "manual",
-     "notes": "one-box wave 2b lazy node tenant host ec2 :8147, import-on-hit + idle evict 12m + hot cap 40 + env partition (router-asserted, mismatch refusal). pilot rng shim tenant synced from taskitus/rng/api. canonical vercel-shim untouched = rollback, no canonical flip. verification via api /lazy-node handle through host-router.",
+     "notes": "one-box wave 2b lazy node tenant host ec2 :8147, import-on-hit + idle evict 12m + hot cap 40 + env partition (router-asserted, mismatch refusal). rng pilot + wave2c all six shim tenants (rng/dashboard/hub/themes/music/daily), per-env tenant dirs, no secrets copied (secrets move is oz authority; prod instances run secretless until flip). canonical vercel-shim untouched = rollback, no canonical flip. verification via api /lazy-node handle through host-router.",
      "lazy": {
       "mode": "lazy-module",
       "cap_mb": 70,
@@ -235,6 +244,26 @@
         ]
        },
        {
+        "url": "https://api.casuconsulto.click/lazy-node/dashboard/api/dashboard/health",
+        "contains": ["\"service\":\"dashboard-api\""]
+       },
+       {
+        "url": "https://api.casuconsulto.click/lazy-node/themes/healthz",
+        "contains": ["\"ok\":true"]
+       },
+       {
+        "url": "https://api.casuconsulto.click/lazy-node/music/api/music/counts",
+        "contains": ["\"total\""]
+       },
+       {
+        "url": "https://api.casuconsulto.click/lazy-node/hub/api/hub-runtime?format=json",
+        "contains": ["\"projectCount\""]
+       },
+       {
+        "url": "https://api.casuconsulto.click/lazy-node/daily/cad-pems",
+        "contains": ["daily"]
+       },
+       {
         "url": "https://api.casuconsulto.click/lazy-node/nope/api/generate",
         "expect_status": 404
        }
@@ -256,7 +285,17 @@
        "data/rng/prod",
        "data/rng/preview",
        "secrets/rng/prod",
-       "secrets/rng/preview"
+       "secrets/rng/preview",
+       "data/dashboard/prod", "data/dashboard/preview",
+       "secrets/dashboard/prod", "secrets/dashboard/preview",
+       "data/hub/prod", "data/hub/preview",
+       "secrets/hub/prod", "secrets/hub/preview",
+       "data/themes/prod", "data/themes/preview",
+       "secrets/themes/prod", "secrets/themes/preview",
+       "data/music/prod", "data/music/preview",
+       "secrets/music/prod", "secrets/music/preview",
+       "data/daily/prod", "data/daily/preview",
+       "secrets/daily/prod", "secrets/daily/preview"
       ],
       "sync_sets": [
        {
@@ -273,11 +312,31 @@
         ],
         "dst": "tenants/rng/api",
         "delete": true
-       }
+       },
+       {"src": ["../taskitus/dashboard/api/"], "dst": "tenants/dashboard/prod/api", "delete": true},
+       {"src": ["../taskitus/dashboard/api/"], "dst": "tenants/dashboard/preview/api", "delete": true},
+       {"src": ["../taskitus/projects-hub/api/"], "dst": "tenants/hub/prod/api", "delete": true},
+       {"src": ["../taskitus/projects-hub/api/"], "dst": "tenants/hub/preview/api", "delete": true},
+       {"src": ["tenant-hosts/wrappers/hub-wrapper.js"], "dst": "tenants/hub/prod"},
+       {"src": ["tenant-hosts/wrappers/hub-wrapper.js"], "dst": "tenants/hub/preview"},
+       {"src": ["../themes/api/"], "dst": "tenants/themes/prod/api", "delete": true},
+       {"src": ["../themes/selector/"], "dst": "tenants/themes/prod/selector", "delete": true},
+       {"src": ["../themes/themes/"], "dst": "tenants/themes/prod/themes", "delete": true},
+       {"src": ["../themes/v2/"], "dst": "tenants/themes/prod/v2", "delete": true},
+       {"src": ["../themes/api/"], "dst": "tenants/themes/preview/api", "delete": true},
+       {"src": ["../themes/selector/"], "dst": "tenants/themes/preview/selector", "delete": true},
+       {"src": ["../themes/themes/"], "dst": "tenants/themes/preview/themes", "delete": true},
+       {"src": ["../themes/v2/"], "dst": "tenants/themes/preview/v2", "delete": true},
+       {"src": ["../themes/package.json", "../themes/material.css", "../themes/living-background.js", "../themes/living-background.css", "../themes/pet.js", "../themes/pet-global.js", "tenant-hosts/wrappers/themes-wrapper.cjs"], "dst": "tenants/themes/prod"},
+       {"src": ["../themes/package.json", "../themes/material.css", "../themes/living-background.js", "../themes/living-background.css", "../themes/pet.js", "../themes/pet-global.js", "tenant-hosts/wrappers/themes-wrapper.cjs"], "dst": "tenants/themes/preview"},
+       {"src": ["../taskitus/music/api/"], "dst": "tenants/music/prod/api", "delete": true},
+       {"src": ["../taskitus/music/api/"], "dst": "tenants/music/preview/api", "delete": true},
+       {"src": ["../taskitus/daily/api/"], "dst": "tenants/daily/prod/api", "delete": true},
+       {"src": ["../taskitus/daily/api/"], "dst": "tenants/daily/preview/api", "delete": true}
       ],
       "unit": {
        "name": "lazy-node-host",
-       "description": "one-box lazy node tenant host :8147 (rng shim pilot)",
+       "description": "one-box lazy node tenant host :8147 (six shim tenants)",
        "user": "ubuntu",
        "working_directory": "/home/ubuntu/lazy-node-host",
        "exec_start": [

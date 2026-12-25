@@ -108,3 +108,57 @@ test('hot cap evicts coldest idle', async () => {
   assert.deepStrictEqual(resident, ['alpha/preview', 'beta/prod']);
   assert.ok(host.residentCapMb() <= 24);
 });
+
+test('concurrent tenants never observe each other env', async () => {
+  const { host, root } = fixture();
+  // slow tenant: reads env after an await; without host-wide
+  // serialization the other tenant call would swap process.env.
+  fs.writeFileSync(path.join(root, 'alpha', 'router.js'), `
+module.exports = async (req, res) => {
+  await new Promise((r) => setTimeout(r, 30));
+  res.status(200).json({ token: process.env.TENANT_TOKEN });
+};`);
+  const [a, b] = await Promise.all([
+    hit(host, 'alpha', 'prod'), hit(host, 'beta', 'preview')]);
+  assert.strictEqual(JSON.parse(a.body).token, 'alpha-prod-secret');
+  assert.strictEqual(JSON.parse(b.body).token, 'beta-preview-secret');
+  assert.strictEqual(process.env.TENANT_TOKEN, undefined);
+});
+
+test('import sees instance env; per-env module paths separate state', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lazy-node-env-'));
+  const envs = {};
+  for (const env of ['prod', 'preview']) {
+    const dir = path.join(root, 'gamma', env);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'router.js'), `
+const atImport = process.env.TENANT_TOKEN;
+let calls = 0;
+module.exports = async (req, res) => {
+  calls += 1;
+  res.statusCode = 201;
+  res.end(JSON.stringify({ atImport, calls }));
+};`);
+    const secret = path.join(root, 'secrets', env);
+    fs.mkdirSync(secret, { recursive: true });
+    fs.writeFileSync(path.join(secret, '.env'),
+      `TENANT_TOKEN=gamma-${env}-secret\n`);
+    envs[env] = { data_dir: path.join(root, 'data', env),
+      secret_dir: secret, env_file: path.join(secret, '.env'),
+      module: path.join(dir, 'router.js'), tenant_dir: dir, vars: {} };
+  }
+  const host = new LazyNodeHost(
+    { host: 't', port: 0, hot_cap_mb: 40, idle_ttl_s: 10,
+      root_dir: root, token_file: path.join(root, '.deploy-token'),
+      tenants: { gamma: { cap_mb: 12, strip_prefix: '/gamma', envs } } },
+    () => 1000);
+  let r = await hit(host, 'gamma', 'prod');
+  assert.strictEqual(r.status, 201);
+  assert.deepStrictEqual(JSON.parse(r.body),
+    { atImport: 'gamma-prod-secret', calls: 1 });
+  r = await hit(host, 'gamma', 'preview');
+  assert.deepStrictEqual(JSON.parse(r.body),
+    { atImport: 'gamma-preview-secret', calls: 1 });
+  r = await hit(host, 'gamma', 'prod');
+  assert.strictEqual(JSON.parse(r.body).calls, 2);
+});
