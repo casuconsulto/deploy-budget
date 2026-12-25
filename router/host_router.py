@@ -133,16 +133,23 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.write(b"%x\r\n" % len(chunk) + chunk + b"\r\n"); self.wfile.flush()
             self.wfile.write(b"0\r\n\r\n"); c.close()
 
-    def proxy_lazy(self, route, remainder, query):
+    def proxy_lazy(self, route, remainder, query, force_env=None,
+                   query_override=None):
         """wave 2 lazy tenant dispatch: env derived here (?env >
         prod default), asserted in x-casu-tenant/x-casu-env; any
         client copies are stripped, never forwarded. accounting
-        stays loopback-direct on the host, not router-reachable."""
+        stays loopback-direct on the host, not router-reachable.
+        wave 3b canonical host dispatch forces env=prod (parity
+        with the vercel-shim, whose api was always prod; the
+        switch governs the shell bundle only) and strips ?env=
+        from the forwarded query so a canonical url can never
+        reach a preview tenant instance."""
         env = (query.get("env") or [None])[0]
-        if env is not None and env not in ("prod", "preview", "dev"):
+        if force_env is None and env is not None and env not in (
+                "prod", "preview", "dev"):
             return self.send_bytes(400, b"host-router: unknown env\n",
                 "text/plain", {"x-router": "host-router"})
-        env = env or "prod"
+        env = force_env or env or "prod"
         if remainder.startswith("/__lazy/accounting"):
             return self.send_bytes(403,
                 b"host-router: accounting is loopback-only\n",
@@ -165,8 +172,11 @@ class Handler(BaseHTTPRequestHandler):
         headers["x-forwarded-host"] = self.headers.get("Host", "")
         headers["host"] = u.netloc
         path = remainder
-        if urlsplit(self.path).query:
-            path += "?" + urlsplit(self.path).query
+        fwd_query = query_override
+        if fwd_query is None:
+            fwd_query = urlsplit(self.path).query
+        if fwd_query:
+            path += "?" + fwd_query
         try:
             c = http.client.HTTPConnection(u.hostname, u.port, timeout=30)
             c.request(self.command, path, body=body, headers=headers)
@@ -179,12 +189,120 @@ class Handler(BaseHTTPRequestHandler):
         out = {k: v for k, v in r.getheaders()
                if k.lower() not in HOP | {"content-length"}}
         out["x-served-from"] = env
-        out["x-env-source"] = "query" if query.get("env") else "default"
+        out["x-env-source"] = ("host" if force_env else
+            "query" if query.get("env") else "default")
         out["x-router"] = "host-router"
         ctype = next((out.pop(k) for k in list(out)
                       if k.lower() == "content-type"),
                      "application/octet-stream")
         return self.send_bytes(r.status, data, ctype, out)
+
+    def serve_file_root(self, root, inner, cache=None, extra=None):
+        """caddy file_server parity for canonical statics: exact
+        file or dir index.html, else 404 (no spa fallback)."""
+        norm = posixpath.normpath("/" + unquote(inner).lstrip("/"))
+        target = os.path.normpath(os.path.join(root, norm.lstrip("/")))
+        if target != root and not target.startswith(root + os.sep):
+            return self.send_bytes(400, b"bad path\n", "text/plain")
+        if os.path.isdir(target):
+            target = os.path.join(target, "index.html")
+        if not os.path.isfile(target):
+            return self.send_bytes(404, b"not found\n", "text/plain",
+                {"x-router": "host-router"})
+        ctype = TYPES.get(os.path.splitext(target)[1].lower(),
+                          "application/octet-stream")
+        hdrs = {"x-router": "host-router"}
+        if cache: hdrs["cache-control"] = cache
+        hdrs.update(extra or {})
+        return self.send_bytes(200, open(target, "rb").read(),
+                               ctype, hdrs)
+
+    def proxy_raw(self, upstream, path_qs, extra=None):
+        """plain loopback proxy (shell ssr bundle origin, bouncer
+        relay): headers passthrough minus hop/client assertions."""
+        u = urlsplit(upstream)
+        length = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(length) if length else None
+        headers = {k: v for k, v in self.headers.items()
+                   if k.lower() not in HOP | {"host", "content-length",
+                   "x-casu-tenant", "x-casu-env"}}
+        headers["x-forwarded-host"] = self.headers.get("Host", "")
+        headers["host"] = u.netloc
+        try:
+            c = http.client.HTTPConnection(u.hostname, u.port,
+                                           timeout=30)
+            c.request(self.command, path_qs, body=body,
+                      headers=headers)
+            r = c.getresponse()
+            data = r.read(); c.close()
+        except Exception:
+            return self.send_bytes(502,
+                b"host-router: upstream unavailable\n", "text/plain",
+                {"x-router": "host-router"})
+        out = {k: v for k, v in r.getheaders()
+               if k.lower() not in HOP | {"content-length"}}
+        out["x-router"] = "host-router"
+        out.update(extra or {})
+        ctype = next((out.pop(k) for k in list(out)
+                      if k.lower() == "content-type"),
+                     "application/octet-stream")
+        return self.send_bytes(r.status, data, ctype, out)
+
+    def handle_host_tenant(self, ht, url, query):
+        """wave 3b canonical host -> lazy tenant dispatch, the
+        ec2 replacement for the cloudzy vercel-shim vhosts:
+        fn paths to the lazy node tenant (env=prod forced),
+        statics from canonical-statics roots, everything else
+        to the switch-aware ssr shell bundle (budget :8008
+        /ssr/<slug>) or a static shell root. route shapes are
+        the cloudzy caddy blocks, verbatim."""
+        path = url.path
+        qs = ("?" + url.query) if url.query else ""
+        for red in ht.get("redirects") or []:
+            if red.get("exact") == path or (
+                    red.get("prefix") and
+                    path.startswith(red["prefix"])):
+                loc = red["to"].replace("{uri}", path + qs)
+                return self.send_bytes(red.get("status", 308), b"",
+                    "text/plain", {"Location": loc,
+                                   "x-router": "host-router"})
+        dq = ht.get("direct_query_redirect")
+        if dq and path == "/" and query.get(dq["param"]) == [dq["value"]]:
+            loc = dq["to"] + qs
+            return self.send_bytes(302, b"", "text/plain",
+                {"Location": loc, "x-router": "host-router"})
+        for st in ht.get("statics") or []:
+            if path in (st.get("exact") or []) or any(
+                    path.startswith(p)
+                    for p in st.get("prefixes") or []):
+                return self.serve_file_root(st["root"], path,
+                                            st.get("cache"))
+        for px in ht.get("proxy_prefixes") or []:
+            if path.startswith(px["prefix"]):
+                extra = ({"cache-control": "no-store"}
+                         if px.get("no_store") else None)
+                return self.proxy_raw(px["upstream"], path + qs,
+                                      extra)
+        is_fn = path in (ht.get("fn_exact") or []) or any(
+            path.startswith(p) for p in ht.get("fn_prefixes") or [])
+        if is_fn and ht.get("tenant"):
+            fwd = "&".join(p for p in url.query.split("&")
+                           if p and not p.startswith("env="))
+            route = {"upstream": ht.get(
+                         "lazy_upstream", "http://127.0.0.1:8147"),
+                     "tenants": [ht["tenant"]]}
+            return self.proxy_lazy(route,
+                "/" + ht["tenant"] + path, query,
+                force_env="prod", query_override=fwd)
+        if ht.get("shell_ssr"):
+            inner = (ht.get("shell_path_map") or {}).get(path, path)
+            return self.proxy_raw(
+                ht.get("shell_upstream", "http://127.0.0.1:8008"),
+                "/ssr/" + ht["shell_ssr"] + inner + qs)
+        if ht.get("shell_static_root"):
+            return self.serve_file_root(ht["shell_static_root"], path)
+        return self.send_bytes(404, b"not found\n", "text/plain",
+            {"x-router": "host-router"})
 
     def serve_static(self, cfg, label, inner):
         dist = os.path.join(cfg["preview_root"], label, "dist")
@@ -225,6 +343,9 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == prefix or url.path.startswith(prefix + "/"):
                 return self.proxy_lazy(
                     route, url.path[len(prefix):] or "/", query)
+        for ht in cfg.get("host_tenants") or []:
+            if ht["host"] == host:
+                return self.handle_host_tenant(ht, url, query)
         tenant = by_host.get(host)
         if url.path == "/.deploy-token" and not tenant and cfg.get("token_file") and os.path.isfile(cfg["token_file"]):
             return self.send_bytes(200, open(cfg["token_file"],"rb").read(), "text/plain", {"cache-control":"no-store"})

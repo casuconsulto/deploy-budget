@@ -330,3 +330,37 @@ not onboarded, blocker named (secrets column = env names only):
   for the worker, prod env declaration in tenant config,
   secrets mode 600, auth/say parity proof, then api handle
   + dns flip with cloudzy units as rollback.
+
+## wave 3b slice2 canonical flip (2026-12-25)
+
+- rng/dashboard/hub(apex+www+iop)/themes/music/daily canonical
+  dns flipped cloudzy -> ec2 (casu dns edit, ttl 600). ec2 caddy
+  vhosts reverse_proxy host-router :8145; router `host_tenants`
+  dispatch (generated in router/generate-config.mjs) replicates
+  the cloudzy vhost route shapes: fn paths -> lazy-node tenant
+  with env=prod forced and `?env=` stripped (shim parity: api was
+  always prod, switch governs the shell bundle), statics from
+  canonical-statics roots, shell from budget :8008 `/ssr/<slug>`
+  (themes/daily: static shell roots `/srv/preview/themes/dist`,
+  `/srv/daily-prod/www`).
+- moves cloudzy -> ec2, mode 600, values never printed:
+  dashboard `.env` -> `secrets/dashboard/prod/.env`,
+  dashboard `data/store.json` -> `data/dashboard/prod/store.json`,
+  music `/tmp/music-explorer-kv.json` ->
+  `data/music/prod/music-kv.json`; per-tenant `.deploy-token`
+  into each tenant dir; statics trees canonical-statics
+  dashboard+hub, daily-prod/www, preview/themes/dist re-synced.
+  hub iop kv remains unconfigured exactly as on the shim.
+- registry service channels for the six now sync ec2 tenant dirs
+  + restart lazy-node-host (rng driver deploy token-verified
+  post-flip). dashboard env_files left the manifest: driver
+  assembles `root/.env`, which dashboard's top-level `../../.env`
+  load would leak into the shared process.env — secret rotation
+  is a tenant env_file edit + host restart.
+- vercel-shim on cloudzy stopped + disabled after all six
+  flipped and canonicals re-verified 200. rollback: dns back to
+  cloud.casuconsulto.click (apex A 172.86.85.253) +
+  `systemctl enable --now vercel-shim` on cloudzy; cloudzy
+  vhosts untouched. dashboard store / music kv writes after the
+  flip live only on ec2 — copy back before any rollback.
+- preview hosts (`*.preview`) unchanged on cloudzy.

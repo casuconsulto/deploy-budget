@@ -20,7 +20,7 @@
       "canonical_host": "preview.casuconsulto.click",
       "preview_label": "host-router",
       "preview_mode": "manual",
-      "notes": "one-box wave 1 host-router ec2 :8145 folding canonical-shell x3 + preview-host statics + ssr proxy; no dns flip in proof, old units rollback. lazy static cap 35. wave2: lazy tenant dispatch /lazy-py + /lazy-node with router-asserted env (client x-casu-* stripped); unit exec corrected node->python to match live unit.",
+      "notes": "one-box wave 1 host-router ec2 :8145 folding canonical-shell x3 + preview-host statics + ssr proxy; no dns flip in proof, old units rollback. lazy static cap 35. wave2: lazy tenant dispatch /lazy-py + /lazy-node with router-asserted env (client x-casu-* stripped); unit exec corrected node->python to match live unit. wave3b slice2: canonical host_tenants dispatch (rng/dashboard/apex+www+iop/themes/music/daily) -> lazy-node tenants prod-forced + ssr shell/statics; dns flipped ec2 dec 25 2026.",
       "lazy": {
         "mode": "static",
         "cap_mb": 35,
@@ -318,7 +318,7 @@
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "lazy-node-host",
       "preview_mode": "manual",
-      "notes": "one-box wave 2b lazy node tenant host ec2 :8147, import-on-hit + idle evict 12m + hot cap 40 + env partition (router-asserted, mismatch refusal). rng pilot + wave2c all six shim tenants (rng/dashboard/hub/themes/music/daily), per-env tenant dirs, no secrets copied (secrets move is oz authority; prod instances run secretless until flip). canonical vercel-shim untouched = rollback, no canonical flip. verification via api /lazy-node handle through host-router. wave3 player tenant cap35 (corpus dedupe/streamed data.json/haystack in player repo; wrapper refuses radio.mp3 stream 501, no library-subscribe, partitioned fresh store, no secrets copied); canonical player-api untouched rollback, no flip.",
+      "notes": "one-box wave 2b lazy node tenant host ec2 :8147, import-on-hit + idle evict 12m + hot cap 40 + env partition (router-asserted, mismatch refusal). rng pilot + wave2c all six shim tenants (rng/dashboard/hub/themes/music/daily), per-env tenant dirs, no secrets copied (secrets move is oz authority; prod instances run secretless until flip). canonical vercel-shim untouched = rollback, no canonical flip. verification via api /lazy-node handle through host-router. wave3 player tenant cap35 (corpus dedupe/streamed data.json/haystack in player repo; wrapper refuses radio.mp3 stream 501, no library-subscribe, partitioned fresh store, no secrets copied); canonical player-api untouched rollback, no flip. wave3b slice2 dec 25 2026: six shim tenants canonical-flipped to this host (dns ec2, router host dispatch); dashboard env/store + music kv moved mode600; vercel-shim on cloudzy is rollback only.",
       "lazy": {
         "mode": "lazy-module",
         "cap_mb": 70,
@@ -692,13 +692,13 @@
         "manifest.webmanifest"
       ],
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none"
         ],
-        "remote_dir": "/srv/vercel-shim/dashboard",
+        "remote_dir": "/home/ubuntu/lazy-node-host/tenants/dashboard/prod",
         "sync_sets": [
           {
             "src": [
@@ -712,69 +712,11 @@
               "assets/"
             ],
             "dst": "/srv/canonical-statics/dashboard/assets",
-            "sudo": true,
             "delete": true
           }
         ],
-        "env_files": [
-          {
-            "local": "~/.config/dashboard/KV_REST_API_URL",
-            "env_var": "KV_REST_API_URL",
-            "required": false
-          },
-          {
-            "local": "~/.config/dashboard/KV_REST_API_TOKEN",
-            "env_var": "KV_REST_API_TOKEN",
-            "required": false
-          },
-          {
-            "local": "~/.config/dashboard/DASHBOARD_REFRESH_TOKEN",
-            "env_var": "DASHBOARD_REFRESH_TOKEN",
-            "required": true
-          },
-          {
-            "local": "~/.config/dashboard/DASHBOARD_UI_PASSCODE_HASH",
-            "env_var": "DASHBOARD_UI_PASSCODE_HASH",
-            "required": true
-          },
-          {
-            "local": "~/.config/dashboard/DASHBOARD_UI_SECRET",
-            "env_var": "DASHBOARD_UI_SECRET",
-            "required": false
-          },
-          {
-            "local": "~/.config/dashboard/TASKS_BRIDGE_TOKEN",
-            "env_var": "TASKS_BRIDGE_TOKEN",
-            "required": true
-          },
-          {
-            "local": "~/.config/dashboard/TASKS_READ_TOKEN",
-            "env_var": "TASKS_READ_TOKEN",
-            "required": true
-          },
-          {
-            "local": "~/.config/dashboard/AGENDA_READ_TOKEN",
-            "env_var": "AGENDA_READ_TOKEN",
-            "required": true
-          },
-          {
-            "local": "~/.config/dashboard/DASHBOARD_TRAVEL_CONFIG",
-            "env_var": "DASHBOARD_TRAVEL_CONFIG",
-            "required": false
-          },
-          {
-            "local": "~/.config/dashboard/DASHBOARD_STORE_FILE",
-            "env_var": "DASHBOARD_STORE_FILE",
-            "required": true
-          }
-        ],
-        "env_header": [
-          "# dashboard api secrets - mode 600, never in git.",
-          "# assembled by driver from ~/.config/dashboard/<var>; router.js loads ../../.env on the shim (unit carries no env). DASHBOARD_UI_SECRET optional: absent = session signing falls back to passcode hash; a placeholder value must never ship (forgeable sessions).",
-          "# kv creds were secret-type vercel env, unrecoverable; file store at data/store.json (dec 18 2026)."
-        ],
         "unit": {
-          "name": "vercel-shim",
+          "name": "lazy-node-host",
           "install": false,
           "restart_service": true,
           "sudo": true
@@ -816,7 +758,7 @@
           "data"
         ]
       },
-      "notes": "toggle shell project (dec 12 2026, third after rng/trackist; oz picked ssr route after preview gate 501): prod deploy_set is vercel shell (rewrites canonical to api.casuconsulto.click/ssr/dashboard/, /view to view.html, api+assets stay vercel); index/view live in prod ingest bundle + preview_set (kanban-board branch). default env preview while under active development (oz dec 12 15:45); flip prod for batched release via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical dns CNAME cloud.casuconsulto.click (cloudzy); caddy vhost /api/* -> vercel-shim :8090, /assets/* /srv/canonical-statics/dashboard, fallback rewrite /ssr/dashboard{uri} -> api host ssr (shell via ingest bundle, switch=prod). service channel syncs api/dashboard/ (incl _passkey) into /srv/vercel-shim/dashboard/api/dashboard + env_files ~/.config/dashboard/<var> -> remote .env (router.js loads it; shim unit has no env), restart-only shared vercel-shim unit (brief restart hits themes/rng/daily/hub/music too), no caddy edit (vhost exists; token at /api/dashboard/.deploy-token). router derives route from pathname (shim passes no ?route=; that was the unknown-route 404 anomaly). prod channel removed dec 18 2026 (oz: not using vercel; driver prod = legacy vercel deploy, fair-use blocked, morning sync rc5). prod shell ships driver/ingest.py ship dashboard bundle; prod api driver --channel service. dashboard_sync.py routes switch-prod to ingest, switch-preview to driver preview. DEC 18 2026 registry gap fix (oz fix it): /assets/* canonical-statics now a service sync_set (absolute dst + sudo rsync), no hand copy.",
+      "notes": "toggle shell project (dec 12 2026, third after rng/trackist; oz picked ssr route after preview gate 501): prod deploy_set is vercel shell (rewrites canonical to api.casuconsulto.click/ssr/dashboard/, /view to view.html, api+assets stay vercel); index/view live in prod ingest bundle + preview_set (kanban-board branch). default env preview while under active development (oz dec 12 15:45); flip prod for batched release via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical dns CNAME cloud.casuconsulto.click (cloudzy); caddy vhost /api/* -> vercel-shim :8090, /assets/* /srv/canonical-statics/dashboard, fallback rewrite /ssr/dashboard{uri} -> api host ssr (shell via ingest bundle, switch=prod). service channel syncs api/dashboard/ (incl _passkey) into /srv/vercel-shim/dashboard/api/dashboard + env_files ~/.config/dashboard/<var> -> remote .env (router.js loads it; shim unit has no env), restart-only shared vercel-shim unit (brief restart hits themes/rng/daily/hub/music too), no caddy edit (vhost exists; token at /api/dashboard/.deploy-token). router derives route from pathname (shim passes no ?route=; that was the unknown-route 404 anomaly). prod channel removed dec 18 2026 (oz: not using vercel; driver prod = legacy vercel deploy, fair-use blocked, morning sync rc5). prod shell ships driver/ingest.py ship dashboard bundle; prod api driver --channel service. dashboard_sync.py routes switch-prod to ingest, switch-preview to driver preview. DEC 18 2026 registry gap fix (oz fix it): /assets/* canonical-statics now a service sync_set (absolute dst + sudo rsync), no hand copy. WAVE3B SLICE2 FLIP dec 25 2026 (oz authorized flip all ready): canonical dns -> ec2, caddy vhost -> host-router host dispatch (:8145) -> lazy-node-host tenant (env=prod forced, ?env stripped) + ssr shell/statics; service channel now syncs the ec2 tenant dir + restarts lazy-node-host. rollback: dns back to cloud.casuconsulto.click (apex A 172.86.85.253), cloudzy vhosts + vercel-shim untouched (dashboard store/music kv writes after flip live only on ec2). secrets: tenant env_file secrets/dashboard/prod/.env + data/dashboard/prod/store.json moved cloudzy->ec2 mode600; env_files removed from manifest because driver assembles root/.env, which dashboard router top-level ../../.env load would leak into shared process.env (partition break) \u2014 secret rotation is a tenant env_file edit + lazy-node-host restart.",
       "lazy": {
         "mode": "lazy-module",
         "evidence": "vercel-shim node tenant, shared runtime",
@@ -885,7 +827,7 @@
       "preview_label": "hub",
       "preview_host": "hub.preview.casuconsulto.click",
       "preview_mode": "generic",
-      "notes": "toggle shell project (dec 13 2026, oz confirmed onboarding; switch already dev): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/projects-hub/ after api/cad-pems/iop-host rules; api + fonts + iop + cad-pems statics stay vercel filesystem in both modes); index/hardchats/assets/subdirs live in the prod ingest bundle (driver/ingest.py ship, kind assets, fonts excluded) + preview_set for dev deploys. build renders index.html then refreshes api/_hub-shell.html (hub-preview template). shell prod deploy needs oz approval + --force-target while switch is preview. cad-pems page is api-rendered; preview_set still excludes cad-pems dir while its migration is dirty in the shared tree. docs/toggle.md. hardchats extracted dec 13 2026 to hardchats.casuconsulto.click (own project/repo/switch, dev default); /hardchats* 307-redirects there from shell vercel.json; ui+fonts removed from hub deploy/preview sets; hub api/bouncer functions kept as fallback (daemon + casu-mcp cut over to subdomain dec 13) runtime hub dec 13 17:12 (oz): /, /hub.json, /hub.txt render per request from registry via api/hub-runtime (ssr router runtime paths, preview->registry-preview, prod->registry, fail-open static); hub.preview direct stays deploy-time snapshot; switch stays dev, flip oz call. DEC 18 2026 registry gap fix: service channel = canonical hub api (incl _hub-shell.html template, build regenerates it) -> /srv/vercel-shim/hub + canonical-statics hub fonts/cad-pems assets (absolute dst + sudo). cad-pems data.json/lifelog.json in canonical-statics are data, no source in tree, NOT synced. token /api/hub-runtime/.deploy-token.",
+      "notes": "toggle shell project (dec 13 2026, oz confirmed onboarding; switch already dev): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/projects-hub/ after api/cad-pems/iop-host rules; api + fonts + iop + cad-pems statics stay vercel filesystem in both modes); index/hardchats/assets/subdirs live in the prod ingest bundle (driver/ingest.py ship, kind assets, fonts excluded) + preview_set for dev deploys. build renders index.html then refreshes api/_hub-shell.html (hub-preview template). shell prod deploy needs oz approval + --force-target while switch is preview. cad-pems page is api-rendered; preview_set still excludes cad-pems dir while its migration is dirty in the shared tree. docs/toggle.md. hardchats extracted dec 13 2026 to hardchats.casuconsulto.click (own project/repo/switch, dev default); /hardchats* 307-redirects there from shell vercel.json; ui+fonts removed from hub deploy/preview sets; hub api/bouncer functions kept as fallback (daemon + casu-mcp cut over to subdomain dec 13) runtime hub dec 13 17:12 (oz): /, /hub.json, /hub.txt render per request from registry via api/hub-runtime (ssr router runtime paths, preview->registry-preview, prod->registry, fail-open static); hub.preview direct stays deploy-time snapshot; switch stays dev, flip oz call. DEC 18 2026 registry gap fix: service channel = canonical hub api (incl _hub-shell.html template, build regenerates it) -> /srv/vercel-shim/hub + canonical-statics hub fonts/cad-pems assets (absolute dst + sudo). cad-pems data.json/lifelog.json in canonical-statics are data, no source in tree, NOT synced. token /api/hub-runtime/.deploy-token. WAVE3B SLICE2 FLIP dec 25 2026 (oz authorized flip all ready): canonical dns -> ec2, caddy vhost -> host-router host dispatch (:8145) -> lazy-node-host tenant (env=prod forced, ?env stripped) + ssr shell/statics; service channel now syncs the ec2 tenant dir + restarts lazy-node-host. rollback: dns back to cloud.casuconsulto.click (apex A 172.86.85.253), cloudzy vhosts + vercel-shim untouched (dashboard store/music kv writes after flip live only on ec2). www + iop hosts flipped with apex (www 308 apex, iop ssr projects-hub via router); /api/bouncer -> ec2 relay :8027 via router proxy_prefixes; iop kv still unconfigured exactly as on shim.",
       "build": [
         [
           "node",
@@ -923,13 +865,13 @@
         "https://hub.preview.casuconsulto.click/hub.txt"
       ],
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none"
         ],
-        "remote_dir": "/srv/vercel-shim/hub",
+        "remote_dir": "/home/ubuntu/lazy-node-host/tenants/hub/prod",
         "sync_sets": [
           {
             "src": [
@@ -943,7 +885,6 @@
               "assets/fonts/"
             ],
             "dst": "/srv/canonical-statics/hub/assets/fonts",
-            "sudo": true,
             "delete": true
           },
           {
@@ -951,7 +892,6 @@
               "cad-pems/assets/"
             ],
             "dst": "/srv/canonical-statics/hub/cad-pems/assets",
-            "sudo": true,
             "delete": true
           },
           {
@@ -959,12 +899,11 @@
               "assets/shared/js/"
             ],
             "dst": "/srv/canonical-statics/hub/assets/shared/js",
-            "sudo": true,
             "delete": false
           }
         ],
         "unit": {
-          "name": "vercel-shim",
+          "name": "lazy-node-host",
           "install": false,
           "restart_service": true,
           "sudo": true
@@ -1050,15 +989,15 @@
         "icon-192.png",
         "icon-512.png"
       ],
-      "notes": "toggle shell project (dec 12 2026, first): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/rng/, api+/s/ stay vercel); index/assets/og live in the prod ingest bundle + preview_set for preview deploys. shell prod deploy needs oz approval (daytime rule); switch flips via driver/switch.py. docs/toggle.md DEC 18 2026 registry gap fix: service channel = canonical rng api -> /srv/vercel-shim/rng. token /api/.deploy-token. wave2 pilot tenant in lazy-node-host ec2 :8147 via api /lazy-node/rng; canonical vercel-shim untouched rollback, no flip.",
+      "notes": "toggle shell project (dec 12 2026, first): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/rng/, api+/s/ stay vercel); index/assets/og live in the prod ingest bundle + preview_set for preview deploys. shell prod deploy needs oz approval (daytime rule); switch flips via driver/switch.py. docs/toggle.md DEC 18 2026 registry gap fix: service channel = canonical rng api -> /srv/vercel-shim/rng. token /api/.deploy-token. wave2 pilot tenant in lazy-node-host ec2 :8147 via api /lazy-node/rng; canonical vercel-shim untouched rollback, no flip. WAVE3B SLICE2 FLIP dec 25 2026 (oz authorized flip all ready): canonical dns -> ec2, caddy vhost -> host-router host dispatch (:8145) -> lazy-node-host tenant (env=prod forced, ?env stripped) + ssr shell/statics; service channel now syncs the ec2 tenant dir + restarts lazy-node-host. rollback: dns back to cloud.casuconsulto.click (apex A 172.86.85.253), cloudzy vhosts + vercel-shim untouched (dashboard store/music kv writes after flip live only on ec2). /?direct=1 redirect now router direct_query_redirect.",
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none"
         ],
-        "remote_dir": "/srv/vercel-shim/rng",
+        "remote_dir": "/home/ubuntu/lazy-node-host/tenants/rng",
         "sync_sets": [
           {
             "src": [
@@ -1069,23 +1008,10 @@
           }
         ],
         "unit": {
-          "name": "vercel-shim",
+          "name": "lazy-node-host",
           "install": false,
           "restart_service": true,
           "sudo": true
-        },
-        "caddy": {
-          "snippets": [
-            {
-              "marker": "@rng_direct",
-              "anchor": "\t@fn path /api/* /s/*\n",
-              "position": "before",
-              "text": "\t# rng direct entry (dec 24 2026): /?direct=1 302s to /api/direct, query preserved. was a vercel.json redirect; vercel retired, caddy owns it now.\n\t@rng_direct {\n\t\tpath /\n\t\tquery direct=1\n\t}\n\tredir @rng_direct /api/direct?{query} 302\n\n"
-            }
-          ],
-          "sudo": true,
-          "validate_sudo": true,
-          "reload_sudo": true
         },
         "health_urls": [
           "https://rng.casuconsulto.click/"
@@ -1624,15 +1550,15 @@
         "https://themes.preview.casuconsulto.click/v2/manifest.json",
         "https://themes.preview.casuconsulto.click/v2/themes/synthwave/style.css"
       ],
-      "notes": "toggle middleware project (dec 13 2026, phase 4 batch, oz approved ~04:11 cst): middleware.js asks budget service mode; prod pass-through, preview detours page requests to ssr router. switch slug themes via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical dns cloudzy caddy, function paths -> vercel-shim :8090 (/srv/vercel-shim/themes, router.js); service channel syncs api/selector/themes/v2 from ~/workspace/themes (source_dir fixed from stale vercel-apps copy), restart-only shared shim unit, token at /v1/.deploy-token (caddy 403s root dotfile path; router route). prod vercel channel legacy, do not use.",
+      "notes": "toggle middleware project (dec 13 2026, phase 4 batch, oz approved ~04:11 cst): middleware.js asks budget service mode; prod pass-through, preview detours page requests to ssr router. switch slug themes via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical dns cloudzy caddy, function paths -> vercel-shim :8090 (/srv/vercel-shim/themes, router.js); service channel syncs api/selector/themes/v2 from ~/workspace/themes (source_dir fixed from stale vercel-apps copy), restart-only shared shim unit, token at /v1/.deploy-token (caddy 403s root dotfile path; router route). prod vercel channel legacy, do not use. WAVE3B SLICE2 FLIP dec 25 2026 (oz authorized flip all ready): canonical dns -> ec2, caddy vhost -> host-router host dispatch (:8145) -> lazy-node-host tenant (env=prod forced, ?env stripped) + ssr shell/statics; service channel now syncs the ec2 tenant dir + restarts lazy-node-host. rollback: dns back to cloud.casuconsulto.click (apex A 172.86.85.253), cloudzy vhosts + vercel-shim untouched (dashboard store/music kv writes after flip live only on ec2). canonical shell = static /srv/preview/themes/dist on ec2 (synced by service channel; preview host itself still cloudzy).",
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none"
         ],
-        "remote_dir": "/srv/vercel-shim/themes",
+        "remote_dir": "/home/ubuntu/lazy-node-host/tenants/themes/prod",
         "sync_sets": [
           {
             "src": [
@@ -1673,10 +1599,41 @@
             ],
             "dst": ".",
             "delete": false
+          },
+          {
+            "src": [
+              "CONTRACT.md",
+              "README.md",
+              "adapters",
+              "api",
+              "build_themes_all.py",
+              "generate.py",
+              "index.html",
+              "og-image.png",
+              "package.json",
+              "schema.json",
+              "schema.md",
+              "selector",
+              "themes",
+              "themes-all.css",
+              "vercel.json",
+              "material.css",
+              "living-background.js",
+              "living-background.css",
+              "SPEC-V2.md",
+              "build_v2.py",
+              "v2",
+              "favicon.svg",
+              "manifest.webmanifest",
+              "icon-192.png",
+              "icon-512.png"
+            ],
+            "dst": "/srv/preview/themes/dist",
+            "delete": false
           }
         ],
         "unit": {
-          "name": "vercel-shim",
+          "name": "lazy-node-host",
           "install": false,
           "restart_service": true,
           "sudo": true
@@ -1735,15 +1692,15 @@
         "vercel.json",
         "manifest.webmanifest"
       ],
-      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/music/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug music via driver/switch.py. docs/toggle.md DEC 18 2026 registry gap fix: service channel = canonical music api -> /srv/vercel-shim/music (incl _passkey, was missing live). no env_files: shim unit carries no env, handlers read process.env (pre-existing). token /api/music/.deploy-token.",
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/music/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug music via driver/switch.py. docs/toggle.md DEC 18 2026 registry gap fix: service channel = canonical music api -> /srv/vercel-shim/music (incl _passkey, was missing live). no env_files: shim unit carries no env, handlers read process.env (pre-existing). token /api/music/.deploy-token. WAVE3B SLICE2 FLIP dec 25 2026 (oz authorized flip all ready): canonical dns -> ec2, caddy vhost -> host-router host dispatch (:8145) -> lazy-node-host tenant (env=prod forced, ?env stripped) + ssr shell/statics; service channel now syncs the ec2 tenant dir + restarts lazy-node-host. rollback: dns back to cloud.casuconsulto.click (apex A 172.86.85.253), cloudzy vhosts + vercel-shim untouched (dashboard store/music kv writes after flip live only on ec2). music kv file store moved cloudzy /tmp/music-explorer-kv.json -> data/music/prod/music-kv.json mode600 (MUSIC_KV_FILE tenant var); no kv env, as on shim.",
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none"
         ],
-        "remote_dir": "/srv/vercel-shim/music",
+        "remote_dir": "/home/ubuntu/lazy-node-host/tenants/music/prod",
         "sync_sets": [
           {
             "src": [
@@ -1754,7 +1711,7 @@
           }
         ],
         "unit": {
-          "name": "vercel-shim",
+          "name": "lazy-node-host",
           "install": false,
           "restart_service": true,
           "sudo": true
@@ -2088,15 +2045,15 @@
       "forbidden_items": [
         "index.html"
       ],
-      "notes": "lifelog single source cads-api dec 18 2026; deploy-daily.sh deleted; index.html shadows ssr rewrite, forbidden. DEC 18 2026 registry gap fix: service channel = canonical daily api -> /srv/vercel-shim/daily (caddy @fn / + /cad-pems* -> shim). data.json on box is data, not synced. token /cad-pems/.deploy-token.",
+      "notes": "lifelog single source cads-api dec 18 2026; deploy-daily.sh deleted; index.html shadows ssr rewrite, forbidden. DEC 18 2026 registry gap fix: service channel = canonical daily api -> /srv/vercel-shim/daily (caddy @fn / + /cad-pems* -> shim). data.json on box is data, not synced. token /cad-pems/.deploy-token. WAVE3B SLICE2 FLIP dec 25 2026 (oz authorized flip all ready): canonical dns -> ec2, caddy vhost -> host-router host dispatch (:8145) -> lazy-node-host tenant (env=prod forced, ?env stripped) + ssr shell/statics; service channel now syncs the ec2 tenant dir + restarts lazy-node-host. rollback: dns back to cloud.casuconsulto.click (apex A 172.86.85.253), cloudzy vhosts + vercel-shim untouched (dashboard store/music kv writes after flip live only on ec2). canonical shell = static /srv/daily-prod/www on ec2; / + /cad-pems* fn tenant (no caddy route rewrite; tenant routes / and /cad-pems natively).",
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none"
         ],
-        "remote_dir": "/srv/vercel-shim/daily",
+        "remote_dir": "/home/ubuntu/lazy-node-host/tenants/daily/prod",
         "sync_sets": [
           {
             "src": [
@@ -2111,10 +2068,31 @@
             ],
             "dst": "",
             "delete": false
+          },
+          {
+            "src": [
+              "assets/"
+            ],
+            "dst": "/srv/daily-prod/www/assets",
+            "delete": false
+          },
+          {
+            "src": [
+              "toys/"
+            ],
+            "dst": "/srv/daily-prod/www/toys",
+            "delete": false
+          },
+          {
+            "src": [
+              "lifelog.json"
+            ],
+            "dst": "/srv/daily-prod/www",
+            "delete": false
           }
         ],
         "unit": {
-          "name": "vercel-shim",
+          "name": "lazy-node-host",
           "install": false,
           "restart_service": true,
           "sudo": true
@@ -2122,20 +2100,7 @@
         "health_urls": [
           "https://daily.casuconsulto.click/cad-pems"
         ],
-        "token_verify_base": "https://daily.casuconsulto.click/cad-pems",
-        "caddy": {
-          "site": "daily.casuconsulto.click",
-          "handles": [
-            {
-              "path": "/cad-pems/.deploy-token",
-              "upstream": "127.0.0.1:8090",
-              "comment": "driver deploy token (dec 18 2026); @fn rewrite would eat pathname"
-            }
-          ],
-          "sudo": true,
-          "validate_sudo": true,
-          "reload_sudo": true
-        }
+        "token_verify_base": "https://daily.casuconsulto.click/cad-pems"
       },
       "lazy": {
         "mode": "lazy-module",

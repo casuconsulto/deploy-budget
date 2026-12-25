@@ -24,3 +24,10 @@ asserted as `x-casu-tenant`/`x-casu-env`; client copies of those
 headers are stripped on every proxy path. accounting stays
 loopback-direct on the hosts. tests:
 `python3 tenant-hosts/test_router_lazy.py`.
+
+wave 3b slice2 canonical host dispatch: `host_tenants` in
+router.json (generated) maps canonical hosts to lazy tenants —
+fn paths proxy to the tenant host with env=prod forced and
+`?env=` stripped, statics serve from canonical-statics roots,
+shell proxies to budget `/ssr/<slug>` or a static shell root.
+route shapes replicate the retired cloudzy vercel-shim vhosts.

@@ -1,6 +1,8 @@
 """host-router lazy dispatch: env assertion, client header strip,
-accounting refusal. run: python3 tenant-hosts/test_router_lazy.py"""
-import http.client, json, sys, threading, unittest
+accounting refusal; wave 3b canonical host dispatch (fn prod
+forced + ?env stripped, ssr shell, statics, redirects).
+run: python3 tenant-hosts/test_router_lazy.py"""
+import http.client, json, os, sys, tempfile, threading, unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -29,12 +31,37 @@ class RouterLazyTest(unittest.TestCase):
         cls.up = ThreadingHTTPServer(("127.0.0.1", 0), Upstream)
         threading.Thread(target=cls.up.serve_forever,
                          daemon=True).start()
+        up = "http://127.0.0.1:%d" % cls.up.server_address[1]
+        cls.statics = tempfile.mkdtemp()
+        os.makedirs(os.path.join(cls.statics, "assets"))
+        with open(os.path.join(cls.statics, "assets", "x.css"),
+                  "w") as f:
+            f.write("body{}")
+        with open(os.path.join(cls.statics, "index.html"), "w") as f:
+            f.write("<title>shell</title>")
         cfg = {"preview_root": "/nonexistent", "preview_labels": {},
                "tenants": [],
                "lazy_routes": [{"prefix": "/lazy-py",
-                                "upstream": "http://127.0.0.1:%d"
-                                % cls.up.server_address[1],
-                                "tenants": ["agenda", "digest"]}]}
+                                "upstream": up,
+                                "tenants": ["agenda", "digest"]}],
+               "host_tenants": [
+                   {"host": "rng.example", "tenant": "rng",
+                    "lazy_upstream": up,
+                    "fn_prefixes": ["/api/", "/s/"],
+                    "shell_ssr": "rng", "shell_upstream": up,
+                    "direct_query_redirect": {
+                        "param": "direct", "value": "1",
+                        "to": "/api/direct"}},
+                   {"host": "daily.example", "tenant": "daily",
+                    "lazy_upstream": up,
+                    "fn_prefixes": ["/cad-pems/"],
+                    "fn_exact": ["/", "/cad-pems"],
+                    "shell_static_root": cls.statics},
+                   {"host": "dash.example", "tenant": "dashboard",
+                    "lazy_upstream": up, "fn_prefixes": ["/api/"],
+                    "shell_ssr": "dashboard", "shell_upstream": up,
+                    "statics": [{"prefixes": ["/assets/"],
+                                 "root": cls.statics}]}]}
         cls.router = host_router.make_server(cfg, port=0)
         threading.Thread(target=cls.router.serve_forever,
                          daemon=True).start()
@@ -76,6 +103,51 @@ class RouterLazyTest(unittest.TestCase):
             self.get("/lazy-py/__lazy/accounting")[0], 403)
         status, _, _ = self.get("/lazy-py/.deploy-token")
         self.assertEqual(status, 200)
+
+    def test_host_fn_prod_forced_env_stripped(self):
+        SEEN.clear()
+        status, hdrs, _ = self.get(
+            "/api/generate?seed=42&env=preview",
+            {"Host": "rng.example", "x-casu-env": "preview"})
+        self.assertEqual(status, 200)
+        path, seen = SEEN[-1]
+        self.assertEqual(path, "/rng/api/generate?seed=42")
+        self.assertEqual(seen["x-casu-tenant"], "rng")
+        self.assertEqual(seen["x-casu-env"], "prod")
+        self.assertEqual(hdrs["x-env-source"], "host")
+
+    def test_host_shell_ssr_and_direct_redirect(self):
+        SEEN.clear()
+        status, _, _ = self.get("/page?x=1", {"Host": "rng.example"})
+        self.assertEqual(status, 200)
+        self.assertEqual(SEEN[-1][0], "/ssr/rng/page?x=1")
+        status, hdrs, _ = self.get("/?direct=1",
+                                   {"Host": "rng.example"})
+        self.assertEqual(status, 302)
+        self.assertEqual(hdrs["Location"], "/api/direct?direct=1")
+
+    def test_host_daily_root_fn_static_else(self):
+        SEEN.clear()
+        status, _, _ = self.get("/", {"Host": "daily.example"})
+        self.assertEqual(status, 200)
+        self.assertEqual(SEEN[-1][0], "/daily/")
+        status, _, body = self.get("/index.html",
+                                   {"Host": "daily.example"})
+        self.assertEqual(status, 200)
+        self.assertIn(b"shell", body)
+        self.assertEqual(
+            self.get("/nope.png", {"Host": "daily.example"})[0], 404)
+        self.assertEqual(
+            self.get("/../etc/passwd",
+                      {"Host": "daily.example"})[0], 404)
+
+    def test_host_statics_before_shell(self):
+        SEEN.clear()
+        status, hdrs, body = self.get("/assets/x.css",
+                                      {"Host": "dash.example"})
+        self.assertEqual(status, 200)
+        self.assertIn(b"body{}", body)
+        self.assertEqual(SEEN, [])
 
 
 if __name__ == "__main__":

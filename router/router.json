@@ -117,5 +117,148 @@
     "player"
    ]
   }
+ ],
+ "host_tenants": [
+  {
+   "host": "rng.casuconsulto.click",
+   "tenant": "rng",
+   "fn_prefixes": [
+    "/api/",
+    "/s/"
+   ],
+   "shell_ssr": "rng",
+   "direct_query_redirect": {
+    "param": "direct",
+    "value": "1",
+    "to": "/api/direct"
+   }
+  },
+  {
+   "host": "dashboard.casuconsulto.click",
+   "tenant": "dashboard",
+   "fn_prefixes": [
+    "/api/"
+   ],
+   "shell_ssr": "dashboard",
+   "statics": [
+    {
+     "prefixes": [
+      "/assets/"
+     ],
+     "root": "/srv/canonical-statics/dashboard"
+    }
+   ]
+  },
+  {
+   "host": "casuconsulto.click",
+   "tenant": "hub",
+   "fn_prefixes": [
+    "/api/iop/",
+    "/api/hub-runtime",
+    "/cad-pems/"
+   ],
+   "fn_exact": [
+    "/cad-pems"
+   ],
+   "shell_ssr": "projects-hub",
+   "redirects": [
+    {
+     "prefix": "/hardchats",
+     "to": "https://hardchats.casuconsulto.click{uri}",
+     "status": 307
+    }
+   ],
+   "statics": [
+    {
+     "prefixes": [
+      "/assets/fonts/"
+     ],
+     "root": "/srv/canonical-statics/hub",
+     "cache": "public, max-age=86400, stale-while-revalidate=604800"
+    },
+    {
+     "prefixes": [
+      "/cad-pems/assets/"
+     ],
+     "exact": [
+      "/cad-pems/data.json",
+      "/cad-pems/lifelog.json"
+     ],
+     "root": "/srv/canonical-statics/hub"
+    }
+   ],
+   "proxy_prefixes": [
+    {
+     "prefix": "/api/bouncer",
+     "upstream": "http://127.0.0.1:8027",
+     "no_store": true
+    }
+   ]
+  },
+  {
+   "host": "www.casuconsulto.click",
+   "tenant": null,
+   "redirects": [
+    {
+     "prefix": "/",
+     "to": "https://casuconsulto.click{uri}",
+     "status": 308
+    }
+   ]
+  },
+  {
+   "host": "iop.casuconsulto.click",
+   "tenant": null,
+   "shell_ssr": "projects-hub",
+   "shell_path_map": {
+    "/": "/iop/"
+   },
+   "redirects": [
+    {
+     "exact": "/remote",
+     "to": "/iop/remote/",
+     "status": 308
+    }
+   ]
+  },
+  {
+   "host": "themes.casuconsulto.click",
+   "tenant": "themes",
+   "fn_prefixes": [
+    "/v1/",
+    "/v2/"
+   ],
+   "fn_exact": [
+    "/selector.js",
+    "/selector.css",
+    "/catalogue.json",
+    "/boot-snippet.txt",
+    "/material.css",
+    "/living-background.js",
+    "/living-background.css",
+    "/healthz"
+   ],
+   "shell_static_root": "/srv/preview/themes/dist"
+  },
+  {
+   "host": "music.casuconsulto.click",
+   "tenant": "music",
+   "fn_prefixes": [
+    "/api/"
+   ],
+   "shell_ssr": "music"
+  },
+  {
+   "host": "daily.casuconsulto.click",
+   "tenant": "daily",
+   "fn_prefixes": [
+    "/cad-pems/"
+   ],
+   "fn_exact": [
+    "/",
+    "/cad-pems"
+   ],
+   "shell_static_root": "/srv/daily-prod/www"
+  }
  ]
 }
