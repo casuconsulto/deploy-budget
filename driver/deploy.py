@@ -613,7 +613,7 @@ UNIT_KEYS = frozenset({
     "name", "description", "user", "working_directory",
     "exec_start", "restart", "environment", "environment_file",
     "after", "wanted_by", "install", "enable", "restart_service",
-    "restart_sec", "sudo",
+    "restart_sec", "sudo", "memory_max_mb", "memory_high_mb",
 })
 CADDY_KEYS = frozenset({
     "site", "handles", "snippets", "path", "validate", "reload",
@@ -711,6 +711,20 @@ def _validate_unit(project, field, unit):
             project, f"{field}.exec_start",
             "is required when the unit is installed; use "
             "install=false for a restart-only unit")
+    for cap in ("memory_max_mb", "memory_high_mb"):
+        value = unit.get(cap)
+        if value is not None and (not isinstance(value, int)
+                                  or isinstance(value, bool)
+                                  or value <= 0):
+            _manifest_error(
+                project, f"{field}.{cap}",
+                "must be a positive integer number of megabytes "
+                "(systemd MemoryMax/MemoryHigh, one-box ledger caps)")
+    if (unit.get("memory_high_mb") and unit.get("memory_max_mb")
+            and unit["memory_high_mb"] > unit["memory_max_mb"]):
+        _manifest_error(
+            project, f"{field}.memory_high_mb",
+            "must not exceed memory_max_mb")
 
 
 def _validate_caddy(project, field, caddy):
@@ -1775,6 +1789,10 @@ def render_unit(unit):
         lines.append(
             f"EnvironmentFile={unit['environment_file']}")
     lines.append("ExecStart=" + " ".join(unit["exec_start"]))
+    if unit.get("memory_max_mb"):
+        lines.append(f"MemoryMax={unit['memory_max_mb']}M")
+    if unit.get("memory_high_mb"):
+        lines.append(f"MemoryHigh={unit['memory_high_mb']}M")
     lines.append(f"Restart={unit.get('restart') or 'on-failure'}")
     if unit.get("restart_sec"):
         lines.append(f"RestartSec={unit['restart_sec']}")

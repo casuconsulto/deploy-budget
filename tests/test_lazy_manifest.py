@@ -26,6 +26,30 @@ class LazyManifestTest(unittest.TestCase):
             driver.validate_manifest(
                 "x", {"lazy": {"mode": "always-on"}})
 
+    def test_unit_memory_caps_render_and_validate(self):
+        unit = {"name": "lazy-python-host",
+                "exec_start": ["/usr/bin/python3", "python_host.py"],
+                "memory_max_mb": 100, "memory_high_mb": 90}
+        text = driver.render_unit(unit)
+        self.assertIn("MemoryMax=100M", text)
+        self.assertIn("MemoryHigh=90M", text)
+        entry = {"channels": ["service"],
+                 "lazy": {"mode": "lazy-module", "cap_mb": 100},
+                 "service": {
+                     "ssh_host": "ubuntu@example",
+                     "remote_dir": "/home/ubuntu/lazy-python-host",
+                     "token_verify_base": "https://example/lazy-py",
+                     "unit": unit}}
+        driver.validate_manifest("lazy-python-host", entry)
+        for bad in ({"memory_max_mb": 0}, {"memory_max_mb": "100"},
+                    {"memory_max_mb": True},
+                    {"memory_max_mb": 50, "memory_high_mb": 90}):
+            broken = dict(entry)
+            broken["service"] = dict(entry["service"])
+            broken["service"]["unit"] = {**unit, **bad}
+            with self.assertRaises(driver.UsageError, msg=str(bad)):
+                driver.validate_manifest("lazy-python-host", broken)
+
     def test_unknown_mode_refused(self):
         with self.assertRaises(driver.UsageError):
             driver.validate_manifest(

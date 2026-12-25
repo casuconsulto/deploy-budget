@@ -112,7 +112,10 @@ marker; `match` also drops legacy unmarked lines), `unit` or
 `unit` spec: `name`, `description`, `user`,
 `working_directory`, `exec_start` (argv list), `restart`,
 `restart_sec`, `environment`, `environment_file`, `after`,
-`wanted_by`, `install`, `enable`, `restart_service`, `sudo`.
+`wanted_by`, `install`, `enable`, `restart_service`, `sudo`,
+`memory_max_mb` / `memory_high_mb` (positive ints, rendered as
+systemd `MemoryMax=`/`MemoryHigh=` — the one-box ledger caps;
+high must not exceed max).
 `install: false` is a restart-only unit (player preview).
 
 `caddy` spec: `site` + `handles` (`{path, upstream,
