@@ -144,6 +144,34 @@ class LazyPythonHostTest(unittest.TestCase):
                                     ("alpha", "preview")})
         self.assertLessEqual(self.host.resident_cap_mb(), 16)
 
+    def test_same_named_siblings_coexist(self):
+        # discourse/cads shape: both ship redact.py with different
+        # contents; both must stay resident together.
+        root = Path(self.tmp.name)
+        for name in ("alpha", "beta"):
+            sib = root / name / "redact.py"
+            sib.parent.mkdir(exist_ok=True)
+            sib.write_text(f"WHO = {name!r}\n")
+            mod = root / f"{name}_main.py"
+            mod.write_text(TENANT.replace(
+                'self._send({"env":',
+                'from redact import WHO\n'
+                '        self._send({"who": WHO, "env":'))
+            self.cfg["tenants"][name]["module"] = str(mod)
+            self.cfg["tenants"][name]["siblings"] = [str(sib)]
+        self.host = python_host.LazyHost(
+            self.cfg, now_fn=lambda: self.clock[0])
+        for name in ("alpha", "beta"):
+            status, _, body = self.hit(name)
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(body)["who"], name)
+        self.assertNotIn("redact", sys.modules)
+        resident = {(t["tenant"], t["env"])
+                    for t in self.host.accounting()["tenants"]
+                    if t["resident"]}
+        self.assertEqual(resident, {("alpha", "prod"),
+                                    ("beta", "prod")})
+
     def test_post_body_and_token_and_health(self):
         status, _, body = self.hit(method="POST", body=b"hello")
         self.assertEqual(json.loads(body)["echo"], "hello")

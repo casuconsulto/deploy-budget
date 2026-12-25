@@ -25,9 +25,11 @@ contract (specs/one-box-optimization-plan.md wave 2):
 - tenant shape: stdlib BaseHTTPRequestHandler subclass named by
   config `handler` (default Handler); the adapter drives it over
   in-memory rfile/wfile (wsgi-ish, no socket per tenant). sibling
-  modules (config `siblings`, loaded under their plain stem name)
-  are tracked and evicted with the instance; a plain-name clash
-  with another resident tenant refuses the import, named.
+  modules (config `siblings`) load namespaced per instance and
+  sit under their plain stem name only during the tenant's own
+  import (imports are serialized), so two tenants shipping a
+  same-named sibling (discourse/cads both have redact.py) stay
+  resident together; evicted with the instance.
 """
 import ctypes, gc, importlib.util, io, json, os, sys, threading, time
 from email.message import Message
@@ -205,28 +207,29 @@ class LazyHost:
         t0 = self.now()
         environ = self.instance_env(inst)
         self.ensure_dirs(inst)
-        siblings = []
+        siblings = []          # namespaced module names
+        plain = {}             # stem -> prior sys.modules entry
         try:
             for path in inst.cfg.get("siblings") or []:
                 stem = os.path.splitext(os.path.basename(path))[0]
-                if stem in sys.modules:
-                    raise Refusal(503, {"ok": False, "error":
-                        f"sibling module {stem!r} already resident "
-                        f"(plain-name clash); tenant stays own unit "
-                        f"until renamed"})
-                self._load_module(stem, path, environ)
-                siblings.append(stem)
+                ns = f"lazy_{inst.tenant}_{inst.env}_{stem}"
+                sibling = self._load_module(ns, path, environ)
+                siblings.append(ns)
+                plain[stem] = sys.modules.get(stem)
+                sys.modules[stem] = sibling
             name = f"lazy_{inst.tenant}_{inst.env}"
             mod = self._load_module(name, inst.cfg["module"], environ)
-        except Refusal:
-            for stem in siblings:
-                sys.modules.pop(stem, None)
-            raise
         except Exception as e:
-            for stem in siblings:
-                sys.modules.pop(stem, None)
+            for ns in siblings:
+                sys.modules.pop(ns, None)
             raise Refusal(502, {"ok": False, "error":
                 f"tenant import failed: {type(e).__name__}: {e}"})
+        finally:
+            for stem, prior in plain.items():
+                if prior is None:
+                    sys.modules.pop(stem, None)
+                else:
+                    sys.modules[stem] = prior
         inst.module = mod
         inst.sibling_names = siblings
         inst.handler_cls = getattr(
