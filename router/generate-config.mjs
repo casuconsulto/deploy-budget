@@ -20,6 +20,14 @@ const py = fs.readFileSync(new URL('../../preview-host/preview_host.py', import.
 const labels = {};
 for (const m of py.matchAll(/^\s+"([\w-]+)":\s+"(https:[^"]+)"/gm)) labels[m[1]] = m[2];
 const cfg = { preview_root: process.env.ROUTER_PREVIEW_ROOT || '/srv/preview',
-  token_file:'/home/ubuntu/host-router/.deploy-token', preview_labels:labels, tenants };
+  token_file:'/home/ubuntu/host-router/.deploy-token', preview_labels:labels, tenants,
+  // wave 2 lazy tenant hosts (tenant-hosts/): router asserts
+  // x-casu-tenant/x-casu-env, client copies stripped.
+  lazy_routes: [
+    { prefix:'/lazy-py', upstream:'http://127.0.0.1:8146',
+      tenants:['agenda','digest','affect'] },
+    { prefix:'/lazy-node', upstream:'http://127.0.0.1:8147',
+      tenants:['rng'] },
+  ] };
 fs.writeFileSync(new URL('./router.json', import.meta.url), JSON.stringify(cfg, null, 1) + '\n');
 console.log(`router.json tenants=${tenants.length} labels=${Object.keys(labels).length} upstream_host=${upHost}`);

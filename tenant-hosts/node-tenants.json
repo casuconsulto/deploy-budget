@@ -1,0 +1,31 @@
+{
+ "host": "lazy-node-host",
+ "hot_cap_mb": 40,
+ "idle_ttl_s": 720,
+ "port": 8147,
+ "reaper_s": 5,
+ "root_dir": "/home/ubuntu/lazy-node-host",
+ "tenants": {
+  "rng": {
+   "cap_mb": 12,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/rng/preview",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/rng/preview/.env",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/rng/preview",
+     "vars": {}
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/rng/prod",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/rng/prod/.env",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/rng/prod",
+     "vars": {}
+    }
+   },
+   "module": "/home/ubuntu/lazy-node-host/tenants/rng/api/router.js",
+   "strip_prefix": "/rng",
+   "tenant_dir": "/home/ubuntu/lazy-node-host/tenants/rng"
+  }
+ },
+ "token_file": "/home/ubuntu/lazy-node-host/.deploy-token"
+}

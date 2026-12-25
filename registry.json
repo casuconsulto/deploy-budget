@@ -20,7 +20,7 @@
      "canonical_host": "preview.casuconsulto.click",
      "preview_label": "host-router",
      "preview_mode": "manual",
-     "notes": "one-box wave 1 host-router ec2 :8145 folding canonical-shell x3 + preview-host statics + ssr proxy; no dns flip in proof, old units rollback. lazy static cap 35.",
+     "notes": "one-box wave 1 host-router ec2 :8145 folding canonical-shell x3 + preview-host statics + ssr proxy; no dns flip in proof, old units rollback. lazy static cap 35. wave2: lazy tenant dispatch /lazy-py + /lazy-node with router-asserted env (client x-casu-* stripped); unit exec corrected node->python to match live unit.",
      "lazy": {
       "mode": "static",
       "cap_mb": 35,
@@ -44,7 +44,8 @@
        "description": "one-box host-router (shells+preview statics+ssr proxy) :8145",
        "user": "ubuntu",
        "working_directory": "/home/ubuntu/host-router",
-       "exec_start": ["/usr/bin/node", "--max-old-space-size=48", "router/host-router.mjs"],
+       "exec_start": ["/usr/bin/python3", "router/host_router.py"],
+       "memory_max_mb": 35,
        "restart": "always",
        "restart_sec": 3,
        "environment": {
@@ -52,6 +53,247 @@
         "ROUTER_CONFIG": "/home/ubuntu/host-router/router/router.json",
         "MALLOC_ARENA_MAX": "2"
        },
+       "wanted_by": "multi-user.target",
+       "install": true,
+       "enable": true,
+       "restart_service": true,
+       "sudo": true
+      }
+     }
+    },
+    "lazy-python-host": {
+     "manifest_version": 1,
+     "label": "lazy-python-host",
+     "channels": [
+      "service"
+     ],
+     "source_dir": "~/workspace/deploy-budget",
+     "verify_urls": [
+      "https://api.casuconsulto.click/lazy-py/__lazy/health",
+      "https://api.casuconsulto.click/lazy-py/agenda/health",
+      "https://api.casuconsulto.click/lazy-py/digest/health",
+      "https://api.casuconsulto.click/lazy-py/affect/health"
+     ],
+     "canonical_host": "api.casuconsulto.click",
+     "preview_label": "lazy-python-host",
+     "preview_mode": "manual",
+     "notes": "one-box wave 2a lazy python tenant host ec2 :8146, import-on-hit + idle evict 12m + hot cap 75 + env partition (router-asserted, mismatch refusal). pilots agenda/digest/affect importing canonical app.py, prod data parity, preview partitioned empty. canonical units untouched = rollback, no canonical flip. verification via api /lazy-py handle through host-router.",
+     "lazy": {
+      "mode": "lazy-module",
+      "cap_mb": 100,
+      "idle_eviction": "10-15m",
+      "evidence": "one-box wave2 python host bucket base25+hot75; pilots agenda/digest/affect cap8 ea"
+     },
+     "service": {
+      "ssh_host": "ubuntu@54.204.96.124",
+      "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+      "ssh_options": [
+       "-o",
+       "ProxyCommand=none"
+      ],
+      "remote_dir": "/home/ubuntu/lazy-python-host",
+      "token_verify_base": "https://api.casuconsulto.click/lazy-py",
+      "verify_urls": [
+       "https://api.casuconsulto.click/lazy-py/__lazy/health",
+       "https://api.casuconsulto.click/lazy-py/agenda/health",
+       "https://api.casuconsulto.click/lazy-py/digest/health",
+       "https://api.casuconsulto.click/lazy-py/affect/health"
+      ],
+      "health_urls": [
+       "https://api.casuconsulto.click/lazy-py/__lazy/health",
+       "https://api.casuconsulto.click/lazy-py/agenda/health",
+       "https://api.casuconsulto.click/lazy-py/digest/health",
+       "https://api.casuconsulto.click/lazy-py/affect/health"
+      ],
+      "health_checks": [
+       {
+        "url": "https://api.casuconsulto.click/lazy-py/digest/health?env=preview",
+        "contains": [
+         "\"editions\": 0"
+        ]
+       },
+       {
+        "url": "https://api.casuconsulto.click/lazy-py/affect/health?env=preview",
+        "contains": [
+         "\"readout\": false"
+        ]
+       },
+       {
+        "url": "https://api.casuconsulto.click/lazy-py/agenda/health?env=preview",
+        "contains": [
+         "\"googleProvisioned\": false"
+        ]
+       },
+       {
+        "url": "https://api.casuconsulto.click/lazy-py/nope/health",
+        "expect_status": 404
+       }
+      ],
+      "caddy": {
+       "snippets": [
+        {
+         "marker": "handle /lazy-py*",
+         "anchor": "\thandle /ssr-host* {",
+         "position": "before",
+         "text": "\t# lazy python tenant host wave2 verification handle (dec 25 2026) - router asserts env, no canonical flip.\n\thandle /lazy-py* {\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"
+        }
+       ],
+       "sudo": true,
+       "validate_sudo": true,
+       "reload_sudo": true
+      },
+      "mkdirs": [
+       "data/agenda/preview",
+       "data/digest/preview",
+       "data/affect/preview",
+       "secrets/agenda/preview",
+       "secrets/digest/preview",
+       "secrets/affect/preview"
+      ],
+      "sync_sets": [
+       {
+        "src": [
+         "tenant-hosts/python_host.py",
+         "tenant-hosts/python-tenants.json",
+         "tenant-hosts/README.md"
+        ],
+        "dst": ""
+       }
+      ],
+      "unit": {
+       "name": "lazy-python-host",
+       "description": "one-box lazy python tenant host :8146 (agenda/digest/affect pilots)",
+       "user": "ubuntu",
+       "working_directory": "/home/ubuntu/lazy-python-host",
+       "exec_start": [
+        "/usr/bin/python3",
+        "python_host.py"
+       ],
+       "restart": "always",
+       "restart_sec": 3,
+       "environment": {
+        "LAZY_CONFIG": "/home/ubuntu/lazy-python-host/python-tenants.json",
+        "MALLOC_ARENA_MAX": "2",
+        "PYTHONUNBUFFERED": "1"
+       },
+       "memory_max_mb": 100,
+       "memory_high_mb": 90,
+       "wanted_by": "multi-user.target",
+       "install": true,
+       "enable": true,
+       "restart_service": true,
+       "sudo": true
+      }
+     }
+    },
+    "lazy-node-host": {
+     "manifest_version": 1,
+     "label": "lazy-node-host",
+     "channels": [
+      "service"
+     ],
+     "source_dir": "~/workspace/deploy-budget",
+     "verify_urls": [
+      "https://api.casuconsulto.click/lazy-node/__lazy/health"
+     ],
+     "canonical_host": "api.casuconsulto.click",
+     "preview_label": "lazy-node-host",
+     "preview_mode": "manual",
+     "notes": "one-box wave 2b lazy node tenant host ec2 :8147, import-on-hit + idle evict 12m + hot cap 40 + env partition (router-asserted, mismatch refusal). pilot rng shim tenant synced from taskitus/rng/api. canonical vercel-shim untouched = rollback, no canonical flip. verification via api /lazy-node handle through host-router.",
+     "lazy": {
+      "mode": "lazy-module",
+      "cap_mb": 70,
+      "idle_eviction": "10-15m",
+      "evidence": "one-box wave2 node host bucket base30+hot40; pilot rng cap12, shim tenants dashboard/rng/themes/daily/music/projects-hub cap12 ea"
+     },
+     "service": {
+      "ssh_host": "ubuntu@54.204.96.124",
+      "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+      "ssh_options": [
+       "-o",
+       "ProxyCommand=none"
+      ],
+      "remote_dir": "/home/ubuntu/lazy-node-host",
+      "token_verify_base": "https://api.casuconsulto.click/lazy-node",
+      "verify_urls": [
+       "https://api.casuconsulto.click/lazy-node/__lazy/health"
+      ],
+      "health_urls": [
+       "https://api.casuconsulto.click/lazy-node/__lazy/health"
+      ],
+      "health_checks": [
+       {
+        "url": "https://api.casuconsulto.click/lazy-node/rng/api/generate?seed=42",
+        "contains": [
+         "\"slug\""
+        ]
+       },
+       {
+        "url": "https://api.casuconsulto.click/lazy-node/rng/api/generate?seed=42&env=preview",
+        "contains": [
+         "\"slug\""
+        ]
+       },
+       {
+        "url": "https://api.casuconsulto.click/lazy-node/nope/api/generate",
+        "expect_status": 404
+       }
+      ],
+      "caddy": {
+       "snippets": [
+        {
+         "marker": "handle /lazy-node*",
+         "anchor": "\thandle /ssr-host* {",
+         "position": "before",
+         "text": "\t# lazy node tenant host wave2 verification handle (dec 25 2026) - router asserts env, no canonical flip.\n\thandle /lazy-node* {\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"
+        }
+       ],
+       "sudo": true,
+       "validate_sudo": true,
+       "reload_sudo": true
+      },
+      "mkdirs": [
+       "data/rng/prod",
+       "data/rng/preview",
+       "secrets/rng/prod",
+       "secrets/rng/preview"
+      ],
+      "sync_sets": [
+       {
+        "src": [
+         "tenant-hosts/node_host.mjs",
+         "tenant-hosts/node-tenants.json",
+         "tenant-hosts/README.md"
+        ],
+        "dst": ""
+       },
+       {
+        "src": [
+         "../taskitus/rng/api/"
+        ],
+        "dst": "tenants/rng/api",
+        "delete": true
+       }
+      ],
+      "unit": {
+       "name": "lazy-node-host",
+       "description": "one-box lazy node tenant host :8147 (rng shim pilot)",
+       "user": "ubuntu",
+       "working_directory": "/home/ubuntu/lazy-node-host",
+       "exec_start": [
+        "/usr/bin/node",
+        "--max-old-space-size=48",
+        "--expose-gc",
+        "node_host.mjs"
+       ],
+       "restart": "always",
+       "restart_sec": 3,
+       "environment": {
+        "LAZY_CONFIG": "/home/ubuntu/lazy-node-host/node-tenants.json",
+        "MALLOC_ARENA_MAX": "2"
+       },
+       "memory_max_mb": 70,
+       "memory_high_mb": 63,
        "wanted_by": "multi-user.target",
        "install": true,
        "enable": true,
@@ -451,7 +693,7 @@
         "icon-192.png",
         "icon-512.png"
       ],
-      "notes": "toggle shell project (dec 12 2026, first): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/rng/, api+/s/ stay vercel); index/assets/og live in the prod ingest bundle + preview_set for preview deploys. shell prod deploy needs oz approval (daytime rule); switch flips via driver/switch.py. docs/toggle.md DEC 18 2026 registry gap fix: service channel = canonical rng api -> /srv/vercel-shim/rng. token /api/.deploy-token.",
+      "notes": "toggle shell project (dec 12 2026, first): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/rng/, api+/s/ stay vercel); index/assets/og live in the prod ingest bundle + preview_set for preview deploys. shell prod deploy needs oz approval (daytime rule); switch flips via driver/switch.py. docs/toggle.md DEC 18 2026 registry gap fix: service channel = canonical rng api -> /srv/vercel-shim/rng. token /api/.deploy-token. wave2 pilot tenant in lazy-node-host ec2 :8147 via api /lazy-node/rng; canonical vercel-shim untouched rollback, no flip.",
       "service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -2367,7 +2609,7 @@
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "digest",
       "preview_mode": "manual",
-      "notes": "daily tech digest editions api (dec 12, 2026): public reads (editions already public on dashboard /view), bearer-token ingest via publish.py from the space db; dashboard _sections-live fetches /digest/latest.json. box db data/digest.db never in a sync set.",
+      "notes": "daily tech digest editions api (dec 12, 2026): public reads (editions already public on dashboard /view), bearer-token ingest via publish.py from the space db; dashboard _sections-live fetches /digest/latest.json. box db data/digest.db never in a sync set. wave2 pilot tenant in lazy-python-host ec2 :8146 via api /lazy-py/digest (prod parity, preview partitioned); canonical digest unit untouched rollback, no flip.",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -2442,7 +2684,7 @@
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "affect",
       "preview_mode": "manual",
-      "notes": "tacitus track-1 affect readout api (dec 21, 2026, slice A shadow only through baseline 2026-12-22..2027-01-05): public CORS reads (corner pet + dash fetch readout.json browser-side), bearer-token ingest from casu affect publish (src/affect-producers.js); state computed in casu, service stores/serves latest readout only, honest 404 before first ingest. box data/readout.json never in a sync set. spec casuconsulto/specs affect-state-chassis.md v0.4, casu kb affect-state.",
+      "notes": "tacitus track-1 affect readout api (dec 21, 2026, slice A shadow only through baseline 2026-12-22..2027-01-05): public CORS reads (corner pet + dash fetch readout.json browser-side), bearer-token ingest from casu affect publish (src/affect-producers.js); state computed in casu, service stores/serves latest readout only, honest 404 before first ingest. box data/readout.json never in a sync set. spec casuconsulto/specs affect-state-chassis.md v0.4, casu kb affect-state. wave2 pilot tenant in lazy-python-host ec2 :8146 via api /lazy-py/affect (prod parity, preview partitioned); canonical affect unit untouched rollback, no flip.",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -2519,7 +2761,7 @@
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "agenda",
       "preview_mode": "manual",
-      "notes": "calendar extras api (dec 12, 2026): birthdays + one-off events, title/time only, bearer-gated reads; dedicated google oauth refresh token in box data/ (never in sync set), client id/secret optional env_files until oz provisions the oauth client; dashboard _sections-live fetches /agenda/extras.json server-side, snapshot fallback stale-marked.",
+      "notes": "calendar extras api (dec 12, 2026): birthdays + one-off events, title/time only, bearer-gated reads; dedicated google oauth refresh token in box data/ (never in sync set), client id/secret optional env_files until oz provisions the oauth client; dashboard _sections-live fetches /agenda/extras.json server-side, snapshot fallback stale-marked. wave2 pilot tenant in lazy-python-host ec2 :8146 via api /lazy-py/agenda (prod parity, preview partitioned); canonical agenda unit untouched rollback, no flip.",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",

@@ -1,0 +1,88 @@
+{
+ "host": "lazy-python-host",
+ "hot_cap_mb": 75,
+ "idle_ttl_s": 720,
+ "port": 8146,
+ "reaper_s": 5,
+ "root_dir": "/home/ubuntu/lazy-python-host",
+ "tenants": {
+  "affect": {
+   "cap_mb": 8,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/affect/preview",
+     "env_file": "/home/ubuntu/lazy-python-host/secrets/affect/preview/.env",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/affect/preview",
+     "vars": {
+      "AFFECT_DATA": "{data_dir}/readout.json",
+      "DEPLOY_TOKEN_FILE": "{secret_dir}/.deploy-token"
+     }
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/affect/data",
+     "env_file": "/home/ubuntu/affect/.env",
+     "secret_dir": "/home/ubuntu/affect",
+     "vars": {
+      "AFFECT_DATA": "{data_dir}/readout.json",
+      "DEPLOY_TOKEN_FILE": "/home/ubuntu/affect/.deploy-token"
+     }
+    }
+   },
+   "handler": "Handler",
+   "module": "/home/ubuntu/affect/app.py"
+  },
+  "agenda": {
+   "cap_mb": 8,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/agenda/preview",
+     "env_file": "/home/ubuntu/lazy-python-host/secrets/agenda/preview/.env",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/agenda/preview",
+     "vars": {
+      "AGENDA_STATE_FILE": "{data_dir}/oauth-state",
+      "AGENDA_TOKEN_FILE": "{data_dir}/google-refresh-token",
+      "DEPLOY_TOKEN_FILE": "{secret_dir}/.deploy-token"
+     }
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/agenda/data",
+     "env_file": "/home/ubuntu/agenda/.env",
+     "secret_dir": "/home/ubuntu/agenda",
+     "vars": {
+      "AGENDA_STATE_FILE": "{data_dir}/oauth-state",
+      "AGENDA_TOKEN_FILE": "{data_dir}/google-refresh-token",
+      "DEPLOY_TOKEN_FILE": "/home/ubuntu/agenda/.deploy-token"
+     }
+    }
+   },
+   "handler": "Handler",
+   "module": "/home/ubuntu/agenda/app.py"
+  },
+  "digest": {
+   "cap_mb": 8,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/digest/preview",
+     "env_file": "/home/ubuntu/lazy-python-host/secrets/digest/preview/.env",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/digest/preview",
+     "vars": {
+      "DEPLOY_TOKEN_FILE": "{secret_dir}/.deploy-token",
+      "DIGEST_DB": "{data_dir}/digest.db"
+     }
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/digest/data",
+     "env_file": "/home/ubuntu/digest/.env",
+     "secret_dir": "/home/ubuntu/digest",
+     "vars": {
+      "DEPLOY_TOKEN_FILE": "/home/ubuntu/digest/.deploy-token",
+      "DIGEST_DB": "{data_dir}/digest.db"
+     }
+    }
+   },
+   "handler": "Handler",
+   "module": "/home/ubuntu/digest/app.py"
+  }
+ },
+ "token_file": "/home/ubuntu/lazy-python-host/.deploy-token"
+}

@@ -16,3 +16,11 @@ in the 35mb memory bucket). health: `/.router-health`. tests:
 
 rollback: old shell/preview-host/ssr units stay installed; repoint caddy
 back to them. no dns flip is part of wave-1 proof.
+
+wave 2 lazy dispatch: `/lazy-py/<tenant>/...` and
+`/lazy-node/<tenant>/...` proxy to the tenant hosts (:8146/:8147,
+`tenant-hosts/`), env derived from `?env=` (prod default) and
+asserted as `x-casu-tenant`/`x-casu-env`; client copies of those
+headers are stripped on every proxy path. accounting stays
+loopback-direct on the hosts. tests:
+`python3 tenant-hosts/test_router_lazy.py`.

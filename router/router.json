@@ -85,5 +85,23 @@
    "host": "suno-explorer.preview.casuconsulto.click",
    "upstream": "http://127.0.0.1:8032"
   }
+ ],
+ "lazy_routes": [
+  {
+   "prefix": "/lazy-py",
+   "upstream": "http://127.0.0.1:8146",
+   "tenants": [
+    "agenda",
+    "digest",
+    "affect"
+   ]
+  },
+  {
+   "prefix": "/lazy-node",
+   "upstream": "http://127.0.0.1:8147",
+   "tenants": [
+    "rng"
+   ]
+  }
  ]
 }

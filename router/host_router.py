@@ -85,7 +85,7 @@ class Handler(BaseHTTPRequestHandler):
         u = urlsplit(upstream)
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length) if length else None
-        headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP | {"host","x-canonical-preview","content-length"}}
+        headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP | {"host","x-canonical-preview","content-length","x-casu-tenant","x-casu-env"}}
         headers["x-canonical-preview"] = "1" if mode == "preview" else "0"
         headers["x-forwarded-host"] = self.headers.get("Host","")
         headers["host"] = u.netloc
@@ -133,6 +133,59 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.write(b"%x\r\n" % len(chunk) + chunk + b"\r\n"); self.wfile.flush()
             self.wfile.write(b"0\r\n\r\n"); c.close()
 
+    def proxy_lazy(self, route, remainder, query):
+        """wave 2 lazy tenant dispatch: env derived here (?env >
+        prod default), asserted in x-casu-tenant/x-casu-env; any
+        client copies are stripped, never forwarded. accounting
+        stays loopback-direct on the host, not router-reachable."""
+        env = (query.get("env") or [None])[0]
+        if env is not None and env not in ("prod", "preview", "dev"):
+            return self.send_bytes(400, b"host-router: unknown env\n",
+                "text/plain", {"x-router": "host-router"})
+        env = env or "prod"
+        if remainder.startswith("/__lazy/accounting"):
+            return self.send_bytes(403,
+                b"host-router: accounting is loopback-only\n",
+                "text/plain", {"x-router": "host-router"})
+        segment = remainder.lstrip("/").split("/", 1)[0]
+        tenant = segment if segment in route.get("tenants", []) else ""
+        if segment and not tenant and segment not in (
+                ".deploy-token", "__lazy"):
+            return self.send_bytes(404,
+                b"host-router: unknown lazy tenant\n",
+                "text/plain", {"x-router": "host-router"})
+        u = urlsplit(route["upstream"])
+        length = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(length) if length else None
+        headers = {k: v for k, v in self.headers.items()
+                   if k.lower() not in HOP | {"host", "content-length",
+                   "x-casu-tenant", "x-casu-env", "x-canonical-preview"}}
+        headers["x-casu-tenant"] = tenant
+        headers["x-casu-env"] = env
+        headers["x-forwarded-host"] = self.headers.get("Host", "")
+        headers["host"] = u.netloc
+        path = remainder
+        if urlsplit(self.path).query:
+            path += "?" + urlsplit(self.path).query
+        try:
+            c = http.client.HTTPConnection(u.hostname, u.port, timeout=30)
+            c.request(self.command, path, body=body, headers=headers)
+            r = c.getresponse()
+            data = r.read(); c.close()
+        except Exception:
+            return self.send_bytes(502,
+                b"host-router: lazy host unavailable\n", "text/plain",
+                {"x-served-from": env, "x-router": "host-router"})
+        out = {k: v for k, v in r.getheaders()
+               if k.lower() not in HOP | {"content-length"}}
+        out["x-served-from"] = env
+        out["x-env-source"] = "query" if query.get("env") else "default"
+        out["x-router"] = "host-router"
+        ctype = next((out.pop(k) for k in list(out)
+                      if k.lower() == "content-type"),
+                     "application/octet-stream")
+        return self.send_bytes(r.status, data, ctype, out)
+
     def serve_static(self, cfg, label, inner):
         dist = os.path.join(cfg["preview_root"], label, "dist")
         norm = posixpath.normpath("/" + unquote(inner).lstrip("/"))
@@ -167,6 +220,11 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/.router-health":
             return self.send_bytes(200, json.dumps({"ok":True,"service":"host-router",
                 "tenants":len(cfg["tenants"]),"preview_labels":len(cfg["preview_labels"])}).encode(), "application/json")
+        for route in cfg.get("lazy_routes") or []:
+            prefix = route["prefix"]
+            if url.path == prefix or url.path.startswith(prefix + "/"):
+                return self.proxy_lazy(
+                    route, url.path[len(prefix):] or "/", query)
         tenant = by_host.get(host)
         if url.path == "/.deploy-token" and not tenant and cfg.get("token_file") and os.path.isfile(cfg["token_file"]):
             return self.send_bytes(200, open(cfg["token_file"],"rb").read(), "text/plain", {"cache-control":"no-store"})

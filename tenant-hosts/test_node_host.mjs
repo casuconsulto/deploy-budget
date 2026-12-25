@@ -1,0 +1,110 @@
+// lazy node tenant host: import-on-hit, env partition, hot cap,
+// idle eviction. run: node --test tenant-hosts/test_node_host.mjs
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { LazyNodeHost } from './node_host.mjs';
+
+const TENANT = `
+module.exports = async (req, res) => {
+  res.status(200).json({ env: process.env.CASU_ENV,
+    token: process.env.TENANT_TOKEN || null,
+    data: process.env.TENANT_DATA_DIR, url: req.url });
+};
+`;
+
+function fixture(hotCap = 40) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lazy-node-'));
+  const tenants = {};
+  for (const name of ['alpha', 'beta']) {
+    const dir = path.join(root, name);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'router.js'), TENANT);
+    const envs = {};
+    for (const env of ['prod', 'preview']) {
+      const secret = path.join(root, 'secrets', name, env);
+      fs.mkdirSync(secret, { recursive: true });
+      fs.writeFileSync(path.join(secret, '.env'),
+        `TENANT_TOKEN=${name}-${env}-secret\n`);
+      envs[env] = { data_dir: path.join(root, 'data', name, env),
+        secret_dir: secret, env_file: path.join(secret, '.env'),
+        vars: {} };
+    }
+    tenants[name] = { module: path.join(dir, 'router.js'),
+      tenant_dir: dir, strip_prefix: `/${name}`, cap_mb: 12, envs };
+  }
+  fs.writeFileSync(path.join(root, '.deploy-token'), 'tok\n');
+  const clock = { t: 1000 };
+  const host = new LazyNodeHost(
+    { host: 'test-host', port: 0, hot_cap_mb: hotCap, idle_ttl_s: 10,
+      root_dir: root, token_file: path.join(root, '.deploy-token'),
+      tenants },
+    () => clock.t);
+  return { host, clock, root };
+}
+
+const hit = (host, tenant = 'alpha', env = 'prod', url) =>
+  host.dispatch('GET', url || `/${tenant}/api/thing?x=1`,
+    { 'x-casu-tenant': tenant, 'x-casu-env': env }, Buffer.alloc(0));
+
+test('import-on-hit and env partition', async () => {
+  const { host } = fixture();
+  let r = await hit(host);
+  assert.strictEqual(r.status, 200);
+  let got = JSON.parse(r.body);
+  assert.strictEqual(got.env, 'prod');
+  assert.strictEqual(got.token, 'alpha-prod-secret');
+  assert.ok(got.data.endsWith('data/alpha/prod'));
+  assert.strictEqual(got.url, '/api/thing?x=1');
+  r = await hit(host, 'alpha', 'preview');
+  got = JSON.parse(r.body);
+  assert.strictEqual(got.token, 'alpha-preview-secret');
+  assert.ok(got.data.endsWith('data/alpha/preview'));
+  // process.env restored after the call
+  assert.strictEqual(process.env.TENANT_TOKEN, undefined);
+  const acct = host.accounting();
+  assert.strictEqual(acct.resident_cap_mb, 24);
+});
+
+test('mismatch refusals import nothing', async () => {
+  const { host } = fixture();
+  assert.strictEqual(
+    (await host.dispatch('GET', '/alpha/x', {}, Buffer.alloc(0))).status,
+    403);
+  assert.strictEqual((await hit(host, 'alpha', 'prod', '/beta/x')).status,
+    403);
+  const dev = await hit(host, 'alpha', 'dev');
+  assert.strictEqual(dev.status, 403);
+  assert.match(dev.body.toString(), /not declared/);
+  assert.strictEqual((await hit(host, 'alpha', 'staging')).status, 403);
+  assert.strictEqual(host.residentCapMb(), 0);
+});
+
+test('idle eviction drops require cache, next hit cold-starts', async () => {
+  const { host, clock } = fixture();
+  await hit(host);
+  clock.t += 9;
+  assert.deepStrictEqual(host.evictIdle(), []);
+  clock.t += 2;
+  assert.deepStrictEqual(host.evictIdle(), ['alpha/prod']);
+  await hit(host);
+  const alpha = host.accounting().tenants
+    .find((t) => t.tenant === 'alpha' && t.env === 'prod');
+  assert.strictEqual(alpha.cold_starts, 2);
+  assert.strictEqual(alpha.evictions, 1);
+});
+
+test('hot cap evicts coldest idle', async () => {
+  const { host, clock } = fixture(24);
+  await hit(host, 'alpha', 'prod');
+  clock.t += 1;
+  await hit(host, 'beta', 'prod');
+  clock.t += 1;
+  await hit(host, 'alpha', 'preview');
+  const resident = host.accounting().tenants
+    .filter((t) => t.resident).map((t) => `${t.tenant}/${t.env}`).sort();
+  assert.deepStrictEqual(resident, ['alpha/preview', 'beta/prod']);
+  assert.ok(host.residentCapMb() <= 24);
+});

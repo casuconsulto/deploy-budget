@@ -1,0 +1,350 @@
+// lazy node tenant host (one-box wave 2b): vercel-shim-shaped tenants
+// (module.exports = async (req, res) => ...) imported on first hit,
+// idle-evicted, env-partitioned. mirror of python_host.py contract:
+// - import-on-hit per (tenant, env); idle evict after idle_ttl_s
+//   (default 720 = 12m; LAZY_IDLE_TTL_S overrides for eviction proof).
+//   eviction drops the handler and every require.cache entry under
+//   the tenant dir, then gc (unit runs --expose-gc,
+//   --max-old-space-size sized under the 70mb bucket; cgroup
+//   MemoryMax is the outer wall).
+// - hot cap: sum of resident tenant cap_mb <= hot_cap_mb (40);
+//   admission evicts coldest idle first, 503 when all in flight.
+// - env partition: router asserts x-casu-tenant / x-casu-env
+//   (client copies stripped in host_router.py). missing/mismatched
+//   assertion or undeclared env is a 403 refusal, never a fallback.
+//   per-instance env vars (data/secret dirs + that env's env_file)
+//   are applied to process.env around the handler call and restored
+//   after; calls for one tenant serialize on a mutex so an async
+//   handler never observes another env's vars. named limit: a
+//   tenant that reads process.env outside its handler call (timers,
+//   module top level after first import) is not partitionable here
+//   and stays its own unit.
+// - accounting: GET /__lazy/accounting (loopback peer only).
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const ENVS = ['prod', 'preview', 'dev'];
+
+export function parseEnvFile(p) {
+  const out = {};
+  let text;
+  try { text = fs.readFileSync(p, 'utf8'); } catch { return out; }
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#') || !line.includes('=')) continue;
+    const i = line.indexOf('=');
+    let v = line.slice(i + 1).trim();
+    if (v.length >= 2 && v[0] === v.at(-1) && (v[0] === '"' || v[0] === "'"))
+      v = v.slice(1, -1);
+    out[line.slice(0, i).trim()] = v;
+  }
+  return out;
+}
+
+function smapsSelf() {
+  const out = {};
+  try {
+    for (const line of fs.readFileSync('/proc/self/smaps_rollup', 'utf8').split('\n')) {
+      const m = line.match(/^(Rss|Pss|SwapPss):\s+(\d+) kB/);
+      if (m) out[m[1].toLowerCase() + '_kb'] = Number(m[2]);
+    }
+  } catch {}
+  return out;
+}
+
+class Refusal extends Error {
+  constructor(status, payload) { super(payload.error); this.status = status; this.payload = payload; }
+}
+
+export class LazyNodeHost {
+  constructor(cfg, nowFn = () => performance.now() / 1000) {
+    this.cfg = cfg;
+    this.now = nowFn;
+    this.hotCapMb = cfg.hot_cap_mb ?? 40;
+    this.idleTtlS = cfg.idle_ttl_s ?? 720;
+    this.instances = new Map();
+    for (const [tenant, tcfg] of Object.entries(cfg.tenants)) {
+      for (const env of Object.keys(tcfg.envs)) {
+        if (!ENVS.includes(env)) throw new Error(`${tenant}: unknown env ${env}`);
+        this.instances.set(`${tenant}/${env}`, {
+          tenant, env, cfg: tcfg, handler: null, refcount: 0,
+          hits: 0, coldStarts: 0, evictions: 0, importMs: null,
+          lastHit: null, queue: Promise.resolve(),
+        });
+      }
+    }
+  }
+
+  instanceEnv(inst) {
+    const ecfg = inst.cfg.envs[inst.env];
+    const fmt = { tenant: inst.tenant, env: inst.env,
+      data_dir: ecfg.data_dir, secret_dir: ecfg.secret_dir || '' };
+    const env = { CASU_TENANT: inst.tenant, CASU_ENV: inst.env,
+      TENANT_DATA_DIR: ecfg.data_dir, TENANT_SECRET_DIR: fmt.secret_dir };
+    if (ecfg.env_file) Object.assign(env, parseEnvFile(ecfg.env_file));
+    for (const [k, v] of Object.entries(ecfg.vars || {}))
+      env[k] = v.replace(/\{(\w+)\}/g, (_, name) => fmt[name] ?? '');
+    return env;
+  }
+
+  ensureDirs(inst) {
+    const root = this.cfg.root_dir;
+    const ecfg = inst.cfg.envs[inst.env];
+    for (const key of ['data_dir', 'secret_dir']) {
+      const p = ecfg[key];
+      if (p && root && p.startsWith(root + path.sep)) {
+        fs.mkdirSync(p, { recursive: true });
+        if (key === 'secret_dir') fs.chmodSync(p, 0o700);
+      }
+    }
+  }
+
+  residentCapMb() {
+    let sum = 0;
+    for (const inst of this.instances.values())
+      if (inst.handler) sum += inst.cfg.cap_mb;
+    return sum;
+  }
+
+  evict(inst) {
+    if (!inst.handler) return false;
+    const dir = inst.cfg.tenant_dir || path.dirname(inst.cfg.module);
+    for (const key of Object.keys(require.cache))
+      if (key.startsWith(dir + path.sep)) delete require.cache[key];
+    inst.handler = null;
+    inst.evictions += 1;
+    if (globalThis.gc) globalThis.gc();
+    return true;
+  }
+
+  evictIdle() {
+    const evicted = [];
+    for (const inst of this.instances.values()) {
+      if (inst.handler && inst.refcount === 0 && inst.lastHit !== null
+          && this.now() - inst.lastHit >= this.idleTtlS) {
+        if (this.evict(inst)) evicted.push(`${inst.tenant}/${inst.env}`);
+      }
+    }
+    return evicted;
+  }
+
+  acquire(tenant, env) {
+    const inst = this.instances.get(`${tenant}/${env}`);
+    if (!inst) throw new Refusal(403, { ok: false, error:
+      `env '${env}' not declared for tenant '${tenant}'; refusing (no cross-env fallback)` });
+    if (!inst.handler) {
+      const need = inst.cfg.cap_mb;
+      if (need > this.hotCapMb) throw new Refusal(503, { ok: false, error:
+        `tenant cap ${need}mb exceeds host hot cap ${this.hotCapMb}mb` });
+      while (this.residentCapMb() + need > this.hotCapMb) {
+        const idle = [...this.instances.values()]
+          .filter((i) => i.handler && i.refcount === 0)
+          .sort((a, b) => (a.lastHit ?? 0) - (b.lastHit ?? 0)
+            || b.cfg.cap_mb - a.cfg.cap_mb);
+        if (!idle.length) throw new Refusal(503, { ok: false, error:
+          'hot cap reached and every resident tenant is in flight',
+          resident_cap_mb: this.residentCapMb(), hot_cap_mb: this.hotCapMb });
+        this.evict(idle[0]);
+      }
+      const t0 = this.now();
+      this.ensureDirs(inst);
+      let handler;
+      try {
+        handler = require(inst.cfg.module);
+      } catch (e) {
+        throw new Refusal(502, { ok: false, error:
+          `tenant import failed: ${e.name}: ${e.message}` });
+      }
+      if (typeof handler !== 'function')
+        throw new Refusal(502, { ok: false, error:
+          'tenant module does not export a handler function' });
+      inst.handler = handler;
+      inst.coldStarts += 1;
+      inst.importMs = Math.round((this.now() - t0) * 1000 * 10) / 10;
+    }
+    inst.refcount += 1;
+    inst.hits += 1;
+    inst.lastHit = this.now();
+    return inst;
+  }
+
+  release(inst) {
+    inst.refcount = Math.max(0, inst.refcount - 1);
+    inst.lastHit = this.now();
+  }
+
+  accounting() {
+    const now = this.now();
+    return { ok: true, host: this.cfg.host || 'lazy-node-host',
+      hot_cap_mb: this.hotCapMb, idle_ttl_s: this.idleTtlS,
+      resident_cap_mb: this.residentCapMb(),
+      process: { ...smapsSelf(),
+        heap_used_kb: Math.round(process.memoryUsage().heapUsed / 1024) },
+      tenants: [...this.instances.values()]
+        .sort((a, b) => `${a.tenant}/${a.env}`.localeCompare(`${b.tenant}/${b.env}`))
+        .map((inst) => ({ tenant: inst.tenant, env: inst.env,
+          cap_mb: inst.cfg.cap_mb, resident: Boolean(inst.handler),
+          refcount: inst.refcount, hits: inst.hits,
+          cold_starts: inst.coldStarts, evictions: inst.evictions,
+          import_ms: inst.importMs,
+          idle_s: inst.lastHit === null ? null
+            : Math.round((now - inst.lastHit) * 10) / 10,
+          data_dir: inst.cfg.envs[inst.env].data_dir })) };
+  }
+
+  // returns {status, headers:[[k,v]], body:Buffer} — transport-free
+  // core so tests drive it without sockets.
+  async dispatch(method, urlPath, headers, body) {
+    const url = new URL(urlPath, 'http://localhost');
+    if (url.pathname === '/__lazy/health')
+      return json(200, { ok: true, service: this.cfg.host || 'lazy-node-host',
+        tenants: Object.keys(this.cfg.tenants).sort(),
+        resident: [...this.instances.values()].filter((i) => i.handler)
+          .map((i) => `${i.tenant}/${i.env}`) });
+    if (url.pathname === '/__lazy/accounting')
+      return json(200, this.accounting());
+    if (url.pathname === '/.deploy-token') {
+      try {
+        return { status: 200,
+          headers: [['Content-Type', 'text/plain'], ['Cache-Control', 'no-store']],
+          body: fs.readFileSync(this.cfg.token_file) };
+      } catch {
+        return json(404, { ok: false, error: 'no deploy token' });
+      }
+    }
+    const segment = url.pathname.replace(/^\//, '').split('/')[0];
+    const tenant = headers['x-casu-tenant'];
+    const env = headers['x-casu-env'];
+    if (!tenant || !env)
+      return json(403, { ok: false, error:
+        'missing router env assertion (x-casu-tenant/x-casu-env); refusing' });
+    if (tenant !== segment || !this.cfg.tenants[tenant])
+      return json(403, { ok: false, error:
+        `tenant assertion '${tenant}' does not match path tenant '${segment}'; refusing` });
+    if (!ENVS.includes(env))
+      return json(403, { ok: false, error: `unknown env assertion '${env}'; refusing` });
+    let inst;
+    try {
+      inst = this.acquire(tenant, env);
+    } catch (e) {
+      if (e instanceof Refusal) return json(e.status, e.payload);
+      throw e;
+    }
+    try {
+      // serialize per instance: process.env partition around the call
+      const run = inst.queue.then(() =>
+        this.drive(inst, method, url, headers, body));
+      inst.queue = run.catch(() => {});
+      return await run;
+    } finally {
+      this.release(inst);
+    }
+  }
+
+  async drive(inst, method, url, headers, body) {
+    const strip = inst.cfg.strip_prefix || `/${inst.tenant}`;
+    const inner = (url.pathname.startsWith(strip)
+      ? url.pathname.slice(strip.length) || '/' : url.pathname)
+      + url.search;
+    const reqHeaders = { ...headers };
+    delete reqHeaders['x-casu-tenant'];
+    delete reqHeaders['x-casu-env'];
+    const req = { method, url: inner, headers: reqHeaders, query: {} };
+    if (body && body.length) {
+      req.body = body;
+      if ((headers['content-type'] || '').includes('application/json')) {
+        try { req.body = JSON.parse(body.toString('utf8')); } catch {}
+      }
+    }
+    const out = { status: 200, headers: [], chunks: [] };
+    const res = {
+      setHeader(k, v) { out.headers.push([k, String(v)]); return res; },
+      getHeader(k) {
+        const hit = out.headers.find(([h]) => h.toLowerCase() === k.toLowerCase());
+        return hit && hit[1];
+      },
+      status(code) { out.status = code; return res; },
+      json(obj) {
+        if (!res.getHeader('Content-Type'))
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        return res.send(JSON.stringify(obj));
+      },
+      send(data) {
+        out.chunks.push(Buffer.isBuffer(data) ? data : Buffer.from(String(data ?? '')));
+        return res;
+      },
+      end(data) { if (data !== undefined) res.send(data); return res; },
+    };
+    const env = this.instanceEnv(inst);
+    const saved = {};
+    for (const [k, v] of Object.entries(env)) {
+      saved[k] = process.env[k];
+      process.env[k] = v;
+    }
+    try {
+      await inst.handler(req, res);
+    } catch (e) {
+      return json(502, { ok: false, error:
+        `tenant handler failed: ${e.name}: ${e.message}` });
+    } finally {
+      for (const k of Object.keys(env)) {
+        if (saved[k] === undefined) delete process.env[k];
+        else process.env[k] = saved[k];
+      }
+    }
+    return { status: out.status, headers: out.headers,
+      body: Buffer.concat(out.chunks) };
+  }
+}
+
+function json(status, obj) {
+  return { status,
+    headers: [['Content-Type', 'application/json'], ['Cache-Control', 'no-store']],
+    body: Buffer.from(JSON.stringify(obj, null, 1) + '\n') };
+}
+
+export function loadConfig(p) {
+  const cfg = JSON.parse(fs.readFileSync(p, 'utf8'));
+  if (process.env.LAZY_PORT) cfg.port = Number(process.env.LAZY_PORT);
+  if (process.env.LAZY_IDLE_TTL_S) cfg.idle_ttl_s = Number(process.env.LAZY_IDLE_TTL_S);
+  if (process.env.LAZY_HOT_CAP_MB) cfg.hot_cap_mb = Number(process.env.LAZY_HOT_CAP_MB);
+  if (process.env.LAZY_REAPER_S) cfg.reaper_s = Number(process.env.LAZY_REAPER_S);
+  return cfg;
+}
+
+export function makeServer(host) {
+  return http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = Buffer.concat(chunks);
+    const pathname = new URL(req.url, 'http://localhost').pathname;
+    let result;
+    if (pathname === '/__lazy/accounting'
+        && !['127.0.0.1', '::1'].includes(req.socket.remoteAddress)) {
+      result = json(403, { ok: false, error: 'accounting is loopback-only' });
+    } else {
+      result = await host.dispatch(req.method, req.url, req.headers, body);
+    }
+    res.writeHead(result.status,
+      [...result.headers, ['Content-Length', String(result.body.length)]]);
+    res.end(req.method === 'HEAD' ? undefined : result.body);
+  });
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const cfg = loadConfig(process.env.LAZY_CONFIG
+    || path.join(here, 'node-tenants.json'));
+  const host = new LazyNodeHost(cfg);
+  setInterval(() => host.evictIdle(), (cfg.reaper_s ?? 5) * 1000).unref();
+  const port = cfg.port ?? 8147;
+  makeServer(host).listen(port, '127.0.0.1', () => {
+    console.log(`${cfg.host || 'lazy-node-host'} :${port} ` +
+      `tenants=${Object.keys(cfg.tenants).sort().join(',')} ` +
+      `hot_cap=${host.hotCapMb}mb idle_ttl=${host.idleTtlS}s`);
+  });
+}
