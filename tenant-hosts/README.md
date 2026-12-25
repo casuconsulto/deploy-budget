@@ -212,3 +212,68 @@ not onboarded, blocker named (secrets column = env names only):
 - no canonical flips in this lane; proof is the lazy handles
   (`/lazy-node/player/...`, `/lazy-py/blog/...`,
   `/lazy-py/aohell/...`, `?env=preview`) + accounting.
+
+## wave 3b slice 3 (2026-12-25): blog flipped, player/aohell/ransom held
+
+- blog api FLIPPED: canonical `api.casuconsulto.click/blog*` +
+  `/blog-preview*` now route caddy → host-router lazy dispatch
+  (`uri replace /blog /lazy-py/blog`, env forced in caddy:
+  prod strips `?env=`, preview sets `env=preview` — cross-env
+  query proven inert both ways). tenant shares canonical
+  prod/preview db + env file + deploy token, so parity was
+  byte-identical pre/post (health, posts 859372B, feed,
+  preview health/posts, both deploy-token hashes; unauth
+  write 401; canonical blog shell homepage/post/feed 200).
+  `blog.service` + `blog-preview.service` stopped+disabled
+  after proof (8021/8022 closed). rollback: restore ec2
+  `/etc/caddy/Caddyfile.bak-wave3b-blog-20261225224355`
+  (pre-flip; `-router-20261225224503` is the direct-assertion
+  intermediate) + `systemctl enable --now blog blog-preview`.
+  no dns change (api host already ec2). canonical
+  `blog.casuconsulto.click` shell + blog-web ssr origins stay
+  cloudzy: frontend static-S parity is held (static export
+  lacks draft-key links + comment freshness; router shell
+  upstreams 8087/8088 don't exist on ec2, shell token not
+  copied). residual: driver deploy of blog-api syncs tenant
+  code into `~/blog`, resident tenant instance picks it up
+  on idle-evict (12m) or lazy-python-host restart.
+- player HELD (no flip, canonical untouched): tenant
+  health/library (4399409B)/radio.pls byte-identical, but
+  `radio.mp3` is 501 in tenant vs canonical 200 audio/mpeg
+  stream, no `LIBRARY_SUBSCRIBE` in tenant (canonical
+  player-api ec2 + player-prod cloudzy both subscribe=1),
+  tenant secretless with fresh store vs canonical
+  store.json 9.0MB + `.env` mode 600 (passcode hash, pond,
+  bidipoqo, command keys). secrets/store move is authorized
+  but not done while held — it would fork state. flip needs
+  an oz decision: accept radio/subscribe loss, split-route
+  radio+subscribe to the own unit (keeps its ~122MB pss
+  resident, negating the cap-35 saving), or streaming/
+  pinned-tenant host work. tunes shell + player-prod +
+  preview-player stay cloudzy (switch=preview).
+- aohell HELD: tenant shell byte-identical + health ok, but
+  generation off, fresh db, empty secret dirs on ec2 vs
+  canonical groq `.env` mode 600 + canon db on cloudzy
+  (prod wal 152K, preview wal 1.83M). buffered lazy host +
+  router 30s timeout regresses streamed generation and
+  `POST /_aohell/connect` vs the canonical streaming shell
+  proxy; ec2 router shell upstreams 8078/8079 are dead and
+  the shell token isn't on ec2. secret/db move authorized,
+  not done while streaming is the blocker (copy would
+  fork/stale). unblock = streaming-capable dispatch (or
+  accept buffered generation with a raised timeout, oz
+  call), then secret+db copy mode 600, generation parity
+  test on the lazy handle, shell token + caddy/dns flip.
+- ransom HELD: tenant preview-only, secretless/corpusless
+  (prod assertion 403 proven); canonical corpus on cloudzy
+  is db 339MB mode 600 + blobs 5.7G + renders 46M +
+  flags.db + `.env` mode 600. ec2 disk free 40G fits the
+  corpus; numpy is absent on ec2 (render worker needs it;
+  worker peak ~58MB maxrss vs cap-40 tenant accounting);
+  passcode/guest auth parity can't be proven without oz's
+  passcode. corpus/secrets move authorized. unblock
+  sequence: snapshot-consistent db copy + blob delta sync
+  (preview shares corpus via symlinks today), numpy install
+  for the worker, prod env declaration in tenant config,
+  secrets mode 600, auth/say parity proof, then api handle
+  + dns flip with cloudzy units as rollback.
