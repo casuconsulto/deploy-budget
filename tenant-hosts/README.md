@@ -100,12 +100,34 @@ not onboarded, blocker named (secrets column = env names only):
   per property before any flip.
 - vault — partition proof gate: shared python host vs own
   unit on ec2, oz call. VAULT_SECRET, VAULT_AGENT_TOKEN.
-- ransom / blog-api / aohell / player-api — wave 3 cap work
-  first (heap inspection verdicts in the plan). casu-api and
-  deploy-budget (switch-writer only) onboarded wave 3;
-  backup s3/r2 keys stay in the canonical budget unit.
+- ransom / blog / aohell / player / casu / deploy-budget —
+  onboarded wave 3 (sections below); backup s3/r2 keys stay in
+  the canonical budget unit.
 - trackist-projects — api tenant under trackist host once
   router dispatch by property host exists.
+
+## wave 3 casu tenant (2026-12-25)
+
+- casu onboarded cap 30: module from the casu-preview tree
+  (`/home/ubuntu/casu-preview/app.py`), prod/preview instances
+  partitioned by env vars only — data dir, deploy-token file,
+  audit store, registry-doctor file per env; base `/casu` is the
+  tenant segment in both envs. config is read at request time
+  from the instance environ, so env-collapse needed no second
+  module copy. canonical `casu` + `casu-preview` units untouched
+  and still serving `/casu` + `/casu-preview`; they are the
+  rollback, no canonical flip.
+- cap work in the tenant: compact json behind a byte-capped ttl
+  payload cache (`CASU_CACHE_MAX_BYTES`, default 1MiB, lru,
+  oversize served uncached), audit history tail-read with a byte
+  budget (never whole-file), registry-doctor byte-capped chunked
+  read, storage-audit bounded top-15 heap, `malloc_trim` after
+  heavy collectors/cache eviction; preview unit carries
+  `MALLOC_ARENA_MAX=2` + `MemoryMax=30M` as the cgroup proof.
+- audit scheduler runs only in the own unit (`__main__`); the
+  lazy tenant serves cached reads + on-demand collector runs and
+  appends to the same per-env audit store. scheduler ownership
+  moves with the eventual flip, not before.
 
 ## wave 3 switch-writer tenant (2026-12-25)
 

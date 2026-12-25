@@ -297,6 +297,13 @@ export class LazyNodeHost {
       }
     }
     const out = { status: 200, headers: [], chunks: [] };
+    // internal send: tenant adapters (player adaptRes) overwrite
+    // res.status/json/send, so shim methods must never call each
+    // other through the overwritten properties.
+    const sendImpl = (data) => {
+      out.chunks.push(Buffer.isBuffer(data) ? data : Buffer.from(String(data ?? '')));
+      return res;
+    };
     const res = {
       get statusCode() { return out.status; },
       set statusCode(code) { out.status = code; },
@@ -319,18 +326,20 @@ export class LazyNodeHost {
         const hit = out.headers.find(([h]) => h.toLowerCase() === k.toLowerCase());
         return hit && hit[1];
       },
+      hasHeader(k) { return res.getHeader(k) !== undefined; },
+      removeHeader(k) {
+        out.headers = out.headers.filter(
+          ([h]) => h.toLowerCase() !== k.toLowerCase());
+      },
       status(code) { out.status = code; return res; },
       json(obj) {
         if (!res.getHeader('Content-Type'))
           res.setHeader('Content-Type', 'application/json; charset=utf-8');
-        return res.send(JSON.stringify(obj));
+        return sendImpl(JSON.stringify(obj));
       },
-      send(data) {
-        out.chunks.push(Buffer.isBuffer(data) ? data : Buffer.from(String(data ?? '')));
-        return res;
-      },
+      send: sendImpl,
       end(data) { res.writableEnded = true;
-        if (data !== undefined) res.send(data); return res; },
+        if (data !== undefined) sendImpl(data); return res; },
     };
     try {
       await this.withEnv(inst, () => inst.handler(req, res));
@@ -338,8 +347,15 @@ export class LazyNodeHost {
       return json(502, { ok: false, error:
         `tenant handler failed: ${e.name}: ${e.message}` });
     }
-    return { status: out.status, headers: out.headers,
-      body: Buffer.concat(out.chunks) };
+    // chunk passthrough (wave 3, player data.json stream): the
+    // server writes chunks as-is; `body` concats only on access
+    // (tests), so a streamed 4.2mb response is never duplicated.
+    const result = { status: out.status, headers: out.headers,
+      chunks: out.chunks };
+    Object.defineProperty(result, 'body', {
+      enumerable: true,
+      get: () => Buffer.concat(out.chunks) });
+    return result;
   }
 }
 
@@ -371,9 +387,13 @@ export function makeServer(host) {
     } else {
       result = await host.dispatch(req.method, req.url, req.headers, body);
     }
+    const outChunks = result.chunks || [result.body];
+    const length = outChunks.reduce((n, c) => n + c.length, 0);
     res.writeHead(result.status,
-      [...result.headers, ['Content-Length', String(result.body.length)]]);
-    res.end(req.method === 'HEAD' ? undefined : result.body);
+      [...result.headers, ['Content-Length', String(length)]]);
+    if (req.method === 'HEAD') return res.end();
+    for (const chunk of outChunks) res.write(chunk);
+    res.end();
   });
 }
 

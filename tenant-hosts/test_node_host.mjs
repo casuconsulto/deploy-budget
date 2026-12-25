@@ -162,3 +162,34 @@ module.exports = async (req, res) => {
   r = await hit(host, 'gamma', 'prod');
   assert.strictEqual(JSON.parse(r.body).calls, 2);
 });
+
+test('adapter-overwritten res methods + chunk passthrough', async () => {
+  // player shape (wave 3): tenant adapter overwrites
+  // res.status/json/send and uses res.hasHeader; shim methods
+  // must not recurse through the overwritten properties, and
+  // streamed writes stay chunks (no whole-body concat).
+  const { host, root } = fixture();
+  const dir = path.join(root, 'alpha');
+  fs.writeFileSync(path.join(dir, 'router.js'), `
+module.exports = async (req, res) => {
+  res.status = (c) => { res.statusCode = c; return res; };
+  res.json = (o) => { if (!res.hasHeader('Content-Type'))
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify(o)); return res; };
+  res.send = (b) => { res.end(b); return res; };
+  if (req.url.startsWith('/stream')) {
+    res.setHeader('Content-Type', 'text/plain');
+    res.statusCode = 200;
+    for (let i = 0; i < 100; i++) res.write('chunk' + i + ';');
+    return res.end();
+  }
+  return res.status(200).json({ ok: true });
+};`);
+  let r = await hit(host);
+  assert.strictEqual(r.status, 200);
+  assert.deepStrictEqual(JSON.parse(r.body), { ok: true });
+  r = await hit(host, 'alpha', 'prod', '/alpha/stream');
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.chunks.length, 100);
+  assert.ok(r.body.toString().startsWith('chunk0;chunk1;'));
+});

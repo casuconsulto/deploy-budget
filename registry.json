@@ -8,362 +8,656 @@
   },
   "projects": {
     "host-router": {
-     "manifest_version": 1,
-     "label": "host-router",
-     "channels": [
-      "service"
-     ],
-     "source_dir": "~/workspace/deploy-budget",
-     "verify_urls": [
-      "https://preview.casuconsulto.click/.deploy-token"
-     ],
-     "canonical_host": "preview.casuconsulto.click",
-     "preview_label": "host-router",
-     "preview_mode": "manual",
-     "notes": "one-box wave 1 host-router ec2 :8145 folding canonical-shell x3 + preview-host statics + ssr proxy; no dns flip in proof, old units rollback. lazy static cap 35. wave2: lazy tenant dispatch /lazy-py + /lazy-node with router-asserted env (client x-casu-* stripped); unit exec corrected node->python to match live unit.",
-     "lazy": {
-      "mode": "static",
-      "cap_mb": 35,
-      "evidence": "one-box wave1 router bucket"
-     },
-     "service": {
-      "ssh_host": "ubuntu@54.204.96.124",
-      "ssh_key": "/home/hatch/.ssh/id_ed25519",
-      "ssh_options": [
-       "-o",
-       "ProxyCommand=none"
+      "manifest_version": 1,
+      "label": "host-router",
+      "channels": [
+        "service"
       ],
-      "remote_dir": "/home/ubuntu/host-router",
-      "token_verify_base": "https://api.casuconsulto.click/host-router",
-      "verify_urls": ["https://api.casuconsulto.click/host-router/.router-health"],
-      "caddy": {"snippets": [{"marker": "handle /host-router*", "anchor": "\thandle /ssr-host* {", "position": "before", "text": "\t# host-router wave1 verification handle (dec 23 2026) - token/health only, no dns flip.\n\thandle /host-router* {\n\t\turi strip_prefix /host-router\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"}], "sudo": true, "validate_sudo": true, "reload_sudo": true},
-      "mkdirs": [],
-      "sync_sets": [{"src": ["router/host_router.py", "router/router.json", "router/README.md"], "dst": "router"}, {"src": ["shell/canonical-shell.mjs"], "dst": "shell"}],
-      "unit": {
-       "name": "host-router",
-       "description": "one-box host-router (shells+preview statics+ssr proxy) :8145",
-       "user": "ubuntu",
-       "working_directory": "/home/ubuntu/host-router",
-       "exec_start": ["/usr/bin/python3", "router/host_router.py"],
-       "memory_max_mb": 35,
-       "restart": "always",
-       "restart_sec": 3,
-       "environment": {
-        "ROUTER_PORT": "8145",
-        "ROUTER_CONFIG": "/home/ubuntu/host-router/router/router.json",
-        "MALLOC_ARENA_MAX": "2"
-       },
-       "wanted_by": "multi-user.target",
-       "install": true,
-       "enable": true,
-       "restart_service": true,
-       "sudo": true
+      "source_dir": "~/workspace/deploy-budget",
+      "verify_urls": [
+        "https://preview.casuconsulto.click/.deploy-token"
+      ],
+      "canonical_host": "preview.casuconsulto.click",
+      "preview_label": "host-router",
+      "preview_mode": "manual",
+      "notes": "one-box wave 1 host-router ec2 :8145 folding canonical-shell x3 + preview-host statics + ssr proxy; no dns flip in proof, old units rollback. lazy static cap 35. wave2: lazy tenant dispatch /lazy-py + /lazy-node with router-asserted env (client x-casu-* stripped); unit exec corrected node->python to match live unit.",
+      "lazy": {
+        "mode": "static",
+        "cap_mb": 35,
+        "evidence": "one-box wave1 router bucket"
+      },
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/home/ubuntu/host-router",
+        "token_verify_base": "https://api.casuconsulto.click/host-router",
+        "verify_urls": [
+          "https://api.casuconsulto.click/host-router/.router-health"
+        ],
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "handle /host-router*",
+              "anchor": "\thandle /ssr-host* {",
+              "position": "before",
+              "text": "\t# host-router wave1 verification handle (dec 23 2026) - token/health only, no dns flip.\n\thandle /host-router* {\n\t\turi strip_prefix /host-router\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "mkdirs": [],
+        "sync_sets": [
+          {
+            "src": [
+              "router/host_router.py",
+              "router/router.json",
+              "router/README.md"
+            ],
+            "dst": "router"
+          },
+          {
+            "src": [
+              "shell/canonical-shell.mjs"
+            ],
+            "dst": "shell"
+          }
+        ],
+        "unit": {
+          "name": "host-router",
+          "description": "one-box host-router (shells+preview statics+ssr proxy) :8145",
+          "user": "ubuntu",
+          "working_directory": "/home/ubuntu/host-router",
+          "exec_start": [
+            "/usr/bin/python3",
+            "router/host_router.py"
+          ],
+          "memory_max_mb": 35,
+          "restart": "always",
+          "restart_sec": 3,
+          "environment": {
+            "ROUTER_PORT": "8145",
+            "ROUTER_CONFIG": "/home/ubuntu/host-router/router/router.json",
+            "MALLOC_ARENA_MAX": "2"
+          },
+          "wanted_by": "multi-user.target",
+          "install": true,
+          "enable": true,
+          "restart_service": true,
+          "sudo": true
+        }
       }
-     }
     },
     "lazy-python-host": {
-     "manifest_version": 1,
-     "label": "lazy-python-host",
-     "channels": [
-      "service"
-     ],
-     "source_dir": "~/workspace/deploy-budget",
-     "verify_urls": [
-      "https://api.casuconsulto.click/lazy-py/__lazy/health",
-      "https://api.casuconsulto.click/lazy-py/agenda/health",
-      "https://api.casuconsulto.click/lazy-py/digest/health",
-      "https://api.casuconsulto.click/lazy-py/affect/health",
-      "https://api.casuconsulto.click/lazy-py/registry/health",
-      "https://api.casuconsulto.click/lazy-py/discourse/health",
-      "https://api.casuconsulto.click/lazy-py/cads/health"
-     ],
-     "canonical_host": "api.casuconsulto.click",
-     "preview_label": "lazy-python-host",
-     "preview_mode": "manual",
-     "notes": "one-box wave 2a lazy python tenant host ec2 :8146, import-on-hit + idle evict 12m + hot cap 75 + env partition (router-asserted, mismatch refusal). pilots agenda/digest/affect + wave2c registry/discourse/cads importing canonical app.py; prod instances read canonical data/secrets, preview instances read the existing *-preview data/secrets (env-collapse parity). canonical + preview units untouched = rollback, no canonical flip. verification via api /lazy-py handle through host-router.",
-     "lazy": {
-      "mode": "lazy-module",
-      "cap_mb": 100,
-      "idle_eviction": "10-15m",
-      "evidence": "one-box wave2 python host bucket base25+hot75; pilots agenda/digest/affect cap8 ea"
-     },
-     "service": {
-      "ssh_host": "ubuntu@54.204.96.124",
-      "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
-      "ssh_options": [
-       "-o",
-       "ProxyCommand=none"
+      "manifest_version": 1,
+      "label": "lazy-python-host",
+      "channels": [
+        "service"
       ],
-      "remote_dir": "/home/ubuntu/lazy-python-host",
-      "token_verify_base": "https://api.casuconsulto.click/lazy-py",
+      "source_dir": "~/workspace/deploy-budget",
       "verify_urls": [
-       "https://api.casuconsulto.click/lazy-py/__lazy/health",
-       "https://api.casuconsulto.click/lazy-py/agenda/health",
-       "https://api.casuconsulto.click/lazy-py/digest/health",
-       "https://api.casuconsulto.click/lazy-py/affect/health",
-       "https://api.casuconsulto.click/lazy-py/registry/health",
-       "https://api.casuconsulto.click/lazy-py/discourse/health",
-       "https://api.casuconsulto.click/lazy-py/cads/health",
-       "https://api.casuconsulto.click/lazy-py/switch-writer/health"
+        "https://api.casuconsulto.click/lazy-py/__lazy/health",
+        "https://api.casuconsulto.click/lazy-py/agenda/health",
+        "https://api.casuconsulto.click/lazy-py/digest/health",
+        "https://api.casuconsulto.click/lazy-py/affect/health",
+        "https://api.casuconsulto.click/lazy-py/registry/health",
+        "https://api.casuconsulto.click/lazy-py/discourse/health",
+        "https://api.casuconsulto.click/lazy-py/cads/health",
+        "https://api.casuconsulto.click/lazy-py/casu/health",
+        "https://api.casuconsulto.click/lazy-py/switch-writer/health",
+        "https://api.casuconsulto.click/lazy-py/ransom/health?env=preview",
+        "https://api.casuconsulto.click/lazy-py/blog/health",
+        "https://api.casuconsulto.click/lazy-py/aohell/health?env=preview"
       ],
-      "health_urls": [
-       "https://api.casuconsulto.click/lazy-py/__lazy/health",
-       "https://api.casuconsulto.click/lazy-py/agenda/health",
-       "https://api.casuconsulto.click/lazy-py/digest/health",
-       "https://api.casuconsulto.click/lazy-py/affect/health",
-       "https://api.casuconsulto.click/lazy-py/registry/health",
-       "https://api.casuconsulto.click/lazy-py/discourse/health",
-       "https://api.casuconsulto.click/lazy-py/cads/health",
-       "https://api.casuconsulto.click/lazy-py/switch-writer/health"
-      ],
-      "health_checks": [
-       {
-        "url": "https://api.casuconsulto.click/lazy-py/digest/health?env=preview",
-        "contains": [
-         "\"editions\": 0"
-        ]
-       },
-       {
-        "url": "https://api.casuconsulto.click/lazy-py/affect/health?env=preview",
-        "contains": [
-         "\"readout\": false"
-        ]
-       },
-       {
-        "url": "https://api.casuconsulto.click/lazy-py/agenda/health?env=preview",
-        "contains": [
-         "\"googleProvisioned\": false"
-        ]
-       },
-       {
-        "url": "https://api.casuconsulto.click/lazy-py/nope/health",
-        "expect_status": 404
-       }
-      ],
-      "caddy": {
-       "snippets": [
-        {
-         "marker": "handle /lazy-py*",
-         "anchor": "\thandle /ssr-host* {",
-         "position": "before",
-         "text": "\t# lazy python tenant host wave2 verification handle (dec 25 2026) - router asserts env, no canonical flip.\n\thandle /lazy-py* {\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"
-        }
-       ],
-       "sudo": true,
-       "validate_sudo": true,
-       "reload_sudo": true
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "lazy-python-host",
+      "preview_mode": "manual",
+      "notes": "one-box wave 2a lazy python tenant host ec2 :8146, import-on-hit + idle evict 12m + hot cap 75 + env partition (router-asserted, mismatch refusal). pilots agenda/digest/affect + wave2c registry/discourse/cads importing canonical app.py; prod instances read canonical data/secrets, preview instances read the existing *-preview data/secrets (env-collapse parity). canonical + preview units untouched = rollback, no canonical flip. verification via api /lazy-py handle through host-router. wave3 casu tenant cap30 (module from casu-preview tree, prod/preview data+token+audit partitioned by env vars, request-time config, byte-capped payload cache); canonical casu/casu-preview units untouched rollback, no flip. wave3 ransom: preview-only tenant cap40 (api stdlib, render K subprocess), secretless + corpusless on ec2 until data/secrets migration (oz authority); prod assertion refuses 403, canonical+preview cloudzy units untouched rollback, no flip. wave3 player/blog/aohell lane: blog tenant cap25 (canonical app.py+redact sibling, prod/preview db+env partitioned, BASE=/blog both envs) + aohell tenant cap15 (package tenant, strip_prefix, app_factory, generation off \u2014 canonical db/groq secret stay cloudzy, no copy); frontend shells stay router S, canonical web origins untouched rollback, no flip.",
+      "lazy": {
+        "mode": "lazy-module",
+        "cap_mb": 100,
+        "idle_eviction": "10-15m",
+        "evidence": "one-box wave2 python host bucket base25+hot75; pilots agenda/digest/affect cap8 ea"
       },
-      "mkdirs": [
-       "data/agenda/preview",
-       "data/digest/preview",
-       "data/affect/preview",
-       "secrets/agenda/preview",
-       "secrets/digest/preview",
-       "secrets/affect/preview",
-       "data/switch-writer/preview",
-       "secrets/switch-writer/preview"
-      ],
-      "sync_sets": [
-       {
-        "src": [
-         "tenant-hosts/python_host.py",
-         "tenant-hosts/python-tenants.json",
-         "tenant-hosts/README.md"
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
         ],
-        "dst": ""
-       }
-      ],
-      "unit": {
-       "name": "lazy-python-host",
-       "description": "one-box lazy python tenant host :8146 (agenda/digest/affect/registry/discourse/cads)",
-       "user": "ubuntu",
-       "working_directory": "/home/ubuntu/lazy-python-host",
-       "exec_start": [
-        "/usr/bin/python3",
-        "python_host.py"
-       ],
-       "restart": "always",
-       "restart_sec": 3,
-       "environment": {
-        "LAZY_CONFIG": "/home/ubuntu/lazy-python-host/python-tenants.json",
-        "MALLOC_ARENA_MAX": "2",
-        "PYTHONUNBUFFERED": "1"
-       },
-       "memory_max_mb": 100,
-       "memory_high_mb": 90,
-       "wanted_by": "multi-user.target",
-       "install": true,
-       "enable": true,
-       "restart_service": true,
-       "sudo": true
+        "remote_dir": "/home/ubuntu/lazy-python-host",
+        "token_verify_base": "https://api.casuconsulto.click/lazy-py",
+        "verify_urls": [
+          "https://api.casuconsulto.click/lazy-py/__lazy/health",
+          "https://api.casuconsulto.click/lazy-py/agenda/health",
+          "https://api.casuconsulto.click/lazy-py/digest/health",
+          "https://api.casuconsulto.click/lazy-py/affect/health",
+          "https://api.casuconsulto.click/lazy-py/registry/health",
+          "https://api.casuconsulto.click/lazy-py/discourse/health",
+          "https://api.casuconsulto.click/lazy-py/cads/health",
+          "https://api.casuconsulto.click/lazy-py/casu/health",
+          "https://api.casuconsulto.click/lazy-py/switch-writer/health",
+          "https://api.casuconsulto.click/lazy-py/ransom/health?env=preview",
+          "https://api.casuconsulto.click/lazy-py/blog/health",
+          "https://api.casuconsulto.click/lazy-py/aohell/health?env=preview"
+        ],
+        "health_urls": [
+          "https://api.casuconsulto.click/lazy-py/__lazy/health",
+          "https://api.casuconsulto.click/lazy-py/agenda/health",
+          "https://api.casuconsulto.click/lazy-py/digest/health",
+          "https://api.casuconsulto.click/lazy-py/affect/health",
+          "https://api.casuconsulto.click/lazy-py/registry/health",
+          "https://api.casuconsulto.click/lazy-py/discourse/health",
+          "https://api.casuconsulto.click/lazy-py/cads/health",
+          "https://api.casuconsulto.click/lazy-py/casu/health",
+          "https://api.casuconsulto.click/lazy-py/switch-writer/health",
+          "https://api.casuconsulto.click/lazy-py/ransom/health?env=preview",
+          "https://api.casuconsulto.click/lazy-py/blog/health",
+          "https://api.casuconsulto.click/lazy-py/aohell/health?env=preview"
+        ],
+        "health_checks": [
+          {
+            "url": "https://api.casuconsulto.click/lazy-py/digest/health?env=preview",
+            "contains": [
+              "\"editions\": 0"
+            ]
+          },
+          {
+            "url": "https://api.casuconsulto.click/lazy-py/affect/health?env=preview",
+            "contains": [
+              "\"readout\": false"
+            ]
+          },
+          {
+            "url": "https://api.casuconsulto.click/lazy-py/agenda/health?env=preview",
+            "contains": [
+              "\"googleProvisioned\": false"
+            ]
+          },
+          {
+            "url": "https://api.casuconsulto.click/lazy-py/casu/health?env=preview",
+            "contains": [
+              "\"env\":\"preview\"",
+              "\"service\":\"casu-server\""
+            ]
+          },
+          {
+            "url": "https://api.casuconsulto.click/lazy-py/nope/health",
+            "expect_status": 404
+          },
+          {
+            "url": "https://api.casuconsulto.click/lazy-py/ransom/health?env=preview",
+            "contains": [
+              "\"service\": \"ransom\""
+            ]
+          },
+          {
+            "url": "https://api.casuconsulto.click/lazy-py/ransom/health?env=prod",
+            "expect_status": 403
+          }
+        ],
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "handle /lazy-py*",
+              "anchor": "\thandle /ssr-host* {",
+              "position": "before",
+              "text": "\t# lazy python tenant host wave2 verification handle (dec 25 2026) - router asserts env, no canonical flip.\n\thandle /lazy-py* {\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "mkdirs": [
+          "data/agenda/preview",
+          "data/digest/preview",
+          "data/affect/preview",
+          "secrets/agenda/preview",
+          "secrets/digest/preview",
+          "secrets/affect/preview",
+          "data/switch-writer/preview",
+          "secrets/switch-writer/preview",
+          "data/ransom/preview",
+          "secrets/ransom/preview"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "tenant-hosts/python_host.py",
+              "tenant-hosts/python-tenants.json",
+              "tenant-hosts/README.md"
+            ],
+            "dst": ""
+          },
+          {
+            "src": [
+              "../audio-ransom-note/web/"
+            ],
+            "dst": "tenants/ransom/web",
+            "delete": true,
+            "excludes": [
+              "__pycache__/"
+            ]
+          },
+          {
+            "src": [
+              "../audio-ransom-note/ransom_note/"
+            ],
+            "dst": "tenants/ransom/ransom_note",
+            "delete": true,
+            "excludes": [
+              "__pycache__/",
+              "_transcribe_worker.py"
+            ]
+          },
+          {
+            "src": [
+              "../aohell/aohell/"
+            ],
+            "dst": "tenants/aohell/prod/aohell",
+            "delete": true,
+            "excludes": [
+              "__pycache__/"
+            ]
+          },
+          {
+            "src": [
+              "../aohell/aohell/"
+            ],
+            "dst": "tenants/aohell/preview/aohell",
+            "delete": true,
+            "excludes": [
+              "__pycache__/"
+            ]
+          }
+        ],
+        "unit": {
+          "name": "lazy-python-host",
+          "description": "one-box lazy python tenant host :8146 (agenda/digest/affect/registry/discourse/cads/casu/switch-writer/ransom/blog/aohell)",
+          "user": "ubuntu",
+          "working_directory": "/home/ubuntu/lazy-python-host",
+          "exec_start": [
+            "/usr/bin/python3",
+            "python_host.py"
+          ],
+          "restart": "always",
+          "restart_sec": 3,
+          "environment": {
+            "LAZY_CONFIG": "/home/ubuntu/lazy-python-host/python-tenants.json",
+            "MALLOC_ARENA_MAX": "2",
+            "PYTHONUNBUFFERED": "1"
+          },
+          "memory_max_mb": 100,
+          "memory_high_mb": 90,
+          "wanted_by": "multi-user.target",
+          "install": true,
+          "enable": true,
+          "restart_service": true,
+          "sudo": true
+        }
       }
-     }
     },
     "lazy-node-host": {
-     "manifest_version": 1,
-     "label": "lazy-node-host",
-     "channels": [
-      "service"
-     ],
-     "source_dir": "~/workspace/deploy-budget",
-     "verify_urls": [
-      "https://api.casuconsulto.click/lazy-node/__lazy/health"
-     ],
-     "canonical_host": "api.casuconsulto.click",
-     "preview_label": "lazy-node-host",
-     "preview_mode": "manual",
-     "notes": "one-box wave 2b lazy node tenant host ec2 :8147, import-on-hit + idle evict 12m + hot cap 40 + env partition (router-asserted, mismatch refusal). rng pilot + wave2c all six shim tenants (rng/dashboard/hub/themes/music/daily), per-env tenant dirs, no secrets copied (secrets move is oz authority; prod instances run secretless until flip). canonical vercel-shim untouched = rollback, no canonical flip. verification via api /lazy-node handle through host-router.",
-     "lazy": {
-      "mode": "lazy-module",
-      "cap_mb": 70,
-      "idle_eviction": "10-15m",
-      "evidence": "one-box wave2 node host bucket base30+hot40; pilot rng cap12, shim tenants dashboard/rng/themes/daily/music/projects-hub cap12 ea"
-     },
-     "service": {
-      "ssh_host": "ubuntu@54.204.96.124",
-      "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
-      "ssh_options": [
-       "-o",
-       "ProxyCommand=none"
+      "manifest_version": 1,
+      "label": "lazy-node-host",
+      "channels": [
+        "service"
       ],
-      "remote_dir": "/home/ubuntu/lazy-node-host",
-      "token_verify_base": "https://api.casuconsulto.click/lazy-node",
+      "source_dir": "~/workspace/deploy-budget",
       "verify_urls": [
-       "https://api.casuconsulto.click/lazy-node/__lazy/health"
+        "https://api.casuconsulto.click/lazy-node/__lazy/health",
+        "https://api.casuconsulto.click/lazy-node/player/health?env=preview"
       ],
-      "health_urls": [
-       "https://api.casuconsulto.click/lazy-node/__lazy/health"
-      ],
-      "health_checks": [
-       {
-        "url": "https://api.casuconsulto.click/lazy-node/rng/api/generate?seed=42",
-        "contains": [
-         "\"slug\""
-        ]
-       },
-       {
-        "url": "https://api.casuconsulto.click/lazy-node/rng/api/generate?seed=42&env=preview",
-        "contains": [
-         "\"slug\""
-        ]
-       },
-       {
-        "url": "https://api.casuconsulto.click/lazy-node/dashboard/api/dashboard/health",
-        "contains": ["\"service\":\"dashboard-api\""]
-       },
-       {
-        "url": "https://api.casuconsulto.click/lazy-node/themes/healthz",
-        "contains": ["\"ok\":true"]
-       },
-       {
-        "url": "https://api.casuconsulto.click/lazy-node/music/api/music/counts",
-        "contains": ["\"total\""]
-       },
-       {
-        "url": "https://api.casuconsulto.click/lazy-node/hub/api/hub-runtime?format=json",
-        "contains": ["\"projectCount\""]
-       },
-       {
-        "url": "https://api.casuconsulto.click/lazy-node/daily/cad-pems",
-        "contains": ["daily"]
-       },
-       {
-        "url": "https://api.casuconsulto.click/lazy-node/nope/api/generate",
-        "expect_status": 404
-       }
-      ],
-      "caddy": {
-       "snippets": [
-        {
-         "marker": "handle /lazy-node*",
-         "anchor": "\thandle /ssr-host* {",
-         "position": "before",
-         "text": "\t# lazy node tenant host wave2 verification handle (dec 25 2026) - router asserts env, no canonical flip.\n\thandle /lazy-node* {\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"
-        }
-       ],
-       "sudo": true,
-       "validate_sudo": true,
-       "reload_sudo": true
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "lazy-node-host",
+      "preview_mode": "manual",
+      "notes": "one-box wave 2b lazy node tenant host ec2 :8147, import-on-hit + idle evict 12m + hot cap 40 + env partition (router-asserted, mismatch refusal). rng pilot + wave2c all six shim tenants (rng/dashboard/hub/themes/music/daily), per-env tenant dirs, no secrets copied (secrets move is oz authority; prod instances run secretless until flip). canonical vercel-shim untouched = rollback, no canonical flip. verification via api /lazy-node handle through host-router. wave3 player tenant cap35 (corpus dedupe/streamed data.json/haystack in player repo; wrapper refuses radio.mp3 stream 501, no library-subscribe, partitioned fresh store, no secrets copied); canonical player-api untouched rollback, no flip.",
+      "lazy": {
+        "mode": "lazy-module",
+        "cap_mb": 70,
+        "idle_eviction": "10-15m",
+        "evidence": "one-box wave2 node host bucket base30+hot40; pilot rng cap12, shim tenants dashboard/rng/themes/daily/music/projects-hub cap12 ea"
       },
-      "mkdirs": [
-       "data/rng/prod",
-       "data/rng/preview",
-       "secrets/rng/prod",
-       "secrets/rng/preview",
-       "data/dashboard/prod", "data/dashboard/preview",
-       "secrets/dashboard/prod", "secrets/dashboard/preview",
-       "data/hub/prod", "data/hub/preview",
-       "secrets/hub/prod", "secrets/hub/preview",
-       "data/themes/prod", "data/themes/preview",
-       "secrets/themes/prod", "secrets/themes/preview",
-       "data/music/prod", "data/music/preview",
-       "secrets/music/prod", "secrets/music/preview",
-       "data/daily/prod", "data/daily/preview",
-       "secrets/daily/prod", "secrets/daily/preview"
-      ],
-      "sync_sets": [
-       {
-        "src": [
-         "tenant-hosts/node_host.mjs",
-         "tenant-hosts/node-tenants.json",
-         "tenant-hosts/README.md"
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
         ],
-        "dst": ""
-       },
-       {
-        "src": [
-         "../taskitus/rng/api/"
+        "remote_dir": "/home/ubuntu/lazy-node-host",
+        "token_verify_base": "https://api.casuconsulto.click/lazy-node",
+        "verify_urls": [
+          "https://api.casuconsulto.click/lazy-node/__lazy/health",
+          "https://api.casuconsulto.click/lazy-node/player/health?env=preview"
         ],
-        "dst": "tenants/rng/api",
-        "delete": true
-       },
-       {"src": ["../taskitus/dashboard/api/"], "dst": "tenants/dashboard/prod/api", "delete": true},
-       {"src": ["../taskitus/dashboard/api/"], "dst": "tenants/dashboard/preview/api", "delete": true},
-       {"src": ["../taskitus/projects-hub/api/"], "dst": "tenants/hub/prod/api", "delete": true},
-       {"src": ["../taskitus/projects-hub/api/"], "dst": "tenants/hub/preview/api", "delete": true},
-       {"src": ["tenant-hosts/wrappers/hub-wrapper.js"], "dst": "tenants/hub/prod"},
-       {"src": ["tenant-hosts/wrappers/hub-wrapper.js"], "dst": "tenants/hub/preview"},
-       {"src": ["../themes/api/"], "dst": "tenants/themes/prod/api", "delete": true},
-       {"src": ["../themes/selector/"], "dst": "tenants/themes/prod/selector", "delete": true},
-       {"src": ["../themes/themes/"], "dst": "tenants/themes/prod/themes", "delete": true},
-       {"src": ["../themes/v2/"], "dst": "tenants/themes/prod/v2", "delete": true},
-       {"src": ["../themes/api/"], "dst": "tenants/themes/preview/api", "delete": true},
-       {"src": ["../themes/selector/"], "dst": "tenants/themes/preview/selector", "delete": true},
-       {"src": ["../themes/themes/"], "dst": "tenants/themes/preview/themes", "delete": true},
-       {"src": ["../themes/v2/"], "dst": "tenants/themes/preview/v2", "delete": true},
-       {"src": ["../themes/package.json", "../themes/material.css", "../themes/living-background.js", "../themes/living-background.css", "../themes/pet.js", "../themes/pet-global.js", "tenant-hosts/wrappers/themes-wrapper.cjs"], "dst": "tenants/themes/prod"},
-       {"src": ["../themes/package.json", "../themes/material.css", "../themes/living-background.js", "../themes/living-background.css", "../themes/pet.js", "../themes/pet-global.js", "tenant-hosts/wrappers/themes-wrapper.cjs"], "dst": "tenants/themes/preview"},
-       {"src": ["../taskitus/music/api/"], "dst": "tenants/music/prod/api", "delete": true},
-       {"src": ["../taskitus/music/api/"], "dst": "tenants/music/preview/api", "delete": true},
-       {"src": ["../taskitus/daily/api/"], "dst": "tenants/daily/prod/api", "delete": true},
-       {"src": ["../taskitus/daily/api/"], "dst": "tenants/daily/preview/api", "delete": true}
-      ],
-      "unit": {
-       "name": "lazy-node-host",
-       "description": "one-box lazy node tenant host :8147 (six shim tenants)",
-       "user": "ubuntu",
-       "working_directory": "/home/ubuntu/lazy-node-host",
-       "exec_start": [
-        "/usr/bin/node",
-        "--max-old-space-size=48",
-        "--expose-gc",
-        "node_host.mjs"
-       ],
-       "restart": "always",
-       "restart_sec": 3,
-       "environment": {
-        "LAZY_CONFIG": "/home/ubuntu/lazy-node-host/node-tenants.json",
-        "MALLOC_ARENA_MAX": "2"
-       },
-       "memory_max_mb": 70,
-       "memory_high_mb": 63,
-       "wanted_by": "multi-user.target",
-       "install": true,
-       "enable": true,
-       "restart_service": true,
-       "sudo": true
+        "health_urls": [
+          "https://api.casuconsulto.click/lazy-node/__lazy/health",
+          "https://api.casuconsulto.click/lazy-node/player/health?env=preview"
+        ],
+        "health_checks": [
+          {
+            "url": "https://api.casuconsulto.click/lazy-node/rng/api/generate?seed=42",
+            "contains": [
+              "\"slug\""
+            ]
+          },
+          {
+            "url": "https://api.casuconsulto.click/lazy-node/rng/api/generate?seed=42&env=preview",
+            "contains": [
+              "\"slug\""
+            ]
+          },
+          {
+            "url": "https://api.casuconsulto.click/lazy-node/dashboard/api/dashboard/health",
+            "contains": [
+              "\"service\":\"dashboard-api\""
+            ]
+          },
+          {
+            "url": "https://api.casuconsulto.click/lazy-node/themes/healthz",
+            "contains": [
+              "\"ok\":true"
+            ]
+          },
+          {
+            "url": "https://api.casuconsulto.click/lazy-node/music/api/music/counts",
+            "contains": [
+              "\"total\""
+            ]
+          },
+          {
+            "url": "https://api.casuconsulto.click/lazy-node/hub/api/hub-runtime?format=json",
+            "contains": [
+              "\"projectCount\""
+            ]
+          },
+          {
+            "url": "https://api.casuconsulto.click/lazy-node/daily/cad-pems",
+            "contains": [
+              "daily"
+            ]
+          },
+          {
+            "url": "https://api.casuconsulto.click/lazy-node/nope/api/generate",
+            "expect_status": 404
+          }
+        ],
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "handle /lazy-node*",
+              "anchor": "\thandle /ssr-host* {",
+              "position": "before",
+              "text": "\t# lazy node tenant host wave2 verification handle (dec 25 2026) - router asserts env, no canonical flip.\n\thandle /lazy-node* {\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "mkdirs": [
+          "data/rng/prod",
+          "data/rng/preview",
+          "secrets/rng/prod",
+          "secrets/rng/preview",
+          "data/dashboard/prod",
+          "data/dashboard/preview",
+          "secrets/dashboard/prod",
+          "secrets/dashboard/preview",
+          "data/hub/prod",
+          "data/hub/preview",
+          "secrets/hub/prod",
+          "secrets/hub/preview",
+          "data/themes/prod",
+          "data/themes/preview",
+          "secrets/themes/prod",
+          "secrets/themes/preview",
+          "data/music/prod",
+          "data/music/preview",
+          "secrets/music/prod",
+          "secrets/music/preview",
+          "data/daily/prod",
+          "data/daily/preview",
+          "secrets/daily/prod",
+          "secrets/daily/preview"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "tenant-hosts/node_host.mjs",
+              "tenant-hosts/node-tenants.json",
+              "tenant-hosts/README.md"
+            ],
+            "dst": ""
+          },
+          {
+            "src": [
+              "../taskitus/rng/api/"
+            ],
+            "dst": "tenants/rng/api",
+            "delete": true
+          },
+          {
+            "src": [
+              "../taskitus/dashboard/api/"
+            ],
+            "dst": "tenants/dashboard/prod/api",
+            "delete": true
+          },
+          {
+            "src": [
+              "../taskitus/dashboard/api/"
+            ],
+            "dst": "tenants/dashboard/preview/api",
+            "delete": true
+          },
+          {
+            "src": [
+              "../taskitus/projects-hub/api/"
+            ],
+            "dst": "tenants/hub/prod/api",
+            "delete": true
+          },
+          {
+            "src": [
+              "../taskitus/projects-hub/api/"
+            ],
+            "dst": "tenants/hub/preview/api",
+            "delete": true
+          },
+          {
+            "src": [
+              "tenant-hosts/wrappers/hub-wrapper.js"
+            ],
+            "dst": "tenants/hub/prod"
+          },
+          {
+            "src": [
+              "tenant-hosts/wrappers/hub-wrapper.js"
+            ],
+            "dst": "tenants/hub/preview"
+          },
+          {
+            "src": [
+              "../themes/api/"
+            ],
+            "dst": "tenants/themes/prod/api",
+            "delete": true
+          },
+          {
+            "src": [
+              "../themes/selector/"
+            ],
+            "dst": "tenants/themes/prod/selector",
+            "delete": true
+          },
+          {
+            "src": [
+              "../themes/themes/"
+            ],
+            "dst": "tenants/themes/prod/themes",
+            "delete": true
+          },
+          {
+            "src": [
+              "../themes/v2/"
+            ],
+            "dst": "tenants/themes/prod/v2",
+            "delete": true
+          },
+          {
+            "src": [
+              "../themes/api/"
+            ],
+            "dst": "tenants/themes/preview/api",
+            "delete": true
+          },
+          {
+            "src": [
+              "../themes/selector/"
+            ],
+            "dst": "tenants/themes/preview/selector",
+            "delete": true
+          },
+          {
+            "src": [
+              "../themes/themes/"
+            ],
+            "dst": "tenants/themes/preview/themes",
+            "delete": true
+          },
+          {
+            "src": [
+              "../themes/v2/"
+            ],
+            "dst": "tenants/themes/preview/v2",
+            "delete": true
+          },
+          {
+            "src": [
+              "../themes/package.json",
+              "../themes/material.css",
+              "../themes/living-background.js",
+              "../themes/living-background.css",
+              "../themes/pet.js",
+              "../themes/pet-global.js",
+              "tenant-hosts/wrappers/themes-wrapper.cjs"
+            ],
+            "dst": "tenants/themes/prod"
+          },
+          {
+            "src": [
+              "../themes/package.json",
+              "../themes/material.css",
+              "../themes/living-background.js",
+              "../themes/living-background.css",
+              "../themes/pet.js",
+              "../themes/pet-global.js",
+              "tenant-hosts/wrappers/themes-wrapper.cjs"
+            ],
+            "dst": "tenants/themes/preview"
+          },
+          {
+            "src": [
+              "../taskitus/music/api/"
+            ],
+            "dst": "tenants/music/prod/api",
+            "delete": true
+          },
+          {
+            "src": [
+              "../taskitus/music/api/"
+            ],
+            "dst": "tenants/music/preview/api",
+            "delete": true
+          },
+          {
+            "src": [
+              "../taskitus/daily/api/"
+            ],
+            "dst": "tenants/daily/prod/api",
+            "delete": true
+          },
+          {
+            "src": [
+              "../taskitus/daily/api/"
+            ],
+            "dst": "tenants/daily/preview/api",
+            "delete": true
+          },
+          {
+            "src": [
+              "../taskitus/player/api/player/"
+            ],
+            "dst": "tenants/player/prod/api/player",
+            "delete": true
+          },
+          {
+            "src": [
+              "../taskitus/player/service/player-api.js"
+            ],
+            "dst": "tenants/player/prod/service"
+          },
+          {
+            "src": [
+              "tenant-hosts/wrappers/player-wrapper.js"
+            ],
+            "dst": "tenants/player/prod"
+          },
+          {
+            "src": [
+              "../taskitus/player/api/player/"
+            ],
+            "dst": "tenants/player/preview/api/player",
+            "delete": true
+          },
+          {
+            "src": [
+              "../taskitus/player/service/player-api.js"
+            ],
+            "dst": "tenants/player/preview/service"
+          },
+          {
+            "src": [
+              "tenant-hosts/wrappers/player-wrapper.js"
+            ],
+            "dst": "tenants/player/preview"
+          }
+        ],
+        "unit": {
+          "name": "lazy-node-host",
+          "description": "one-box lazy node tenant host :8147 (six shim tenants + player)",
+          "user": "ubuntu",
+          "working_directory": "/home/ubuntu/lazy-node-host",
+          "exec_start": [
+            "/usr/bin/node",
+            "--max-old-space-size=48",
+            "--expose-gc",
+            "node_host.mjs"
+          ],
+          "restart": "always",
+          "restart_sec": 3,
+          "environment": {
+            "LAZY_CONFIG": "/home/ubuntu/lazy-node-host/node-tenants.json",
+            "MALLOC_ARENA_MAX": "2"
+          },
+          "memory_max_mb": 70,
+          "memory_high_mb": 63,
+          "wanted_by": "multi-user.target",
+          "install": true,
+          "enable": true,
+          "restart_service": true,
+          "sudo": true
+        }
       }
-     }
     },
     "dashboard": {
       "label": "dashboard",
@@ -2915,7 +3209,7 @@
       "preview_label": "ransom",
       "preview_host": "ransom.preview.casuconsulto.click",
       "preview_mode": "service-instance",
-      "notes": "audio ransom note say-driver (oz dec 12-13 2026): prod service on cloudzy :8077, preview is separate ransom-preview instance :8086 sharing corpus via symlinks (blobs 5.7g, no second copy). content served via api.casuconsulto.click/ransom (+/ransom-preview); canonical page is a shell calling the api host. ?env=preview|prod|clear override per toggle contract. passcode+guest gated, private_only corpus. db/blobs/renders data never in sync sets. [dec 21 2026: ransom-preview merged in \u2014 preview is an environment (preview_service), not a separate property.]",
+      "notes": "audio ransom note say-driver (oz dec 12-13 2026): prod service on cloudzy :8077, preview is separate ransom-preview instance :8086 sharing corpus via symlinks (blobs 5.7g, no second copy). content served via api.casuconsulto.click/ransom (+/ransom-preview); canonical page is a shell calling the api host. ?env=preview|prod|clear override per toggle contract. passcode+guest gated, private_only corpus. db/blobs/renders data never in sync sets. [dec 21 2026: ransom-preview merged in \u2014 preview is an environment (preview_service), not a separate property.] [wave3 2026-12-25: api L tenant cap40 in lazy-python-host ec2 preview-only via api /lazy-py/ransom?env=preview (secretless/corpusless, prod refuses); say render K subprocess + chunked dsp; preview unit MemoryMax 192M + arena; canonical prod unit untouched, no flip.]",
       "service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -3095,7 +3389,7 @@
       ],
       "lazy": {
         "mode": "lazy-module",
-        "evidence": "static frontend + api; foot 218, 2812 req/24h, heap cap work named",
+        "evidence": "static frontend + api L cap40 wave3: api tenant preview-only ec2, render K subprocess (worker peak 58mb local 52-word), chunked dsp/trim/arena; foot was 218",
         "idle_eviction": "10-15m",
         "cap_mb": 40
       }
@@ -3995,6 +4289,8 @@
           "environment_file": "-/home/ubuntu/player-api/.env",
           "exec_start": [
             "/usr/bin/node",
+            "--max-old-space-size=64",
+            "--expose-gc",
             "service/player-api.js"
           ],
           "restart": "on-failure",
@@ -4084,6 +4380,8 @@
           "environment_file": "-/home/ubuntu/player-api-preview/.env",
           "exec_start": [
             "/usr/bin/node",
+            "--max-old-space-size=64",
+            "--expose-gc",
             "service/player-api.js"
           ],
           "restart": "on-failure",
@@ -5443,6 +5741,8 @@
           "working_directory": "/srv/player-prod",
           "exec_start": [
             "/usr/bin/node",
+            "--max-old-space-size=64",
+            "--expose-gc",
             "service/player-prod.js"
           ],
           "restart": "on-failure",
@@ -5615,29 +5915,29 @@
       }
     },
     "infra": {
-     "auth": {
-      "mode": "passkey+passcode",
-      "surfaces": [
-       {
-        "host": "infra.casuconsulto.click",
-        "store": "/srv/projects/casu-auth/passkeys.json",
-        "status_url": "https://infra.casuconsulto.click/api/auth",
-        "passkey_url": "https://infra.casuconsulto.click/api/auth/passkey"
-       },
-       {
-        "host": "infra.preview.casuconsulto.click",
-        "store": "/srv/preview/infra/passkeys.json",
-        "status_url": "https://infra.preview.casuconsulto.click/api/auth",
-        "passkey_url": "https://infra.preview.casuconsulto.click/api/auth/passkey"
-       },
-       {
-        "host": "infra.dev.casuconsulto.click",
-        "store": "/srv/dev/infra/passkeys.json",
-        "status_url": "https://infra.dev.casuconsulto.click/api/auth",
-        "passkey_url": "https://infra.dev.casuconsulto.click/api/auth/passkey"
-       }
-      ]
-     },
+      "auth": {
+        "mode": "passkey+passcode",
+        "surfaces": [
+          {
+            "host": "infra.casuconsulto.click",
+            "store": "/srv/projects/casu-auth/passkeys.json",
+            "status_url": "https://infra.casuconsulto.click/api/auth",
+            "passkey_url": "https://infra.casuconsulto.click/api/auth/passkey"
+          },
+          {
+            "host": "infra.preview.casuconsulto.click",
+            "store": "/srv/preview/infra/passkeys.json",
+            "status_url": "https://infra.preview.casuconsulto.click/api/auth",
+            "passkey_url": "https://infra.preview.casuconsulto.click/api/auth/passkey"
+          },
+          {
+            "host": "infra.dev.casuconsulto.click",
+            "store": "/srv/dev/infra/passkeys.json",
+            "status_url": "https://infra.dev.casuconsulto.click/api/auth",
+            "passkey_url": "https://infra.dev.casuconsulto.click/api/auth/passkey"
+          }
+        ]
+      },
       "manifest_version": 1,
       "label": "infra",
       "channels": [
@@ -6211,7 +6511,7 @@
       "preview_label": "casu-api",
       "preview_host": "api.casuconsulto.click",
       "preview_mode": "service-instance",
-      "notes": "casu server read-only slice v1 (oz dec 19 2026): structure/status/process/store/log inventory under existing api host /casu, ec2 :8034, GET/HEAD only public summary sensitive excluded, auth owed actions/private v2. panel gathers status.json. [dec 21 2026: casu-api-preview merged in \u2014 preview is an environment (preview_service), not a separate property.]",
+      "notes": "casu server read-only slice v1 (oz dec 19 2026): structure/status/process/store/log inventory under existing api host /casu, ec2 :8034, GET/HEAD only public summary sensitive excluded, auth owed actions/private v2. panel gathers status.json. [dec 21 2026: casu-api-preview merged in \u2014 preview is an environment (preview_service), not a separate property.] [wave3 2026-12-25: env-collapse into lazy python tenant casu cap30, preview proof via /lazy-py/casu, canonical /casu unit untouched rollback, no flip.]",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -6650,15 +6950,15 @@
       }
     },
     "harness-gate": {
-     "auth": {
-      "mode": "passkey+passcode",
-      "surfaces": [
-       {
-        "host": "harness.casuconsulto.click",
-        "store": "/srv/projects/casu-auth/passkeys.json"
-       }
-      ]
-     },
+      "auth": {
+        "mode": "passkey+passcode",
+        "surfaces": [
+          {
+            "host": "harness.casuconsulto.click",
+            "store": "/srv/projects/casu-auth/passkeys.json"
+          }
+        ]
+      },
       "manifest_version": 1,
       "label": "harness-gate",
       "channels": [
@@ -6837,17 +7137,17 @@
       }
     },
     "approve": {
-     "auth": {
-      "mode": "passkey+passcode",
-      "surfaces": [
-       {
-        "host": "approve.casuconsulto.click",
-        "store": "casu-mcp state/passkeys.json (approve-login registry, scope approve)",
-        "passkey_url": "https://mcp.casuconsulto.click/deck-cards/v1/passkey/login/options",
-        "login_options_body": {}
-       }
-      ]
-     },
+      "auth": {
+        "mode": "passkey+passcode",
+        "surfaces": [
+          {
+            "host": "approve.casuconsulto.click",
+            "store": "casu-mcp state/passkeys.json (approve-login registry, scope approve)",
+            "passkey_url": "https://mcp.casuconsulto.click/deck-cards/v1/passkey/login/options",
+            "login_options_body": {}
+          }
+        ]
+      },
       "manifest_version": 1,
       "label": "approve",
       "channels": [
@@ -8386,15 +8686,15 @@
       }
     },
     "pentest": {
-     "auth": {
-      "mode": "passkey+passcode",
-      "surfaces": [
-       {
-        "host": "pentest.preview.casuconsulto.click",
-        "store": "/srv/projects/phone-pentest-preview/data/passkeys.json"
-       }
-      ]
-     },
+      "auth": {
+        "mode": "passkey+passcode",
+        "surfaces": [
+          {
+            "host": "pentest.preview.casuconsulto.click",
+            "store": "/srv/projects/phone-pentest-preview/data/passkeys.json"
+          }
+        ]
+      },
       "manifest_version": 1,
       "label": "pentest",
       "channels": [

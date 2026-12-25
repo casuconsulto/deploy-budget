@@ -58,6 +58,68 @@
    "handler": "Handler",
    "module": "/home/ubuntu/agenda/app.py"
   },
+  "aohell": {
+   "app_factory": "make_app",
+   "cap_mb": 15,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/aohell/preview",
+     "env_file": "/home/ubuntu/lazy-python-host/secrets/aohell/preview/.env",
+     "package_dir": "/home/ubuntu/lazy-python-host/tenants/aohell/preview",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/aohell/preview",
+     "vars": {
+      "AOHELL_DB": "{data_dir}/aohell.db",
+      "AOHELL_ENV": "preview",
+      "AOHELL_GENERATION": "off",
+      "AOHELL_TOKEN_FILE": "{secret_dir}/.deploy-token"
+     }
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/aohell/prod",
+     "env_file": "/home/ubuntu/lazy-python-host/secrets/aohell/prod/.env",
+     "package_dir": "/home/ubuntu/lazy-python-host/tenants/aohell/prod",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/aohell/prod",
+     "vars": {
+      "AOHELL_DB": "{data_dir}/aohell.db",
+      "AOHELL_ENV": "prod",
+      "AOHELL_GENERATION": "off",
+      "AOHELL_TOKEN_FILE": "{secret_dir}/.deploy-token"
+     }
+    }
+   },
+   "handler": "Handler",
+   "module": "aohell.service",
+   "package": "aohell",
+   "strip_prefix": "/aohell"
+  },
+  "blog": {
+   "cap_mb": 25,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/blog-preview/data",
+     "env_file": "/home/ubuntu/blog-preview/.env",
+     "secret_dir": "/home/ubuntu/blog-preview",
+     "vars": {
+      "BLOG_DB": "/home/ubuntu/blog-preview/data/blog.db",
+      "BLOG_DEPLOY_TOKEN_FILE": "/home/ubuntu/blog-preview/.deploy-token"
+     }
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/blog/data",
+     "env_file": "/home/ubuntu/blog/.env",
+     "secret_dir": "/home/ubuntu/blog",
+     "vars": {
+      "BLOG_DB": "/home/ubuntu/blog/data/blog.db",
+      "BLOG_DEPLOY_TOKEN_FILE": "/home/ubuntu/blog/.deploy-token"
+     }
+    }
+   },
+   "handler": "Handler",
+   "module": "/home/ubuntu/blog/app.py",
+   "siblings": [
+    "/home/ubuntu/blog/redact.py"
+   ]
+  },
   "cads": {
    "cap_mb": 10,
    "envs": {
@@ -94,55 +156,29 @@
      "data_dir": "/home/ubuntu/casu-preview",
      "secret_dir": "/home/ubuntu/casu-preview",
      "vars": {
-      "CASU_BASE": "/casu",
-      "CASU_HOST_LABEL": "ec2",
-      "CASU_SCAN_ROOT": "/home/ubuntu",
-      "CASU_DEPLOY_TOKEN_FILE": "/home/ubuntu/casu-preview/.deploy-token",
       "CASU_AUDIT_STORE": "/home/ubuntu/casu-preview/audit-history.jsonl",
-      "CASU_REGISTRY_DOCTOR_FILE": "/home/ubuntu/casu-preview/registry-doctor.json"
+      "CASU_BASE": "/casu",
+      "CASU_DEPLOY_TOKEN_FILE": "/home/ubuntu/casu-preview/.deploy-token",
+      "CASU_HOST_LABEL": "ec2",
+      "CASU_REGISTRY_DOCTOR_FILE": "/home/ubuntu/casu-preview/registry-doctor.json",
+      "CASU_SCAN_ROOT": "/home/ubuntu"
      }
     },
     "prod": {
      "data_dir": "/home/ubuntu/casu",
      "secret_dir": "/home/ubuntu/casu",
      "vars": {
-      "CASU_BASE": "/casu",
-      "CASU_HOST_LABEL": "ec2",
-      "CASU_SCAN_ROOT": "/home/ubuntu",
-      "CASU_DEPLOY_TOKEN_FILE": "/home/ubuntu/casu/.deploy-token",
       "CASU_AUDIT_STORE": "/home/ubuntu/casu/audit-history.jsonl",
-      "CASU_REGISTRY_DOCTOR_FILE": "/home/ubuntu/casu/registry-doctor.json"
+      "CASU_BASE": "/casu",
+      "CASU_DEPLOY_TOKEN_FILE": "/home/ubuntu/casu/.deploy-token",
+      "CASU_HOST_LABEL": "ec2",
+      "CASU_REGISTRY_DOCTOR_FILE": "/home/ubuntu/casu/registry-doctor.json",
+      "CASU_SCAN_ROOT": "/home/ubuntu"
      }
     }
    },
    "handler": "Handler",
    "module": "/home/ubuntu/casu-preview/app.py"
-  },
-  "switch-writer": {
-   "cap_mb": 25,
-   "envs": {
-    "preview": {
-     "data_dir": "/home/ubuntu/lazy-python-host/data/switch-writer/preview",
-     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/switch-writer/preview",
-     "vars": {
-      "BUDGET_DB": "{data_dir}/budget.db",
-      "BUDGET_TOKEN_FILE": "{secret_dir}/budget-token"
-     }
-    },
-    "prod": {
-     "data_dir": "/home/ubuntu/deploy-budget/data",
-     "secret_dir": "/home/ubuntu/deploy-budget",
-     "vars": {
-      "BUDGET_DB": "/home/ubuntu/deploy-budget/data/budget.db",
-      "BUDGET_TOKEN_FILE": "/home/ubuntu/deploy-budget/.env"
-     }
-    }
-   },
-   "handler": "Handler",
-   "module": "/home/ubuntu/deploy-budget/service/switch_writer.py",
-   "siblings": [
-    "/home/ubuntu/deploy-budget/service/toggle.py"
-   ]
   },
   "digest": {
    "cap_mb": 8,
@@ -197,6 +233,27 @@
     "/home/ubuntu/discourse/redact.py"
    ]
   },
+  "ransom": {
+   "cap_mb": 40,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/ransom/preview",
+     "env_file": "/home/ubuntu/lazy-python-host/secrets/ransom/preview/.env",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/ransom/preview",
+     "vars": {
+      "RANSOM_CODE_ROOT": "/home/ubuntu/lazy-python-host/tenants/ransom",
+      "RANSOM_RENDER_LOCK": "/tmp/ransom-render.lock",
+      "RANSOM_ROOT": "{data_dir}",
+      "RANSOM_TENANT": "1"
+     }
+    }
+   },
+   "handler": "Handler",
+   "module": "/home/ubuntu/lazy-python-host/tenants/ransom/web/tenant.py",
+   "siblings": [
+    "/home/ubuntu/lazy-python-host/tenants/ransom/web/server.py"
+   ]
+  },
   "registry": {
    "cap_mb": 8,
    "envs": {
@@ -223,6 +280,32 @@
    },
    "handler": "Handler",
    "module": "/home/ubuntu/registry/app.py"
+  },
+  "switch-writer": {
+   "cap_mb": 25,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/switch-writer/preview",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/switch-writer/preview",
+     "vars": {
+      "BUDGET_DB": "{data_dir}/budget.db",
+      "BUDGET_TOKEN_FILE": "{secret_dir}/budget-token"
+     }
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/deploy-budget/data",
+     "secret_dir": "/home/ubuntu/deploy-budget",
+     "vars": {
+      "BUDGET_DB": "/home/ubuntu/deploy-budget/data/budget.db",
+      "BUDGET_TOKEN_FILE": "/home/ubuntu/deploy-budget/.env"
+     }
+    }
+   },
+   "handler": "Handler",
+   "module": "/home/ubuntu/deploy-budget/service/switch_writer.py",
+   "siblings": [
+    "/home/ubuntu/deploy-budget/service/toggle.py"
+   ]
   }
  },
  "token_file": "/home/ubuntu/lazy-python-host/.deploy-token"

@@ -102,6 +102,38 @@
    },
    "strip_prefix": "/music"
   },
+  "player": {
+   "cap_mb": 35,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/player/preview",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/player/preview/.env",
+     "module": "/home/ubuntu/lazy-node-host/tenants/player/preview/player-wrapper.js",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/player/preview",
+     "tenant_dir": "/home/ubuntu/lazy-node-host/tenants/player/preview",
+     "vars": {
+      "ADD_SERVICE_URL": "https://add.casuconsulto.click",
+      "LIBRARY_CACHE_FILE": "{data_dir}/.library-cache.json",
+      "PLAYER_RADIO_ANNOUNCE": "0",
+      "PLAYER_STORE_FILE": "{data_dir}/store.json"
+     }
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/player/prod",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/player/prod/.env",
+     "module": "/home/ubuntu/lazy-node-host/tenants/player/prod/player-wrapper.js",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/player/prod",
+     "tenant_dir": "/home/ubuntu/lazy-node-host/tenants/player/prod",
+     "vars": {
+      "ADD_SERVICE_URL": "https://add.casuconsulto.click",
+      "LIBRARY_CACHE_FILE": "{data_dir}/.library-cache.json",
+      "PLAYER_RADIO_ANNOUNCE": "0",
+      "PLAYER_STORE_FILE": "{data_dir}/store.json"
+     }
+    }
+   },
+   "strip_prefix": "/player"
+  },
   "rng": {
    "cap_mb": 12,
    "envs": {

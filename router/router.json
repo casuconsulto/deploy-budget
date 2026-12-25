@@ -98,7 +98,10 @@
     "discourse",
     "cads",
     "casu",
-    "switch-writer"
+    "switch-writer",
+    "ransom",
+    "blog",
+    "aohell"
    ]
   },
   {
@@ -110,7 +113,8 @@
     "hub",
     "themes",
     "music",
-    "daily"
+    "daily",
+    "player"
    ]
   }
  ]

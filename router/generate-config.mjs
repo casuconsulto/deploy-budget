@@ -25,9 +25,9 @@ const cfg = { preview_root: process.env.ROUTER_PREVIEW_ROOT || '/srv/preview',
   // x-casu-tenant/x-casu-env, client copies stripped.
   lazy_routes: [
     { prefix:'/lazy-py', upstream:'http://127.0.0.1:8146',
-      tenants:['agenda','digest','affect'] },
+      tenants:['agenda','digest','affect','registry','discourse','cads','casu','switch-writer','ransom','blog','aohell'] },
     { prefix:'/lazy-node', upstream:'http://127.0.0.1:8147',
-      tenants:['rng'] },
+      tenants:['rng','dashboard','hub','themes','music','daily','player'] },
   ] };
 fs.writeFileSync(new URL('./router.json', import.meta.url), JSON.stringify(cfg, null, 1) + '\n');
 console.log(`router.json tenants=${tenants.length} labels=${Object.keys(labels).length} upstream_host=${upHost}`);

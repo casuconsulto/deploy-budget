@@ -173,6 +173,88 @@ class LazyPythonHostTest(unittest.TestCase):
         self.assertEqual(resident, {("alpha", "prod"),
                                     ("beta", "prod")})
 
+
+    def test_package_tenant_strip_app_dechunk(self):
+        # aohell shape: package with relative imports, root
+        # paths mounted under /<tenant> via strip_prefix, app
+        # state from app_factory(environ), chunked streaming
+        # response dechunked by the buffered host, per-env
+        # environ visible in submodule call-time reads.
+        root = Path(self.tmp.name)
+        tenants = {}
+        for env in ("prod", "preview"):
+            pkg = root / "gamma" / env / "gammapkg"
+            pkg.mkdir(parents=True)
+            (pkg / "__init__.py").write_text("")
+            (pkg / "helper.py").write_text(
+                "import os\n"
+                "def who():\n"
+                "    return os.environ.get('TENANT_TOKEN')\n")
+            (pkg / "service.py").write_text(
+                "import json, os\n"
+                "from http.server import BaseHTTPRequestHandler\n"
+                "from . import helper\n"
+                "class App:\n"
+                "    def __init__(self, environ):\n"
+                "        self.db = environ['GAMMA_DB']\n"
+                "def make_app(environ):\n"
+                "    return App(environ)\n"
+                "class Handler(BaseHTTPRequestHandler):\n"
+                "    def log_message(self, *a): pass\n"
+                "    def do_GET(self):\n"
+                "        body = json.dumps({"
+                "'path': self.path, 'db': self.server.app.db, "
+                "'token': helper.who(), "
+                "'ip': self.client_address[0]}).encode()\n"
+                "        self.send_response(200)\n"
+                "        self.send_header('Content-Type',"
+                " 'application/json')\n"
+                "        self.send_header('Transfer-Encoding',"
+                " 'chunked')\n"
+                "        self.end_headers()\n"
+                "        half = len(body) // 2\n"
+                "        for part in (body[:half], body[half:]):\n"
+                "            self.wfile.write(b'%x\\r\\n' % len(part)"
+                " + part + b'\\r\\n')\n"
+                "        self.wfile.write(b'0\\r\\n\\r\\n')\n")
+        envs = {}
+        for env in ("prod", "preview"):
+            secret = root / "secrets" / "gamma" / env
+            secret.mkdir(parents=True)
+            (secret / ".env").write_text(f"TENANT_TOKEN=gamma-{env}\n")
+            envs[env] = {
+                "data_dir": str(root / "data" / "gamma" / env),
+                "secret_dir": str(secret),
+                "env_file": str(secret / ".env"),
+                "package_dir": str(root / "gamma" / env),
+                "vars": {"GAMMA_DB": "{data_dir}/gamma.db"}}
+        tenants["gamma"] = {
+            "package": "gammapkg", "module": "gammapkg.service",
+            "handler": "Handler", "app_factory": "make_app",
+            "strip_prefix": "/gamma", "cap_mb": 15, "envs": envs}
+        cfg = dict(self.cfg, tenants=tenants)
+        host = python_host.LazyHost(cfg, now_fn=lambda: self.clock[0])
+        for env in ("prod", "preview"):
+            status, hdrs, body = host.dispatch(
+                "GET", "/gamma/health?x=1",
+                {"x-casu-tenant": "gamma", "x-casu-env": env,
+                 "x-forwarded-for": "203.0.113.7, 10.0.0.1"}, b"")
+            self.assertEqual(status, 200, body)
+            got = json.loads(body)  # dechunked, not chunk frames
+            self.assertEqual(got["path"], "/health?x=1")
+            self.assertEqual(got["token"], f"gamma-{env}")
+            self.assertTrue(got["db"].endswith(f"data/gamma/{env}/gamma.db"))
+            self.assertEqual(got["ip"], "203.0.113.7")
+            self.assertNotIn("transfer-encoding",
+                             [k.lower() for k, _ in hdrs])
+        self.assertNotIn("TENANT_TOKEN", os.environ)
+        # eviction drops the whole namespaced package
+        self.clock[0] += 11
+        self.assertEqual(sorted(host.evict_idle()),
+                         ["gamma/preview", "gamma/prod"])
+        self.assertFalse([n for n in sys.modules
+                          if n.startswith("lazy_gamma")])
+
     def test_post_body_and_token_and_health(self):
         status, _, body = self.hit(method="POST", body=b"hello")
         self.assertEqual(json.loads(body)["echo"], "hello")

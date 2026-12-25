@@ -30,8 +30,19 @@ contract (specs/one-box-optimization-plan.md wave 2):
   import (imports are serialized), so two tenants shipping a
   same-named sibling (discourse/cads both have redact.py) stay
   resident together; evicted with the instance.
+- package tenants (wave 3, aohell): config `package` +
+  per-env `package_dir` + dotted `module` (e.g. aohell.service)
+  load as a namespaced package per instance, relative imports
+  intact; every submodule's `os` is re-shimmed to the instance
+  environ after import. optional `app_factory` (attr on the
+  module, called with the instance environ) builds app state
+  handed to the handler as `server.app`. optional
+  `strip_prefix` mounts root-path tenants under /<tenant>.
+  chunked tenant responses are dechunked (buffered host: a
+  streaming tenant's bytes arrive whole — named limit, the
+  router's 30s lazy timeout still bounds generation).
 """
-import ctypes, gc, importlib.util, io, json, os, sys, threading, time
+import ctypes, gc, importlib, importlib.util, io, json, os, sys, threading, time
 from email.message import Message
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
@@ -130,6 +141,7 @@ class Instance:
         self.tenant, self.env, self.cfg = tenant, env, cfg
         self.module = None
         self.handler_cls = None
+        self.app = None
         self.sibling_names = []
         self.refcount = 0
         self.hits = 0
@@ -203,10 +215,61 @@ class LazyHost:
         mod.os = OsShim(environ)
         return mod
 
+    def _import_package(self, inst, environ):
+        # namespaced package: lazy_<tenant>_<env> with __path__
+        # at the env's own package dir, so relative imports and
+        # per-env module state stay partitioned. submodule os
+        # bindings are re-shimmed after import (call-time env
+        # reads only — top-level reads see process env, no
+        # tenant secrets there, same rule as plain tenants).
+        ecfg = inst.cfg["envs"][inst.env]
+        pkg_dir = ecfg.get("package_dir") or inst.cfg.get("package_dir")
+        pkg_name = inst.cfg["package"]
+        ns = f"lazy_{inst.tenant}_{inst.env}"
+        init = os.path.join(pkg_dir, pkg_name, "__init__.py")
+        spec = importlib.util.spec_from_file_location(
+            ns, init,
+            submodule_search_locations=[os.path.join(pkg_dir, pkg_name)])
+        pkg = importlib.util.module_from_spec(spec)
+        pkg.os = OsShim(environ)
+        sys.modules[ns] = pkg
+        try:
+            spec.loader.exec_module(pkg)
+            pkg.os = OsShim(environ)
+            dotted = inst.cfg["module"]
+            assert dotted == pkg_name or dotted.startswith(pkg_name + ".")
+            sub = dotted[len(pkg_name):].lstrip(".")
+            mod = importlib.import_module(f"{ns}.{sub}") if sub else pkg
+        except Exception:
+            for name in [n for n in sys.modules
+                         if n == ns or n.startswith(ns + ".")]:
+                sys.modules.pop(name, None)
+            raise
+        for name, m in list(sys.modules.items()):
+            if name == ns or name.startswith(ns + "."):
+                m.os = OsShim(environ)
+        return mod
+
     def _import(self, inst):
         t0 = self.now()
         environ = self.instance_env(inst)
         self.ensure_dirs(inst)
+        if inst.cfg.get("package"):
+            try:
+                mod = self._import_package(inst, environ)
+            except Exception as e:
+                raise Refusal(502, {"ok": False, "error":
+                    f"tenant import failed: {type(e).__name__}: {e}"})
+            inst.module = mod
+            inst.handler_cls = getattr(
+                mod, inst.cfg.get("handler", "Handler"))
+            factory = inst.cfg.get("app_factory")
+            if factory:
+                inst.app = getattr(mod, factory)(environ)
+            inst.cold_starts += 1
+            inst.loaded_at = self.now()
+            inst.import_ms = round((self.now() - t0) * 1000, 1)
+            return
         siblings = []          # namespaced module names
         plain = {}             # stem -> prior sys.modules entry
         try:
@@ -241,11 +304,15 @@ class LazyHost:
     def _evict_locked(self, inst, reason):
         if not inst.resident:
             return False
-        sys.modules.pop(f"lazy_{inst.tenant}_{inst.env}", None)
+        ns = f"lazy_{inst.tenant}_{inst.env}"
+        for name in [n for n in sys.modules
+                     if n == ns or n.startswith(ns + ".")]:
+            sys.modules.pop(name, None)
         for stem in inst.sibling_names:
             sys.modules.pop(stem, None)
         inst.module = None
         inst.handler_cls = None
+        inst.app = None
         inst.sibling_names = []
         inst.evictions += 1
         gc.collect()
@@ -355,6 +422,12 @@ class LazyHost:
             self.release(inst)
 
     def _drive(self, inst, method, path, headers, body):
+        strip = inst.cfg.get("strip_prefix")
+        if strip and (path == strip or path.startswith(strip + "/")
+                      or path.startswith(strip + "?")):
+            path = path[len(strip):] or "/"
+            if path.startswith("?"):
+                path = "/" + path
         handler = inst.handler_cls.__new__(inst.handler_cls)
         msg = Message()
         for k, v in headers.items():
@@ -369,10 +442,15 @@ class LazyHost:
         handler.headers = msg
         handler.rfile = io.BytesIO(body or b"")
         handler.wfile = io.BytesIO()
-        handler.client_address = ("127.0.0.1", 0)
+        # per-ip caps inside tenants (aohell generation) key on
+        # client_address; the router/caddy chain sets
+        # x-forwarded-for, host itself is loopback-only.
+        xff = (headers.get("x-forwarded-for") or "").split(",")[0].strip()
+        handler.client_address = (xff or "127.0.0.1", 0)
         handler.server = SimpleNamespace(
             server_name="lazy-python-host",
-            server_port=self.cfg.get("port", 8146))
+            server_port=self.cfg.get("port", 8146),
+            app=inst.app)
         handler.close_connection = True
         handler._headers_buffer = []
         fn = getattr(handler, f"do_{method}", None)
@@ -396,13 +474,19 @@ class LazyHost:
             return self._json(502, {"ok": False, "error":
                 "tenant handler produced a bad status line"})
         out_headers = []
+        chunked = False
         for line in lines[1:]:
             k, _, v = line.partition(":")
+            if k.strip().lower() == "transfer-encoding" \
+                    and "chunked" in v.lower():
+                chunked = True
             if k.strip().lower() not in ("server", "date",
                                          "content-length",
                                          "transfer-encoding",
                                          "connection"):
                 out_headers.append((k.strip(), v.strip()))
+        if chunked:
+            resp_body = dechunk(resp_body)
         return status, out_headers, resp_body
 
     def _json(self, status, obj):
@@ -439,6 +523,23 @@ class LazyHost:
                 "resident_cap_mb": self.resident_cap_mb(),
                 "process": smaps_self(),
                 "tenants": tenants}
+
+
+def dechunk(raw):
+    out, pos = [], 0
+    while pos < len(raw):
+        end = raw.find(b"\r\n", pos)
+        if end < 0:
+            break
+        try:
+            size = int(raw[pos:end].split(b";")[0].strip(), 16)
+        except ValueError:
+            break
+        if size == 0:
+            break
+        out.append(raw[end + 2:end + 2 + size])
+        pos = end + 2 + size + 2
+    return b"".join(out)
 
 
 def make_handler(host):
