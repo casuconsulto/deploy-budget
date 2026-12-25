@@ -117,7 +117,7 @@
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "lazy-python-host",
       "preview_mode": "manual",
-      "notes": "one-box wave 2a lazy python tenant host ec2 :8146, import-on-hit + idle evict 12m + hot cap 75 + env partition (router-asserted, mismatch refusal). pilots agenda/digest/affect + wave2c registry/discourse/cads importing canonical app.py; prod instances read canonical data/secrets, preview instances read the existing *-preview data/secrets (env-collapse parity). canonical + preview units untouched = rollback, no canonical flip. verification via api /lazy-py handle through host-router. wave3 casu tenant cap30 (module from casu-preview tree, prod/preview data+token+audit partitioned by env vars, request-time config, byte-capped payload cache); canonical casu/casu-preview units untouched rollback, no flip. wave3 ransom: preview-only tenant cap40 (api stdlib, render K subprocess), secretless + corpusless on ec2 until data/secrets migration (oz authority); prod assertion refuses 403, canonical+preview cloudzy units untouched rollback, no flip. wave3 player/blog/aohell lane: blog tenant cap25 (canonical app.py+redact sibling, prod/preview db+env partitioned, BASE=/blog both envs) + aohell tenant cap15 (package tenant, strip_prefix, app_factory, generation off \u2014 canonical db/groq secret stay cloudzy, no copy); frontend shells stay router S, canonical web origins untouched rollback, no flip.",
+      "notes": "one-box wave 2a lazy python tenant host ec2 :8146, import-on-hit + idle evict 12m + hot cap 75 + env partition (router-asserted, mismatch refusal). pilots agenda/digest/affect + wave2c registry/discourse/cads importing canonical app.py; prod instances read canonical data/secrets, preview instances read the existing *-preview data/secrets (env-collapse parity). canonical + preview units untouched = rollback, no canonical flip. verification via api /lazy-py handle through host-router. wave3 casu tenant cap30 (module from casu-preview tree, prod/preview data+token+audit partitioned by env vars, request-time config, byte-capped payload cache); canonical casu/casu-preview units untouched rollback, no flip. wave3 ransom: preview-only tenant cap40 (api stdlib, render K subprocess), secretless + corpusless on ec2 until data/secrets migration (oz authority); prod assertion refuses 403, canonical+preview cloudzy units untouched rollback, no flip. wave3 player/blog/aohell lane: blog tenant cap25 (canonical app.py+redact sibling, prod/preview db+env partitioned, BASE=/blog both envs) + aohell tenant cap15 (package tenant, strip_prefix, app_factory, generation off \u2014 canonical db/groq secret stay cloudzy, no copy); frontend shells stay router S, canonical web origins untouched rollback, no flip. [wave3b slice1 2026-12-25: canonical flips agenda/digest/affect/registry/discourse/cads/casu/switch-writer via host-router lazy dispatch, env forced in caddy; old units stopped+disabled except casu/casu-preview (audit scheduler) and budget (ssr/backup).]",
       "lazy": {
         "mode": "lazy-module",
         "cap_mb": 100,
@@ -2777,7 +2777,7 @@
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "budget",
       "preview_mode": "manual",
-      "notes": "the budget+ingest service itself, deployed by the driver service channel from this manifest (dec 11 2026); deploy.sh retired to archive/. first service deploy bootstraps against the old api (channel=service rejected, ledgered after deploy). box db/ledger under data/ is never in a sync set. backup: hourly budget-backup.timer POSTs /budget/backup; units sync via manifest, enabled once via ssh (driver installs one unit); s3 live, r2 env files optional until oz supplies cloudflare token.",
+      "notes": "the budget+ingest service itself, deployed by the driver service channel from this manifest (dec 11 2026); deploy.sh retired to archive/. first service deploy bootstraps against the old api (channel=service rejected, ledgered after deploy). box db/ledger under data/ is never in a sync set. backup: hourly budget-backup.timer POSTs /budget/backup; units sync via manifest, enabled once via ssh (driver installs one unit); s3 live, r2 env files optional until oz supplies cloudflare token. [wave3b 2026-12-25: /budget/switch[/<slug>[/mode]] flipped to switch-writer lazy tenant via host-router (regexp matcher, env forced prod; switchfoo + mode/extra stay on budget unit); budget.service NOT stopped - carries ssr/ingest/backup + rest of /budget, rollback caddy backup wave3b-switch-writer.]",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -2877,6 +2877,14 @@
               "upstream": "127.0.0.1:8008",
               "comment": "ssr toggle router (dec 12, 2026) - same service, :8008. canonical shell rewrites land here; switch decides prod/preview per request. no prefix strip."
             }
+          ],
+          "snippets": [
+            {
+              "marker": "@budget_switch path_regexp",
+              "anchor": "\thandle /ssr-host* {",
+              "position": "before",
+              "text": "\t# budget switch paths wave3b flip (dec 25, 2026) - switch-writer lazy tenant via host-router :8145, env forced prod; budget.service keeps ssr/ingest/backup + rest of /budget, rollback :8008.\n\t@budget_switch path_regexp ^/budget/switch(/[^/]+(/mode)?)?$\n\thandle @budget_switch {\n\t\turi query -env\n\t\turi replace /budget/switch /lazy-py/switch-writer/switch 1\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n\n"
+            }
           ]
         },
         "health_urls": [
@@ -2966,7 +2974,7 @@
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "digest",
       "preview_mode": "manual",
-      "notes": "daily tech digest editions api (dec 12, 2026): public reads (editions already public on dashboard /view), bearer-token ingest via publish.py from the space db; dashboard _sections-live fetches /digest/latest.json. box db data/digest.db never in a sync set. wave2 pilot tenant in lazy-python-host ec2 :8146 via api /lazy-py/digest (prod parity, preview partitioned); canonical digest unit untouched rollback, no flip.",
+      "notes": "daily tech digest editions api (dec 12, 2026): public reads (editions already public on dashboard /view), bearer-token ingest via publish.py from the space db; dashboard _sections-live fetches /digest/latest.json. box db data/digest.db never in a sync set. wave2 pilot tenant in lazy-python-host ec2 :8146 via api /lazy-py/digest (prod parity, preview partitioned); canonical digest unit untouched rollback, no flip. [wave3b 2026-12-25: canonical /digest flipped to lazy-python-host tenant via host-router (env forced prod); digest.service stopped+disabled, rollback caddy backup wave3b-digest + enable unit.]",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -2999,12 +3007,12 @@
         ],
         "unit_file": "digest.service",
         "caddy": {
-          "site": "api.casuconsulto.click",
-          "handles": [
+          "snippets": [
             {
-              "path": "/digest*",
-              "upstream": "127.0.0.1:8009",
-              "comment": "digest api (dec 12, 2026) - daily tech digest editions, backend on :8009. no prefix strip."
+              "marker": "handle /digest*",
+              "anchor": "\thandle /ssr-host* {",
+              "position": "before",
+              "text": "\t# digest api wave3b flip (dec 25, 2026) - lazy-python-host tenant via host-router :8145, env forced prod; rollback digest.service :8009.\n\thandle /digest* {\n\t\turi query -env\n\t\turi replace /digest /lazy-py/digest 1\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"
             }
           ]
         },
@@ -3041,7 +3049,7 @@
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "affect",
       "preview_mode": "manual",
-      "notes": "tacitus track-1 affect readout api (dec 21, 2026, slice A shadow only through baseline 2026-12-22..2027-01-05): public CORS reads (corner pet + dash fetch readout.json browser-side), bearer-token ingest from casu affect publish (src/affect-producers.js); state computed in casu, service stores/serves latest readout only, honest 404 before first ingest. box data/readout.json never in a sync set. spec casuconsulto/specs affect-state-chassis.md v0.4, casu kb affect-state. wave2 pilot tenant in lazy-python-host ec2 :8146 via api /lazy-py/affect (prod parity, preview partitioned); canonical affect unit untouched rollback, no flip.",
+      "notes": "tacitus track-1 affect readout api (dec 21, 2026, slice A shadow only through baseline 2026-12-22..2027-01-05): public CORS reads (corner pet + dash fetch readout.json browser-side), bearer-token ingest from casu affect publish (src/affect-producers.js); state computed in casu, service stores/serves latest readout only, honest 404 before first ingest. box data/readout.json never in a sync set. spec casuconsulto/specs affect-state-chassis.md v0.4, casu kb affect-state. wave2 pilot tenant in lazy-python-host ec2 :8146 via api /lazy-py/affect (prod parity, preview partitioned); canonical affect unit untouched rollback, no flip. [wave3b 2026-12-25: canonical /affect flipped to lazy-python-host tenant via host-router (env forced prod); affect.service stopped+disabled, rollback caddy backup wave3b-affect + enable unit.]",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -3076,12 +3084,12 @@
           "sudo": true,
           "validate_sudo": true,
           "reload_sudo": true,
-          "site": "api.casuconsulto.click",
-          "handles": [
+          "snippets": [
             {
-              "path": "/affect*",
-              "upstream": "127.0.0.1:8029",
-              "comment": "affect api (dec 21, 2026) - tacitus track-1 readout, shadow only, backend on :8029. no prefix strip."
+              "marker": "handle /affect*",
+              "anchor": "\thandle /ssr-host* {",
+              "position": "before",
+              "text": "\t# affect api wave3b flip (dec 25, 2026) - lazy-python-host tenant via host-router :8145, env forced prod; rollback affect.service :8029.\n\thandle /affect* {\n\t\turi query -env\n\t\turi replace /affect /lazy-py/affect 1\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"
             }
           ]
         },
@@ -3118,7 +3126,7 @@
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "agenda",
       "preview_mode": "manual",
-      "notes": "calendar extras api (dec 12, 2026): birthdays + one-off events, title/time only, bearer-gated reads; dedicated google oauth refresh token in box data/ (never in sync set), client id/secret optional env_files until oz provisions the oauth client; dashboard _sections-live fetches /agenda/extras.json server-side, snapshot fallback stale-marked. wave2 pilot tenant in lazy-python-host ec2 :8146 via api /lazy-py/agenda (prod parity, preview partitioned); canonical agenda unit untouched rollback, no flip.",
+      "notes": "calendar extras api (dec 12, 2026): birthdays + one-off events, title/time only, bearer-gated reads; dedicated google oauth refresh token in box data/ (never in sync set), client id/secret optional env_files until oz provisions the oauth client; dashboard _sections-live fetches /agenda/extras.json server-side, snapshot fallback stale-marked. wave2 pilot tenant in lazy-python-host ec2 :8146 via api /lazy-py/agenda (prod parity, preview partitioned); canonical agenda unit untouched rollback, no flip. [wave3b 2026-12-25: canonical /agenda flipped to lazy-python-host tenant via host-router (caddy rewrite /lazy-py/agenda, env forced prod); agenda.service stopped+disabled, rollback caddy backup wave3b-agenda + enable unit.]",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -3159,12 +3167,12 @@
         ],
         "unit_file": "agenda.service",
         "caddy": {
-          "site": "api.casuconsulto.click",
-          "handles": [
+          "snippets": [
             {
-              "path": "/agenda*",
-              "upstream": "127.0.0.1:8012",
-              "comment": "agenda api (dec 12, 2026) - calendar extras, backend on :8012. no prefix strip."
+              "marker": "handle /agenda*",
+              "anchor": "\thandle /ssr-host* {",
+              "position": "before",
+              "text": "\t# agenda api wave3b flip (dec 25, 2026) - lazy-python-host tenant via host-router :8145, env forced prod; rollback agenda.service :8012.\n\thandle /agenda* {\n\t\turi query -env\n\t\turi replace /agenda /lazy-py/agenda 1\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"
             }
           ]
         },
@@ -3548,7 +3556,7 @@
       "preview_label": "discourse",
       "preview_host": "discourse.preview.casuconsulto.click",
       "preview_mode": "service-instance",
-      "notes": "site-wide discourse layer (oz dec 13, 2026): living summaries + turn-by-turn dialectic history attachable to any property subject, annotation pins, visitor commentary retained raw/private and integrated by hand. private by default, serve-time redaction. preview instance is the separate discourse-preview service entry (ec2 :8015, /discourse-preview) because an api-path service has no cloudzy preview vhost shape; box db data/discourse.db never in a sync set. [dec 21 2026: discourse-preview merged in \u2014 preview is an environment (preview_service), not a separate property.]",
+      "notes": "site-wide discourse layer (oz dec 13, 2026): living summaries + turn-by-turn dialectic history attachable to any property subject, annotation pins, visitor commentary retained raw/private and integrated by hand. private by default, serve-time redaction. preview instance is the separate discourse-preview service entry (ec2 :8015, /discourse-preview) because an api-path service has no cloudzy preview vhost shape; box db data/discourse.db never in a sync set. [dec 21 2026: discourse-preview merged in \u2014 preview is an environment (preview_service), not a separate property.] [wave3b 2026-12-25: canonical /discourse + /discourse-preview flipped to lazy-python-host tenant via host-router (env forced prod/preview resp.); discourse+discourse-preview units stopped+disabled, rollback caddy backup wave3b-discourse + enable units. preview manifest endpoint links still name /discourse base (top-level BASE read; data partition correct).]",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -3583,12 +3591,12 @@
         ],
         "unit_file": "discourse.service",
         "caddy": {
-          "site": "api.casuconsulto.click",
-          "handles": [
+          "snippets": [
             {
-              "path": "/discourse*",
-              "upstream": "127.0.0.1:8010",
-              "comment": "discourse api (dec 13, 2026) - living summaries + dialectic turns, backend on :8010. no prefix strip."
+              "marker": "handle /discourse*",
+              "anchor": "\thandle /ssr-host* {",
+              "position": "before",
+              "text": "\t# discourse api wave3b flip (dec 25, 2026) - lazy-python-host tenant via host-router :8145, env forced prod; rollback discourse.service :8010.\n\thandle /discourse* {\n\t\turi query -env\n\t\turi replace /discourse /lazy-py/discourse 1\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"
             }
           ]
         },
@@ -3647,12 +3655,12 @@
         ],
         "unit_file": "discourse-preview.service",
         "caddy": {
-          "site": "api.casuconsulto.click",
-          "handles": [
+          "snippets": [
             {
-              "path": "/discourse-preview*",
-              "upstream": "127.0.0.1:8015",
-              "comment": "discourse api preview (dec 13, 2026) - backend on :8015. no prefix strip."
+              "marker": "handle /discourse-preview*",
+              "anchor": "\thandle /ssr-host* {",
+              "position": "before",
+              "text": "\t# discourse api preview wave3b flip (dec 25, 2026) - lazy-python-host tenant via host-router :8145, env forced preview; rollback discourse-preview.service :8015.\n\thandle /discourse-preview* {\n\t\turi replace /discourse-preview /lazy-py/discourse 1\n\t\turi query env preview\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"
             }
           ]
         },
@@ -3937,7 +3945,7 @@
       "preview_label": "registry",
       "preview_host": "registry.preview.casuconsulto.click",
       "preview_mode": "service-instance",
-      "notes": "site-wide registry service (oz dec 13, 2026): one record per project plus categories/stats/now, readable by every property, computed github rows, hub bundle + hub-cards fragment. api-path service exception like discourse (no subdomain/middleware front: no canonical page to flip, consumers address it by api path); preview instance is the separate registry-preview entry (ec2 :8018, /registry-preview). box db data/registry.db never in a sync set; seed.json seeds first boot only. [dec 21 2026: registry-preview merged in \u2014 preview is an environment (preview_service), not a separate property.]",
+      "notes": "site-wide registry service (oz dec 13, 2026): one record per project plus categories/stats/now, readable by every property, computed github rows, hub bundle + hub-cards fragment. api-path service exception like discourse (no subdomain/middleware front: no canonical page to flip, consumers address it by api path); preview instance is the separate registry-preview entry (ec2 :8018, /registry-preview). box db data/registry.db never in a sync set; seed.json seeds first boot only. [dec 21 2026: registry-preview merged in \u2014 preview is an environment (preview_service), not a separate property.] [wave3b 2026-12-25: canonical /registry + /registry-preview flipped to lazy-python-host tenant via host-router (env forced prod/preview resp.); registry+registry-preview units stopped+disabled, rollback caddy backup wave3b-registry + enable units. preview manifest endpoint links still name /registry base (top-level BASE read; data partition correct).]",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -3971,12 +3979,12 @@
         ],
         "unit_file": "registry.service",
         "caddy": {
-          "site": "api.casuconsulto.click",
-          "handles": [
+          "snippets": [
             {
-              "path": "/registry*",
-              "upstream": "127.0.0.1:8017",
-              "comment": "registry api (dec 13, 2026) - site-wide project registry, backend on :8017. no prefix strip."
+              "marker": "handle /registry*",
+              "anchor": "\thandle /ssr-host* {",
+              "position": "before",
+              "text": "\t# registry api wave3b flip (dec 25, 2026) - lazy-python-host tenant via host-router :8145, env forced prod; rollback registry.service :8017.\n\thandle /registry* {\n\t\turi query -env\n\t\turi replace /registry /lazy-py/registry 1\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"
             }
           ]
         },
@@ -4036,12 +4044,12 @@
         ],
         "unit_file": "registry-preview.service",
         "caddy": {
-          "site": "api.casuconsulto.click",
-          "handles": [
+          "snippets": [
             {
-              "path": "/registry-preview*",
-              "upstream": "127.0.0.1:8018",
-              "comment": "registry api preview (dec 13, 2026) - site-wide project registry, backend on :8018. no prefix strip."
+              "marker": "handle /registry-preview*",
+              "anchor": "\thandle /ssr-host* {",
+              "position": "before",
+              "text": "\t# registry api preview wave3b flip (dec 25, 2026) - lazy-python-host tenant via host-router :8145, env forced preview; rollback registry-preview.service :8018.\n\thandle /registry-preview* {\n\t\turi replace /registry-preview /lazy-py/registry 1\n\t\turi query env preview\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"
             }
           ]
         },
@@ -4946,7 +4954,7 @@
       "preview_label": "cads",
       "preview_host": "cads.preview.casuconsulto.click",
       "preview_mode": "service-instance",
-      "notes": "the battery (dec 14, 2026): stdlib python + sqlite ec2 :8006, /cads on api router. onboarded to the driver dec 14 for the battery build (spec named registry bootstrap as prerequisite); preview instance is the separate cads-preview entry (ec2 :8026, empty store). box data/ never in a sync set; db migration additive in app connect(). deploy.sh in repo retired by this manifest. [dec 21 2026: cads-preview merged in \u2014 preview is an environment (preview_service), not a separate property.]",
+      "notes": "the battery (dec 14, 2026): stdlib python + sqlite ec2 :8006, /cads on api router. onboarded to the driver dec 14 for the battery build (spec named registry bootstrap as prerequisite); preview instance is the separate cads-preview entry (ec2 :8026, empty store). box data/ never in a sync set; db migration additive in app connect(). deploy.sh in repo retired by this manifest. [dec 21 2026: cads-preview merged in \u2014 preview is an environment (preview_service), not a separate property.] [wave3b 2026-12-25: canonical /cads + cads.preview host flipped to lazy-python-host tenant via host-router (env forced prod/preview resp., preview root manifest + unknown-path 404 preserved in caddy); cads+cads-preview units stopped+disabled, rollback caddy backup wave3b-cads + enable units.]",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -4992,12 +5000,12 @@
           "sudo": true,
           "validate_sudo": true,
           "reload_sudo": true,
-          "site": "api.casuconsulto.click",
-          "handles": [
+          "snippets": [
             {
-              "path": "/cads*",
-              "upstream": "127.0.0.1:8006",
-              "comment": "cads/pems api (dec 11, 2026) - recovery measurements, backend on :8006. no prefix strip."
+              "marker": "handle /cads*",
+              "anchor": "\thandle /ssr-host* {",
+              "position": "before",
+              "text": "\t# cads/pems api wave3b flip (dec 25, 2026) - lazy-python-host tenant via host-router :8145, env forced prod; rollback cads.service :8006.\n\thandle /cads* {\n\t\turi query -env\n\t\turi replace /cads /lazy-py/cads 1\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"
             }
           ]
         }
@@ -5069,7 +5077,7 @@
               "marker": "cads.preview.casuconsulto.click",
               "anchor": "api.casuconsulto.click {\n",
               "position": "before",
-              "text": "# the battery api preview (dec 14, 2026) - empty store, backend on :8026.\ncads.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8026\n}\n\n"
+              "text": "# the battery api preview wave3b flip (dec 25, 2026) - lazy-python-host cads tenant env=preview via host-router :8145; rollback cads-preview.service :8026.\ncads.preview.casuconsulto.click {\n\t# reflectionbot-binary 2026-12-22: oz policy \u2014 training crawler welcome on text, blocked on binary media (egress)\n\t@reflectionbot_binary {\n\t\theader_regexp User-Agent (?i)Reflectionbot\n\t\tpath_regexp (?i)\\.(mp3|wav|flac|ogg|oga|m4a|aac|opus|aiff|wma|mid|midi|mp4|webm|mov|mkv|avi|m4v|zip|tar|gz|tgz|bz2|xz|7z|rar|zst|pdf|wasm|png|jpg|jpeg|gif|webp|avif|ico|bmp|tif|tiff|woff|woff2|ttf|otf|eot|exe|dmg|iso|bin|deb|rpm|apk|msi|dll|so|dylib)$\n\t}\n\trespond @reflectionbot_binary 403\n\t@cads_root {\n\t\tmethod GET\n\t\tpath /\n\t}\n\thandle @cads_root {\n\t\turi replace / /lazy-py/cads 1\n\t\turi query env preview\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\thandle /cads* {\n\t\turi replace /cads /lazy-py/cads 1\n\t\turi query env preview\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\thandle {\n\t\theader Content-Type \"application/json; charset=utf-8\"\n\t\trespond \"{\\\"error\\\": \\\"no such route\\\", \\\"manifest\\\": \\\"/cads/manifest.json\\\"}\" 404\n\t}\n}\n\n"
             }
           ]
         }
@@ -6511,7 +6519,7 @@
       "preview_label": "casu-api",
       "preview_host": "api.casuconsulto.click",
       "preview_mode": "service-instance",
-      "notes": "casu server read-only slice v1 (oz dec 19 2026): structure/status/process/store/log inventory under existing api host /casu, ec2 :8034, GET/HEAD only public summary sensitive excluded, auth owed actions/private v2. panel gathers status.json. [dec 21 2026: casu-api-preview merged in \u2014 preview is an environment (preview_service), not a separate property.] [wave3 2026-12-25: env-collapse into lazy python tenant casu cap30, preview proof via /lazy-py/casu, canonical /casu unit untouched rollback, no flip.]",
+      "notes": "casu server read-only slice v1 (oz dec 19 2026): structure/status/process/store/log inventory under existing api host /casu, ec2 :8034, GET/HEAD only public summary sensitive excluded, auth owed actions/private v2. panel gathers status.json. [dec 21 2026: casu-api-preview merged in \u2014 preview is an environment (preview_service), not a separate property.] [wave3 2026-12-25: env-collapse into lazy python tenant casu cap30, preview proof via /lazy-py/casu, canonical /casu unit untouched rollback, no flip.] [wave3b 2026-12-25: canonical /casu + /casu-preview flipped to lazy-python-host tenant via host-router (env forced prod/preview resp.; prod now serves env-collapse code shape mode=read-only + env field, preview manifest base /casu); casu+casu-preview units HELD active+enabled as audit-scheduler owners (scheduler only runs under __main__), rollback caddy backup wave3b-casu. stopping units waits scheduler extraction.]",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -6528,12 +6536,12 @@
         ],
         "unit_file": "casu.service",
         "caddy": {
-          "site": "api.casuconsulto.click",
-          "handles": [
+          "snippets": [
             {
-              "path": "/casu*",
-              "upstream": "127.0.0.1:8034",
-              "comment": "casu server read-only /casu ec2 :8034 no prefix strip"
+              "marker": "handle /casu*",
+              "anchor": "\thandle /ssr-host* {",
+              "position": "before",
+              "text": "\t# casu wave3b flip (dec 25, 2026) - lazy-python-host tenant via host-router :8145, env forced prod; casu.service stays as audit-scheduler owner, rollback :8034.\n\thandle /casu* {\n\t\turi query -env\n\t\turi replace /casu /lazy-py/casu 1\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"
             }
           ]
         },
@@ -6571,12 +6579,12 @@
         ],
         "unit_file": "casu-preview.service",
         "caddy": {
-          "site": "api.casuconsulto.click",
-          "handles": [
+          "snippets": [
             {
-              "path": "/casu-preview*",
-              "upstream": "127.0.0.1:8033",
-              "comment": "casu server read-only /casu-preview ec2 :8033 no prefix strip"
+              "marker": "handle /casu-preview*",
+              "anchor": "\thandle /ssr-host* {",
+              "position": "before",
+              "text": "\t# casu preview wave3b flip (dec 25, 2026) - lazy-python-host tenant via host-router :8145, env forced preview; casu-preview.service stays as audit-scheduler owner, rollback :8033.\n\thandle /casu-preview* {\n\t\turi replace /casu-preview /lazy-py/casu 1\n\t\turi query env preview\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"
             }
           ]
         },

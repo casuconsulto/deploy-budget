@@ -213,6 +213,59 @@ not onboarded, blocker named (secrets column = env names only):
   (`/lazy-node/player/...`, `/lazy-py/blog/...`,
   `/lazy-py/aohell/...`, `?env=preview`) + accounting.
 
+## wave 3b slice 1 canonical flips (2026-12-25)
+
+- flipped canonical routing to the lazy python host via
+  host-router for agenda, digest, affect, registry (+preview),
+  discourse (+preview), cads (+cads.preview host), casu
+  (+preview), and deploy-budget switch paths only
+  (`/budget/switch[/<slug>[/mode]]`, regexp matcher so
+  `/budget/switchfoo` and `.../mode/extra` stay on the budget
+  unit). caddy rewrites the canonical path to
+  `/lazy-py/<tenant>/...`, proxies to host-router :8145, and
+  forces env (`uri query -env` prod, `uri query env preview`
+  preview) so a client `?env=` can never cross envs on a
+  canonical path; `/lazy-py/...?env=` remains the explicit
+  lazy handle. registry manifests now carry these blocks as
+  caddy snippets (driver `apply_caddy` idempotent against the
+  live file, verified), so a future service deploy does not
+  revert a flip.
+- proof per property: baseline canonical health/token/body
+  hashes matched post-flip (agenda extras 401, digest latest,
+  affect readout, registry/discourse/cads health+token both
+  envs, cads lifelog + preview root manifest, switch mode +
+  unauthed 401s, budget/ingest health + token untouched).
+  named diffs: registry/discourse preview manifest endpoint
+  links name the prod base (`BASE` is a top-level env read,
+  tenant preview instance serves under `/registry` /
+  `/discourse`; data partition verified by counts), casu prod
+  now serves the env-collapse code shape (`mode: read-only`,
+  `env` field, compact json; was `read-only v1` pretty) and
+  casu-preview manifest base is `/casu`.
+- old units stopped+disabled after proof: agenda, digest,
+  affect, registry, registry-preview, discourse,
+  discourse-preview, cads, cads-preview. held: casu +
+  casu-preview stay active+enabled as audit-scheduler owners
+  (scheduler only runs under `__main__`; stopping waits
+  scheduler extraction to its own unit/timer), budget stays
+  (ssr/ingest/backup + rest of `/budget`).
+- rollback per property: restore the named caddy backup
+  (`/etc/caddy/Caddyfile.bak-wave3b-<property>-<ts>` on ec2),
+  reload caddy, `systemctl enable --now` the old unit(s).
+  backups: agenda 20261225224157, digest 20261225224214,
+  affect 20261225224228, registry 20261225224241, discourse
+  20261225224303, cads 20261225224323, casu 20261225224341,
+  switch-writer 20261225224358 (utc).
+- deploy caveat: tenant code is the canonical `app.py` in each
+  project dir; a service deploy syncs code + restarts the old
+  unit (resurrecting it) while caddy keeps serving the tenant,
+  and a resident tenant keeps old code until idle eviction
+  (12m) or lazy-host restart. token verify reads the token
+  file per request, so it can pass on stale resident code.
+  deploy path for flipped tenants needs a tenant-aware shape
+  (sync + evict/restart lazy host, no unit restart) — named
+  debt, not built in this slice.
+
 ## wave 3b slice 3 (2026-12-25): blog flipped, player/aohell/ransom held
 
 - blog api FLIPPED: canonical `api.casuconsulto.click/blog*` +
