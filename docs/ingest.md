@@ -19,8 +19,17 @@ bundle code: `service/ingest.py`; http routing + auth:
 a bundle is a tar.gz with `manifest.json` at its root plus the
 files the manifest describes. nothing else: tar contents must
 match the manifest exactly, no extra or missing files, no
-absolute or `..` paths, no links/devices, bundle ≤ 50mb, file
-≤ 20mb.
+absolute or `..` paths, no links/devices, bundle ≤ 50mb
+compressed, file ≤ 20mb, decompressed total ≤ 64mb, manifest
+≤ 4mb, ≤ 10000 files. ingest streams (wave 3): tar stream
+mode, chunked sha256 + secret scan, files spool to staging on
+disk and promote into the object store only after the whole
+bundle validates — heap holds a chunk and the manifest,
+regardless of bundle size; a rejected bundle leaves no
+objects. active files serve by sendfile/stream with the
+manifest sha as etag (304/HEAD read no body); request threads
+are bounded (`BUDGET_MAX_THREADS`, default 16) and one ingest
+runs at a time.
 
 ```json
 {

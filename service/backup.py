@@ -93,6 +93,19 @@ def sha256_hex(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def sha256_file(path):
+    """Streaming file hash — backup never holds an object or
+    the ledger snapshot whole in heap (wave 3 cap work)."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        while True:
+            chunk = fh.read(64 * 1024)
+            if not chunk:
+                break
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 # ---------------------------------------------------------------- s3 client
 
 class S3Error(Exception):
@@ -128,12 +141,16 @@ class S3Client:
         return url + (f"?{query}" if query else "")
 
     def _request(self, method, key="", body=b"", query="",
-                 headers=None, retries=10):
+                 headers=None, retries=10, body_file=None,
+                 body_sha256=None, body_size=None):
         url = self._url(key, query)
         last = None
         for attempt in range(retries):
             try:
-                return self._request_once(method, url, body, headers)
+                return self._request_once(
+                    method, url, body, headers,
+                    body_file=body_file, body_sha256=body_sha256,
+                    body_size=body_size)
             except (urllib.error.URLError, ConnectionError,
                     TimeoutError, http.client.IncompleteRead,
                     http.client.RemoteDisconnected) as exc:
@@ -144,12 +161,14 @@ class S3Client:
                 time.sleep(1 + attempt * 2)
         raise S3Error(f"{method} {key}: {last}")
 
-    def _request_once(self, method, url, body, headers):
+    def _request_once(self, method, url, body, headers,
+                      body_file=None, body_sha256=None,
+                      body_size=None):
         parsed = urllib.parse.urlparse(url)
         now = now_utc()
         amz = now.strftime("%Y%m%dT%H%M%SZ")
         date = now.strftime("%Y%m%d")
-        payload_hash = sha256_hex(body)
+        payload_hash = body_sha256 or sha256_hex(body)
         hdrs = {"host": parsed.netloc, "x-amz-date": amz,
                 "x-amz-content-sha256": payload_hash}
         if self.session_token:
@@ -182,18 +201,31 @@ class S3Client:
         hdrs["Authorization"] = (
             f"AWS4-HMAC-SHA256 Credential={self.access_key}/{scope}, "
             f"SignedHeaders={signed}, Signature={signature}")
+        if method in ("GET", "HEAD"):
+            data = None
+        elif body_file is not None:
+            # file object: http.client streams it in blocks;
+            # content-length must be explicit for sigv4 hosts.
+            hdrs["content-length"] = str(body_size)
+            data = open(body_file, "rb")
+        else:
+            data = body
         req = urllib.request.Request(
-            url, data=body if method not in ("GET", "HEAD") else None,
-            headers=hdrs, method=method)
+            url, data=data, headers=hdrs, method=method)
         try:
             with self._opener(req, timeout=60) as resp:
-                return resp.status, dict(resp.headers), resp.read()
+                return resp.status, dict(resp.headers), \
+                    resp.read(8 * 1024 * 1024)
         except urllib.error.HTTPError as exc:
-            data = exc.read()
+            data = exc.read(64 * 1024)
             raise S3Error(
                 f"{method} {url} -> {exc.code}: "
                 f"{data[:300].decode('utf-8', 'replace')}",
                 status=exc.code)
+        finally:
+            if body_file is not None and data is not None \
+                    and hasattr(data, "close"):
+                data.close()
 
     def put(self, key, body, content_type="application/octet-stream",
             sha256=None):
@@ -202,6 +234,19 @@ class S3Client:
             headers["x-amz-meta-sha256"] = sha256
         status, _, _ = self._request("PUT", key, body,
                                      headers=headers)
+        return status
+
+    def put_file(self, key, path, content_type=
+                 "application/octet-stream", sha256=None):
+        """Streamed put from disk; sha256 is the sigv4 payload
+        hash (caller computed it streaming) and rides as the
+        meta header too, same as put()."""
+        headers = {"content-type": content_type}
+        if sha256:
+            headers["x-amz-meta-sha256"] = sha256
+        status, _, _ = self._request(
+            "PUT", key, headers=headers, body_file=path,
+            body_sha256=sha256, body_size=os.path.getsize(path))
         return status
 
     def head(self, key):
@@ -338,18 +383,19 @@ def prune_tmp_snapshots(keep=TMP_SNAPSHOT_KEEP, parent=None):
 
 
 def collect(db_path, ingest_root, config_files=None):
-    """Gather everything a restore needs, as {key: (bytes, sha)}.
+    """Gather everything a restore needs.
 
-    objects are referenced by path instead of loaded whole when
-    large — at our scale (mb) loading is fine and keeps the code
-    honest; revisit if bundles grow past ~100mb total.
-    """
+    small config/pointer items ride as {key: (bytes, sha)};
+    the ledger snapshot and bundle objects stay files on disk
+    (paths + streamed hashes) — wave 3: backup holds no whole
+    object in heap. caller owns collected["tmp"] cleanup
+    (run_backup removes it after every destination)."""
     items = {}
     tmp = tempfile.mkdtemp(prefix="deploy-backup-")
     snap = os.path.join(tmp, "budget.db")
     snapshot_db(db_path, snap)
-    with open(snap, "rb") as fh:
-        data = fh.read()
+    snap_sha = sha256_file(snap)
+    snap_size = os.path.getsize(snap)
     conn = sqlite3.connect(f"file:{snap}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     counts = {}
@@ -367,7 +413,6 @@ def collect(db_path, ingest_root, config_files=None):
     except sqlite3.Error:
         pass
     conn.close()
-    items["ledger_snapshot"] = (data, sha256_hex(data))
     items["config/switches.json"] = _json_item(
         {"switches": switches})
     pointers = {}
@@ -396,12 +441,11 @@ def collect(db_path, ingest_root, config_files=None):
             with open(path, "rb") as fh:
                 raw = fh.read()
             items[f"config/{label}"] = (raw, sha256_hex(raw))
-    # snapshot bytes are in memory now; the scratch dir must not
-    # outlive collect (it leaked 5.4M/run before dec 22 2026)
-    shutil.rmtree(tmp, ignore_errors=True)
     return {"items": items, "objects": objects, "counts": counts,
             "pointers": pointers, "switches": switches,
-            "tmp": None}
+            "snapshot": {"path": snap, "sha256": snap_sha,
+                         "size": snap_size},
+            "tmp": tmp}
 
 
 def _json_item(obj):
@@ -437,22 +481,29 @@ def backup_to(client, collected, at, host):
         if key in existing:
             skipped += 1
             continue
-        with open(path, "rb") as fh:
-            data = fh.read()
-        if sha256_hex(data) != sha:
+        actual = sha256_file(path)
+        if actual != sha:
             raise S3Error(f"object {sha} on disk hashes to "
-                          f"{sha256_hex(data)} — store corrupt, "
+                          f"{actual} — store corrupt, "
                           "refusing to back up corruption")
-        client.put(key, data, sha256=sha)
+        if hasattr(client, "put_file"):
+            client.put_file(key, path, sha256=sha)
+        else:
+            with open(path, "rb") as fh:
+                client.put(key, fh.read(), sha256=sha)
         uploaded += 1
     written = {}
-    snap_data, snap_sha = collected["items"]["ledger_snapshot"]
+    snapshot = collected["snapshot"]
+    snap_sha = snapshot["sha256"]
     ledger_key = f"{PREFIX}ledger/{ts}.db"
-    client.put(ledger_key, snap_data, sha256=snap_sha)
+    if hasattr(client, "put_file"):
+        client.put_file(ledger_key, snapshot["path"],
+                        sha256=snap_sha)
+    else:
+        with open(snapshot["path"], "rb") as fh:
+            client.put(ledger_key, fh.read(), sha256=snap_sha)
     written[ledger_key] = snap_sha
     for key, (data, sha) in sorted(collected["items"].items()):
-        if key == "ledger_snapshot":
-            continue
         full = PREFIX + key
         client.put(full, data,
                    content_type="application/json", sha256=sha)
@@ -463,7 +514,7 @@ def backup_to(client, collected, at, host):
         "source_host": host,
         "ledger_key": ledger_key,
         "ledger_sha256": snap_sha,
-        "ledger_bytes": len(snap_data),
+        "ledger_bytes": snapshot["size"],
         "counts": collected["counts"],
         "pointers": collected["pointers"],
         "switches": collected["switches"],
@@ -517,20 +568,27 @@ def run_backup(db_path, ingest_root, destinations=None, at=None,
     prune_tmp_snapshots()
     collected = collect(db_path, ingest_root,
                         config_files or default_config_files())
-    prune_tmp_snapshots()
-    host = socket.gethostname()
-    results = {}
-    for name, client in sorted(destinations.items()):
-        try:
-            manifest = backup_to(client, collected, at, host)
-            results[name] = {"ok": True, "bucket": client.bucket,
-                             "manifest": manifest}
-        except Exception as exc:  # per-destination isolation
-            results[name] = {"ok": False, "bucket": client.bucket,
-                             "error": f"{type(exc).__name__}: {exc}"}
-    return {"ok": any(r["ok"] for r in results.values()),
-            "at": iso(at), "destinations": results,
-            "counts": collected["counts"]}
+    try:
+        host = socket.gethostname()
+        results = {}
+        for name, client in sorted(destinations.items()):
+            try:
+                manifest = backup_to(client, collected, at, host)
+                results[name] = {"ok": True,
+                                 "bucket": client.bucket,
+                                 "manifest": manifest}
+            except Exception as exc:  # per-destination isolation
+                results[name] = {
+                    "ok": False, "bucket": client.bucket,
+                    "error": f"{type(exc).__name__}: {exc}"}
+        return {"ok": any(r["ok"] for r in results.values()),
+                "at": iso(at), "destinations": results,
+                "counts": collected["counts"]}
+    finally:
+        # snapshot scratch must not outlive the run (it leaked
+        # 5.4M/run before dec 22 2026)
+        if collected.get("tmp"):
+            shutil.rmtree(collected["tmp"], ignore_errors=True)
 
 
 # ---------------------------------------------------------------- restore

@@ -45,13 +45,17 @@ and calls in here with an open sqlite connection (the budget db)
 plus, for ledger writes, app.py's entry inserter. stdlib only.
 """
 
+import ctypes
+import gc
 import hashlib
 import io
 import json
 import mimetypes
 import os
 import re
+import shutil
 import tarfile
+import tempfile
 import urllib.error
 import urllib.request
 import uuid
@@ -83,6 +87,16 @@ FORM_VERSION = 1
 KINDS = ("data", "template", "assets", "fragment")
 MAX_BUNDLE_BYTES = 50 * 1024 * 1024   # compressed tar.gz body
 MAX_FILE_BYTES = 20 * 1024 * 1024     # any single file in it
+# wave 3 cap work (one-box plan, budget cap 25): ingest streams,
+# so decompressed bytes land on disk, never in heap. the total
+# cap is the zip-bomb wall the old parse_bundle lacked (heap
+# inspection 2026-12-23: live bundles max 40.0mb total, 676
+# files — caps sit above observed legit shape, below abuse).
+MAX_TOTAL_BYTES = 64 * 1024 * 1024    # decompressed, all files
+MAX_MANIFEST_BYTES = 4 * 1024 * 1024  # manifest.json itself
+MAX_FILES = 10000
+CHUNK_BYTES = 64 * 1024
+SCAN_TAIL_BYTES = 8192
 VERIFY_TIMEOUT = 10                   # seconds per verify check
 PROJECT_RE = re.compile(r"[a-z0-9][a-z0-9._-]*\Z")
 SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
@@ -238,6 +252,37 @@ def _scan_secrets(path, data):
                 "never in a bundle")
 
 
+class _SecretScanner:
+    """Incremental _scan_secrets over streamed chunks.
+
+    each feed scans tail+chunk and keeps the last
+    SCAN_TAIL_BYTES, so a credential split across a chunk
+    boundary is still seen whole: every pattern's shortest
+    match is far under the tail, and a match that starts in an
+    earlier chunk satisfies its {20,} run inside the window
+    that first contains enough of it."""
+
+    def __init__(self, path):
+        self.path = path
+        self.tail = b""
+
+    def feed(self, chunk):
+        window = self.tail + chunk
+        _scan_secrets(self.path, window)
+        self.tail = window[-SCAN_TAIL_BYTES:]
+
+
+def trim_memory():
+    """gc + malloc_trim: hand arena pages back after a spike
+    (ingest), so footprint tracks live data, not the historical
+    peak (wave 0 heap verdict). no-op where libc trim absent."""
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except Exception:
+        pass
+
+
 def _validate_manifest(manifest, project):
     """Validate manifest structure/provenance; return normalized
     (kinds, files-by-path). raises IngestError naming the problem;
@@ -266,6 +311,10 @@ def _validate_manifest(manifest, project):
     files = manifest.get("files")
     if not isinstance(files, list) or not files:
         raise IngestError("manifest files must be a non-empty list")
+    if len(files) > MAX_FILES:
+        raise IngestError(
+            f"manifest lists {len(files)} files, over the "
+            f"{MAX_FILES}-file cap", status=413)
     by_path = {}
     for entry in files:
         if not isinstance(entry, dict):
@@ -291,6 +340,12 @@ def _validate_manifest(manifest, project):
                 f"file {path} is {size} bytes, over the "
                 f"{MAX_FILE_BYTES}-byte per-file cap", status=413)
         by_path[path] = {"path": path, "sha256": sha, "bytes": size}
+    declared_total = sum(e["bytes"] for e in by_path.values())
+    if declared_total > MAX_TOTAL_BYTES:
+        raise IngestError(
+            f"manifest declares {declared_total} decompressed "
+            f"bytes, over the {MAX_TOTAL_BYTES}-byte total cap",
+            status=413)
 
     entrypoints = manifest.get("entrypoints") or {}
     if not isinstance(entrypoints, dict) or any(
@@ -361,103 +416,233 @@ def _validate_manifest(manifest, project):
     return kinds, by_path
 
 
-def parse_bundle(raw, project):
-    """Validate tar.gz bundle bytes for `project`.
+class _CountingReader:
+    """Bounded view of the request body stream: reads at most
+    `length` bytes (the Content-Length; keep-alive must not
+    swallow the next request) and refuses past the compressed
+    cap while streaming, not after buffering."""
 
-    returns (manifest, kinds, files) where files maps path ->
-    bytes. every rejection is an IngestError with the reason named:
-    form, project mismatch, kind, provenance, template parity,
-    unsafe/traversal paths, symlink/device members, extra or
-    missing files vs the manifest, hash/size mismatch, size caps,
-    secret-shaped content. nothing is stored here — submit() does
-    that only after the whole bundle validates, so a rejected
-    bundle leaves no objects behind.
+    def __init__(self, stream, length=None):
+        self.stream = stream
+        self.remaining = length
+        self.total = 0
+
+    def read(self, size=-1):
+        if self.remaining is not None:
+            if self.remaining <= 0:
+                return b""
+            size = self.remaining if size < 0 else min(
+                size, self.remaining)
+        data = self.stream.read(size)
+        if data:
+            self.total += len(data)
+            if self.remaining is not None:
+                self.remaining -= len(data)
+            if self.total > MAX_BUNDLE_BYTES:
+                raise IngestError(
+                    f"bundle over the {MAX_BUNDLE_BYTES}-byte "
+                    "compressed cap", status=413)
+        return data
+
+    def drain(self):
+        """Consume any unread body bytes (tar padding / gzip
+        trailer) so a keep-alive connection stays in sync."""
+        while self.read(CHUNK_BYTES):
+            pass
+
+
+def _stage_bundle(stream, project, staging_dir, length=None):
+    """Stream-validate a tar.gz bundle, spooling files to disk.
+
+    tar stream mode (r|gz): one member at a time, chunked
+    sha256 + secret scan, contents written to staging files —
+    heap holds one chunk, the manifest (capped), and per-file
+    metadata, regardless of bundle size. caps enforced as
+    bytes arrive: compressed, per-file, total decompressed,
+    manifest, file count. manifest may sit anywhere in the
+    tar; files spool before it is read and are checked against
+    it after (exact set, size, sha256, deploy-token serving).
+
+    returns (manifest, kinds, staged, total) where staged maps
+    path -> {sha256, bytes, staged_path}. raises IngestError;
+    the caller owns staging_dir cleanup either way, so a
+    rejected bundle leaves no objects behind.
     """
     if not valid_project(project):
         raise IngestError(f"invalid project slug: {project!r}")
-    if len(raw) > MAX_BUNDLE_BYTES:
-        raise IngestError(
-            f"bundle is {len(raw)} bytes, over the "
-            f"{MAX_BUNDLE_BYTES}-byte cap", status=413)
+    reader = _CountingReader(stream, length)
+    staged = {}
+    manifest_raw = None
+    total = 0
     try:
-        archive = tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz")
-        members = archive.getmembers()
+        archive = tarfile.open(fileobj=reader, mode="r|gz")
+        for member in archive:
+            name = member.name
+            # tar writers commonly prefix ./ — normalize that
+            # one spelling, reject everything else unsafe.
+            if name.startswith("./"):
+                name = name[2:]
+            if member.isdir():
+                if name and not _safe_relpath(name.rstrip("/")):
+                    raise IngestError(
+                        f"unsafe directory in bundle: "
+                        f"{member.name!r}")
+                continue
+            if not member.isfile():
+                raise IngestError(
+                    f"bundle member {member.name!r} is not a "
+                    "regular file (links/devices are not part "
+                    "of the form)")
+            if not _safe_relpath(name):
+                raise IngestError(
+                    f"unsafe path in bundle: {member.name!r}")
+            if name == "manifest.json":
+                if manifest_raw is not None:
+                    raise IngestError(
+                        "duplicate file in bundle: manifest.json")
+                if member.size > MAX_MANIFEST_BYTES:
+                    raise IngestError(
+                        f"manifest.json is {member.size} bytes, "
+                        f"over the {MAX_MANIFEST_BYTES}-byte cap",
+                        status=413)
+                scanner = _SecretScanner(name)
+                chunks, seen = [], 0
+                source = archive.extractfile(member)
+                while True:
+                    chunk = source.read(CHUNK_BYTES) \
+                        if source else b""
+                    if not chunk:
+                        break
+                    seen += len(chunk)
+                    if seen > MAX_MANIFEST_BYTES:
+                        raise IngestError(
+                            "manifest.json over the "
+                            f"{MAX_MANIFEST_BYTES}-byte cap",
+                            status=413)
+                    scanner.feed(chunk)
+                    chunks.append(chunk)
+                if seen != member.size:
+                    raise IngestError(
+                        "file manifest.json: truncated in tarball")
+                manifest_raw = b"".join(chunks)
+                continue
+            if name in staged:
+                raise IngestError(f"duplicate file in bundle: {name}")
+            if len(staged) >= MAX_FILES:
+                raise IngestError(
+                    f"bundle over the {MAX_FILES}-file cap",
+                    status=413)
+            if member.size > MAX_FILE_BYTES:
+                raise IngestError(
+                    f"file {name} is {member.size} bytes, over "
+                    f"the {MAX_FILE_BYTES}-byte per-file cap",
+                    status=413)
+            total += member.size
+            if total > MAX_TOTAL_BYTES:
+                raise IngestError(
+                    f"bundle decompressed total over the "
+                    f"{MAX_TOTAL_BYTES}-byte cap", status=413)
+            staged_path = os.path.join(
+                staging_dir, str(len(staged)))
+            digest = hashlib.sha256()
+            scanner = _SecretScanner(name)
+            seen = 0
+            source = archive.extractfile(member)
+            with open(staged_path, "wb") as out:
+                while True:
+                    chunk = source.read(CHUNK_BYTES) \
+                        if source else b""
+                    if not chunk:
+                        break
+                    seen += len(chunk)
+                    if seen > MAX_FILE_BYTES or \
+                            total - member.size + seen \
+                            > MAX_TOTAL_BYTES:
+                        raise IngestError(
+                            f"file {name}: streamed size over "
+                            "cap", status=413)
+                    digest.update(chunk)
+                    scanner.feed(chunk)
+                    out.write(chunk)
+            if seen != member.size:
+                raise IngestError(
+                    f"file {name}: truncated in tarball")
+            staged[name] = {"path": name,
+                            "sha256": digest.hexdigest(),
+                            "bytes": seen,
+                            "staged_path": staged_path}
+        reader.drain()
+    except IngestError:
+        raise
     except (tarfile.TarError, EOFError, OSError) as exc:
         raise IngestError(f"not a readable tar.gz bundle: {exc}")
-    contents = {}
-    for member in members:
-        name = member.name
-        # tar writers commonly prefix ./ — normalize that one
-        # spelling, reject everything else unsafe as written.
-        if name.startswith("./"):
-            name = name[2:]
-        if member.isdir():
-            if name and not _safe_relpath(name.rstrip("/")):
-                raise IngestError(f"unsafe directory in bundle: "
-                                  f"{member.name!r}")
-            continue
-        if not member.isfile():
-            raise IngestError(
-                f"bundle member {member.name!r} is not a regular "
-                "file (links/devices are not part of the form)")
-        if not _safe_relpath(name):
-            raise IngestError(f"unsafe path in bundle: {member.name!r}")
-        if name in contents:
-            raise IngestError(f"duplicate file in bundle: {name}")
-        if member.size > MAX_FILE_BYTES and name != "manifest.json":
-            raise IngestError(
-                f"file {name} is {member.size} bytes, over the "
-                f"{MAX_FILE_BYTES}-byte per-file cap", status=413)
-        extracted = archive.extractfile(member)
-        data = extracted.read() if extracted else b""
-        if len(data) != member.size:
-            raise IngestError(f"file {name}: truncated in tarball")
-        contents[name] = data
-    if "manifest.json" not in contents:
+    if manifest_raw is None:
         raise IngestError("bundle has no manifest.json at its root")
-    _scan_secrets("manifest.json", contents["manifest.json"])
     try:
-        manifest = json.loads(contents["manifest.json"].decode())
+        manifest = json.loads(manifest_raw.decode())
     except (ValueError, UnicodeDecodeError) as exc:
         raise IngestError(f"manifest.json is not valid json: {exc}")
     kinds, declared = _validate_manifest(manifest, project)
-    actual = set(contents) - {"manifest.json"}
-    if actual != set(declared):
-        extra = sorted(actual - set(declared))
-        missing_files = sorted(set(declared) - actual)
+    if set(staged) != set(declared):
+        extra = sorted(set(staged) - set(declared))
+        missing_files = sorted(set(declared) - set(staged))
         detail = []
         if extra:
             detail.append(f"not in manifest: {', '.join(extra)}")
         if missing_files:
-            detail.append(f"in manifest but absent: "
-                          f"{', '.join(missing_files)}")
+            detail.append(
+                f"in manifest but absent: {', '.join(missing_files)}")
         raise IngestError(
             "tar contents must match the manifest exactly ("
             + "; ".join(detail) + ")")
-    files = {}
     for path, spec in declared.items():
-        data = contents[path]
-        if len(data) != spec["bytes"]:
+        got = staged[path]
+        if got["bytes"] != spec["bytes"]:
             raise IngestError(
-                f"file {path}: manifest says {spec['bytes']} bytes, "
-                f"tarball carries {len(data)}")
-        digest = hashlib.sha256(data).hexdigest()
-        if digest != spec["sha256"]:
+                f"file {path}: manifest says {spec['bytes']} "
+                f"bytes, tarball carries {got['bytes']}")
+        if got["sha256"] != spec["sha256"]:
             raise IngestError(
                 f"file {path}: sha256 mismatch (manifest "
-                f"{spec['sha256'][:12]}…, actual {digest[:12]}…)")
-        _scan_secrets(path, data)
-        files[path] = data
+                f"{spec['sha256'][:12]}…, actual "
+                f"{got['sha256'][:12]}…)")
     token = _clean(manifest["provenance"].get("deploy_token"))
     if token:
-        served = files.get(".deploy-token", b"").decode(
-            errors="replace")
+        entry = staged.get(".deploy-token")
+        served = ""
+        if entry is not None and entry["bytes"] <= CHUNK_BYTES:
+            with open(entry["staged_path"], "rb") as fh:
+                served = fh.read().decode(errors="replace")
         if f"token={token}" not in served:
             raise IngestError(
                 "provenance carries a deploy_token but the bundle "
                 "has no .deploy-token file serving it; a shipment "
                 "is only successful when its token is observable")
-    return manifest, kinds, files
+    return manifest, kinds, staged, total
+
+
+def parse_bundle(raw, project):
+    """Validate tar.gz bundle bytes; (manifest, kinds, files).
+
+    compatibility shape for in-process callers that want the
+    bytes back — the http path uses submit_stream and never
+    materializes files in heap. validation itself streams to
+    a temp staging dir either way."""
+    if len(raw) > MAX_BUNDLE_BYTES:
+        raise IngestError(
+            f"bundle is {len(raw)} bytes, over the "
+            f"{MAX_BUNDLE_BYTES}-byte cap", status=413)
+    staging = tempfile.mkdtemp(prefix="ingest-stage-")
+    try:
+        manifest, kinds, staged, _total = _stage_bundle(
+            io.BytesIO(raw), project, staging, length=len(raw))
+        files = {}
+        for path, entry in staged.items():
+            with open(entry["staged_path"], "rb") as fh:
+                files[path] = fh.read()
+        return manifest, kinds, files
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
 
 
 # ------------------------------------------------------------------ store
@@ -466,33 +651,43 @@ def _object_path(root, sha):
     return os.path.join(root, "objects", sha[:2], sha)
 
 
-def _store_object(root, sha, data):
-    """Write one content-addressed object if absent (atomic)."""
+def _promote_object(root, sha, staged_path):
+    """Move one staged file into the content-addressed store
+    (atomic same-filesystem replace; existing object wins and
+    the staged copy is dropped — identical hash, identical
+    bytes)."""
     path = _object_path(root, sha)
     if os.path.exists(path):
+        os.unlink(staged_path)
         return
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = f"{path}.tmp-{os.getpid()}-{uuid.uuid4().hex[:8]}"
-    with open(tmp, "wb") as fh:
-        fh.write(data)
-    os.replace(tmp, path)
+    os.replace(staged_path, path)
 
 
-def submit(conn, root, project, raw, at=None):
-    """Validate + store a bundle; does not activate.
+def submit_stream(conn, root, project, stream, length=None,
+                  at=None):
+    """Stream-validate + store a bundle; does not activate.
 
-    returns the summary dict. an identical bundle (same canonical
-    manifest, hence same id) dedupes: objects and the bundle row
-    already exist, `deduped` says so, created_at stays the first
-    submission's.
-    """
+    the wave 3 shape: body never buffered whole, files spool
+    to root/.staging and promote only after the whole bundle
+    validates, so rejection leaves no objects. identical
+    bundle dedupes by canonical-manifest id as before."""
     at = at or now_utc()
     init(conn, root)
-    manifest, kinds, files = parse_bundle(raw, project)
-    bundle_id = bundle_id_for(manifest)
-    for entry in manifest["files"]:
-        _store_object(root, entry["sha256"], files[entry["path"]])
-    total = sum(len(d) for d in files.values())
+    staging_root = os.path.join(root, ".staging")
+    os.makedirs(staging_root, exist_ok=True)
+    staging = tempfile.mkdtemp(prefix="bundle-", dir=staging_root)
+    try:
+        manifest, kinds, staged, total = _stage_bundle(
+            stream, project, staging, length=length)
+        bundle_id = bundle_id_for(manifest)
+        for entry in manifest["files"]:
+            _promote_object(
+                root, entry["sha256"],
+                staged[entry["path"]]["staged_path"])
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+        trim_memory()
     cur = conn.execute(
         "INSERT OR IGNORE INTO ingest_bundles (bundle_id, project,"
         " kinds, commit_ref, manifest_json, provenance_json,"
@@ -502,7 +697,7 @@ def submit(conn, root, project, raw, at=None):
          _clean(manifest.get("commit")),
          json.dumps(manifest, ensure_ascii=False),
          json.dumps(manifest["provenance"], ensure_ascii=False),
-         len(files), total, iso(at)))
+         len(staged), total, iso(at)))
     conn.commit()
     row = _bundle_row(conn, bundle_id)
     return {
@@ -511,13 +706,19 @@ def submit(conn, root, project, raw, at=None):
         "project": project,
         "kinds": kinds,
         "commit": row["commit_ref"],
-        "file_count": len(files),
+        "file_count": len(staged),
         "total_bytes": total,
         "deduped": cur.rowcount == 0,
         "activated": False,
         "created_at": row["created_at"],
         "provenance": manifest["provenance"],
     }
+
+
+def submit(conn, root, project, raw, at=None):
+    """submit_stream over in-memory bytes (tests, small callers)."""
+    return submit_stream(conn, root, project, io.BytesIO(raw),
+                         length=len(raw), at=at)
 
 
 def _bundle_row(conn, bundle_id):
@@ -607,10 +808,11 @@ def run_verify(manifest, opener=None):
         try:
             with open_url(request, timeout=VERIFY_TIMEOUT) as resp:
                 result["status"] = resp.status
-                body = resp.read().decode("utf-8", "replace")
+                body = resp.read(8 * 1024 * 1024).decode(
+                    "utf-8", "replace")
         except urllib.error.HTTPError as exc:
             result["status"] = exc.code
-            body = exc.read().decode("utf-8", "replace")
+            body = exc.read(8 * 1024 * 1024).decode("utf-8", "replace")
         except Exception as exc:  # named below, not swallowed
             result["error"] = str(exc)
             body = ""
@@ -849,11 +1051,14 @@ def all_projects(conn, root):
     return {"projects": projects}
 
 
-def active_file(conn, root, project, path):
-    """(bytes, content_type, bundle_id, sha256) from the active
-    bundle, or None. lookup is by exact manifest path, so traversal
-    spellings simply miss — there is no filesystem path to escape
-    to; objects are addressed by hash, never by bundle path."""
+def active_file_info(conn, root, project, path):
+    """Active-bundle file metadata without reading the body:
+    {path, size, content_type, bundle_id, sha256, object_path}
+    or None. lookup is by exact manifest path, so traversal
+    spellings simply miss — there is no filesystem path to
+    escape to; objects are addressed by hash, never by bundle
+    path. etag is the manifest sha, so a 304 costs no read;
+    serving streams from object_path (sendfile in app.py)."""
     init(conn, root)
     if not valid_project(project) or not _safe_relpath(path):
         return None
@@ -866,16 +1071,34 @@ def active_file(conn, root, project, path):
     manifest = json.loads(row["manifest_json"])
     for entry in manifest.get("files") or []:
         if entry["path"] == path:
+            object_path = _object_path(root, entry["sha256"])
             try:
-                with open(_object_path(root, entry["sha256"]),
-                          "rb") as fh:
-                    data = fh.read()
+                size = os.path.getsize(object_path)
             except OSError:
                 return None
-            content_type = content_type_for(path)
-            return data, content_type, pointer["active"], \
-                entry["sha256"]
+            return {"path": path, "size": size,
+                    "content_type": content_type_for(path),
+                    "bundle_id": pointer["active"],
+                    "sha256": entry["sha256"],
+                    "object_path": object_path}
     return None
+
+
+def active_file(conn, root, project, path):
+    """(bytes, content_type, bundle_id, sha256) from the active
+    bundle, or None. whole-body shape for callers that must
+    transform the bytes (og injection); plain serving uses
+    active_file_info + stream."""
+    info = active_file_info(conn, root, project, path)
+    if info is None:
+        return None
+    try:
+        with open(info["object_path"], "rb") as fh:
+            data = fh.read()
+    except OSError:
+        return None
+    return data, info["content_type"], info["bundle_id"], \
+        info["sha256"]
 
 
 # ---------------------------------------------------------------- ci stub

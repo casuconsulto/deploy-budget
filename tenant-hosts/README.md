@@ -100,9 +100,93 @@ not onboarded, blocker named (secrets column = env names only):
   per property before any flip.
 - vault — partition proof gate: shared python host vs own
   unit on ec2, oz call. VAULT_SECRET, VAULT_AGENT_TOKEN.
-- ransom / blog-api / aohell / player-api / deploy-budget /
-  casu-api — wave 3 cap work first (heap inspection verdicts
-  in the plan); deploy-budget also holds backup s3/r2 keys,
-  writer-only tenant.
+- ransom / blog-api / aohell / player-api — wave 3 cap work
+  first (heap inspection verdicts in the plan). casu-api and
+  deploy-budget (switch-writer only) onboarded wave 3;
+  backup s3/r2 keys stay in the canonical budget unit.
 - trackist-projects — api tenant under trackist host once
   router dispatch by property host exists.
+
+## wave 3 switch-writer tenant (2026-12-25)
+
+- deploy-budget onboarded writer-only, cap 25:
+  `service/switch_writer.py` (+ `toggle.py` sibling) in the
+  lazy python host. routes `/lazy-py/switch-writer/health`,
+  `.../switch/<slug>/mode` (public), `.../switch[/<slug>]`
+  (bearer; POST flips + ledgers channel=switch, same shape as
+  `app.flip_switch`). prod instance writes the canonical
+  ledger db and reads only the `BUDGET_TOKEN` line of the
+  canonical `.env` — backup keys never enter the tenant
+  environ; preview instance has its own db + secret dir under
+  the host root (token absent = fail closed). canonical
+  `/budget/switch*` + budget unit untouched, still serving;
+  they are the rollback, no canonical flip.
+- cap work in the canonical unit (same change): streaming
+  ingest (tar stream, 64mb total decompressed cap, incremental
+  secret scan, staging spool), sendfile/stream active-file +
+  prod-bundle serving, bounded threads + one ingest at a time,
+  streamed backup snapshot/objects, `MALLOC_ARENA_MAX=2`,
+  malloc_trim after ingest, `MemoryHigh=40M`/`MemoryMax=64M`
+  on `budget.service` (the unit also carries ssr/backup; the
+  cap-25 wall is the tenant's).
+
+## wave 3 ransom tenant (2026-12-25)
+
+- ransom onboarded preview-only, cap 40: api is stdlib-only
+  (`web/tenant.py` strips the `/ransom` prefix, `web/server.py`
+  sibling with per-env environ; env from router assertion, no
+  switch/shell fetch). say spawns `web/render_worker.py` — the K
+  subprocess (flock-serialized box-wide, `MALLOC_ARENA_MAX=2`,
+  numpy only on render cache miss, exit returns the arena);
+  chunked dsp (true-peak/rms/wav-write blockwise, in-place
+  gains, malloc_trim) in the ransom repo.
+- ec2 preview instance is secretless and corpusless: health /
+  shell / me answer, auth 503, say 401. prod env is not declared
+  (403 refusal) — corpus (db+blobs), passcode/service secrets,
+  and numpy for the worker are the migration blockers, oz
+  authority; canonical + preview units on cloudzy untouched,
+  rollback, no flip. worst-case proof on cloudzy preview:
+  api pss after a 60-word render (worker peak measured local
+  58mb maxrss at 52 words/16.7s, api pss 12mb, numpy never in
+  the api process).
+
+## wave 3 player/blog/aohell (2026-12-25)
+
+- player node tenant, cap 35: `wrappers/player-wrapper.js`
+  mounts the canonical `service/player-api.js` route under
+  `/player`; per-env tenant dirs, partitioned fresh store +
+  library cache, no secrets copied. cap work in the player
+  repo: corpus held once (`_corpus.js`; `_meta.js` is a
+  generated shim whose entries are the `_tracks` rows, lazy
+  load), no rebuild row copies, no raw+added duplicate (disk
+  cache entries derived from transformed rows), `/data.json`
+  + `/library` streamed per-track (byte-identical), search
+  over precomputed haystacks, station size cache LRU-capped,
+  `--max-old-space-size=64` on the own units (host already
+  48). named limits: `radio.mp3` refused 501 in the tenant
+  (long-lived stream vs buffered serialized host; canonical
+  stream untouched), no `LIBRARY_SUBSCRIBE` (held SSE would
+  pin the corpus past eviction; delta-sync on hit instead —
+  pinned-tenant vs hot-cap is the flip decision), store/
+  passkey/secrets move is oz authority at flip. canonical
+  player-api + preview + tunes-prod untouched, rollback.
+- blog python tenant, cap 25: canonical `app.py` + `redact.py`
+  sibling imported in place; prod/preview db + env file +
+  deploy-token partitioned per env (existing canonical/preview
+  dirs), `BASE=/blog` is the tenant segment in both envs.
+  frontend: shell is the router S tenant (wave 1) + static
+  export fallback; blog-web ssr origins untouched rollback.
+- aohell python tenant, cap 15: first package tenant —
+  host gained namespaced package loading (relative imports,
+  per-submodule os shim), `strip_prefix`, `app_factory`
+  (`aohell.service.make_app`), chunked-response dechunking,
+  x-forwarded-for client ip for per-ip caps. per-env package
+  dirs + fresh partitioned db, generation off (canonical db +
+  groq secret stay on cloudzy, no copy — generation in the
+  tenant is the flip blocker, plus buffered-host streaming:
+  baud/streamed generation arrives whole, router 30s lazy
+  timeout bounds it). shell static files serve from the
+  tenant; canonical/preview cloudzy units untouched rollback.
+- no canonical flips in this lane; proof is the lazy handles
+  (`/lazy-node/player/...`, `/lazy-py/blog/...`,
+  `/lazy-py/aohell/...`, `?env=preview`) + accounting.

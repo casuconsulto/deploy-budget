@@ -103,7 +103,8 @@
        "https://api.casuconsulto.click/lazy-py/affect/health",
        "https://api.casuconsulto.click/lazy-py/registry/health",
        "https://api.casuconsulto.click/lazy-py/discourse/health",
-       "https://api.casuconsulto.click/lazy-py/cads/health"
+       "https://api.casuconsulto.click/lazy-py/cads/health",
+       "https://api.casuconsulto.click/lazy-py/switch-writer/health"
       ],
       "health_urls": [
        "https://api.casuconsulto.click/lazy-py/__lazy/health",
@@ -112,7 +113,8 @@
        "https://api.casuconsulto.click/lazy-py/affect/health",
        "https://api.casuconsulto.click/lazy-py/registry/health",
        "https://api.casuconsulto.click/lazy-py/discourse/health",
-       "https://api.casuconsulto.click/lazy-py/cads/health"
+       "https://api.casuconsulto.click/lazy-py/cads/health",
+       "https://api.casuconsulto.click/lazy-py/switch-writer/health"
       ],
       "health_checks": [
        {
@@ -157,7 +159,9 @@
        "data/affect/preview",
        "secrets/agenda/preview",
        "secrets/digest/preview",
-       "secrets/affect/preview"
+       "secrets/affect/preview",
+       "data/switch-writer/preview",
+       "secrets/switch-writer/preview"
       ],
       "sync_sets": [
        {
@@ -2611,7 +2615,7 @@
       },
       "lazy": {
         "mode": "lazy-module",
-        "evidence": "budget/switch writer bearer-gated; foot 148 heap unknown named",
+        "evidence": "wave3: switch-writer lazy tenant cap25 (service/switch_writer.py, prod db canonical, preview db partitioned, token line only from .env); canonical budget unit streams ingest/serve, bounded threads, arena+trim, MemoryHigh40M/Max64M; foot was 148 transient-buffer peak (wave0 heap)",
         "idle_eviction": "10-15m",
         "cap_mb": 25
       }

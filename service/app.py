@@ -87,6 +87,7 @@ import inspect
 import json
 import os
 import re
+import shutil
 import sqlite3
 import threading
 import time
@@ -103,6 +104,13 @@ import ingest as ingest_channel  # sibling module: phase 2 channel
 import toggle  # sibling module: prod/preview switch + ssr router
 
 BASE = "/budget"
+# wave 3 cap work: bounded request threads + one ingest at a
+# time (the heavy spike), capped proxy fetches and json bodies
+# — heap transients are bounded by construction, not by hope.
+MAX_THREADS = int(os.environ.get("BUDGET_MAX_THREADS", "16"))
+MAX_FETCH_BYTES = 32 * 1024 * 1024
+MAX_JSON_BYTES = 2 * 1024 * 1024
+INGEST_SEMAPHORE = threading.BoundedSemaphore(1)
 LIMIT = 100            # vercel physics: deployments / rolling 24h
 ALLOCATABLE = 90       # pool split into per-project allotments
 WINDOW = timedelta(hours=24)
@@ -1458,6 +1466,10 @@ class Handler(BaseHTTPRequestHandler):
     def _body(self):
         """Parse the json request body; {} when empty."""
         length = int(self.headers.get("Content-Length") or 0)
+        if length > MAX_JSON_BYTES:
+            self.close_connection = True
+            raise BadRequest(
+                f"body over the {MAX_JSON_BYTES}-byte cap")
         raw = self.rfile.read(length) if length else b""
         if not raw:
             return {}
@@ -1494,44 +1506,92 @@ class Handler(BaseHTTPRequestHandler):
         return self._send_json(exc.status, {
             "error": str(exc), "missing": exc.missing})
 
-    def _serve_active(self, project, relpath, head_only=False):
-        """Public: one file from a project's active bundle.
+    def _send_file(self, info, served_from, source,
+                   set_cookie=None, head_only=False,
+                   extra_headers=None, slug=None, relpath=None,
+                   ssr_headers=True):
+        """Stream one bundle object from disk (sendfile).
 
-        cache: tiered max-age + etag (the sha256) per
-        cache_control_for; unhashed paths stay short because the
-        pointer flips under them, activation is the invalidation
-        and revalidation is a 304. x-ingest-bundle names what
-        actually served.
-        """
-        conn = connect()
-        try:
-            found = ingest_channel.active_file(
-                conn, self._ingest_root(), project, relpath)
-        finally:
-            conn.close()
-        if found is None:
-            return self._send_json(
-                404, {"error": "no such file in the active bundle"})
-        data, content_type, bundle_id, sha = found
-        etag = f'"{sha}"'
-        cache = cache_control_for(content_type, relpath)
+        etag is the manifest sha: 304/HEAD cost no body read,
+        and a 200 never materializes the file in heap — the
+        wave 0 footprint was whole-file reads on unbounded
+        threads. cache tiers match _send_bytes exactly."""
+        cache = cache_control_for(info["content_type"],
+                                  relpath or info["path"],
+                                  served_from)
+        etag = f'"{info["sha256"]}"'
         if cache != "no-store" and if_none_match_matches(
                 self.headers.get("If-None-Match"), etag):
             self.send_response(304)
             self.send_header("ETag", etag)
             self.send_header("Cache-Control", cache)
             self.send_header("Content-Length", "0")
+            if ssr_headers:
+                self.send_header("X-Served-From", served_from)
+                self.send_header("X-Env-Source", source)
             self.end_headers()
             return
         self.send_response(200)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Content-Type", info["content_type"])
+        self.send_header("Content-Length", str(info["size"]))
         self.send_header("Cache-Control", cache)
-        self.send_header("ETag", etag)
-        self.send_header("X-Ingest-Bundle", bundle_id)
+        if cache != "no-store":
+            self.send_header("ETag", etag)
+        if ssr_headers:
+            self.send_header("X-Served-From", served_from)
+            self.send_header("X-Env-Source", source)
+        if set_cookie:
+            self.send_header("Set-Cookie", set_cookie)
+        if slug:
+            badge_mode = ("preview" if served_from == "preview"
+                          else "prod")
+            self.send_header(
+                "Set-Cookie",
+                f"{slug}-env-mode={badge_mode}; Path=/; "
+                "SameSite=Lax")
+        for name, value in (extra_headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
-        if not head_only:
-            self.wfile.write(data)
+        if head_only or info["size"] == 0:
+            return
+        self.wfile.flush()
+        with open(info["object_path"], "rb") as fh:
+            sent = 0
+            connection = getattr(self, "connection", None)
+            if connection is not None and hasattr(os, "sendfile"):
+                try:
+                    while sent < info["size"]:
+                        n = os.sendfile(
+                            connection.fileno(), fh.fileno(),
+                            sent, info["size"] - sent)
+                        if n <= 0:
+                            break
+                        sent += n
+                except (OSError, AttributeError):
+                    sent = 0
+                    fh.seek(0)
+            if sent < info["size"]:
+                fh.seek(sent)
+                shutil.copyfileobj(fh, self.wfile, 64 * 1024)
+
+    def _serve_active(self, project, relpath, head_only=False):
+        """Public: one file from a project's active bundle,
+        streamed. cache: tiered max-age + etag (the sha256)
+        per cache_control_for; x-ingest-bundle names what
+        actually served."""
+        conn = connect()
+        try:
+            info = ingest_channel.active_file_info(
+                conn, self._ingest_root(), project, relpath)
+        finally:
+            conn.close()
+        if info is None:
+            return self._send_json(
+                404, {"error": "no such file in the active bundle"})
+        self._send_file(
+            info, "prod", "switch", head_only=head_only,
+            relpath=relpath, ssr_headers=False,
+            extra_headers={"X-Ingest-Bundle": info["bundle_id"]})
 
     def _do_ingest_get(self, raw_path, head_only=False):
         """GET/HEAD /ingest...; True when the route was handled."""
@@ -1633,9 +1693,24 @@ class Handler(BaseHTTPRequestHandler):
                                  f"{ingest_channel.MAX_BUNDLE_BYTES}"
                                  "-byte cap"})
                     return True
-                raw = self.rfile.read(length) if length else b""
-                result = ingest_channel.submit(conn, root, project,
-                                               raw)
+                # one heavy ingest at a time; the body streams
+                # from the socket to staging, never buffered.
+                if not INGEST_SEMAPHORE.acquire(timeout=120):
+                    self.close_connection = True
+                    self._send_json(503, {
+                        "error": "another ingest is in flight"})
+                    return True
+                try:
+                    result = ingest_channel.submit_stream(
+                        conn, root, project, self.rfile,
+                        length=length)
+                except ingest_channel.IngestError:
+                    # body may be partially unread: do not let
+                    # keep-alive desync on the remainder.
+                    self.close_connection = True
+                    raise
+                finally:
+                    INGEST_SEMAPHORE.release()
                 self._send_json(200 if result["deduped"] else 201,
                                 result)
                 return True
@@ -1720,16 +1795,19 @@ class Handler(BaseHTTPRequestHandler):
             "X-Canonical-Preview": "1"})
         try:
             with urllib.request.urlopen(req, timeout=6) as resp:
+                body = resp.read(MAX_FETCH_BYTES + 1)
+                if len(body) > MAX_FETCH_BYTES:
+                    return None  # fail open, never buffer unbounded
                 return (resp.status,
                         resp.headers.get("Content-Type",
                                          "application/octet-stream"),
-                        resp.read(), resp.headers)
+                        body, resp.headers)
         except urllib.error.HTTPError as exc:
             return (exc.code,
                     exc.headers.get("Content-Type",
                                     "application/octet-stream")
                     if exc.headers else "text/html; charset=utf-8",
-                    exc.read(), exc.headers)
+                    exc.read(MAX_FETCH_BYTES), exc.headers)
         except (urllib.error.URLError, TimeoutError, OSError):
             return None
 
@@ -1793,6 +1871,52 @@ class Handler(BaseHTTPRequestHandler):
             b"<!doctype html><title>not found</title>"
             b"<p>not found in the prod bundle.</p>"), None
 
+    def _prod_bundle_info(self, conn, config, relpath):
+        """active_file_info for the prod-bundle candidate chain
+        (same candidates as _serve_prod_bundle), or None."""
+        root = self._ingest_root()
+        candidates = [relpath] if relpath else ["index.html"]
+        if relpath and not is_probe_path(relpath) and \
+                "." not in relpath.rsplit("/", 1)[-1]:
+            if not relpath.endswith("/"):
+                candidates.append(relpath + ".html")
+            candidates.append(relpath.rstrip("/") + "/index.html")
+            candidates.append("index.html")
+        for candidate in candidates:
+            info = ingest_channel.active_file_info(
+                conn, root, config["prod_bundle"], candidate)
+            if info is not None:
+                return info
+        return None
+
+    def _serve_bundle_surface(self, conn, config, rest, mode,
+                              source, set_cookie, head_only, slug):
+        """Prod-bundle surface: song-og pages transform bytes;
+        everything else streams from the object store."""
+        og_result = self._serve_song_og(conn, config, rest)
+        if og_result is not None:
+            status, ctype, body, bundle_id = og_result
+            return self._send_bytes(
+                status, body, ctype, mode, source, relpath=rest,
+                set_cookie=set_cookie, head_only=head_only,
+                slug=slug,
+                extra_headers={"X-Ingest-Bundle": bundle_id}
+                if bundle_id else None)
+        info = self._prod_bundle_info(conn, config, rest)
+        if info is not None:
+            return self._send_file(
+                info, mode, source, set_cookie=set_cookie,
+                head_only=head_only, slug=slug,
+                relpath=info["path"],
+                extra_headers={
+                    "X-Ingest-Bundle": info["bundle_id"]})
+        return self._send_bytes(
+            404, b"<!doctype html><title>not found</title>"
+            b"<p>not found in the prod bundle.</p>",
+            "text/html; charset=utf-8", mode, source,
+            relpath=rest, set_cookie=set_cookie,
+            head_only=head_only, slug=slug)
+
     _og_data_cache = {}
 
     def _serve_song_og(self, conn, config, rest):
@@ -1829,6 +1953,12 @@ class Handler(BaseHTTPRequestHandler):
             cache_key = (config["prod_bundle"], bundle_id)
             song_data = self._og_data_cache.get(cache_key)
             if song_data is None:
+                data_info = ingest_channel.active_file_info(
+                    conn, root, config["prod_bundle"],
+                    og.get("data", "api/song-data.json"))
+                if data_info is None or \
+                        data_info["size"] > 8 * 1024 * 1024:
+                    return None
                 raw = ingest_channel.active_file(
                     conn, root, config["prod_bundle"],
                     og.get("data", "api/song-data.json"))
@@ -1920,15 +2050,9 @@ class Handler(BaseHTTPRequestHandler):
                         extra_headers={"Location":
                             config["prod_fallback_url"]
                             + path + "?env=prod"}, slug=slug)
-                status, ctype, body, bundle_id = (
-                    self._serve_song_og(conn, config, rest)
-                    or self._serve_prod_bundle(conn, config, rest))
-                return self._send_bytes(
-                    status, body, ctype, "prod-fallback", source,
-                    relpath=rest,
-                    set_cookie=set_cookie, head_only=head_only, slug=slug,
-                    extra_headers={"X-Ingest-Bundle": bundle_id}
-                    if bundle_id else None)
+                return self._serve_bundle_surface(
+                    conn, config, rest, "prod-fallback", source,
+                    set_cookie, head_only, slug)
             if not config.get("prod_bundle") and \
                     config.get("prod_fallback_url"):
                 # middleware project reached directly in prod
@@ -1939,15 +2063,9 @@ class Handler(BaseHTTPRequestHandler):
                     extra_headers={"Location":
                         config["prod_fallback_url"] + path},
                     slug=slug)
-            status, ctype, body, bundle_id = (
-                self._serve_song_og(conn, config, rest)
-                or self._serve_prod_bundle(conn, config, rest))
-            return self._send_bytes(
-                status, body, ctype, "prod", source,
-                relpath=rest,
-                set_cookie=set_cookie, head_only=head_only, slug=slug,
-                extra_headers={"X-Ingest-Bundle": bundle_id}
-                if bundle_id else None)
+            return self._serve_bundle_surface(
+                conn, config, rest, "prod", source, set_cookie,
+                head_only, slug)
         finally:
             conn.close()
 
@@ -2120,6 +2238,37 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
 
+class BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer with a hard worker bound.
+
+    unbounded threads were a wave 0 footprint multiplier (each
+    thread its own arena + stack + whole-file buffer). excess
+    connections wait in the listen backlog instead of spawning
+    workers; BUDGET_MAX_THREADS sizes the pool."""
+    daemon_threads = True
+    request_queue_size = 64
+
+    def __init__(self, address, handler, max_threads=None):
+        self._slots = threading.BoundedSemaphore(
+            max_threads or MAX_THREADS)
+        super().__init__(address, handler)
+
+    def process_request(self, request, client_address):
+        self._slots.acquire()
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(
+                request, client_address)
+        finally:
+            self._slots.release()
+
+
 def main():
     """Serve on 127.0.0.1:BUDGET_PORT (caddy terminates tls)."""
     port = int(os.environ.get("BUDGET_PORT", "8008"))
@@ -2127,7 +2276,8 @@ def main():
     if os.environ.get("VERCEL_TOKEN"):
         threading.Thread(target=reconcile_timer, daemon=True,
                          name="reconcile-timer").start()
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    BoundedThreadingHTTPServer(
+        ("127.0.0.1", port), Handler).serve_forever()
 
 
 if __name__ == "__main__":

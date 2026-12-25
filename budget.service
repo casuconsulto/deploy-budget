@@ -8,10 +8,18 @@ WorkingDirectory=/home/ubuntu/deploy-budget
 Environment=BUDGET_PORT=8008
 Environment=BUDGET_DB=/home/ubuntu/deploy-budget/data/budget.db
 Environment=INGEST_ROOT=/home/ubuntu/deploy-budget/data/ingest
+Environment=MALLOC_ARENA_MAX=2
+Environment=PYTHONUNBUFFERED=1
 EnvironmentFile=/home/ubuntu/deploy-budget/.env
 ExecStart=/usr/bin/python3 /home/ubuntu/deploy-budget/service/app.py
 Restart=always
 RestartSec=5
+# one-box wave 3: streaming ingest/serve + bounded threads keep
+# the canonical unit near baseline; caps are the outer wall.
+# the cap-25 tenant is the switch writer in the lazy host —
+# this unit also carries ssr/backup, hence the wider wall.
+MemoryHigh=40M
+MemoryMax=64M
 
 [Install]
 WantedBy=multi-user.target

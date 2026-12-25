@@ -118,6 +118,32 @@
    "handler": "Handler",
    "module": "/home/ubuntu/casu-preview/app.py"
   },
+  "switch-writer": {
+   "cap_mb": 25,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/switch-writer/preview",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/switch-writer/preview",
+     "vars": {
+      "BUDGET_DB": "{data_dir}/budget.db",
+      "BUDGET_TOKEN_FILE": "{secret_dir}/budget-token"
+     }
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/deploy-budget/data",
+     "secret_dir": "/home/ubuntu/deploy-budget",
+     "vars": {
+      "BUDGET_DB": "/home/ubuntu/deploy-budget/data/budget.db",
+      "BUDGET_TOKEN_FILE": "/home/ubuntu/deploy-budget/.env"
+     }
+    }
+   },
+   "handler": "Handler",
+   "module": "/home/ubuntu/deploy-budget/service/switch_writer.py",
+   "siblings": [
+    "/home/ubuntu/deploy-budget/service/toggle.py"
+   ]
+  },
   "digest": {
    "cap_mb": 8,
    "envs": {

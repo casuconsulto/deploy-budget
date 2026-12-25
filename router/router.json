@@ -97,7 +97,8 @@
     "registry",
     "discourse",
     "cads",
-    "casu"
+    "casu",
+    "switch-writer"
    ]
   },
   {
