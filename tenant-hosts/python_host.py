@@ -69,24 +69,33 @@ class OsShim:
             setattr(os, name, value)
 
 
-def estimate_bytes(root, cap_objects=200000):
+def estimate_bytes(root, own_module=None, cap_objects=200000):
+    """deep sizeof of tenant-owned state; imported modules and
+    foreign functions/classes count shallow only, so shared stdlib
+    is not charged to every tenant."""
+    import types
     seen, stack, total = set(), [root], 0
     while stack and len(seen) < cap_objects:
         obj = stack.pop()
-        if id(obj) in seen:
+        if id(obj) in seen or isinstance(obj, types.ModuleType):
             continue
         seen.add(id(obj))
         try:
             total += sys.getsizeof(obj)
         except Exception:
             continue
-        if isinstance(obj, dict):
+        if isinstance(obj, (types.FunctionType, type)):
+            if getattr(obj, "__module__", None) != own_module:
+                continue
+            stack.append(vars(obj))
+        elif isinstance(obj, dict):
             stack.extend(obj.keys()); stack.extend(obj.values())
         elif isinstance(obj, (list, tuple, set, frozenset)):
             stack.extend(obj)
         elif hasattr(obj, "__dict__") and not isinstance(
                 obj, (str, bytes, int, float, bool, type(None))):
-            stack.append(vars(obj))
+            if type(obj).__module__ in (own_module, "builtins"):
+                stack.append(vars(obj))
     return total
 
 
@@ -414,7 +423,9 @@ class LazyHost:
                 "idle_s": (round(now - inst.last_hit, 1)
                            if inst.last_hit is not None else None),
                 "est_module_bytes": (
-                    estimate_bytes(vars(inst.module))
+                    estimate_bytes(
+                        vars(inst.module),
+                        f"lazy_{inst.tenant}_{inst.env}")
                     if inst.resident else 0),
                 "data_dir": inst.cfg["envs"][env]["data_dir"],
             })
