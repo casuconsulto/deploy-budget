@@ -87,6 +87,37 @@
     "/home/ubuntu/cads/redact.py"
    ]
   },
+  "casu": {
+   "cap_mb": 30,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/casu-preview",
+     "secret_dir": "/home/ubuntu/casu-preview",
+     "vars": {
+      "CASU_BASE": "/casu",
+      "CASU_HOST_LABEL": "ec2",
+      "CASU_SCAN_ROOT": "/home/ubuntu",
+      "CASU_DEPLOY_TOKEN_FILE": "/home/ubuntu/casu-preview/.deploy-token",
+      "CASU_AUDIT_STORE": "/home/ubuntu/casu-preview/audit-history.jsonl",
+      "CASU_REGISTRY_DOCTOR_FILE": "/home/ubuntu/casu-preview/registry-doctor.json"
+     }
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/casu",
+     "secret_dir": "/home/ubuntu/casu",
+     "vars": {
+      "CASU_BASE": "/casu",
+      "CASU_HOST_LABEL": "ec2",
+      "CASU_SCAN_ROOT": "/home/ubuntu",
+      "CASU_DEPLOY_TOKEN_FILE": "/home/ubuntu/casu/.deploy-token",
+      "CASU_AUDIT_STORE": "/home/ubuntu/casu/audit-history.jsonl",
+      "CASU_REGISTRY_DOCTOR_FILE": "/home/ubuntu/casu/registry-doctor.json"
+     }
+    }
+   },
+   "handler": "Handler",
+   "module": "/home/ubuntu/casu-preview/app.py"
+  },
   "digest": {
    "cap_mb": 8,
    "envs": {
