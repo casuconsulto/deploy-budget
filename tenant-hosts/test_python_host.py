@@ -154,9 +154,10 @@ class LazyPythonHostTest(unittest.TestCase):
             sib.write_text(f"WHO = {name!r}\n")
             mod = root / f"{name}_main.py"
             mod.write_text(TENANT.replace(
+                "import json, os",
+                "import json, os\nfrom redact import WHO").replace(
                 'self._send({"env":',
-                'from redact import WHO\n'
-                '        self._send({"who": WHO, "env":'))
+                'self._send({"who": WHO, "env":'))
             self.cfg["tenants"][name]["module"] = str(mod)
             self.cfg["tenants"][name]["siblings"] = [str(sib)]
         self.host = python_host.LazyHost(
