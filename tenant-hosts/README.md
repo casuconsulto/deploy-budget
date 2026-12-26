@@ -500,3 +500,65 @@ not onboarded, blocker named (secrets column = env names only):
   resumes). ec2 caddy backup
   `/etc/caddy/Caddyfile.bak-wave3b-blogshell-20261226031713`
   (pre-flip; driver snippet deploys made their own backups).
+
+## wave 3b ransom flip (2026-12-25)
+
+- ransom canonical + preview + api flipped cloudzy -> ec2 lazy
+  tenant (cap 20/env, wave3 cap40 ceiling): canonical/preview
+  hosts are router `lazy_shell` entries (query>cookie>switch on
+  canonical, preview host forces preview, preview GET/HEAD
+  fail-open to prod); api `/ransom` + `/ransom-preview` caddy
+  handles force prod/preview env (cross-env `?env=` inert).
+  dns: `ransom` A 172.86.85.253 -> 54.204.96.124 (id
+  610810703), explicit `ransom.preview` A 54.204.96.124 ttl
+  600 (id 614267939, overrides `*.preview` wildcard); certs
+  obtained. cloudzy caddy vhosts bridge stale dns to ec2
+  (backup `Caddyfile.bak-wave3b-ransom-20261226034416` there;
+  ec2 backup `Caddyfile.bak-wave3b-ransom-20261226033922`).
+- corpus/secrets migration: snapshot-consistent db (backup
+  api, final delta with cloudzy units stopped: 339,300,352B,
+  integrity ok, artist 41/blob 603/edl 43/song 309/word
+  483035) + flags.db (verdict 2) + blobs 603 files
+  6,065,491,288B (filename=sha256, all content hashes
+  verified on ec2, name-manifest identical cloudzy) +
+  renders prod 114/preview 38 (hash manifest identical) to
+  `data/ransom/prod`; preview symlinks db+blobs to prod
+  (cloudzy shape), own renders. direct cloudzy->ec2 rsync
+  via temporary from-restricted key, removed after. secrets
+  `.env` byte-identical to cloudzy (454B, hash compared,
+  values never printed) mode 600 in `secrets/ransom/{prod,
+  preview}` (dirs 700), driver env assembly from
+  `~/.config/ransom/*` thereafter. numpy 1.26.4 apt
+  installed ec2 (cloudzy parity; ffmpeg rubberband filter
+  already present).
+- auth parity without passcode exposure: passcode/guest/
+  guest2/service-token hash-of-value equality local vs
+  cloudzy vs ec2 env; wrong passcode 401 (not 503) both
+  envs; service-token me/corpus/coverage/say; session cookie
+  minted from the shared secret accepted both envs (existing
+  cookies survive), flag unknown-word 400 session vs 401
+  anon. correct-passcode acceptance follows from hash
+  identity, never tested with the value.
+- parity vs canonical: health/shell (mode-string only)/og/
+  corpus (10231B)/coverage (4285B) hashes identical all four
+  surfaces; say seed 343 same render id/duration/words, wav
+  byte-identical. coverage was 44s tenant (row-scan heap,
+  router 30s timeout, hot-cap 503s): sql-aggregated +
+  db-stat cache in ransom repo, 5.1s cold/0.75s cached,
+  exact hash. router timeout ransom 120s (say render).
+  cap 40->20/env admission: host pss ~21mb total with both
+  ransom envs + aohell resident, est module 62kb; worker K
+  peak 49mb maxrss (14-word render, 9.5s). driver
+  token-verified: ransom preview, ransom service,
+  lazy-python-host, host-router.
+- cloudzy `ransom` + `ransom-preview` stopped + disabled
+  after proof. rollback: dns `ransom` A back to
+  172.86.85.253, delete explicit `ransom.preview` A
+  (wildcard cloudzy resumes), restore cloudzy caddy backup
+  above, `systemctl enable --now ransom ransom-preview`
+  there; copy ec2 db/flags/renders back first (post-flip
+  writes live only on ec2). named debt: single code tree
+  both envs (preview deploy syncs prod code; resident prod
+  instance keeps old code until evict/restart — per-env
+  code trees are the follow-up), hot-cap admission can 503
+  under concurrent in-flight tenants.
