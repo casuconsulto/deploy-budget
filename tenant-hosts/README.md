@@ -604,3 +604,68 @@ not onboarded, blocker named (secrets column = env names only):
   breaks that song's mix stem (host renders only);
   `blob_alignment.py check` names drift, rollback from vm
   corpus copy + manifest.
+
+## wave 4 heavy/misc (2026-12-25)
+
+- gigglebitch-api thinning (gigglebitch repo aad0480): lazy
+  httpx/webauthn imports, malloc_trim after init, arena cap.
+  fresh import rss 93mb -> cgroup current ~37-44mb, footprint
+  190 -> 50 (pss 44-45 fresh, swap reclaim under MemoryHigh
+  pushes footprint back up over time; resident pss is the
+  cap48 measure). unit drop-ins ec2: api MemoryHigh=48M
+  MemoryMax=96M, renderer sidecar MemoryHigh=48M
+  MemoryMax=64M (was 512M). K socket-idle not taken for the
+  api: loopback /health poll 2867/day defeats idle-exit.
+  rollback: restore `*.bak-wave4-20261225` in
+  /home/ubuntu/gigglebitch-api, remove the two drop-ins,
+  restart both units.
+- vault ec2 own unit cap12: tenant partition proof failed
+  as-is (CFG set only in main(), load_env mutates process
+  environ, identity global; import-as-tenant db() KeyError),
+  so plan fallback own unit, not shared python host.
+  db+identity snapshot hash-verified mode 600, counts
+  15 requests / 63 audit both boxes, identity pubkey
+  identical, dns vault A 172.86.85.253 -> 54.204.96.124
+  (id 613778770), cloudzy caddy stale-dns bridge
+  (backup Caddyfile.bak-wave4-vault-20261226035737),
+  cloudzy vault stopped+disabled, driver token verified.
+  brief canonical 502 (~1m) while ec2 cert issued.
+  footprint 12-13, pss 10, MemoryHigh12/Max24.
+  rollback: dns back, restore cloudzy caddy backup,
+  copy ec2 db back, `systemctl enable --now vault` cloudzy.
+- 343-harness ec2 cap22: binary + kernel state snapshot
+  (events 1655) + harness.env + providers.toml migrated
+  hash-verified mode 600 to /home/ubuntu/343-harness +
+  /home/ubuntu/harness-home; unit harness.service
+  MemoryHigh22/Max56 loopback 18085 direct (ec2
+  harness-tunnel stopped+disabled; 18085 consumers
+  unchanged). footprint 16, pss 16, cgroup peak 21mb.
+  no driver service spec: binary not in git and building
+  on the 1gb box is not viable — deploy debt named.
+  harness-gate is the wave4 slice-A socket-activated K
+  tenant (cap8, idle 10m) upstream 18085 = local harness;
+  dns harness A -> ec2 (id 612988780), cloudzy
+  harness+gate stopped+disabled, cloudzy caddy bridge
+  (backup Caddyfile.bak-wave4-harness-20261226040048),
+  driver token verified, enrolled 4. cloudzy infra
+  harness leg: harness-ec2-tunnel.service there
+  (8085 -> ec2:18085, from-restricted key) until infra
+  moves. rollback: dns back, restore cloudzy caddy
+  backup, copy kernel db back, enable --now harness
+  harness-gate cloudzy, re-enable ec2 harness-tunnel.
+- journald cap20 ec2: journald.conf.d SystemMaxUse=64M
+  SystemMaxFileSize=8M RuntimeMaxUse=16M + unit drop-in
+  MemoryHigh=20M MemoryMax=32M (hard 20 risks journald
+  OOM/log loss; bucket is pss20). measured after:
+  pss 15-20, footprint 16-20, MemoryCurrent ~20mb,
+  logger probe landed. rollback: remove both drop-ins,
+  daemon-reload, restart systemd-journald.
+- system bucket ec2 measured 2026-12-25 night: caddy
+  pss 57-74 (vhost count growing with flips, over its
+  60 line), journald 15-20, tailscaled 0 (inactive ec2;
+  still cloudzy — delegate move will add ~15-19),
+  systemd/init 5, polkit/dbus/logind/rsyslog ~5,
+  getty/cron/chrony/ssh-listener ~0, unattended pss0
+  foot9. bucket total pss ~85-98 vs budget 122.
+  ec2 total pss ~505, mem_available ~235mb, swap used
+  ~923mb at measure (parallel wave4 slices in flight).

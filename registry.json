@@ -8324,7 +8324,7 @@
       "preview_set": [
         "assets"
       ],
-      "notes": "vault ciphertext-only secret store (oz yes dec 23 2026); preview/dev first, canonical flip oz call; sqlite on box outside dist; agent proposals versioned, accept oz-session only; frontend p-<id> load named gap; canonical flip oz authorized dec 23 2026: service unit vault :8143 /srv/projects/vault, db+identity seeded from dev so requests/pins survive, same agent token/secret env files as dev; dns A vault landed same night via casu dns ensure-host; casu client default + infra tenant CASU_VAULT_URL point canonical; dev channel retired dec 23 2026: unit dev-vault stopped+disabled on box, dev manifest fields removed, clients (casu default, casu-mcp module default+env migration, infra tenant CASU_VAULT_URL, vault server public-base default) all canonical; /srv/dev/vault left on box as cold history, caddy dev block left routing to dead :8142 (502) pending dns/caddy cleanup",
+      "notes": "vault ciphertext-only secret store (oz yes dec 23 2026); preview/dev first, canonical flip oz call; sqlite on box outside dist; agent proposals versioned, accept oz-session only; frontend p-<id> load named gap; canonical flip oz authorized dec 23 2026: service unit vault :8143 /srv/projects/vault, db+identity seeded from dev so requests/pins survive, same agent token/secret env files as dev; dns A vault landed same night via casu dns ensure-host; casu client default + infra tenant CASU_VAULT_URL point canonical; dev channel retired dec 23 2026: unit dev-vault stopped+disabled on box, dev manifest fields removed, clients (casu default, casu-mcp module default+env migration, infra tenant CASU_VAULT_URL, vault server public-base default) all canonical; /srv/dev/vault left on box as cold history, caddy dev block left routing to dead :8142 (502) pending dns/caddy cleanup [wave4 2026-12-25: ec2 own unit cap12 (MemoryHigh12/Max24), partition proof failed as-is -> plan fallback; db+identity migrated mode600 hash-verified, dns vault A -> ec2, cloudzy unit stopped+disabled rollback.]",
       "verify_urls": [
         "https://vault.casuconsulto.click/",
         "https://vault.casuconsulto.click/healthz",
@@ -8353,15 +8353,9 @@
         }
       ],
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
-        "ssh_options": [
-          "-o",
-          "ProxyCommand=none",
-          "-p",
-          "22"
-        ],
-        "remote_dir": "/srv/projects/vault",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/vault",
         "mkdirs": [
           "dist"
         ],
@@ -8404,35 +8398,39 @@
         "unit": {
           "name": "vault",
           "description": "vault ciphertext-only secret store",
-          "user": "tacitus",
-          "working_directory": "/srv/projects/vault",
+          "user": "ubuntu",
+          "working_directory": "/home/ubuntu/vault",
           "exec_start": [
             "/usr/bin/python3",
-            "/srv/projects/vault/app.py",
+            "/home/ubuntu/vault/app.py",
             "--root",
-            "/srv/projects/vault/dist",
+            "/home/ubuntu/vault/dist",
             "--port",
             "8143",
             "--db",
-            "/srv/projects/vault/vault.db",
+            "/home/ubuntu/vault/vault.db",
             "--env",
-            "/srv/projects/vault/.env"
+            "/home/ubuntu/vault/.env"
           ],
           "restart": "on-failure",
           "restart_sec": 3,
-          "environment_file": "/srv/projects/vault/.env",
+          "environment_file": "/home/ubuntu/vault/.env",
           "environment": [
             "VAULT_CHANNEL=prod",
-            "VAULT_PUBLIC_BASE=https://vault.casuconsulto.click"
-          ]
+            "VAULT_PUBLIC_BASE=https://vault.casuconsulto.click",
+            "MALLOC_ARENA_MAX=2"
+          ],
+          "memory_high_mb": 12,
+          "memory_max_mb": 24,
+          "sudo": true
         },
         "caddy": {
           "snippets": [
             {
               "marker": "vault.casuconsulto.click {",
-              "anchor": "up.casuconsulto.click {",
+              "anchor": "audio.casuconsulto.click {",
               "position": "before",
-              "text": "# vault (dec 23, 2026) - ciphertext-only secret store, canonical.\nvault.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\treverse_proxy 127.0.0.1:8143\n}\n\n"
+              "text": "# vault (dec 23, 2026; ec2 own unit wave4 dec 25) - ciphertext-only secret store, canonical.\nvault.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\treverse_proxy 127.0.0.1:8143\n}\n\n"
             }
           ],
           "sudo": true,
@@ -8470,12 +8468,12 @@
           }
         ],
         "token_verify_base": "https://vault.casuconsulto.click",
-        "token_path": "/srv/projects/vault/dist/.deploy-token"
+        "token_path": "/home/ubuntu/vault/dist/.deploy-token"
       },
       "lazy": {
-        "mode": "lazy-module",
-        "evidence": "python tenant, auth boundary env-partitioned module; foot 28",
-        "idle_eviction": "10-15m",
+        "mode": "always-on",
+        "evidence": "auth boundary own unit ec2 wave4: tenant partition proof failed as-is (CFG only set in main(), load_env mutates process environ, identity global; import-as-tenant db() KeyError) so plan fallback own unit, cap12 foot12 measured cloudzy",
+        "reason": "auth boundary secret store; shared-host partition proof failed, own unit per plan",
         "cap_mb": 12
       }
     },
@@ -8560,12 +8558,12 @@
       "label": "gigglebitch-api",
       "preview_mode": "manual",
       "source_dir": "~/workspace/gigglebitch-api",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit gigglebitch-api",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit gigglebitch-api. [wave4 2026-12-25: thinning lazy httpx/webauthn + malloc_trim (aad0480), foot190->50, pss45 fresh, cgroup peak51mb; cap48 as MemoryHigh48/Max96 drop-in, renderer sidecar MemoryHigh48/Max64 (was512). K socket-idle not taken: /health poll 2867/day loopback defeats idle-exit and cold import ~2-4s would flap poller; resident pss already <48.]",
       "lazy": {
-        "mode": "socket-activated",
-        "evidence": "foot 149/27; K only if L cap 25 unmeetable",
-        "cap_mb": 48,
-        "idle_eviction": "10-15m"
+        "mode": "always-on",
+        "evidence": "foot50/pss45 after wave4 thinning (was foot149-190); health poll 2867/day defeats K idle-exit; cap48 MemoryHigh",
+        "reason": "api root fallback + discord bot dependency + health poller; K idle-exit defeated by poll",
+        "cap_mb": 48
       }
     },
     "gigglebitch-renderer": {
@@ -8573,7 +8571,7 @@
       "label": "gigglebitch-renderer",
       "preview_mode": "manual",
       "source_dir": "~/workspace/gigglebitch-api",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit gigglebitch-renderer",
+      "notes": "[wave4 2026-12-25: renderer sidecar cap64 MemoryHigh48/Max64 drop-in ec2 (was MemoryMax512), foot1 idle, peak4.4mb after restart, render smoke 200.]",
       "lazy": {
         "mode": "socket-activated",
         "evidence": "render spike, idle shutdown 10m; foot 85/4",
@@ -8598,12 +8596,12 @@
       "label": "343-harness",
       "preview_mode": "manual",
       "source_dir": "~/workspace/343-harness",
-      "notes": "wave0 reconcile 2026-12-23: cloudzy unit harness",
+      "notes": "wave0 reconcile 2026-12-23: cloudzy unit harness. [wave4 2026-12-25: ec2 own unit harness cap22 MemoryHigh22/Max56, binary+state+harness.env+providers.toml migrated mode600 hash-verified, loopback 18085 direct; no driver service spec (binary not in git, build on box not viable 1gb) - deploy debt named, unit file in deploy-budget tenant-hosts README wave4.]",
       "lazy": {
         "mode": "always-on",
-        "evidence": "agent harness state; foot 22/15; placement open call",
-        "cap_mb": 22,
-        "reason": "agent harness state; foot 22/15; placement open call"
+        "evidence": "agent harness state; foot17/pss13 measured cloudzy dec25, cap22",
+        "reason": "agent harness state",
+        "cap_mb": 22
       }
     },
     "toys-host": {
