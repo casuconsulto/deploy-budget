@@ -265,7 +265,7 @@
    ]
   },
   "ransom": {
-   "cap_mb": 40,
+   "cap_mb": 20,
    "envs": {
     "preview": {
      "data_dir": "/home/ubuntu/lazy-python-host/data/ransom/preview",

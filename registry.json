@@ -3430,9 +3430,9 @@
       ],
       "lazy": {
         "mode": "lazy-module",
-        "evidence": "static frontend + api L cap40 wave3: api tenant preview-only ec2, render K subprocess (worker peak 58mb local 52-word), chunked dsp/trim/arena; foot was 218",
+        "evidence": "static frontend + api L cap20 (wave3 cap40 ceiling; measured host pss 20mb total with ransom prod+aohell preview resident, est module 62kb, coverage sql-aggregated+cached; cap20/env lets prod+preview co-reside under hot75) ec2 tenant, render K subprocess worker peak 49mb maxrss 14-word, chunked dsp; foot was 218",
         "idle_eviction": "10-15m",
-        "cap_mb": 40
+        "cap_mb": 20
       }
     },
     "aohell": {

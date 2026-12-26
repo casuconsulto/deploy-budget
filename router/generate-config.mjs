@@ -34,7 +34,7 @@ const cfg = { preview_root: process.env.ROUTER_PREVIEW_ROOT || '/srv/preview',
       // 240s inactivity bound, not the 30s default; ?env= is
       // the router assertion, never tenant input (artifact
       // keys would fork on it).
-      timeouts:{ aohell:240 }, strip_env_query:['aohell'] },
+      timeouts:{ aohell:240, ransom:120 }, strip_env_query:['aohell'] },
     { prefix:'/lazy-node', upstream:'http://127.0.0.1:8147',
       tenants:['rng','dashboard','hub','themes','music','daily','player'],
       // wave 3b player flip: radio.mp3 is a long-lived stream
@@ -94,9 +94,10 @@ const cfg = { preview_root: process.env.ROUTER_PREVIEW_ROOT || '/srv/preview',
     // forces preview. rollback: dns back to cloudzy +
     // systemctl enable --now ransom ransom-preview there.
     { host:'ransom.casuconsulto.click', tenant:'ransom',
-      lazy_shell:true, lazy_upstream:'http://127.0.0.1:8146' },
+      lazy_shell:true, timeout_s:120,
+      lazy_upstream:'http://127.0.0.1:8146' },
     { host:'ransom.preview.casuconsulto.click', tenant:'ransom',
-      lazy_shell:true, force_env:'preview',
+      lazy_shell:true, force_env:'preview', timeout_s:120,
       lazy_upstream:'http://127.0.0.1:8146' },
     // wave 3b blog shell flip: canonical + prod/preview origin
     // hosts are the blog-web ssr lazy tenant (per-env code

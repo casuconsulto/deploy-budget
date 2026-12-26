@@ -79,7 +79,8 @@
     "aohell"
    ],
    "timeouts": {
-    "aohell": 240
+    "aohell": 240,
+    "ransom": 120
    },
    "strip_env_query": [
     "aohell"
@@ -248,6 +249,7 @@
    "host": "ransom.casuconsulto.click",
    "tenant": "ransom",
    "lazy_shell": true,
+   "timeout_s": 120,
    "lazy_upstream": "http://127.0.0.1:8146"
   },
   {
@@ -255,6 +257,7 @@
    "tenant": "ransom",
    "lazy_shell": true,
    "force_env": "preview",
+   "timeout_s": 120,
    "lazy_upstream": "http://127.0.0.1:8146"
   },
   {
