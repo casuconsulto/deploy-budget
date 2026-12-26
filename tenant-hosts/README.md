@@ -364,3 +364,59 @@ not onboarded, blocker named (secrets column = env names only):
   vhosts untouched. dashboard store / music kv writes after the
   flip live only on ec2 — copy back before any rollback.
 - preview hosts (`*.preview`) unchanged on cloudzy.
+
+## wave 3b player flip (2026-12-25): pinned-streaming tenant
+
+- player prod FLIPPED: canonical `api.casuconsulto.click/player*`
+  now routes caddy → host-router lazy dispatch
+  (`uri replace /player /lazy-node/player`, `?env=` stripped,
+  env=prod forced) to the pinned player tenant. pinned shape:
+  preload at host start + `warm()` starts the library
+  subscribe (`LIBRARY_SUBSCRIBE=1`, outbound pond SSE held),
+  never idle/hot-cap evicted, env applied permanently (stream
+  + subscribe timers read `process.env` outside handler
+  calls); foreign tenant calls scrub player env_file secret
+  keys for the call duration. `radio.mp3` is a real
+  long-lived stream: host streaming passthrough (real req/res,
+  no host queue, refcount held) + router `streaming_paths`
+  chunked proxy, no post-header timeout. hot cap 40→47
+  (pinned 35 + one shim 12), unit `MemoryMax=100M` /
+  heap 64 (peak 94.7M cgroup incl 48M file cache, anon 41M;
+  pinned OOM must not take the six shim canonicals).
+- store/secrets migrated mode 600: `~/player-api/.env` →
+  `secrets/player/prod/.env`, store → `data/player/prod/
+  store.json`, deploy token → tenant dir. cap work found by
+  parity: canonical store 9.48MB was 9.27MB expired entries
+  (351/485 keys); parsing it under the 48MB heap cap
+  OOM-aborted the host. player `_store` now sweeps expired
+  on init + before save (66d0eba), migrated store pre-swept
+  to 213KB / 134 live keys.
+- parity pre/post flip vs canonical baseline: health,
+  `.deploy-token`, library (4399409B), radio.pls byte-hash
+  identical; now track-eq paused; auth-wrong 401 both;
+  radio.mp3 200 audio/mpeg 94KB/6s tenant + canonical;
+  subscribe outbound conn ESTAB from host pid. named diff:
+  `radio.json` phase `off-air` (tenant station state fresh)
+  vs canonical `paused`, same current track; next heartbeat
+  re-observes. driver deploys token-verified: host-router,
+  lazy-node-host, player-api (service channel now syncs
+  `tenants/player/prod` + restarts lazy-node-host; secret
+  rotation = edit `secrets/player/prod/.env` + host restart).
+- `player-api.service` stopped + disabled after proof
+  (:8019 closed). footprint: host PSS ~59MB + swap 6MB with
+  player resident (was player-api alone PSS 132MB + host
+  ~40MB); ec2 available 208→232MB.
+- preview HELD: `player-api-preview` unit + `/player-preview`
+  + `player.preview` handles unchanged, still subscribe=1.
+  preview tenant is non-pinned/secretless; cap 35+35 > hot 47
+  means it cannot co-reside with pinned prod (admission 503,
+  named) — preview radio/subscribe stay on the unit
+  (PSS ~7MB, mostly swap).
+- rollback: restore ec2
+  `/etc/caddy/Caddyfile.bak-wave3b-player-20261226032622`,
+  reload caddy, copy tenant store back to
+  `~/player-api/data/store.json` (writes after flip live
+  only in tenant store; sweep keeps it live-sized, old unit
+  reads it fine), `systemctl enable --now player-api`.
+  no dns change (api host already ec2). tunes shell +
+  player-prod stay cloudzy, switch=preview.

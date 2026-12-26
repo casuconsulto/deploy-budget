@@ -313,12 +313,12 @@
       "source_dir": "~/workspace/deploy-budget",
       "verify_urls": [
         "https://api.casuconsulto.click/lazy-node/__lazy/health",
-        "https://api.casuconsulto.click/lazy-node/player/health?env=preview"
+        "https://api.casuconsulto.click/lazy-node/player/health"
       ],
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "lazy-node-host",
       "preview_mode": "manual",
-      "notes": "one-box wave 2b lazy node tenant host ec2 :8147, import-on-hit + idle evict 12m + hot cap 40 + env partition (router-asserted, mismatch refusal). rng pilot + wave2c all six shim tenants (rng/dashboard/hub/themes/music/daily), per-env tenant dirs, no secrets copied (secrets move is oz authority; prod instances run secretless until flip). canonical vercel-shim untouched = rollback, no canonical flip. verification via api /lazy-node handle through host-router. wave3 player tenant cap35 (corpus dedupe/streamed data.json/haystack in player repo). wave3b player flip dec 25 2026: player prod is a pinned-streaming tenant (preload+warm subscribe, never evicted, radio.mp3 real stream via host passthrough + router chunked proxy, foreign-call secret scrub), hot cap 40->47 (pinned 35 + one shim 12), unit MemoryMax 70->85M; store/secrets migrated mode600, canonical api /player* flipped to tenant, player-api unit stopped+disabled (rollback in tenant-hosts/README). preview tenant non-pinned/secretless, player-api-preview unit still serves preview. wave3b slice2 dec 25 2026: six shim tenants canonical-flipped to this host (dns ec2, router host dispatch); dashboard env/store + music kv moved mode600; vercel-shim on cloudzy is rollback only.",
+      "notes": "one-box wave 2b lazy node tenant host ec2 :8147, import-on-hit + idle evict 12m + hot cap 40 + env partition (router-asserted, mismatch refusal). rng pilot + wave2c all six shim tenants (rng/dashboard/hub/themes/music/daily), per-env tenant dirs, no secrets copied (secrets move is oz authority; prod instances run secretless until flip). canonical vercel-shim untouched = rollback, no canonical flip. verification via api /lazy-node handle through host-router. wave3 player tenant cap35 (corpus dedupe/streamed data.json/haystack in player repo). wave3b player flip dec 25 2026: player prod is a pinned-streaming tenant (preload+warm subscribe, never evicted, radio.mp3 real stream via host passthrough + router chunked proxy, foreign-call secret scrub), hot cap 40->47 (pinned 35 + one shim 12), unit MemoryMax 70->100M heap48->64 (peak80M observed; pinned OOM must not take six shim canonicals); store/secrets migrated mode600, canonical api /player* flipped to tenant, player-api unit stopped+disabled (rollback in tenant-hosts/README). preview tenant non-pinned/secretless, player-api-preview unit still serves preview. wave3b slice2 dec 25 2026: six shim tenants canonical-flipped to this host (dns ec2, router host dispatch); dashboard env/store + music kv moved mode600; vercel-shim on cloudzy is rollback only.",
       "lazy": {
         "mode": "lazy-module",
         "cap_mb": 77,
@@ -336,11 +336,11 @@
         "token_verify_base": "https://api.casuconsulto.click/lazy-node",
         "verify_urls": [
           "https://api.casuconsulto.click/lazy-node/__lazy/health",
-          "https://api.casuconsulto.click/lazy-node/player/health?env=preview"
+          "https://api.casuconsulto.click/lazy-node/player/health"
         ],
         "health_urls": [
           "https://api.casuconsulto.click/lazy-node/__lazy/health",
-          "https://api.casuconsulto.click/lazy-node/player/health?env=preview"
+          "https://api.casuconsulto.click/lazy-node/player/health"
         ],
         "health_checks": [
           {
@@ -643,7 +643,7 @@
           "working_directory": "/home/ubuntu/lazy-node-host",
           "exec_start": [
             "/usr/bin/node",
-            "--max-old-space-size=48",
+            "--max-old-space-size=64",
             "--expose-gc",
             "node_host.mjs"
           ],
@@ -653,8 +653,8 @@
             "LAZY_CONFIG": "/home/ubuntu/lazy-node-host/node-tenants.json",
             "MALLOC_ARENA_MAX": "2"
           },
-          "memory_max_mb": 85,
-          "memory_high_mb": 76,
+          "memory_max_mb": 100,
+          "memory_high_mb": 90,
           "wanted_by": "multi-user.target",
           "install": true,
           "enable": true,
