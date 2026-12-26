@@ -9048,6 +9048,91 @@
         "evidence": "zero-dep node, host heap capped 64mb, parse worker capped 256mb old-gen, 64mb upload cap",
         "cap_mb": 320
       }
+    },
+    "wanderlust": {
+      "manifest_version": 1,
+      "label": "wanderlust",
+      "channels": [
+        "preview"
+      ],
+      "source_dir": "~/workspace/wanderlust",
+      "canonical_host": "wanderlust.casuconsulto.click",
+      "preview_label": "wanderlust",
+      "preview_host": "wanderlust.preview.casuconsulto.click",
+      "preview_mode": "service",
+      "preview_verify_urls": [
+        "https://wanderlust.preview.casuconsulto.click/healthz",
+        "https://wanderlust.preview.casuconsulto.click/",
+        "https://wanderlust.preview.casuconsulto.click/og.png"
+      ],
+      "preview_verify_checks": [
+        {
+          "url": "https://wanderlust.preview.casuconsulto.click/",
+          "contains": [
+            "wanderlust",
+            "og:image",
+            "synthetic data"
+          ]
+        }
+      ],
+      "notes": "walking-telemetry template instance 1 (oz named it + go-ahead dec 26 2026). preview only: no canonical caddy snippet, no service channel, canonical flip is a separate oz decision. public preview runs WANDERLUST_DEMO=1 synthetic data and refuses import; real health/location data never on a public surface. python3 stdlib + sqlite, db outside staged app dir. spec: specs/wanderlust.md.",
+      "preview_service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/projects/wanderlust",
+        "dist_subdir": "app",
+        "stage_items": [
+          "server",
+          "public",
+          "assets",
+          "package.json"
+        ],
+        "unit": {
+          "name": "wanderlust",
+          "description": "wanderlust walking telemetry (synthetic demo preview)",
+          "user": "tacitus",
+          "working_directory": "/srv/projects/wanderlust/app",
+          "exec_start": [
+            "/usr/bin/python3",
+            "server/app.py"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "environment": {
+            "PORT": "8148",
+            "HOST": "127.0.0.1",
+            "WANDERLUST_DB": "/srv/projects/wanderlust/wanderlust.db",
+            "WANDERLUST_DEMO": "1",
+            "WANDERLUST_TOKEN_FILE": "/srv/projects/wanderlust/app/.deploy-token"
+          }
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "wanderlust.preview.casuconsulto.click {",
+              "anchor": "up.casuconsulto.click {",
+              "position": "before",
+              "text": "# wanderlust preview (dec 26, 2026; synthetic demo, preview only)\nwanderlust.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8148\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "verify_urls": [
+          "https://wanderlust.preview.casuconsulto.click/healthz"
+        ]
+      },
+      "lazy": {
+        "mode": "always-on",
+        "reason": "preview ui/api must answer whenever oz or a stranger opens it; driver unit spec has no socket-activation shape for this service yet, and the sqlite store is opened at boot",
+        "evidence": "python3 stdlib only, synthetic demo store, import refused in demo mode, 64mb import cap on private copies",
+        "cap_mb": 128
+      }
     }
   }
 }
