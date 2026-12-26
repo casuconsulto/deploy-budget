@@ -30,6 +30,11 @@ contract (specs/one-box-optimization-plan.md wave 2):
   import (imports are serialized), so two tenants shipping a
   same-named sibling (discourse/cads both have redact.py) stay
   resident together; evicted with the instance.
+- per-env code trees (wave 3b blog-web): an env may override
+  `module`/`siblings`, so prod and preview run different code
+  copies of one tenant (preview-first deploys, switch serves
+  preview until prod catches up) with env vars partitioned as
+  usual. tenant-level module/siblings remain the default.
 - package tenants (wave 3, aohell): config `package` +
   per-env `package_dir` + dotted `module` (e.g. aohell.service)
   load as a namespaced package per instance, relative imports
@@ -38,9 +43,25 @@ contract (specs/one-box-optimization-plan.md wave 2):
   module, called with the instance environ) builds app state
   handed to the handler as `server.app`. optional
   `strip_prefix` mounts root-path tenants under /<tenant>.
-  chunked tenant responses are dechunked (buffered host: a
-  streaming tenant's bytes arrive whole — named limit, the
-  router's 30s lazy timeout still bounds generation).
+- streaming dispatch (wave 3b aohell unblock): the tenant
+  handler's wfile is a streaming writer, not a BytesIO. response
+  headers are forwarded the moment the tenant emits them and
+  body bytes are forwarded as written (chunked tenant framing
+  is dechunked incrementally, payload pieces forwarded as they
+  arrive), so a streaming tenant (aohell generation, baud
+  throttle) reaches the client progressively instead of whole
+  after generation completes. client disconnect surfaces as
+  BrokenPipeError at the tenant's own wfile write/flush, exactly
+  as on a socket, so tenants that drain-to-canonize on
+  disconnect keep that behavior. a tenant failure after headers
+  aborts the client connection without a terminating chunk
+  (truncation is visible, never a fake-complete body); before
+  headers it is a 502. request bodies stay buffered (small:
+  connect json, form posts; chunked request bodies are not
+  accepted). the instance refcount is held for the whole
+  stream, so eviction/hot-cap admission see it in flight.
+  timeouts live in the router (per-tenant inactivity bound);
+  the host itself imposes none.
 """
 import ctypes, gc, importlib, importlib.util, io, json, os, sys, threading, time
 from email.message import Message
@@ -156,6 +177,159 @@ class Instance:
         return self.module is not None
 
 
+class TenantStreamError(Exception):
+    """tenant failed after response headers were emitted; the
+    client connection must abort (no terminating chunk) so the
+    truncation is visible instead of a fake-complete body."""
+
+
+class _TenantWriter:
+    """streaming wfile for a tenant handler: parses the status
+    line + headers as the tenant emits them, then forwards body
+    bytes as written. chunked tenant framing is dechunked
+    incrementally (payload pieces forwarded as they arrive, not
+    per completed chunk); content-length and close-delimited
+    bodies forward raw. HEAD payload is parsed but suppressed.
+    on_headers(status, [(k, v)], content_length, chunked) fires
+    once; on_chunk(bytes) per forwarded piece. callback
+    BrokenPipeError propagates into the tenant handler at its
+    write/flush point, socket-identical."""
+
+    def __init__(self, method, on_headers, on_chunk):
+        self.method = method
+        self.on_headers = on_headers
+        self.on_chunk = on_chunk
+        self.buf = bytearray()
+        self.headers_sent = False
+        self.status = None
+        self.chunked = False
+        self.content_length = None
+        self.body_bytes = 0
+        self._chunk_left = None   # None = expecting a size line
+        self._chunk_done = False  # terminal 0 chunk seen
+        self._trailer = False
+
+    def write(self, data):
+        if isinstance(data, str):
+            data = data.encode()
+        self.buf += data
+        self._pump()
+        return len(data)
+
+    def flush(self):
+        self._pump()
+
+    def _pump(self):
+        if not self.headers_sent:
+            end = self.buf.find(b"\r\n\r\n")
+            if end < 0:
+                if len(self.buf) > 65536:
+                    raise TenantStreamError(
+                        "tenant headers exceed 64k without "
+                        "terminating")
+                return
+            head = bytes(self.buf[:end])
+            del self.buf[:end + 4]
+            lines = head.decode("iso-8859-1").split("\r\n")
+            try:
+                self.status = int(lines[0].split()[1])
+            except (IndexError, ValueError):
+                raise TenantStreamError(
+                    "tenant handler produced a bad status line")
+            out = []
+            for line in lines[1:]:
+                k, _, v = line.partition(":")
+                lk = k.strip().lower()
+                if lk == "transfer-encoding" \
+                        and "chunked" in v.lower():
+                    self.chunked = True
+                elif lk == "content-length":
+                    try:
+                        self.content_length = int(v.strip())
+                    except ValueError:
+                        pass
+                if lk not in ("server", "date", "content-length",
+                              "transfer-encoding", "connection"):
+                    out.append((k.strip(), v.strip()))
+            self.headers_sent = True
+            self.on_headers(self.status, out,
+                            self.content_length, self.chunked)
+        if self.chunked:
+            self._pump_chunked()
+        elif self.buf:
+            data = bytes(self.buf)
+            del self.buf[:]
+            self._emit(data)
+
+    def _emit(self, data):
+        if not data:
+            return
+        self.body_bytes += len(data)
+        if self.method != "HEAD":
+            self.on_chunk(data)
+
+    def _pump_chunked(self):
+        while True:
+            if self._chunk_done:
+                # trailers up to the blank line, then ignore
+                end = self.buf.find(b"\r\n\r\n")
+                if end >= 0:
+                    del self.buf[:end + 4]
+                    self._trailer = True
+                elif self.buf == b"\r\n":
+                    del self.buf[:]
+                    self._trailer = True
+                return
+            if self._chunk_left is None:
+                end = self.buf.find(b"\r\n")
+                if end < 0:
+                    return
+                line = bytes(self.buf[:end])
+                del self.buf[:end + 2]
+                try:
+                    size = int(line.split(b";")[0].strip(), 16)
+                except ValueError:
+                    raise TenantStreamError(
+                        "tenant chunked body: bad chunk size")
+                if size == 0:
+                    self._chunk_done = True
+                    continue
+                self._chunk_left = size
+            if not self.buf:
+                return
+            take = min(len(self.buf), self._chunk_left)
+            data = bytes(self.buf[:take])
+            del self.buf[:take]
+            self._chunk_left -= take
+            self._emit(data)
+            if self._chunk_left == 0:
+                # chunk payload is followed by CRLF; it may not
+                # have arrived yet (split write) — wait for it
+                if len(self.buf) < 2:
+                    return
+                if self.buf[:2] == b"\r\n":
+                    del self.buf[:2]
+                self._chunk_left = None
+
+    def finish(self):
+        """handler returned: validate the body is complete.
+        raises TenantStreamError on truncation (headers already
+        emitted, so the caller aborts the client connection)."""
+        self._pump()
+        if not self.headers_sent:
+            raise TenantStreamError(
+                "tenant handler produced no response")
+        if self.chunked and not self._chunk_done:
+            raise TenantStreamError(
+                "tenant chunked body ended without terminal "
+                "chunk")
+        if not self.chunked and self.content_length is not None \
+                and self.method != "HEAD" \
+                and self.body_bytes != self.content_length:
+            raise TenantStreamError(
+                f"tenant body {self.body_bytes} bytes != "
+                f"content-length {self.content_length}")
+
 class LazyHost:
     def __init__(self, cfg, now_fn=time.monotonic):
         self.cfg = cfg
@@ -270,10 +444,12 @@ class LazyHost:
             inst.loaded_at = self.now()
             inst.import_ms = round((self.now() - t0) * 1000, 1)
             return
+        ecfg = inst.cfg["envs"][inst.env]
         siblings = []          # namespaced module names
         plain = {}             # stem -> prior sys.modules entry
         try:
-            for path in inst.cfg.get("siblings") or []:
+            for path in ecfg.get("siblings") or \
+                    inst.cfg.get("siblings") or []:
                 stem = os.path.splitext(os.path.basename(path))[0]
                 ns = f"lazy_{inst.tenant}_{inst.env}_{stem}"
                 sibling = self._load_module(ns, path, environ)
@@ -281,7 +457,9 @@ class LazyHost:
                 plain[stem] = sys.modules.get(stem)
                 sys.modules[stem] = sibling
             name = f"lazy_{inst.tenant}_{inst.env}"
-            mod = self._load_module(name, inst.cfg["module"], environ)
+            mod = self._load_module(
+                name, ecfg.get("module") or inst.cfg["module"],
+                environ)
         except Exception as e:
             for ns in siblings:
                 sys.modules.pop(ns, None)
@@ -324,6 +502,25 @@ class LazyHost:
                    if i.resident)
 
     def acquire(self, tenant, env):
+        # bounded admission wait: when every resident tenant is
+        # in flight (streaming generation, nested tenant calls
+        # like blog-web -> blog api), a brief wait for one to go
+        # idle beats an immediate 503 — wave 3b flips landing
+        # together made hot-cap refusals canonical 502s while
+        # actual host pss was ~28mb. still a hard refusal after
+        # the wait; the cap itself does not move.
+        deadline = time.monotonic() + self.cfg.get(
+            "admission_wait_s", 3)
+        while True:
+            try:
+                return self._acquire_once(tenant, env)
+            except Refusal as r:
+                if r.status != 503 or \
+                        time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.05)
+
+    def _acquire_once(self, tenant, env):
         with self.lock:
             inst = self.instances.get((tenant, env))
             if inst is None:
@@ -377,51 +574,94 @@ class LazyHost:
 
     # -- dispatch ------------------------------------------------------
     def dispatch(self, method, path, headers, body):
-        """headers: dict with lower-case keys. returns
-        (status, [(k, v)], body_bytes)."""
+        """buffered form (tests, in-process callers): headers is a
+        dict with lower-case keys; returns
+        (status, [(k, v)], body_bytes). collects the stream; a
+        tenant failure after headers still collapses to 502 here
+        because nothing reached a client yet."""
+        got = {}
+
+        def on_headers(status, hdrs, content_length, chunked):
+            got["status"] = status
+            got["headers"] = hdrs
+            got["body"] = bytearray()
+
+        def on_chunk(data):
+            got["body"] += data
+
+        try:
+            self.dispatch_stream(method, path, headers, body,
+                                 on_headers, on_chunk)
+        except TenantStreamError as e:
+            return self._json(502, {"ok": False, "error": str(e)})
+        return got["status"], got["headers"], bytes(got["body"])
+
+    def dispatch_stream(self, method, path, headers, body,
+                        on_headers, on_chunk):
+        """streaming form: on_headers(status, [(k, v)],
+        content_length, chunked) fires when the tenant emits
+        headers, on_chunk(bytes) as body bytes arrive. refusals
+        and pre-header tenant failures emit a json response
+        through the same callbacks; post-header failures raise
+        TenantStreamError (caller aborts the client connection);
+        client disconnect raises BrokenPipeError out of the
+        callbacks, through the tenant, and out of here."""
         url = urlsplit(path)
+
+        def emit(status, hdrs, data):
+            on_headers(status, hdrs, len(data), False)
+            if data and method != "HEAD":
+                on_chunk(data)
+
+        def emit_json(status, obj):
+            _, hdrs, data = self._json(status, obj)
+            emit(status, hdrs, data)
+
         if url.path == "/__lazy/health":
-            return self._json(200, {"ok": True,
+            return emit_json(200, {"ok": True,
                 "service": self.cfg.get("host", "lazy-python-host"),
                 "tenants": sorted(self.cfg["tenants"]),
                 "resident": [f"{t}/{e}" for (t, e), i
                              in sorted(self.instances.items())
                              if i.resident]})
         if url.path == "/__lazy/accounting":
-            return self._json(200, self.accounting())
+            return emit_json(200, self.accounting())
         if url.path == "/.deploy-token":
             token_file = self.cfg.get("token_file")
             try:
                 data = open(token_file, "rb").read()
-                return 200, [("Content-Type", "text/plain"),
-                             ("Cache-Control", "no-store")], data
+                return emit(200, [("Content-Type", "text/plain"),
+                                  ("Cache-Control", "no-store")],
+                            data)
             except (OSError, TypeError):
-                return self._json(404, {"ok": False,
-                                        "error": "no deploy token"})
+                return emit_json(404, {"ok": False,
+                                       "error": "no deploy token"})
         segment = url.path.lstrip("/").split("/", 1)[0]
         tenant = headers.get("x-casu-tenant")
         env = headers.get("x-casu-env")
         if not tenant or not env:
-            return self._json(403, {"ok": False, "error":
+            return emit_json(403, {"ok": False, "error":
                 "missing router env assertion "
                 "(x-casu-tenant/x-casu-env); refusing"})
         if tenant != segment or tenant not in self.cfg["tenants"]:
-            return self._json(403, {"ok": False, "error":
+            return emit_json(403, {"ok": False, "error":
                 f"tenant assertion {tenant!r} does not match path "
                 f"tenant {segment!r}; refusing"})
         if env not in ENVS:
-            return self._json(403, {"ok": False, "error":
+            return emit_json(403, {"ok": False, "error":
                 f"unknown env assertion {env!r}; refusing"})
         try:
             inst = self.acquire(tenant, env)
         except Refusal as r:
-            return self._json(r.status, r.payload)
+            return emit_json(r.status, r.payload)
         try:
-            return self._drive(inst, method, path, headers, body)
+            self._drive_stream(inst, method, path, headers, body,
+                               on_headers, on_chunk, emit_json)
         finally:
             self.release(inst)
 
-    def _drive(self, inst, method, path, headers, body):
+    def _drive_stream(self, inst, method, path, headers, body,
+                      on_headers, on_chunk, emit_json):
         strip = inst.cfg.get("strip_prefix")
         if strip and (path == strip or path.startswith(strip + "/")
                       or path.startswith(strip + "?")):
@@ -441,7 +681,8 @@ class LazyHost:
         handler.requestline = f"{method} {path} HTTP/1.1"
         handler.headers = msg
         handler.rfile = io.BytesIO(body or b"")
-        handler.wfile = io.BytesIO()
+        writer = _TenantWriter(method, on_headers, on_chunk)
+        handler.wfile = writer
         # per-ip caps inside tenants (aohell generation) key on
         # client_address; the router/caddy chain sets
         # x-forwarded-for, host itself is loopback-only.
@@ -455,39 +696,27 @@ class LazyHost:
         handler._headers_buffer = []
         fn = getattr(handler, f"do_{method}", None)
         if fn is None:
-            return self._json(405, {"ok": False,
-                                    "error": "method not allowed"})
+            return emit_json(405, {"ok": False,
+                                   "error": "method not allowed"})
         try:
             fn()
+            writer.finish()
+        except (BrokenPipeError, ConnectionResetError):
+            # client gone; the tenant either caught it and
+            # drained (aohell canonizes) or it propagated here.
+            raise
+        except TenantStreamError:
+            if writer.headers_sent:
+                raise
+            return emit_json(502, {"ok": False, "error":
+                "tenant handler produced no valid response"})
         except Exception as e:
-            return self._json(502, {"ok": False, "error":
+            if writer.headers_sent:
+                raise TenantStreamError(
+                    f"tenant handler failed mid-stream: "
+                    f"{type(e).__name__}: {e}")
+            return emit_json(502, {"ok": False, "error":
                 f"tenant handler failed: {type(e).__name__}: {e}"})
-        raw = handler.wfile.getvalue()
-        head, sep, resp_body = raw.partition(b"\r\n\r\n")
-        if not sep:
-            return self._json(502, {"ok": False, "error":
-                "tenant handler produced no response"})
-        lines = head.decode("iso-8859-1").split("\r\n")
-        try:
-            status = int(lines[0].split()[1])
-        except (IndexError, ValueError):
-            return self._json(502, {"ok": False, "error":
-                "tenant handler produced a bad status line"})
-        out_headers = []
-        chunked = False
-        for line in lines[1:]:
-            k, _, v = line.partition(":")
-            if k.strip().lower() == "transfer-encoding" \
-                    and "chunked" in v.lower():
-                chunked = True
-            if k.strip().lower() not in ("server", "date",
-                                         "content-length",
-                                         "transfer-encoding",
-                                         "connection"):
-                out_headers.append((k.strip(), v.strip()))
-        if chunked:
-            resp_body = dechunk(resp_body)
-        return status, out_headers, resp_body
 
     def _json(self, status, obj):
         return status, [("Content-Type", "application/json"),
@@ -525,22 +754,6 @@ class LazyHost:
                 "tenants": tenants}
 
 
-def dechunk(raw):
-    out, pos = [], 0
-    while pos < len(raw):
-        end = raw.find(b"\r\n", pos)
-        if end < 0:
-            break
-        try:
-            size = int(raw[pos:end].split(b";")[0].strip(), 16)
-        except ValueError:
-            break
-        if size == 0:
-            break
-        out.append(raw[end + 2:end + 2 + size])
-        pos = end + 2 + size + 2
-    return b"".join(out)
-
 
 def make_handler(host):
     class Handler(BaseHTTPRequestHandler):
@@ -552,20 +765,65 @@ def make_handler(host):
             body = self.rfile.read(length) if length else b""
             headers = {k.lower(): v for k, v in self.headers.items()}
             path = urlsplit(self.path).path
-            if path == "/__lazy/accounting" and \
-                    self.client_address[0] not in ("127.0.0.1", "::1"):
-                status, hdrs, data = host._json(403, {"ok": False,
-                    "error": "accounting is loopback-only"})
-            else:
-                status, hdrs, data = host.dispatch(
-                    self.command, self.path, headers, body)
-            self.send_response(status)
-            for k, v in hdrs:
-                self.send_header(k, v)
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            if self.command != "HEAD":
-                self.wfile.write(data)
+            state = {"headers": False, "chunked": False}
+
+            def on_headers(status, hdrs, content_length, chunked):
+                self.send_response(status)
+                for k, v in hdrs:
+                    self.send_header(k, v)
+                if status in (204, 304):
+                    pass
+                elif chunked or content_length is None:
+                    self.send_header("Transfer-Encoding", "chunked")
+                    state["chunked"] = True
+                else:
+                    self.send_header("Content-Length",
+                                     str(content_length))
+                self.end_headers()
+                self.wfile.flush()
+                state["headers"] = True
+
+            def on_chunk(data):
+                if state["chunked"]:
+                    self.wfile.write(
+                        b"%x\r\n" % len(data) + data + b"\r\n")
+                else:
+                    self.wfile.write(data)
+                self.wfile.flush()
+
+            try:
+                if path == "/__lazy/accounting" and \
+                        self.client_address[0] not in ("127.0.0.1",
+                                                       "::1"):
+                    status, hdrs, data = host._json(403, {
+                        "ok": False,
+                        "error": "accounting is loopback-only"})
+                    on_headers(status, hdrs, len(data), False)
+                    if self.command != "HEAD":
+                        on_chunk(data)
+                else:
+                    host.dispatch_stream(self.command, self.path,
+                                         headers, body,
+                                         on_headers, on_chunk)
+            except TenantStreamError:
+                # post-header tenant failure: abort without the
+                # terminating chunk so truncation is visible.
+                self.close_connection = True
+                try:
+                    self.wfile.flush()
+                    self.connection.shutdown(2)
+                except OSError:
+                    pass
+                return
+            except (BrokenPipeError, ConnectionResetError):
+                self.close_connection = True
+                return
+            if state["chunked"]:
+                try:
+                    self.wfile.write(b"0\r\n\r\n")
+                    self.wfile.flush()
+                except (BrokenPipeError, ConnectionResetError):
+                    self.close_connection = True
         do_GET = _handle
         do_HEAD = _handle
         do_POST = _handle
@@ -573,7 +831,6 @@ def make_handler(host):
         do_DELETE = _handle
         do_PATCH = _handle
     return Handler
-
 
 def load_config(path):
     cfg = json.load(open(path))

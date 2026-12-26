@@ -1,7 +1,7 @@
 """lazy python tenant host: import-on-hit, env partition, hot cap,
 idle eviction. run: python3 -m unittest tenant-hosts/test_python_host.py
 (from deploy-budget root) or python3 tenant-hosts/test_python_host.py"""
-import json, os, sys, tempfile, unittest
+import json, os, sys, tempfile, time, unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -255,6 +255,64 @@ class LazyPythonHostTest(unittest.TestCase):
         self.assertFalse([n for n in sys.modules
                           if n.startswith("lazy_gamma")])
 
+    def test_hot_cap_admission_waits_for_idle(self):
+        # every resident in flight: acquire waits briefly for a
+        # release instead of immediate 503 (wave 3b blog flip).
+        import threading, time
+        self.cfg["hot_cap_mb"] = 16
+        self.cfg["admission_wait_s"] = 2
+        self.host = python_host.LazyHost(
+            self.cfg, now_fn=lambda: self.clock[0])
+        held = [self.host.acquire("alpha", "prod"),
+                self.host.acquire("beta", "prod")]
+        releaser = threading.Timer(
+            0.2, lambda: self.host.release(held[0]))
+        releaser.start()
+        t0 = time.monotonic()
+        inst = self.host.acquire("alpha", "preview")
+        self.assertGreaterEqual(time.monotonic() - t0, 0.15)
+        self.host.release(inst)
+        self.host.release(held[1])
+
+    def test_per_env_module_and_siblings(self):
+        # blog-web shape: prod/preview are different code trees
+        # of one tenant (preview-first deploy), each with its
+        # own sibling; env vars still partitioned per instance.
+        root = Path(self.tmp.name)
+        envs = {}
+        for env in ("prod", "preview"):
+            tree = root / "delta" / env
+            tree.mkdir(parents=True)
+            (tree / "render.py").write_text(f"WHO = {env!r}\n")
+            (tree / "app.py").write_text(TENANT.replace(
+                "import json, os",
+                "import json, os\nfrom render import WHO").replace(
+                'self._send({"env":',
+                'self._send({"who": WHO, "env":'))
+            secret = root / "secrets" / "delta" / env
+            secret.mkdir(parents=True)
+            envs[env] = {
+                "data_dir": str(root / "data" / "delta" / env),
+                "secret_dir": str(secret),
+                "module": str(tree / "app.py"),
+                "siblings": [str(tree / "render.py")],
+                "vars": {}}
+        cfg = dict(self.cfg, tenants={
+            "delta": {"cap_mb": 15, "strip_prefix": "/delta",
+                      "envs": envs}})
+        host = python_host.LazyHost(
+            cfg, now_fn=lambda: self.clock[0])
+        for env in ("prod", "preview"):
+            status, _, body = host.dispatch(
+                "GET", "/delta/health",
+                {"x-casu-tenant": "delta", "x-casu-env": env},
+                b"")
+            self.assertEqual(status, 200, body)
+            got = json.loads(body)
+            self.assertEqual(got["who"], env)
+            self.assertEqual(got["env"], env)
+            self.assertEqual(got["path"], "/health")
+
     def test_post_body_and_token_and_health(self):
         status, _, body = self.hit(method="POST", body=b"hello")
         self.assertEqual(json.loads(body)["echo"], "hello")
@@ -264,6 +322,144 @@ class LazyPythonHostTest(unittest.TestCase):
         status, _, body = self.host.dispatch(
             "GET", "/__lazy/health", {}, b"")
         self.assertTrue(json.loads(body)["ok"])
+
+STREAM_TENANT = '''
+import time
+from http.server import BaseHTTPRequestHandler
+DRAINED = []
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def _chunked(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+    def _write(self, data):
+        self.wfile.write(b"%x\\r\\n" % len(data) + data + b"\\r\\n")
+        self.wfile.flush()
+    def do_GET(self):
+        if self.path == "/stream":
+            self._chunked()
+            self._write(b"first-")
+            time.sleep(0.35)
+            # split frame across writes: size line, payload
+            # pieces, crlf in separate writes
+            self.wfile.write(b"6\\r\\nsec")
+            self.wfile.flush()
+            time.sleep(0.05)
+            self.wfile.write(b"ond\\r")
+            self.wfile.flush()
+            self.wfile.write(b"\\n0\\r\\n\\r\\n")
+            self.wfile.flush()
+        elif self.path == "/drain":
+            self._chunked()
+            try:
+                self._write(b"one")
+                self._write(b"two")
+            except BrokenPipeError:
+                DRAINED.append("caught")
+            # aohell shape: keep working after disconnect so the
+            # generation can canonize, then terminal chunk
+            DRAINED.append("finished")
+            try:
+                self.wfile.write(b"0\\r\\n\\r\\n")
+            except BrokenPipeError:
+                pass
+        elif self.path == "/boom":
+            self._chunked()
+            self._write(b"partial")
+            raise RuntimeError("mid-stream boom")
+        elif self.path == "/cl":
+            body = b"hello-cl"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+    do_HEAD = do_GET
+'''
+
+
+class StreamingHostTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        mod = root / "streamy.py"
+        mod.write_text(STREAM_TENANT)
+        envs = {"prod": {"data_dir": str(root / "data"),
+                         "secret_dir": str(root / "secrets"),
+                         "vars": {}}}
+        cfg = {"host": "test-host", "port": 0, "hot_cap_mb": 75,
+               "idle_ttl_s": 720, "root_dir": str(root),
+               "tenants": {"streamy": {"module": str(mod), "strip_prefix": "/streamy",
+                                       "cap_mb": 8,
+                                       "envs": envs}}}
+        self.host = python_host.LazyHost(cfg)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def stream(self, path, method="GET", on_chunk=None):
+        events = []
+        t0 = time.monotonic()
+
+        def on_headers(status, hdrs, cl, chunked):
+            events.append(("headers", time.monotonic() - t0,
+                           status, cl, chunked))
+
+        def chunk(data):
+            events.append(("chunk", time.monotonic() - t0, data))
+            if on_chunk:
+                on_chunk(data)
+
+        self.host.dispatch_stream(
+            method, f"/streamy{path}",
+            {"x-casu-tenant": "streamy", "x-casu-env": "prod"},
+            b"", on_headers, chunk)
+        return events
+
+    def test_chunks_arrive_progressively(self):
+        events = self.stream("/stream")
+        self.assertEqual(events[0][0], "headers")
+        self.assertTrue(events[0][4])  # chunked tenant framing
+        chunks = [(t, d) for kind, t, d in
+                  [(e[0], e[1], e[2]) for e in events[1:]]]
+        self.assertEqual(b"".join(d for _, d in chunks),
+                         b"first-second")
+        # first chunk lands well before the 0.35s tenant sleep
+        # ends: progressive, not buffered-whole
+        self.assertLess(chunks[0][0], 0.2)
+        self.assertGreater(chunks[-1][0], 0.3)
+
+    def test_client_disconnect_drains_tenant(self):
+        def gone(data):
+            raise BrokenPipeError("client left")
+        self.stream("/drain", on_chunk=gone)
+        mod = sys.modules["lazy_streamy_prod"]
+        self.assertEqual(mod.DRAINED, ["caught", "finished"])
+
+    def test_mid_stream_failure_raises_after_headers(self):
+        seen = []
+        with self.assertRaises(python_host.TenantStreamError):
+            self.stream("/boom",
+                        on_chunk=lambda d: seen.append(d))
+        self.assertEqual(seen, [b"partial"])
+        # buffered form collapses to 502, nothing half-served
+        status, _, body = self.host.dispatch(
+            "GET", "/streamy/boom",
+            {"x-casu-tenant": "streamy", "x-casu-env": "prod"},
+            b"")
+        self.assertEqual(status, 502)
+        self.assertIn(b"mid-stream", body)
+
+    def test_content_length_and_head(self):
+        events = self.stream("/cl")
+        self.assertEqual(events[0][3], 8)
+        self.assertEqual(events[1][2], b"hello-cl")
+        events = self.stream("/cl", method="HEAD")
+        self.assertEqual(events[0][3], 8)
+        self.assertEqual(len(events), 1)  # no body forwarded
 
 
 if __name__ == "__main__":

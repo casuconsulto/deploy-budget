@@ -41,32 +41,6 @@
  "tenants": [
   {
    "kind": "shell",
-   "host": "blog.casuconsulto.click",
-   "slug": "blog",
-   "prod": "http://127.0.0.1:8087/",
-   "preview": "http://127.0.0.1:8088/",
-   "token_file": "/srv/canonical-shell/blog/.deploy-token",
-   "badge_cookie": null,
-   "expire_cookie": "blog-env-mode",
-   "badge_inject": false,
-   "no_store": true,
-   "always_prod_prefixes": []
-  },
-  {
-   "kind": "shell",
-   "host": "aohell.casuconsulto.click",
-   "slug": "aohell",
-   "prod": "http://127.0.0.1:8078/",
-   "preview": "http://127.0.0.1:8079/",
-   "token_file": "/srv/canonical-shell/aohell/.deploy-token",
-   "badge_cookie": "aohell-env-mode",
-   "expire_cookie": null,
-   "badge_inject": false,
-   "no_store": true,
-   "always_prod_prefixes": []
-  },
-  {
-   "kind": "shell",
    "host": "tunes.casuconsulto.click",
    "slug": "tunes",
    "prod": "http://127.0.0.1:8094/",
@@ -101,6 +75,13 @@
     "switch-writer",
     "ransom",
     "blog",
+    "blog-web",
+    "aohell"
+   ],
+   "timeouts": {
+    "aohell": 240
+   },
+   "strip_env_query": [
     "aohell"
    ]
   },
@@ -262,6 +243,85 @@
     "/cad-pems"
    ],
    "shell_static_root": "/srv/daily-prod/www"
+  },
+  {
+   "host": "ransom.casuconsulto.click",
+   "tenant": "ransom",
+   "lazy_shell": true,
+   "lazy_upstream": "http://127.0.0.1:8146"
+  },
+  {
+   "host": "ransom.preview.casuconsulto.click",
+   "tenant": "ransom",
+   "lazy_shell": true,
+   "force_env": "preview",
+   "lazy_upstream": "http://127.0.0.1:8146"
+  },
+  {
+   "host": "blog.casuconsulto.click",
+   "tenant": "blog-web",
+   "slug": "blog",
+   "lazy_shell": true,
+   "canonical_preview": true,
+   "no_store": true,
+   "expire_cookie": "blog-env-mode",
+   "token_file": "/home/ubuntu/canonical-shell/blog/.deploy-token",
+   "lazy_upstream": "http://127.0.0.1:8146"
+  },
+  {
+   "host": "blog.preview.casuconsulto.click",
+   "tenant": "blog-web",
+   "slug": "blog",
+   "lazy_shell": true,
+   "force_env": "preview",
+   "canonical_preview": true,
+   "token_file": "/home/ubuntu/lazy-python-host/secrets/blog-web/preview/.deploy-token",
+   "lazy_upstream": "http://127.0.0.1:8146"
+  },
+  {
+   "host": "blog-prod.preview.casuconsulto.click",
+   "tenant": "blog-web",
+   "slug": "blog",
+   "lazy_shell": true,
+   "force_env": "prod",
+   "canonical_preview": true,
+   "token_file": "/home/ubuntu/lazy-python-host/secrets/blog-web/prod/.deploy-token",
+   "lazy_upstream": "http://127.0.0.1:8146"
+  },
+  {
+   "host": "aohell.casuconsulto.click",
+   "tenant": "aohell",
+   "slug": "aohell",
+   "lazy_shell": true,
+   "canonical_preview": true,
+   "no_store": true,
+   "badge_cookie": "aohell-env-mode",
+   "timeout_s": 240,
+   "preview_timeout_s": 30,
+   "token_file": "/home/ubuntu/canonical-shell/aohell/.deploy-token",
+   "lazy_upstream": "http://127.0.0.1:8146"
+  },
+  {
+   "host": "aohell.preview.casuconsulto.click",
+   "tenant": "aohell",
+   "slug": "aohell",
+   "lazy_shell": true,
+   "force_env": "preview",
+   "canonical_preview": true,
+   "timeout_s": 240,
+   "token_file": "/home/ubuntu/lazy-python-host/secrets/aohell/preview/.deploy-token",
+   "lazy_upstream": "http://127.0.0.1:8146"
+  },
+  {
+   "host": "aohell-prod.preview.casuconsulto.click",
+   "tenant": "aohell",
+   "slug": "aohell",
+   "lazy_shell": true,
+   "force_env": "prod",
+   "canonical_preview": true,
+   "timeout_s": 240,
+   "token_file": "/home/ubuntu/lazy-python-host/secrets/aohell/prod/.deploy-token",
+   "lazy_upstream": "http://127.0.0.1:8146"
   }
  ]
 }

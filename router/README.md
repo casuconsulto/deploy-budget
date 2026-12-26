@@ -31,3 +31,11 @@ fn paths proxy to the tenant host with env=prod forced and
 `?env=` stripped, statics serve from canonical-statics roots,
 shell proxies to budget `/ssr/<slug>` or a static shell root.
 route shapes replicate the retired cloudzy vercel-shim vhosts.
+
+wave 3b aohell: lazy/shell/raw proxies stream chunked, flush per
+chunk, header/body inactivity timeouts split (per-tenant
+`timeouts`, aohell 240s; preview header budget before prod
+fallback, aohell 30s; `streaming_paths` no body timeout).
+`lazy_shell` hosts carry badge cookie + canonical-preview +
+no-store (aohell canonical/preview/prod-origin). `strip_env_query`
+keeps router-consumed `?env=` out of tenant artifact keys.

@@ -77,7 +77,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        for k, v in (extra or {}).items(): self.send_header(k, v)
+        for k, v in (extra or {}).items():
+            for one in (v if isinstance(v, list) else [v]):
+                self.send_header(k, one)
         self.end_headers()
         if self.command != "HEAD": self.wfile.write(body)
 
@@ -90,7 +92,12 @@ class Handler(BaseHTTPRequestHandler):
         headers["x-forwarded-host"] = self.headers.get("Host","")
         headers["host"] = u.netloc
         can_fb = tenant.get("kind") == "shell" and mode == "preview" and not fallback and self.command in ("GET","HEAD")
-        timeout = (tenant.get("preview_timeout_ms", 10000) / 1000) if can_fb else 30
+        # header/body timeout split (aohell unblock): the preview
+        # budget bounds header wait only (fallback decision);
+        # body inactivity gets the tenant timeout, so a slow
+        # stream is never cut by the fallback budget.
+        body_timeout = tenant.get("timeout_s") or 30
+        timeout = (tenant.get("preview_timeout_ms", 10000) / 1000) if can_fb else body_timeout
         try:
             c = http.client.HTTPConnection(u.hostname, u.port, timeout=timeout)
             c.request(self.command, self.path, body=body, headers=headers)
@@ -99,6 +106,7 @@ class Handler(BaseHTTPRequestHandler):
                 r.read(); c.close()
                 return self.proxy(tenant, tenant["prod"], "prod", source, cookies, True)
             inject = tenant.get("badge_inject") and mode == "preview" and "text/html" in (r.getheader("Content-Type") or "") and self.command != "HEAD"
+            if c.sock: c.sock.settimeout(body_timeout)
             data = r.read() if inject else None
         except Exception:
             if can_fb:
@@ -108,9 +116,10 @@ class Handler(BaseHTTPRequestHandler):
         out = {}
         for k, v in r.getheaders():
             lk = k.lower()
-            if lk in HOP | {"content-length","set-cookie"}: continue
+            if lk in HOP | {"content-length"}: continue
             if mode == "preview" and lk == "x-robots-tag": continue
-            out[k] = v
+            if lk == "set-cookie": out.setdefault(k, []).append(v)
+            else: out[k] = v
         out["x-served-from"] = "prod-fallback" if fallback else mode
         out["x-env-source"] = source
         out["x-router"] = "host-router"
@@ -119,22 +128,37 @@ class Handler(BaseHTTPRequestHandler):
             data = inject_badge(data.decode("utf8","replace")).encode()
             out.pop("Content-Encoding", None); c.close()
         self.send_response(r.status)
-        for k, v in out.items(): self.send_header(k, v)
+        for k, v in out.items():
+            for one in (v if isinstance(v, list) else [v]):
+                self.send_header(k, one)
         for ck in cookies: self.send_header("Set-Cookie", ck)
-        if inject:
-            self.send_header("Content-Length", str(len(data))); self.end_headers()
-            if self.command != "HEAD": self.wfile.write(data)
-        else:
-            self.send_header("Transfer-Encoding", "chunked"); self.end_headers()
-            if self.command != "HEAD":
-                while True:
-                    chunk = r.read1(65536) if hasattr(r, "read1") else r.read(65536)
-                    if not chunk: break
-                    self.wfile.write(b"%x\r\n" % len(chunk) + chunk + b"\r\n"); self.wfile.flush()
-            self.wfile.write(b"0\r\n\r\n"); c.close()
+        try:
+            if inject:
+                self.send_header("Content-Length", str(len(data))); self.end_headers()
+                if self.command != "HEAD": self.wfile.write(data)
+            else:
+                self.send_header("Transfer-Encoding", "chunked"); self.end_headers()
+                self.wfile.flush()
+                if self.command != "HEAD":
+                    while True:
+                        chunk = r.read1(65536) if hasattr(r, "read1") else r.read(65536)
+                        if not chunk: break
+                        self.wfile.write(b"%x\r\n" % len(chunk) + chunk + b"\r\n"); self.wfile.flush()
+                self.wfile.write(b"0\r\n\r\n"); self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            self.close_connection = True
+        except Exception:
+            # mid-stream upstream failure: abort, no terminator
+            self.close_connection = True
+            try: self.connection.shutdown(2)
+            except OSError: pass
+        c.close()
 
     def proxy_lazy(self, route, remainder, query, force_env=None,
-                   query_override=None):
+                   query_override=None, source=None, cookies=None,
+                   fallback_env=None, body=None, served_from=None,
+                   canonical_preview=None, no_store=False,
+                   timeout_s=None, preview_timeout_s=None):
         """wave 2 lazy tenant dispatch: env derived here (?env >
         prod default), asserted in x-casu-tenant/x-casu-env; any
         client copies are stripped, never forwarded. accounting
@@ -143,7 +167,25 @@ class Handler(BaseHTTPRequestHandler):
         with the vercel-shim, whose api was always prod; the
         switch governs the shell bundle only) and strips ?env=
         from the forwarded query so a canonical url can never
-        reach a preview tenant instance."""
+        reach a preview tenant instance.
+
+        streaming dispatch (wave 3b aohell unblock): headers and
+        body chunks forward as the tenant emits them, chunked,
+        flush per chunk — a streaming tenant (aohell generation
+        at baud rate) is progressive end to end, never buffered
+        whole. timeouts are socket inactivity bounds, split:
+        header wait (preview fallback budget when fallback_env
+        is armed, else the tenant timeout) vs body inactivity
+        (tenant timeout; route `timeouts` per tenant, default
+        30s; `streaming_paths` long-lived streams keep no body
+        timeout). fallback decides at header time (error, header
+        timeout, or 5xx on GET/HEAD) before any client byte.
+        a mid-stream upstream failure aborts the client
+        connection without the terminating chunk; a client
+        disconnect closes the upstream. tenants named in route
+        `strip_env_query` never see ?env= (env is the router
+        assertion, not tenant input — aohell artifact keys
+        would otherwise fork on it)."""
         env = (query.get("env") or [None])[0]
         if force_env is None and env is not None and env not in (
                 "prod", "preview", "dev"):
@@ -162,75 +204,134 @@ class Handler(BaseHTTPRequestHandler):
                 b"host-router: unknown lazy tenant\n",
                 "text/plain", {"x-router": "host-router"})
         u = urlsplit(route["upstream"])
-        length = int(self.headers.get("Content-Length") or 0)
-        body = self.rfile.read(length) if length else None
+        if body is None:
+            length = int(self.headers.get("Content-Length") or 0)
+            body = self.rfile.read(length) if length else None
         headers = {k: v for k, v in self.headers.items()
                    if k.lower() not in HOP | {"host", "content-length",
                    "x-casu-tenant", "x-casu-env", "x-canonical-preview"}}
         headers["x-casu-tenant"] = tenant
         headers["x-casu-env"] = env
+        if canonical_preview is not None:
+            # shell parity (blog pill/noindex key on it): always
+            # router-set, client copy stripped above
+            headers["x-canonical-preview"] = canonical_preview
         headers["x-forwarded-host"] = self.headers.get("Host", "")
         headers["host"] = u.netloc
         path = remainder
         fwd_query = query_override
         if fwd_query is None:
             fwd_query = urlsplit(self.path).query
+            if tenant in (route.get("strip_env_query") or []):
+                fwd_query = "&".join(
+                    p for p in fwd_query.split("&")
+                    if p and not p.startswith("env="))
         if fwd_query:
             path += "?" + fwd_query
-        streaming = remainder in (route.get("streaming_paths")
-                                  or [])
+        long_lived = remainder in (route.get("streaming_paths")
+                                   or [])
+        tenant_timeout = timeout_s or (route.get("timeouts")
+                                       or {}).get(tenant) or 30
+        can_fb = bool(fallback_env) and self.command in (
+            "GET", "HEAD")
+        header_timeout = (10 if long_lived else
+                          (preview_timeout_s or 30) if can_fb else
+                          tenant_timeout)
         try:
             c = http.client.HTTPConnection(
-                u.hostname, u.port, timeout=10 if streaming else 30)
+                u.hostname, u.port, timeout=header_timeout)
             c.request(self.command, path, body=body, headers=headers)
             r = c.getresponse()
-            if streaming:
-                # long-lived stream (player radio.mp3, wave 3b
-                # pinned tenant): chunked passthrough, no socket
-                # timeout after headers, flush per chunk; a
-                # client disconnect closes the upstream.
-                if c.sock: c.sock.settimeout(None)
-                out = {k: v for k, v in r.getheaders()
-                       if k.lower() not in HOP | {"content-length"}}
-                out["x-served-from"] = env
-                out["x-env-source"] = ("host" if force_env else
-                    "query" if query.get("env") else "default")
-                out["x-router"] = "host-router"
-                self.send_response(r.status)
-                for k, v in out.items(): self.send_header(k, v)
-                self.send_header("Transfer-Encoding", "chunked")
-                self.end_headers()
-                try:
-                    if self.command != "HEAD":
-                        while True:
-                            chunk = (r.read1(65536)
-                                     if hasattr(r, "read1")
-                                     else r.read(65536))
-                            if not chunk: break
-                            self.wfile.write(
-                                b"%x\r\n" % len(chunk) + chunk
-                                + b"\r\n")
-                            self.wfile.flush()
-                    self.wfile.write(b"0\r\n\r\n")
-                except (BrokenPipeError, ConnectionResetError):
-                    pass
-                c.close()
-                return
-            data = r.read(); c.close()
+            if can_fb and r.status >= 500:
+                r.read(); c.close()
+                return self.proxy_lazy(
+                    route, remainder, query, force_env=fallback_env,
+                    query_override=query_override, source=source,
+                    cookies=cookies, body=body,
+                    served_from="prod-fallback",
+                    canonical_preview=("0" if canonical_preview
+                                       is not None else None),
+                    no_store=no_store, timeout_s=timeout_s,
+                    preview_timeout_s=preview_timeout_s)
         except Exception:
+            if can_fb:
+                return self.proxy_lazy(
+                    route, remainder, query, force_env=fallback_env,
+                    query_override=query_override, source=source,
+                    cookies=cookies, body=body,
+                    served_from="prod-fallback",
+                    canonical_preview=("0" if canonical_preview
+                                       is not None else None),
+                    no_store=no_store, timeout_s=timeout_s,
+                    preview_timeout_s=preview_timeout_s)
             return self.send_bytes(502,
                 b"host-router: lazy host unavailable\n", "text/plain",
                 {"x-served-from": env, "x-router": "host-router"})
-        out = {k: v for k, v in r.getheaders()
-               if k.lower() not in HOP | {"content-length"}}
-        out["x-served-from"] = env
-        out["x-env-source"] = ("host" if force_env else
+        if c.sock:
+            c.sock.settimeout(None if long_lived else tenant_timeout)
+        out = {}
+        for k, v in r.getheaders():
+            lk = k.lower()
+            if lk in HOP | {"content-length", "x-served-from",
+                            "x-env-source", "x-router"}:
+                continue
+            if lk == "set-cookie":
+                out.setdefault(k, []).append(v)
+            else:
+                out[k] = v
+        if cookies:
+            out.setdefault("Set-Cookie", []).extend(cookies)
+        if canonical_preview == "1":
+            # preview serving canonically: origin noindex stripped
+            # (shell parity; the pill is the marker, not robots)
+            for k in list(out):
+                if k.lower() == "x-robots-tag":
+                    out.pop(k)
+        if no_store:
+            for k in list(out):
+                if k.lower() == "cache-control":
+                    out.pop(k)
+            out["cache-control"] = "no-store"
+        out["x-served-from"] = served_from or env
+        out["x-env-source"] = source or ("host" if force_env else
             "query" if query.get("env") else "default")
         out["x-router"] = "host-router"
-        ctype = next((out.pop(k) for k in list(out)
-                      if k.lower() == "content-type"),
-                     "application/octet-stream")
-        return self.send_bytes(r.status, data, ctype, out)
+        no_body = r.status in (204, 304)
+        self.send_response(r.status)
+        for k, v in out.items():
+            for one in (v if isinstance(v, list) else [v]):
+                self.send_header(k, one)
+        if not no_body:
+            self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+        try:
+            self.wfile.flush()
+            if self.command != "HEAD" and not no_body:
+                while True:
+                    chunk = (r.read1(65536)
+                             if hasattr(r, "read1")
+                             else r.read(65536))
+                    if not chunk:
+                        break
+                    self.wfile.write(
+                        b"%x\r\n" % len(chunk) + chunk + b"\r\n")
+                    self.wfile.flush()
+            if not no_body:
+                self.wfile.write(b"0\r\n\r\n")
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            # client disconnect closes the upstream
+            self.close_connection = True
+        except Exception:
+            # mid-stream upstream failure/timeout: abort without
+            # the terminating chunk, truncation stays visible
+            self.close_connection = True
+            try:
+                self.connection.shutdown(2)
+            except OSError:
+                pass
+        c.close()
+        return
 
     def serve_file_root(self, root, inner, cache=None, extra=None):
         """caddy file_server parity for canonical statics: exact
@@ -254,7 +355,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def proxy_raw(self, upstream, path_qs, extra=None):
         """plain loopback proxy (shell ssr bundle origin, bouncer
-        relay): headers passthrough minus hop/client assertions."""
+        relay): headers passthrough minus hop/client assertions,
+        streamed chunked with a 30s inactivity bound."""
         u = urlsplit(upstream)
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length) if length else None
@@ -269,21 +371,111 @@ class Handler(BaseHTTPRequestHandler):
             c.request(self.command, path_qs, body=body,
                       headers=headers)
             r = c.getresponse()
-            data = r.read(); c.close()
         except Exception:
             return self.send_bytes(502,
                 b"host-router: upstream unavailable\n", "text/plain",
                 {"x-router": "host-router"})
-        out = {k: v for k, v in r.getheaders()
-               if k.lower() not in HOP | {"content-length"}}
+        out = {}
+        for k, v in r.getheaders():
+            lk = k.lower()
+            if lk in HOP | {"content-length", "x-router"}:
+                continue
+            if lk == "set-cookie":
+                out.setdefault(k, []).append(v)
+            else:
+                out[k] = v
         out["x-router"] = "host-router"
         out.update(extra or {})
-        ctype = next((out.pop(k) for k in list(out)
-                      if k.lower() == "content-type"),
-                     "application/octet-stream")
-        return self.send_bytes(r.status, data, ctype, out)
+        no_body = r.status in (204, 304)
+        self.send_response(r.status)
+        for k, v in out.items():
+            for one in (v if isinstance(v, list) else [v]):
+                self.send_header(k, one)
+        if not no_body:
+            self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+        try:
+            self.wfile.flush()
+            if self.command != "HEAD" and not no_body:
+                while True:
+                    chunk = (r.read1(65536)
+                             if hasattr(r, "read1")
+                             else r.read(65536))
+                    if not chunk:
+                        break
+                    self.wfile.write(
+                        b"%x\r\n" % len(chunk) + chunk + b"\r\n")
+                    self.wfile.flush()
+            if not no_body:
+                self.wfile.write(b"0\r\n\r\n")
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            self.close_connection = True
+        except Exception:
+            self.close_connection = True
+            try:
+                self.connection.shutdown(2)
+            except OSError:
+                pass
+        c.close()
+        return
 
     def handle_host_tenant(self, ht, url, query):
+        if ht.get("lazy_shell"):
+            # wave 3b ransom flip: canonical host is the tenant
+            # itself (shell+api one process); env resolves
+            # query>cookie>switch exactly like the cloudzy unit,
+            # asserted to the lazy tenant; preview host forces
+            # preview. ?env= is stripped from the forwarded
+            # query (env is the assertion, not tenant input);
+            # the shell js still reads it from location.
+            path = url.path
+            if (path == "/.deploy-token" and not query.get("env")
+                    and ht.get("token_file")
+                    and os.path.isfile(ht["token_file"])):
+                return self.send_bytes(
+                    200, open(ht["token_file"], "rb").read(),
+                    "text/plain", {"cache-control": "no-store"})
+            slug = ht.get("slug") or ht["tenant"]
+            if ht.get("force_env"):
+                mode, source, cookies = ht["force_env"], "host", []
+            else:
+                mode, source, set_cookie = resolve_override(
+                    slug, query, self.headers.get("Cookie"))
+                if mode is None:
+                    mode = switch_mode(
+                        {"slug": slug,
+                         "mode_url": ht.get("mode_url")})
+                cookies = [set_cookie] if set_cookie else []
+                if ht.get("badge_cookie"):
+                    # shell pill cookie (aohell-env-mode): the
+                    # served mode, every canonical response;
+                    # forced-env origin hosts never set it
+                    cookies.append(
+                        f"{ht['badge_cookie']}={mode}; Path=/; "
+                        "SameSite=Lax")
+                if ht.get("expire_cookie"):
+                    cookies.append(
+                        f"{ht['expire_cookie']}=; Max-Age=0; "
+                        "Path=/; SameSite=Lax")
+            fwd = "&".join(p for p in url.query.split("&")
+                           if p and not p.startswith("env="))
+            route = {"upstream": ht.get(
+                         "lazy_upstream", "http://127.0.0.1:8146"),
+                     "tenants": [ht["tenant"]]}
+            return self.proxy_lazy(
+                route, "/" + ht["tenant"] + path, query,
+                force_env=mode, query_override=fwd, source=source,
+                cookies=cookies,
+                fallback_env=("prod" if mode == "preview"
+                              and not ht.get("force_env") else None),
+                canonical_preview=(
+                    ("1" if mode == "preview"
+                     and not ht.get("force_env") else "0")
+                    if ht.get("canonical_preview") else None),
+                no_store=bool(ht.get("no_store")),
+                timeout_s=ht.get("timeout_s"),
+                preview_timeout_s=ht.get("preview_timeout_s"))
         """wave 3b canonical host -> lazy tenant dispatch, the
         ec2 replacement for the cloudzy vercel-shim vhosts:
         fn paths to the lazy node tenant (env=prod forced),

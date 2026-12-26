@@ -420,3 +420,36 @@ not onboarded, blocker named (secrets column = env names only):
   reads it fine), `systemctl enable --now player-api`.
   no dns change (api host already ec2). tunes shell +
   player-prod stay cloudzy, switch=preview.
+
+## wave 3b aohell flip (2026-12-25): streaming tenant
+
+- streaming dispatch: python host `_TenantWriter` forwards tenant
+  chunks as written (dechunking incrementally, split frames ok);
+  router `proxy_lazy`/`proxy_raw`/shell proxy stream chunked with
+  header/body inactivity timeouts. aohell route timeout 240s
+  (groq retries + incomplete-generation retry + baud throttle);
+  canonical preview header budget 30s before prod fallback
+  (was 10s in canonical shell). client disconnect raises
+  BrokenPipe into the tenant, so aohell drain-to-canonize holds.
+- migrated mode 600, values never printed: groq `.env` + canon
+  sqlite + deploy tokens cloudzy → ec2 tenant secret/data dirs;
+  final snapshot preview 62 artifacts/29 forks, prod 3/3, no
+  delta after stop. generation on (config var removed).
+- canonical/preview/prod-origin are router `lazy_shell` hosts;
+  dns aohell CNAME → ec2, explicit A for preview/prod-origin
+  (wildcard was cloudzy); certs obtained; switch stays preview.
+- proof: shell/canon byte-identical ec2 vs cloudzy; badge
+  cookie, noindex partition, reflectionbot 403; generation
+  progressive chunks (ec2 preview guestbook 682 chunks/60.6s,
+  first 45.2s under groq backoff; canonical first chunk 3.78s).
+  groq length-truncation/IncompleteRead frequent that night —
+  aohell retry/not-canonize behavior, not dispatch. driver
+  token-verified: aohell-shell, aohell preview, aohell prod.
+- cloudzy `aohell`/`aohell-preview`/`canonical-shell-aohell`
+  stopped + disabled, ports closed, caddy untouched.
+- rollback: dns aohell CNAME back to `cloud.casuconsulto.click`,
+  delete explicit preview/prod-origin A records (wildcard
+  cloudzy resumes), cloudzy `systemctl enable --now aohell
+  aohell-preview canonical-shell-aohell`; copy ec2 canon db
+  back first (post-flip writes live only on ec2). ec2 caddy
+  backup `/etc/caddy/Caddyfile.bak-wave3b-aohell-20261226032305`.

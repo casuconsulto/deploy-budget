@@ -70,7 +70,6 @@
      "vars": {
       "AOHELL_DB": "{data_dir}/aohell.db",
       "AOHELL_ENV": "preview",
-      "AOHELL_GENERATION": "off",
       "AOHELL_TOKEN_FILE": "{secret_dir}/.deploy-token"
      }
     },
@@ -82,7 +81,6 @@
      "vars": {
       "AOHELL_DB": "{data_dir}/aohell.db",
       "AOHELL_ENV": "prod",
-      "AOHELL_GENERATION": "off",
       "AOHELL_TOKEN_FILE": "{secret_dir}/.deploy-token"
      }
     }
@@ -93,7 +91,7 @@
    "strip_prefix": "/aohell"
   },
   "blog": {
-   "cap_mb": 25,
+   "cap_mb": 10,
    "envs": {
     "preview": {
      "data_dir": "/home/ubuntu/blog-preview/data",
@@ -119,6 +117,39 @@
    "siblings": [
     "/home/ubuntu/blog/redact.py"
    ]
+  },
+  "blog-web": {
+   "cap_mb": 8,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/blog-web/preview",
+     "module": "/home/ubuntu/lazy-python-host/tenants/blog-web/preview/web/app.py",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/blog-web/preview",
+     "siblings": [
+      "/home/ubuntu/lazy-python-host/tenants/blog-web/preview/web/render.py"
+     ],
+     "vars": {
+      "BLOG_API_BASE": "https://api.casuconsulto.click/blog",
+      "BLOG_TOKEN_FILE": "/home/ubuntu/lazy-python-host/secrets/blog-web/preview/.deploy-token",
+      "BLOG_WEB_ENV": "preview"
+     }
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/blog-web/prod",
+     "module": "/home/ubuntu/lazy-python-host/tenants/blog-web/prod/web/app.py",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/blog-web/prod",
+     "siblings": [
+      "/home/ubuntu/lazy-python-host/tenants/blog-web/prod/web/render.py"
+     ],
+     "vars": {
+      "BLOG_API_BASE": "https://api.casuconsulto.click/blog",
+      "BLOG_TOKEN_FILE": "/home/ubuntu/lazy-python-host/secrets/blog-web/prod/.deploy-token",
+      "BLOG_WEB_ENV": "prod"
+     }
+    }
+   },
+   "handler": "Handler",
+   "strip_prefix": "/blog-web"
   },
   "cads": {
    "cap_mb": 10,
@@ -240,6 +271,17 @@
      "data_dir": "/home/ubuntu/lazy-python-host/data/ransom/preview",
      "env_file": "/home/ubuntu/lazy-python-host/secrets/ransom/preview/.env",
      "secret_dir": "/home/ubuntu/lazy-python-host/secrets/ransom/preview",
+     "vars": {
+      "RANSOM_CODE_ROOT": "/home/ubuntu/lazy-python-host/tenants/ransom",
+      "RANSOM_RENDER_LOCK": "/tmp/ransom-render.lock",
+      "RANSOM_ROOT": "{data_dir}",
+      "RANSOM_TENANT": "1"
+     }
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/ransom/prod",
+     "env_file": "/home/ubuntu/lazy-python-host/secrets/ransom/prod/.env",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/ransom/prod",
      "vars": {
       "RANSOM_CODE_ROOT": "/home/ubuntu/lazy-python-host/tenants/ransom",
       "RANSOM_RENDER_LOCK": "/tmp/ransom-render.lock",

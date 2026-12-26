@@ -17,6 +17,35 @@ class Upstream(BaseHTTPRequestHandler):
         pass
     def do_GET(self):
         SEEN.append((self.path, dict(self.headers)))
+        if self.path.startswith("/switch-mode"):
+            body = json.dumps({"mode": "preview"}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers(); self.wfile.write(body); return
+        if self.path.startswith("/ransom/fail500") and \
+                self.headers.get("x-casu-env") == "preview":
+            self.send_response(500)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", "4")
+            self.end_headers(); self.wfile.write(b"boom"); return
+        if self.path.startswith("/aohell/fail500") and \
+                self.headers.get("x-casu-env") == "preview":
+            self.send_response(503)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", "4")
+            self.end_headers(); self.wfile.write(b"boom"); return
+        if self.path.startswith("/aohell/stream"):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Transfer-Encoding", "chunked")
+            self.send_header("X-Aohell-Canon", "miss")
+            self.end_headers()
+            self.wfile.write(b"6\r\nfirst-\r\n"); self.wfile.flush()
+            time.sleep(0.35)
+            self.wfile.write(b"6\r\nsecond\r\n0\r\n\r\n")
+            self.wfile.flush()
+            return
         if self.path.startswith("/player/radio.mp3"):
             self.send_response(200)
             self.send_header("Content-Type", "audio/mpeg")
@@ -27,6 +56,10 @@ class Upstream(BaseHTTPRequestHandler):
             return
         body = json.dumps({"ok": True}).encode()
         self.send_response(200)
+        if self.path.startswith("/blog-web"):
+            # blog-web preview origin shape: noindex + cacheable
+            self.send_header("X-Robots-Tag", "noindex")
+            self.send_header("Cache-Control", "public, max-age=60")
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -47,11 +80,17 @@ class RouterLazyTest(unittest.TestCase):
             f.write("body{}")
         with open(os.path.join(cls.statics, "index.html"), "w") as f:
             f.write("<title>shell</title>")
+        with open(os.path.join(cls.statics, ".deploy-token"),
+                  "w") as f:
+            f.write("token=blog-shell-test\n")
         cfg = {"preview_root": "/nonexistent", "preview_labels": {},
                "tenants": [],
                "lazy_routes": [{"prefix": "/lazy-py",
                                 "upstream": up,
-                                "tenants": ["agenda", "digest"]},
+                                "tenants": ["agenda", "digest",
+                                            "aohell"],
+                                "timeouts": {"aohell": 240},
+                                "strip_env_query": ["aohell"]},
                                {"prefix": "/lazy-node",
                                 "upstream": up,
                                 "tenants": ["player"],
@@ -70,6 +109,32 @@ class RouterLazyTest(unittest.TestCase):
                     "fn_prefixes": ["/cad-pems/"],
                     "fn_exact": ["/", "/cad-pems"],
                     "shell_static_root": cls.statics},
+                   {"host": "ransom.example", "tenant": "ransom",
+                    "lazy_shell": True, "lazy_upstream": up,
+                    "mode_url": up + "/switch-mode"},
+                   {"host": "ransom.preview.example",
+                    "tenant": "ransom", "lazy_shell": True,
+                    "force_env": "preview", "lazy_upstream": up},
+                   {"host": "blog.example", "tenant": "blog-web",
+                    "slug": "blog", "lazy_shell": True,
+                    "canonical_preview": True, "no_store": True,
+                    "expire_cookie": "blog-env-mode",
+                    "token_file": os.path.join(
+                        cls.statics, ".deploy-token"),
+                    "mode_url": up + "/switch-mode",
+                    "lazy_upstream": up},
+                   {"host": "blog.preview.example",
+                    "tenant": "blog-web", "slug": "blog",
+                    "lazy_shell": True, "force_env": "preview",
+                    "canonical_preview": True,
+                    "lazy_upstream": up},
+                   {"host": "aohell.example", "tenant": "aohell",
+                    "slug": "aohell", "lazy_shell": True,
+                    "canonical_preview": True, "no_store": True,
+                    "badge_cookie": "aohell-env-mode",
+                    "timeout_s": 240, "preview_timeout_s": 30,
+                    "mode_url": up + "/switch-mode",
+                    "lazy_upstream": up},
                    {"host": "dash.example", "tenant": "dashboard",
                     "lazy_upstream": up, "fn_prefixes": ["/api/"],
                     "shell_ssr": "dashboard", "shell_upstream": up,
@@ -173,6 +238,98 @@ class RouterLazyTest(unittest.TestCase):
         self.assertEqual(SEEN[-1][1]["x-casu-tenant"], "player")
         self.assertEqual(SEEN[-1][1]["x-casu-env"], "prod")
 
+    def test_lazy_shell_query_cookie_switch(self):
+        SEEN.clear()
+        status, hdrs, _ = self.get(
+            "/?env=preview", {"Host": "ransom.example"})
+        self.assertEqual(status, 200)
+        self.assertEqual(SEEN[-1][0], "/ransom/")
+        self.assertEqual(SEEN[-1][1]["x-casu-env"], "preview")
+        self.assertEqual(hdrs["x-env-source"], "query")
+        self.assertIn("casu-env-ransom=preview",
+                      hdrs.get("Set-Cookie", ""))
+        SEEN.clear()
+        status, hdrs, _ = self.get(
+            "/health", {"Host": "ransom.example",
+                        "Cookie": "casu-env-ransom=prod"})
+        self.assertEqual(SEEN[-1][1]["x-casu-env"], "prod")
+        self.assertEqual(hdrs["x-env-source"], "cookie")
+        SEEN.clear()
+        status, hdrs, _ = self.get(
+            "/health", {"Host": "ransom.example"})
+        self.assertEqual(SEEN[-1][1]["x-casu-env"], "preview")
+        self.assertEqual(hdrs["x-env-source"], "switch")
+        SEEN.clear()
+        status, hdrs, _ = self.get(
+            "/?env=clear", {"Host": "ransom.example",
+                            "Cookie": "casu-env-ransom=prod"})
+        self.assertEqual(status, 200)
+        self.assertIn("casu-env-ransom=;",
+                      hdrs.get("Set-Cookie", ""))
+
+    def test_lazy_shell_preview_host_forced_and_fallback(self):
+        SEEN.clear()
+        status, hdrs, _ = self.get(
+            "/health?env=prod",
+            {"Host": "ransom.preview.example"})
+        self.assertEqual(status, 200)
+        self.assertEqual(SEEN[-1][1]["x-casu-env"], "preview")
+        self.assertEqual(hdrs["x-env-source"], "host")
+        SEEN.clear()
+        status, hdrs, _ = self.get(
+            "/fail500?env=preview", {"Host": "ransom.example"})
+        self.assertEqual(status, 200)
+        self.assertEqual(hdrs["x-served-from"], "prod-fallback")
+        self.assertEqual(SEEN[-1][1]["x-casu-env"], "prod")
+
+    def test_lazy_shell_blog_canonical_parity(self):
+        # wave 3b blog: slug blog (casu-env-blog cookie, switch
+        # slug), draft key query preserved while env= stripped,
+        # x-canonical-preview router-set, canonical preview
+        # strips origin noindex + forces no-store, retired
+        # blog-env-mode cookie expired, shell token intercept.
+        SEEN.clear()
+        c = http.client.HTTPConnection("127.0.0.1", self.port,
+                                       timeout=5)
+        c.request("GET", "/drafts/x/?key=sekrit&env=preview",
+                  headers={"Host": "blog.example",
+                           "x-canonical-preview": "0"})
+        r = c.getresponse(); r.read()
+        cookies = [v for k, v in r.getheaders()
+                   if k.lower() == "set-cookie"]
+        hdrs = dict(r.getheaders()); c.close()
+        self.assertEqual(r.status, 200)
+        path, seen = SEEN[-1]
+        self.assertEqual(path, "/blog-web/drafts/x/?key=sekrit")
+        self.assertEqual(seen["x-casu-tenant"], "blog-web")
+        self.assertEqual(seen["x-casu-env"], "preview")
+        self.assertEqual(seen["x-canonical-preview"], "1")
+        self.assertNotIn("X-Robots-Tag", hdrs)
+        self.assertEqual(hdrs["cache-control"], "no-store")
+        self.assertTrue(any("casu-env-blog=preview" in x
+                            for x in cookies))
+        self.assertTrue(any("blog-env-mode=;" in x
+                            for x in cookies))
+        # preview origin host: forced preview, header 0 so the
+        # origin noindex survives, cache headers pass through
+        SEEN.clear()
+        status, hdrs, _ = self.get(
+            "/?env=prod", {"Host": "blog.preview.example"})
+        self.assertEqual(status, 200)
+        self.assertEqual(SEEN[-1][1]["x-casu-env"], "preview")
+        self.assertEqual(
+            SEEN[-1][1]["x-canonical-preview"], "0")
+        self.assertEqual(hdrs["X-Robots-Tag"], "noindex")
+        self.assertEqual(hdrs["Cache-Control"],
+                         "public, max-age=60")
+        # shell deploy token, no tenant hit
+        SEEN.clear()
+        status, _, body = self.get(
+            "/.deploy-token?cb=1", {"Host": "blog.example"})
+        self.assertEqual((status, body),
+                         (200, b"token=blog-shell-test\n"))
+        self.assertEqual(SEEN, [])
+
     def test_host_statics_before_shell(self):
         SEEN.clear()
         status, hdrs, body = self.get("/assets/x.css",
@@ -180,6 +337,55 @@ class RouterLazyTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(b"body{}", body)
         self.assertEqual(SEEN, [])
+
+    def test_lazy_streaming_chunks_progressive(self):
+        # aohell generation shape: chunked tenant response
+        # reaches the client chunk by chunk through the router,
+        # env= consumed by the router (artifact key hygiene)
+        SEEN.clear()
+        c = http.client.HTTPConnection("127.0.0.1", self.port,
+                                       timeout=5)
+        t0 = time.monotonic()
+        c.request("GET", "/lazy-py/aohell/stream?env=preview&_a=x")
+        r = c.getresponse()
+        first = r.read1(65536)
+        t_first = time.monotonic() - t0
+        rest = r.read()
+        c.close()
+        self.assertEqual(r.status, 200)
+        self.assertEqual(first + rest, b"first-second")
+        self.assertLess(t_first, 0.2)
+        self.assertEqual(SEEN[-1][0], "/aohell/stream?_a=x")
+        self.assertEqual(SEEN[-1][1]["x-casu-env"], "preview")
+
+    def test_lazy_shell_aohell_badge_and_fallback(self):
+        # canonical aohell: switch=preview, badge cookie names
+        # the served mode, x-canonical-preview=1; preview 503
+        # on GET falls back to prod at header time
+        SEEN.clear()
+        c = http.client.HTTPConnection("127.0.0.1", self.port,
+                                       timeout=5)
+        c.request("GET", "/stream", headers={"Host": "aohell.example"})
+        r = c.getresponse(); body = r.read()
+        cookies = [v for k, v in r.getheaders()
+                   if k.lower() == "set-cookie"]
+        hdrs = dict(r.getheaders()); c.close()
+        self.assertEqual((r.status, body), (200, b"first-second"))
+        self.assertEqual(SEEN[-1][1]["x-casu-env"], "preview")
+        self.assertEqual(SEEN[-1][1]["x-canonical-preview"], "1")
+        self.assertTrue(any("aohell-env-mode=preview" in x
+                            for x in cookies))
+        self.assertEqual(hdrs["cache-control"], "no-store")
+        self.assertEqual(hdrs["x-served-from"], "preview")
+        SEEN.clear()
+        status, hdrs, _ = self.get(
+            "/fail500", {"Host": "aohell.example"})
+        self.assertEqual(status, 200)
+        self.assertEqual(hdrs["x-served-from"], "prod-fallback")
+        self.assertEqual(
+            [h["x-casu-env"] for path, h in SEEN
+             if path.startswith("/aohell")],
+            ["preview", "prod"])
 
 
 if __name__ == "__main__":
