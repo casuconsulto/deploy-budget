@@ -604,7 +604,7 @@ PREVIEW_SERVICE_KEYS = frozenset({
 SERVICE_KEYS = frozenset({
     "ssh_host", "ssh_key", "ssh_options", "remote_dir", "mkdirs",
     "build", "sync_sets", "env_files", "env_from_remote",
-    "env_header", "remote_steps", "cron", "unit",
+    "env_header", "remote_steps", "cron", "unit", "socket",
     "unit_file", "caddy", "health_urls", "health_checks",
     "verify_urls", "verify_checks", "token_verify_base",
     "token_path",
@@ -614,6 +614,11 @@ UNIT_KEYS = frozenset({
     "exec_start", "restart", "environment", "environment_file",
     "after", "wanted_by", "install", "enable", "restart_service",
     "restart_sec", "sudo", "memory_max_mb", "memory_high_mb",
+    "memory_swap_max_mb",
+})
+SOCKET_KEYS = frozenset({
+    "name", "description", "listen", "wanted_by", "install",
+    "enable", "sudo",
 })
 CADDY_KEYS = frozenset({
     "site", "handles", "snippets", "path", "validate", "reload",
@@ -711,7 +716,8 @@ def _validate_unit(project, field, unit):
             project, f"{field}.exec_start",
             "is required when the unit is installed; use "
             "install=false for a restart-only unit")
-    for cap in ("memory_max_mb", "memory_high_mb"):
+    for cap in ("memory_max_mb", "memory_high_mb",
+                "memory_swap_max_mb"):
         value = unit.get(cap)
         if value is not None and (not isinstance(value, int)
                                   or isinstance(value, bool)
@@ -725,6 +731,23 @@ def _validate_unit(project, field, unit):
         _manifest_error(
             project, f"{field}.memory_high_mb",
             "must not exceed memory_max_mb")
+
+
+def _validate_socket(project, field, sock):
+    """socket-activation spec (one-box K tenants, wave4): the
+    .socket unit is the resident thing; the service starts on
+    first connection and idle-exits itself. name must match the
+    service unit name (systemd activates <name>.service)."""
+    if sock is None:
+        return
+    _check_keys(project, field, sock, SOCKET_KEYS)
+    if not sock.get("name"):
+        _manifest_error(project, f"{field}.name", "is required")
+    listen = sock.get("listen")
+    if not isinstance(listen, str) or not listen:
+        _manifest_error(project, f"{field}.listen",
+                        "is required (ListenStream value, e.g. "
+                        "'127.0.0.1:8099')")
 
 
 def _validate_caddy(project, field, caddy):
@@ -1027,6 +1050,8 @@ def validate_manifest(project, entry, channel=None):
                     "has keys outside {marker, match, line}")
         _validate_unit(project, "service.unit",
                        service.get("unit"))
+        _validate_socket(project, "service.socket",
+                         service.get("socket"))
         _validate_caddy(project, "service.caddy",
                         service.get("caddy"))
     return entry
@@ -1724,6 +1749,8 @@ def run_service_deploy(project, entry, warnings, token_info, spec_key="service")
         "token": {"path": token_path,
                   "text": token_info["text"]},
         "unit": unit_config,
+        "socket": _socket_config(spec.get("socket"),
+                                 local_root),
         "caddy": _caddy_config(spec.get("caddy"), local_root),
     }
     ok, error = run_remote_payload(
@@ -1793,12 +1820,27 @@ def render_unit(unit):
         lines.append(f"MemoryMax={unit['memory_max_mb']}M")
     if unit.get("memory_high_mb"):
         lines.append(f"MemoryHigh={unit['memory_high_mb']}M")
+    if unit.get("memory_swap_max_mb"):
+        lines.append(
+            f"MemorySwapMax={unit['memory_swap_max_mb']}M")
     lines.append(f"Restart={unit.get('restart') or 'on-failure'}")
     if unit.get("restart_sec"):
         lines.append(f"RestartSec={unit['restart_sec']}")
     lines += ["", "[Install]",
               f"WantedBy={unit.get('wanted_by') or 'multi-user.target'}"]
     return "\n".join(lines) + "\n"
+
+
+def render_socket(sock):
+    """Render a systemd .socket unit from its manifest spec."""
+    return ("[Unit]\n"
+            f"Description={sock.get('description') or sock['name']}"
+            " socket\n\n"
+            "[Socket]\n"
+            f"ListenStream={sock['listen']}\n\n"
+            "[Install]\n"
+            f"WantedBy={sock.get('wanted_by') or 'sockets.target'}"
+            "\n")
 
 
 def apply_caddy(text, caddy):
@@ -2155,6 +2197,39 @@ if unit:
                 "unit %s not active after restart (%s)"
                 % (unit["name"], state))
 
+sock = config.get("socket")
+if sock:
+    sudo = bool(sock.get("sudo"))
+    if sock.get("install", True):
+        dest = os.path.join(sock["install_dir"],
+                            sock["name"] + ".socket")
+        write_file(dest, sock["text"], sudo=sudo)
+        if sock.get("skip_systemctl"):
+            print("socket %s rendered (systemctl skipped: "
+                  "local mirror)" % sock["name"])
+        else:
+            run(["systemctl", "daemon-reload"], sudo=sudo)
+            # stop any running service instance: it is either old
+            # code or a manual start without passed fds; the next
+            # connection re-activates it through the socket.
+            run(["systemctl", "stop", sock["name"] + ".service"],
+                sudo=sudo, check=False)
+            if sock.get("enable", True):
+                run(["systemctl", "enable", sock["name"] + ".socket"],
+                    sudo=sudo)
+            run(["systemctl", "restart", sock["name"] + ".socket"],
+                sudo=sudo)
+            proc = run(["systemctl", "is-active",
+                        sock["name"] + ".socket"],
+                       sudo=sudo, check=False)
+            state = proc.stdout.strip()
+            print("socket %s installed, is-active: %s"
+                  % (sock["name"], state))
+            if state != "active":
+                raise RuntimeError(
+                    "socket %s not active after restart (%s)"
+                    % (sock["name"], state))
+
 caddy = config.get("caddy")
 if caddy:
     sudo = bool(caddy.get("sudo"))
@@ -2307,6 +2382,22 @@ def _unit_config(unit, local_root=None):
     if config["install"] and unit.get("exec_start"):
         config["text"] = render_unit(unit)
     return config
+
+
+def _socket_config(sock, local_root=None):
+    if not sock:
+        return None
+    return {
+        "name": sock["name"],
+        "install": sock.get("install", True),
+        "enable": sock.get("enable", True),
+        "sudo": False if local_root is not None
+                else sock.get("sudo", True),
+        "skip_systemctl": local_root is not None,
+        "install_dir": (str(local_root) if local_root is not None
+                        else "/etc/systemd/system"),
+        "text": render_socket(sock),
+    }
 
 
 def _caddy_config(caddy, local_root=None):

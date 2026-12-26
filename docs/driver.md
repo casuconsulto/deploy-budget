@@ -113,10 +113,24 @@ marker; `match` also drops legacy unmarked lines), `unit` or
 `working_directory`, `exec_start` (argv list), `restart`,
 `restart_sec`, `environment`, `environment_file`, `after`,
 `wanted_by`, `install`, `enable`, `restart_service`, `sudo`,
-`memory_max_mb` / `memory_high_mb` (positive ints, rendered as
-systemd `MemoryMax=`/`MemoryHigh=` — the one-box ledger caps;
-high must not exceed max).
+`memory_max_mb` / `memory_high_mb` / `memory_swap_max_mb`
+(positive ints, rendered as systemd
+`MemoryMax=`/`MemoryHigh=`/`MemorySwapMax=` — the one-box
+ledger caps; high must not exceed max. high is the steady
+resident target, max the spike wall, swap-max bounds footprint
+growth).
 `install: false` is a restart-only unit (player preview).
+
+`socket` spec (one-box K tenants, wave4): `name` (must match
+the service unit name), `description`, `listen`
+(`ListenStream` value), `wanted_by` (default `sockets.target`),
+`install`, `enable`, `sudo`. rendered to
+`/etc/systemd/system/<name>.socket`, enabled and restarted on
+deploy; any running `<name>.service` instance is stopped first
+(old code / manual start without passed fds), and the next
+connection — health/token verify included — re-activates it.
+the service unit for a socket tenant carries `enable: false`,
+`restart_service: false`, and the process idle-exits itself.
 
 `caddy` spec: `site` + `handles` (`{path, upstream,
 comment}`, inserted directly under the site anchor, ahead of

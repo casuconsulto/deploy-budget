@@ -5322,7 +5322,7 @@
         ],
         "token_verify_base": "https://hardchats.casuconsulto.click/api/bouncer"
       },
-      "notes": "bouncer api relay on ec2 api host (dec 16 2026 vercel exit): cloudzy caddy proxies hardchats + hub /api/bouncer* here; relay/server.js dispatches api/bouncer/router.js, kv.json + relay.env on box never in sync set, no env assembly (relay.env untouched). passkey routes dec 17 (129bafc) ship via this entry; token served by relay at /api/bouncer/.deploy-token. relay/deploy.sh legacy harness-topology script, not the deploy path.",
+      "notes": "bouncer api relay on ec2 api host (dec 16 2026 vercel exit): cloudzy caddy proxies hardchats + hub /api/bouncer* here; relay/server.js dispatches api/bouncer/router.js, kv.json + relay.env on box never in sync set, no env assembly (relay.env untouched). passkey routes dec 17 (129bafc) ship via this entry; token served by relay at /api/bouncer/.deploy-token. relay/deploy.sh legacy harness-topology script, not the deploy path. wave4 slice A cap25 applied 2026-12-25: drop-in MemoryHigh25/Max80/SwapMax48 + NODE_OPTIONS max-old-space16; fresh foot34, capped pss26.5. rollback remove drop-in + daemon-reload + restart.",
       "lazy": {
         "mode": "always-on",
         "evidence": "websocket relay, connections held; foot 70",
@@ -6667,7 +6667,7 @@
       "preview_mode": "manual",
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "casu-clown",
-      "notes": "mu the clown, chat interface for the fun things (renamed from gigglebitch-bot dec 20 2026, oz option c toy platform; discord handle mu unchanged). onboarded to driver dec 20: code syncs into existing /home/ubuntu/gigglebitch-api tree (shared .env + clown-state with gigglebitch-api; NO env_files/env_from_remote on purpose so driver never rewrites shared .env), restart-only existing gigglebitch-discord unit (unit rename deferred, invisible). token served at api.casuconsulto.click/clown/.deploy-token via caddy snippet file_server on remote_dir/.deploy-token (public nonce). seam loopback 127.0.0.1:8025 hmac, no public health url; verify via journal + discord readback.",
+      "notes": "mu the clown, chat interface for the fun things (renamed from gigglebitch-bot dec 20 2026, oz option c toy platform; discord handle mu unchanged). onboarded to driver dec 20: code syncs into existing /home/ubuntu/gigglebitch-api tree (shared .env + clown-state with gigglebitch-api; NO env_files/env_from_remote on purpose so driver never rewrites shared .env), restart-only existing gigglebitch-discord unit (unit rename deferred, invisible). token served at api.casuconsulto.click/clown/.deploy-token via caddy snippet file_server on remote_dir/.deploy-token (public nonce). seam loopback 127.0.0.1:8025 hmac, no public health url; verify via journal + discord readback. wave4 slice A cap20 applied 2026-12-25: gigglebitch-discord drop-in MemoryHigh20/Max96/SwapMax64 + arena2; fresh foot40, capped pss19.3, gateway reconnect verified. rollback remove drop-in + daemon-reload + restart.",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -6855,7 +6855,7 @@
       "preview_label": "casu-gitlog",
       "preview_host": "api.casuconsulto.click",
       "preview_mode": "manual",
-      "notes": "discord git feed receiver ec2 :8024 handle /gitlog* (dec 14 2026, registry entry encoded dec 20 2026 closing tabula g8 owed). env file on box assembled separately, secrets never transit git; deploy/deploy.sh is the historical bootstrap, driver service channel is the route now. webhooks/forum sync scripts stay manual ops steps per README.",
+      "notes": "discord git feed receiver ec2 :8024 handle /gitlog* (dec 14 2026, registry entry encoded dec 20 2026 closing tabula g8 owed). env file on box assembled separately, secrets never transit git; deploy/deploy.sh is the historical bootstrap, driver service channel is the route now. webhooks/forum sync scripts stay manual ops steps per README. wave4 slice A cap11 applied 2026-12-25: drop-in MemoryHigh11/Max32/SwapMax16 + GOMEMLIMIT9MiB; fresh foot13.5, capped pss10.6. rollback remove drop-in + daemon-reload + restart.",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -6913,7 +6913,7 @@
         "surfaces": [
           {
             "host": "harness.casuconsulto.click",
-            "store": "/srv/projects/casu-auth/passkeys.json"
+            "store": "/home/ubuntu/harness-gate/passkeys.json"
           }
         ]
       },
@@ -6924,7 +6924,7 @@
       ],
       "source_dir": "~/workspace/casu",
       "canonical_host": "harness.casuconsulto.click",
-      "notes": "authenticated public gate to 343-harness shell (oz 2026-12-20: harness.casuconsulto.click + passkey). harness stays loopback 127.0.0.1:8085 cloudzy; gate service 8099 allowlist-proxies shell/views/kernel read+command+approve only, /v1 inference + usage/quota/provider/sessions/files + registry/promotions/candidates/deploy never proxied. auth infra pattern reused (casu scripts/harness-gate.py imports Auth from preview-server.py): passcode hash same oz passcode (enrollment bootstrap/fallback) + passkey rp harness.casuconsulto.click (per-host rp oz 2026-12-22) origin harness only, enrollment session-only, own secret + passkeys.json store. operator token stays gate env via manifest env_file HARNESS_OPERATOR_TOKEN, injected server-side on every authenticated allowlisted path, never browser. dns harness A 172.86.85.253 porkbun required before token verify can pass.",
+      "notes": "wave4 slice A (2026-12-25): moved cloudzy -> ec2 as socket-activated K tenant (cap8, idle exit 10m, sse counts active) \u2014 demotion finds the 8mb, A cap sum 213-8=205. upstream 127.0.0.1:18085 = 343-harness on ec2 (wave4 heavy slice flipped it direct; tunnel retired). passkey store copied cloudzy /srv/projects/casu-auth/passkeys.json -> ec2 /home/ubuntu/harness-gate/passkeys.json (rp harness.casuconsulto.click unchanged, enrolled count verified before flip). auth: passcode hash + gate secret + operator token via driver env_files from ~/.config/casu (mode600, never printed); operator token injected server-side on authenticated allowlisted paths only, allowlist fail-closed (see casu scripts/harness-gate.py). rollback in caddy snippet comment. [wave4 heavy/misc same night: harness itself moved ec2 direct loopback 18085 (cap22), ec2 harness-tunnel stopped+disabled, gate upstream 18085 now local harness not tunnel; dns harness A -> ec2, cloudzy harness+gate stopped+disabled, cloudzy caddy stale-dns bridge, cloudzy infra leg harness-ec2-tunnel 8085->ec2:18085 until infra moves.]",
       "verify_urls": [
         "https://harness.casuconsulto.click/login",
         "https://harness.casuconsulto.click/healthz"
@@ -6959,15 +6959,9 @@
         }
       ],
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
-        "ssh_options": [
-          "-o",
-          "ProxyCommand=none",
-          "-p",
-          "22"
-        ],
-        "remote_dir": "/srv/projects/harness-gate",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/harness-gate",
         "sync_sets": [
           {
             "src": [
@@ -6998,38 +6992,52 @@
         ],
         "env_header": [
           "# harness-gate auth secrets - mode 600, never in git.",
-          "# passcode hash = same oz passcode as infra panel; gate secret generated if absent, distinct from infra."
+          "# passcode hash = same oz passcode as infra panel; gate secret distinct from infra."
         ],
         "unit": {
           "name": "harness-gate",
-          "description": "authenticated passkey gate to 343-harness shell (loopback harness, allowlist proxy)",
-          "user": "tacitus",
-          "working_directory": "/srv/projects/harness-gate",
-          "environment": [
-            "CASU_PANEL_ENV=prod",
-            "CASU_AUTH_STORE=/srv/projects/casu-auth/passkeys.json",
-            "CASU_PASSKEY_ORIGINS=https://harness.casuconsulto.click"
-          ],
-          "environment_file": "/srv/projects/harness-gate/.env",
+          "description": "authenticated passkey gate to 343-harness shell (socket-activated, upstream ec2 harness :18085)",
+          "user": "ubuntu",
+          "working_directory": "/home/ubuntu/harness-gate",
+          "environment": {
+            "CASU_PANEL_ENV": "prod",
+            "CASU_AUTH_STORE": "/home/ubuntu/harness-gate/passkeys.json",
+            "CASU_PASSKEY_ORIGINS": "https://harness.casuconsulto.click",
+            "MALLOC_ARENA_MAX": "2"
+          },
+          "environment_file": "/home/ubuntu/harness-gate/.env",
           "exec_start": [
             "/usr/bin/python3",
-            "/srv/projects/harness-gate/harness-gate.py",
+            "/home/ubuntu/harness-gate/harness-gate.py",
             "--port",
             "8099",
+            "--upstream-port",
+            "18085",
             "--token",
-            "/srv/projects/harness-gate/.deploy-token"
+            "/home/ubuntu/harness-gate/.deploy-token"
           ],
           "restart": "on-failure",
           "restart_sec": 3,
+          "enable": false,
+          "restart_service": false,
+          "memory_high_mb": 8,
+          "memory_max_mb": 32,
+          "memory_swap_max_mb": 16,
+          "sudo": true
+        },
+        "socket": {
+          "name": "harness-gate",
+          "description": "harness-gate socket activation (wave4 K tenant, idle exit 10m)",
+          "listen": "127.0.0.1:8099",
           "sudo": true
         },
         "caddy": {
           "snippets": [
             {
               "marker": "harness.casuconsulto.click {",
-              "anchor": "up.casuconsulto.click {",
+              "anchor": "# wave3b slice2 canonical hosts",
               "position": "before",
-              "text": "# 343-harness shell gate (oz dec 20, 2026) - passkey/passcode auth in gate service, harness loopback only.\nharness.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8099\n}\n\n"
+              "text": "# harness-gate wave4 slice A flip (2026-12-25): ec2 socket-activated gate :8099 (idle exit 10m, K tenant cap8), upstream ec2 343-harness :18085, passkey store copied from cloudzy (rp unchanged); rollback dns A 172.86.85.253 + systemctl enable --now harness-gate on cloudzy (passkeys enrolled after flip live only on ec2: copy store back before rollback)\nharness.casuconsulto.click {\n\t# reflectionbot-binary 2026-12-22: oz policy \u2014 training crawler welcome on text, blocked on binary media (egress)\n\t@reflectionbot_binary {\n\t\theader_regexp User-Agent (?i)Reflectionbot\n\t\tpath_regexp (?i)\\.(mp3|wav|flac|ogg|oga|m4a|aac|opus|aiff|wma|mid|midi|mp4|webm|mov|mkv|avi|m4v|zip|tar|gz|tgz|bz2|xz|7z|rar|zst|pdf|wasm|png|jpg|jpeg|gif|webp|avif|ico|bmp|tif|tiff|woff|woff2|ttf|otf|eot|exe|dmg|iso|bin|deb|rpm|apk|msi|dll|so|dylib)$\n\t}\n\trespond @reflectionbot_binary 403\n\treverse_proxy 127.0.0.1:8099 {\n\t\tflush_interval -1\n\t}\n}\n\n"
             }
           ],
           "sudo": true,
@@ -7088,11 +7096,13 @@
         "token_verify_base": "https://harness.casuconsulto.click"
       },
       "lazy": {
-        "mode": "always-on",
-        "evidence": "auth boundary passkey gate; socket-activatable later, foot 17",
-        "reason": "auth boundary passkey gate; socket-activatable later, foot 17",
-        "cap_mb": 8
-      }
+        "mode": "socket-activated",
+        "evidence": "5 req/14.5h caddy log 2026-12-25; auth boundary, sse holds active; demoted A->K wave4, finds the 8mb (A 213-8=205)",
+        "cap_mb": 8,
+        "idle_eviction": "10m"
+      },
+      "preview_mode": "manual",
+      "preview_label": "harness-gate"
     },
     "approve": {
       "auth": {
@@ -8481,7 +8491,7 @@
       "manifest_version": 1,
       "label": "bidipoqo",
       "preview_mode": "manual",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit bidipoqo; source box-only /home/ubuntu/bidipoqo, enroll or accept source-missing",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit bidipoqo; source box-only /home/ubuntu/bidipoqo, enroll or accept source-missing wave4 slice A cap15 applied 2026-12-25: drop-in MemoryHigh15/Max80/SwapMax48 + arena2; fresh foot38, capped pss15.1. socket demotion evaluated: bridge SSE stream held long-lived + wake spool, stays A. rollback remove drop-in + daemon-reload + restart.",
       "lazy": {
         "mode": "always-on",
         "evidence": "wake spool held; foot 33/pss 8; timer+socket eval wave 4",
@@ -8493,7 +8503,7 @@
       "manifest_version": 1,
       "label": "tcpbot",
       "preview_mode": "manual",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit tcpbot; source box-only /srv/projects/tcpbot",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit tcpbot; source box-only /srv/projects/tcpbot wave4 slice A cap30 applied 2026-12-25: drop-in MemoryHigh30/Max160/SwapMax96 + arena2; fresh foot67, capped pss30.4. rollback remove drop-in + daemon-reload + restart.",
       "lazy": {
         "mode": "always-on",
         "evidence": "irc connection held (ruby); foot 91/27",
@@ -8506,7 +8516,7 @@
       "label": "bownser",
       "preview_mode": "manual",
       "source_dir": "~/workspace/bownser",
-      "notes": "wave0 reconcile 2026-12-23: ec2 units bouncer-brain + bouncer-holder",
+      "notes": "wave0 reconcile 2026-12-23: ec2 units bouncer-brain + bouncer-holder wave4 slice A cap18 applied 2026-12-25: brain MemoryHigh12/Max64/SwapMax32 + holder MemoryHigh6/Max32/SwapMax16 (holder runtime set-property, no restart/presence drop; drop-in lands next restart), GOMEMLIMIT/GOGC; capped pss brain11.5+holder6.8=18.3. rollback remove drop-ins + daemon-reload + restart brain (holder deliberate).",
       "lazy": {
         "mode": "always-on",
         "evidence": "irc connection holder+brain; group foot 37/24",
@@ -8532,7 +8542,7 @@
       "label": "casu-mcp",
       "preview_mode": "manual",
       "source_dir": "~/workspace/casu-mcp",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit casu-mcp",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit casu-mcp wave4 slice A cap40 applied 2026-12-25: drop-in 10-one-box-cap.conf MemoryHigh40/Max160/SwapMax96 + MALLOC_ARENA_MAX=2 (deploy-budget wave4-a/caps/); fresh foot47, capped pss37.4 measured; cold start ~54s under reclaim (was ~23s) named cost. rollback remove drop-in + daemon-reload + restart.",
       "lazy": {
         "mode": "always-on",
         "evidence": "mcp sessions, hottest service; foot 90/32",
@@ -8545,7 +8555,7 @@
       "label": "casu-discord-admin",
       "preview_mode": "manual",
       "source_dir": "~/workspace/casu-discord-admin",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit casu-discord-admin",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit casu-discord-admin wave4 slice A cap9 applied 2026-12-25: drop-in MemoryHigh9/Max32/SwapMax16 + GOMEMLIMIT7MiB; fresh foot12.4, capped pss10.2 (over cap, go base; steady pre-cap pss7). rollback remove drop-in + daemon-reload + restart.",
       "lazy": {
         "mode": "always-on",
         "evidence": "discord admin gateway; foot 9/8",
@@ -8619,14 +8629,101 @@
     "up": {
       "manifest_version": 1,
       "label": "up",
-      "preview_mode": "manual",
+      "channels": [
+        "service"
+      ],
       "source_dir": "~/workspace/up-service",
-      "notes": "wave0 reconcile 2026-12-23: cloudzy unit up; up-service no .git",
+      "canonical_host": "up.casuconsulto.click",
+      "preview_label": "up",
+      "preview_mode": "manual",
+      "verify_urls": [
+        "https://up.casuconsulto.click/health"
+      ],
+      "notes": "wave4 slice A (2026-12-25): moved cloudzy -> ec2 :8045 (ec2 :8005 is tasks), cap15 MemoryHigh / 224M spike wall (100mb video upload read into memory) / swap-max 96M. source pulled from cloudzy local-only git (eb1c154) into ~/workspace/up-service; github enrollment still oz's call (README). up.env (UPLOAD_TOKEN_SECRET/INDEXER_TOKEN) migrated box-to-box mode600, driver never rewrites it (no env_files); HARNESS_URL=http://127.0.0.1:18085 ec2 343-harness, FILES_DIR=/home/ubuntu/up/files. files/ + screenshots.db copy-first; /deck/* deck-edge mirror + per-minute sync cron moved to ec2 with the site. socket demotion evaluated: screenshot describe worker queue + in-flight transcode/describe argue always-on; gate demotion already finds the 8mb. rollback in caddy snippet comment.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/up",
+        "mkdirs": [
+          "files"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "main.py",
+              "screenshots.py",
+              "requirements.txt"
+            ],
+            "dst": "",
+            "delete": false
+          }
+        ],
+        "remote_steps": [
+          [
+            "python3",
+            "-m",
+            "venv",
+            "venv"
+          ],
+          [
+            "venv/bin/pip",
+            "install",
+            "-q",
+            "-r",
+            "requirements.txt"
+          ]
+        ],
+        "unit": {
+          "name": "up",
+          "description": "up upload service (ec2 wave4 slice A)",
+          "user": "ubuntu",
+          "working_directory": "/home/ubuntu/up",
+          "environment": {
+            "MALLOC_ARENA_MAX": "2"
+          },
+          "environment_file": "/home/ubuntu/up/up.env",
+          "exec_start": [
+            "/home/ubuntu/up/venv/bin/uvicorn",
+            "main:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "8045"
+          ],
+          "restart": "always",
+          "restart_sec": 5,
+          "memory_high_mb": 15,
+          "memory_max_mb": 224,
+          "memory_swap_max_mb": 96,
+          "sudo": true
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "up.casuconsulto.click {",
+              "anchor": "# wave3b slice2 canonical hosts",
+              "position": "before",
+              "text": "# up wave4 slice A flip (2026-12-25): ec2 up.service :8045 (tasks holds ec2 :8005), files/screenshots.db/up.env migrated copy-first from cloudzy, deck-edge mirror + sync cron moved with the site; rollback dns CNAME cloud.casuconsulto.click + systemctl enable --now up there + re-enable deck-edge cron there (uploads after flip live only on ec2: copy files/ + screenshots.db back before rollback)\nup.casuconsulto.click {\n\t# reflectionbot-binary 2026-12-22: oz policy \u2014 training crawler welcome on text, blocked on binary media (egress)\n\t@reflectionbot_binary {\n\t\theader_regexp User-Agent (?i)Reflectionbot\n\t\tpath_regexp (?i)\\.(mp3|wav|flac|ogg|oga|m4a|aac|opus|aiff|wma|mid|midi|mp4|webm|mov|mkv|avi|m4v|zip|tar|gz|tgz|bz2|xz|7z|rar|zst|pdf|wasm|png|jpg|jpeg|gif|webp|avif|ico|bmp|tif|tiff|woff|woff2|ttf|otf|eot|exe|dmg|iso|bin|deb|rpm|apk|msi|dll|so|dylib)$\n\t}\n\trespond @reflectionbot_binary 403\n\t# casu-egress 2026-12-20: compression + access log for egress attribution\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\thandle /.deploy-token {\n\t\troot * /home/ubuntu\n\t\trewrite * /up-deploy-token.txt\n\t\tfile_server\n\t}\n\t# casu-deck edge mirror (dec 16 2026): oz machine dies\n\t# mid-download from github assets; box serves zip+range.\n\thandle /deck/* {\n\t\turi strip_prefix /deck\n\t\troot * /srv/deck-edge\n\t\tfile_server\n\t}\n\thandle {\n\t\treverse_proxy 127.0.0.1:8045\n\t}\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "health_urls": [
+          "https://up.casuconsulto.click/health"
+        ],
+        "verify_urls": [
+          "https://up.casuconsulto.click/health"
+        ],
+        "token_path": "/home/ubuntu/up-deploy-token.txt",
+        "token_verify_base": "https://up.casuconsulto.click"
+      },
       "lazy": {
         "mode": "always-on",
-        "evidence": "audio streaming, buffers capped; foot 39/9; socket eval wave 4",
+        "evidence": "upload/serve + screenshot describe worker queue; steady pss ~2-9, cap15 high; socket eval wave4: worker queue + transcode in-flight, stays A",
         "cap_mb": 15,
-        "reason": "audio streaming, buffers capped; foot 39/9; socket eval wave 4"
+        "reason": "screenshot describe worker queue + upload transcode/describe in-flight; idle exit would drop queued jobs"
       }
     },
     "vercel-shim": {

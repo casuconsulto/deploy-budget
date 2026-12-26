@@ -50,6 +50,45 @@ class LazyManifestTest(unittest.TestCase):
             with self.assertRaises(driver.UsageError, msg=str(bad)):
                 driver.validate_manifest("lazy-python-host", broken)
 
+    def test_socket_spec_render_and_validate(self):
+        sock = {"name": "harness-gate",
+                "description": "harness gate",
+                "listen": "127.0.0.1:8099"}
+        text = driver.render_socket(sock)
+        self.assertIn("ListenStream=127.0.0.1:8099", text)
+        self.assertIn("WantedBy=sockets.target", text)
+        entry = {"channels": ["service"],
+                 "lazy": {"mode": "socket-activated",
+                          "cap_mb": 8,
+                          "idle_eviction": "10m"},
+                 "service": {
+                     "ssh_host": "ubuntu@example",
+                     "remote_dir": "/home/ubuntu/harness-gate",
+                     "token_verify_base":
+                         "https://harness.example",
+                     "unit": {
+                         "name": "harness-gate",
+                         "exec_start": ["/usr/bin/python3",
+                                        "harness-gate.py"],
+                         "enable": False,
+                         "restart_service": False,
+                         "memory_high_mb": 8,
+                         "memory_max_mb": 32,
+                         "memory_swap_max_mb": 16},
+                     "socket": sock}}
+        driver.validate_manifest("harness-gate", entry)
+        unit_text = driver.render_unit(entry["service"]["unit"])
+        self.assertIn("MemorySwapMax=16M", unit_text)
+        for bad in ({"name": "harness-gate"},
+                    {"listen": "127.0.0.1:8099"},
+                    {**sock, "bogus": 1}):
+            broken = dict(entry)
+            broken["service"] = {**entry["service"],
+                                 "socket": bad}
+            with self.assertRaises(driver.UsageError,
+                                   msg=str(bad)):
+                driver.validate_manifest("harness-gate", broken)
+
     def test_unknown_mode_refused(self):
         with self.assertRaises(driver.UsageError):
             driver.validate_manifest(
