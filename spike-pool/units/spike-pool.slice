@@ -1,0 +1,6 @@
+[Unit]
+Description=one-box socket-activated spike pool (wave4 slice K)
+Before=slices.target
+
+[Slice]
+MemoryMax=96M

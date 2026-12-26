@@ -1,0 +1,11 @@
+[Unit]
+Description=bgutil-pot socket activation (spike pool, wave4 slice K)
+
+[Socket]
+ListenStream=127.0.0.1:4416
+Service=bgutil-pot-spike-proxy.service
+Accept=no
+Backlog=64
+
+[Install]
+WantedBy=sockets.target

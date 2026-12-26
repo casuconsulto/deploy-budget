@@ -1,0 +1,11 @@
+[Unit]
+Description=gigglebitch-renderer socket activation (spike pool, wave4 slice K)
+
+[Socket]
+ListenStream=127.0.0.1:18081
+Service=gigglebitch-renderer-spike-proxy.service
+Accept=no
+Backlog=64
+
+[Install]
+WantedBy=sockets.target

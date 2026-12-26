@@ -1,0 +1,11 @@
+[Unit]
+Description=tunes-add spike-pool proxy :8471 -> :18471
+Requires=tunes-add.service
+BindsTo=tunes-add.service
+After=tunes-add.service
+
+[Service]
+Type=simple
+ExecStartPre=/usr/bin/python3 /usr/local/lib/spike-pool/spike_pool.py wait-port 18471 --timeout-s 1200
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd 127.0.0.1:18471
+TimeoutStartSec=1300

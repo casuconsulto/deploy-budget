@@ -1,0 +1,11 @@
+[Unit]
+Description=casu-dl socket activation (spike pool, wave4 slice K)
+
+[Socket]
+ListenStream=127.0.0.1:8028
+Service=casu-dl-spike-proxy.service
+Accept=no
+Backlog=64
+
+[Install]
+WantedBy=sockets.target

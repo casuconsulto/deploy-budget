@@ -1,0 +1,11 @@
+[Unit]
+Description=kinesys socket activation (spike pool, wave4 slice K)
+
+[Socket]
+ListenStream=127.0.0.1:8002
+Service=kinesys-spike-proxy.service
+Accept=no
+Backlog=64
+
+[Install]
+WantedBy=sockets.target

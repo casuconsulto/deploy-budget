@@ -1,0 +1,11 @@
+[Unit]
+Description=gigglebitch-renderer spike-pool proxy :18081 -> :28081
+Requires=gigglebitch-renderer.service
+BindsTo=gigglebitch-renderer.service
+After=gigglebitch-renderer.service
+
+[Service]
+Type=simple
+ExecStartPre=/usr/bin/python3 /usr/local/lib/spike-pool/spike_pool.py wait-port 28081 --timeout-s 1200
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd 127.0.0.1:28081
+TimeoutStartSec=1300

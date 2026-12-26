@@ -1,0 +1,11 @@
+[Unit]
+Description=bgutil-pot spike-pool proxy :4416 -> :14416
+Requires=bgutil-pot.service
+BindsTo=bgutil-pot.service
+After=bgutil-pot.service
+
+[Service]
+Type=simple
+ExecStartPre=/usr/bin/python3 /usr/local/lib/spike-pool/spike_pool.py wait-port 14416 --timeout-s 1200
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd 127.0.0.1:14416
+TimeoutStartSec=1300

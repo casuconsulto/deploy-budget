@@ -1,0 +1,6 @@
+[Unit]
+Description=spike pool idle reaper (wave4 slice K)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/spike-pool/spike_pool.py reap --config /usr/local/lib/spike-pool/tenants.json
