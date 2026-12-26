@@ -453,3 +453,50 @@ not onboarded, blocker named (secrets column = env names only):
   aohell-preview canonical-shell-aohell`; copy ec2 canon db
   back first (post-flip writes live only on ec2). ec2 caddy
   backup `/etc/caddy/Caddyfile.bak-wave3b-aohell-20261226032305`.
+
+## wave 3b blog shell flip (2026-12-25)
+
+- blog-web ssr tenant, cap 8: per-env code trees
+  (`tenants/blog-web/{prod,preview}/web`, env `module`/`siblings`
+  override in the python host), `strip_prefix /blog-web`,
+  secretless (no write token in the web tier; draft-key links
+  only), both envs read the prod api. env/api-base are
+  request-time reads in `web/app.py`. this is the parity answer
+  to the held static-S frontend: the ssr handler fetches the api
+  per request, so draft-key links render (banner + noindex,
+  wrong key 404) and approved comments are fresh at request
+  time; no static export in the serving path. `api_fetch`
+  retries transient 502/503 twice (sibling-tenant admission).
+- canonical + preview + prod-origin hosts are router
+  `lazy_shell` entries (slug `blog`: switch + `casu-env-blog`
+  cookie + `blog-env-mode` expiry preserved,
+  `x-canonical-preview` router-set, canonical no-store +
+  robots-strip, origin hosts force env, preview origin keeps
+  noindex). dns: blog CNAME → ec2, explicit A
+  `blog.preview`/`blog-prod.preview` → 54.204.96.124 ttl 600
+  (ids 614265150/614265340); certs obtained. driver
+  token-verified: blog preview, blog service (prod origin),
+  blog-shell canonical, lazy-python-host, host-router.
+- proof vs cloudzy baseline: preview body byte-identical
+  (21141B, same sha256); canonical/prod body differs only by
+  the preview-proven embed identity lines (theme-color +
+  favicon + manifest, +168B — cloudzy prod code was dec 16,
+  preview dec 20); post/oz/tacitus +168B same diff, feeds +
+  og asset + css byte-identical, og tags canonical. draft
+  fixture (created, key-link 200 banner/noindex/no comments
+  on cloudzy + ec2 prod/preview, wrong key 404, row deleted,
+  404 after) and held-comment fixture (intake 201 held, not
+  public, deleted) — no approved comments existed to compare.
+- cap correction same night: blog api cap 25→10, blog-web
+  15→8, plus bounded 3s hot-cap admission wait in the python
+  host. declared caps caused 503 admission refusals →
+  canonical 502s under concurrent flips while host pss was
+  ~28mb and est module bytes <100kb per tenant.
+- cloudzy `canonical-shell-blog` + `blog-web` +
+  `blog-web-preview` left active+enabled as rollback (not
+  stopped: no state to fork, web tier is stateless).
+  rollback: blog CNAME back to `cloud.casuconsulto.click`,
+  delete the two explicit preview A records (wildcard cloudzy
+  resumes). ec2 caddy backup
+  `/etc/caddy/Caddyfile.bak-wave3b-blogshell-20261226031713`
+  (pre-flip; driver snippet deploys made their own backups).
