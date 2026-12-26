@@ -23,6 +23,20 @@
 //   limit: a tenant that reads process.env outside its handler
 //   call (timers) is not partitionable here and stays its own
 //   unit.
+// - pinned tenants (wave 3b player flip): `pinned_envs` instances
+//   preload at host start, never idle/hot-cap evict, and keep
+//   their env applied permanently — timers/subscriptions and
+//   long-lived streams read process.env outside handler calls,
+//   which is exactly the pinned shape. other tenants' calls
+//   scrub pinned/other env_file secret keys for the call
+//   duration (restored after), so secrets never leak across
+//   tenants; pinned non-secret vars stay visible (the stream
+//   reads them mid-call) and are named, not secret.
+//   `streaming_paths` (inner paths, pinned envs only) bypass
+//   the buffered drive + host queue: the real req/res pass
+//   through, refcount held for the stream's life. a buffered
+//   call to a streaming path still reaches the handler's own
+//   refusal. handler.warm() runs once after preload.
 // - accounting: GET /__lazy/accounting (loopback peer only).
 import http from 'node:http';
 import fs from 'node:fs';
@@ -78,7 +92,8 @@ export class LazyNodeHost {
         this.instances.set(`${tenant}/${env}`, {
           tenant, env, cfg: tcfg, handler: null, refcount: 0,
           hits: 0, coldStarts: 0, evictions: 0, importMs: null,
-          lastHit: null, queue: Promise.resolve(),
+          lastHit: null, queue: Promise.resolve(), streams: 0,
+          pinned: (tcfg.pinned_envs || []).includes(env),
         });
       }
     }
@@ -117,6 +132,11 @@ export class LazyNodeHost {
       || path.dirname(this.modulePath(inst));
   }
 
+  secretKeys(inst) {
+    const f = inst.cfg.envs[inst.env].env_file;
+    return f ? Object.keys(parseEnvFile(f)) : [];
+  }
+
   withEnv(inst, fn) {
     const env = this.instanceEnv(inst);
     const saved = {};
@@ -124,10 +144,25 @@ export class LazyNodeHost {
       saved[k] = process.env[k];
       process.env[k] = v;
     }
+    // scrub other instances' secret keys (pinned env is applied
+    // permanently; a foreign handler must not observe it).
+    const scrubbed = {};
+    for (const other of this.instances.values()) {
+      if (other === inst) continue;
+      for (const k of this.secretKeys(other)) {
+        if (k in env || k in scrubbed) continue;
+        scrubbed[k] = process.env[k];
+        delete process.env[k];
+      }
+    }
     const restore = () => {
       for (const k of Object.keys(env)) {
         if (saved[k] === undefined) delete process.env[k];
         else process.env[k] = saved[k];
+      }
+      for (const [k, v] of Object.entries(scrubbed)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
       }
     };
     let out;
@@ -146,7 +181,7 @@ export class LazyNodeHost {
   }
 
   evict(inst) {
-    if (!inst.handler) return false;
+    if (!inst.handler || inst.pinned) return false;
     const dir = this.tenantDir(inst);
     for (const key of Object.keys(require.cache))
       if (key.startsWith(dir + path.sep)) delete require.cache[key];
@@ -177,7 +212,7 @@ export class LazyNodeHost {
         `tenant cap ${need}mb exceeds host hot cap ${this.hotCapMb}mb` });
       while (this.residentCapMb() + need > this.hotCapMb) {
         const idle = [...this.instances.values()]
-          .filter((i) => i.handler && i.refcount === 0)
+          .filter((i) => i.handler && i.refcount === 0 && !i.pinned)
           .sort((a, b) => (a.lastHit ?? 0) - (b.lastHit ?? 0)
             || b.cfg.cap_mb - a.cfg.cap_mb);
         if (!idle.length) throw new Refusal(503, { ok: false, error:
@@ -212,6 +247,93 @@ export class LazyNodeHost {
     inst.lastHit = this.now();
   }
 
+  // pinned instances preload at host start and keep their env
+  // applied permanently (timers/subscriptions/streams read
+  // process.env outside handler calls). warm() is the tenant's
+  // chance to start that background work (player: library
+  // subscribe) before the first hit.
+  preloadPinned() {
+    const loaded = [];
+    for (const inst of this.instances.values()) {
+      if (!inst.pinned) continue;
+      const held = this.acquire(inst.tenant, inst.env);
+      this.release(held);
+      Object.assign(process.env, this.instanceEnv(inst));
+      loaded.push(`${inst.tenant}/${inst.env}`);
+      if (typeof inst.handler.warm === 'function') {
+        Promise.resolve()
+          .then(() => inst.handler.warm())
+          .catch((e) => console.error(
+            `pinned warm ${inst.tenant}/${inst.env} failed: ${e.message}`));
+      }
+    }
+    return loaded;
+  }
+
+  // streaming candidate: declared streaming inner path on a
+  // pinned instance, router assertion matching. anything else
+  // takes the buffered dispatch (and its refusals).
+  streamingInstance(urlPath, headers) {
+    const url = new URL(urlPath, 'http://localhost');
+    const segment = url.pathname.replace(/^\//, '').split('/')[0];
+    const tenant = headers['x-casu-tenant'];
+    const env = headers['x-casu-env'];
+    if (!tenant || tenant !== segment || !this.cfg.tenants[tenant])
+      return null;
+    const inst = this.instances.get(`${tenant}/${env}`);
+    if (!inst || !inst.pinned) return null;
+    const strip = inst.cfg.strip_prefix || `/${tenant}`;
+    const inner = url.pathname.startsWith(strip)
+      ? url.pathname.slice(strip.length) || '/' : url.pathname;
+    if (!(inst.cfg.streaming_paths || []).includes(inner)) return null;
+    return inst;
+  }
+
+  // long-lived stream: real req/res passthrough, no host queue
+  // (a held stream must not block every tenant), refcount held
+  // for the stream's life so eviction/admission see it in
+  // flight. env is the pinned permanent env, re-asserted here
+  // in case a foreign call's restore raced the connect.
+  async dispatchStream(inst, req, res) {
+    let held;
+    try {
+      held = this.acquire(inst.tenant, inst.env);
+    } catch (e) {
+      const payload = e instanceof Refusal ? e.payload
+        : { ok: false, error: 'stream admission failed' };
+      res.writeHead(e instanceof Refusal ? e.status : 502,
+        { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify(payload));
+    }
+    Object.assign(process.env, this.instanceEnv(inst));
+    const url = new URL(req.url, 'http://localhost');
+    const strip = inst.cfg.strip_prefix || `/${inst.tenant}`;
+    const inner = (url.pathname.startsWith(strip)
+      ? url.pathname.slice(strip.length) || '/' : url.pathname)
+      + url.search;
+    const headers = { ...req.headers };
+    delete headers['x-casu-tenant'];
+    delete headers['x-casu-env'];
+    const adapted = { method: req.method, url: inner, headers,
+      query: Object.fromEntries(url.searchParams),
+      socket: req.socket, body: undefined };
+    inst.streams += 1;
+    try {
+      await inst.handler(adapted, res);
+    } catch (e) {
+      if (!res.headersSent) {
+        res.writeHead(502, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false,
+          error: `tenant stream failed: ${e.name}: ${e.message}` }));
+      } else {
+        try { res.end(); } catch {}
+      }
+    } finally {
+      inst.streams -= 1;
+      this.release(held);
+    }
+  }
+
   accounting() {
     const now = this.now();
     return { ok: true, host: this.cfg.host || 'lazy-node-host',
@@ -223,6 +345,7 @@ export class LazyNodeHost {
         .sort((a, b) => `${a.tenant}/${a.env}`.localeCompare(`${b.tenant}/${b.env}`))
         .map((inst) => ({ tenant: inst.tenant, env: inst.env,
           cap_mb: inst.cfg.cap_mb, resident: Boolean(inst.handler),
+          pinned: inst.pinned, streams: inst.streams,
           refcount: inst.refcount, hits: inst.hits,
           cold_starts: inst.coldStarts, evictions: inst.evictions,
           import_ms: inst.importMs,
@@ -376,6 +499,8 @@ export function loadConfig(p) {
 
 export function makeServer(host) {
   return http.createServer(async (req, res) => {
+    const streamInst = host.streamingInstance(req.url, req.headers);
+    if (streamInst) return host.dispatchStream(streamInst, req, res);
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const body = Buffer.concat(chunks);
@@ -402,6 +527,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const cfg = loadConfig(process.env.LAZY_CONFIG
     || path.join(here, 'node-tenants.json'));
   const host = new LazyNodeHost(cfg);
+  const pinned = host.preloadPinned();
+  if (pinned.length) console.log(`pinned tenants: ${pinned.join(',')}`);
   setInterval(() => host.evictIdle(), (cfg.reaper_s ?? 5) * 1000).unref();
   const port = cfg.port ?? 8147;
   makeServer(host).listen(port, '127.0.0.1', () => {

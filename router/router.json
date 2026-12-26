@@ -115,6 +115,9 @@
     "music",
     "daily",
     "player"
+   ],
+   "streaming_paths": [
+    "/player/radio.mp3"
    ]
   }
  ],

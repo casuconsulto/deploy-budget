@@ -193,3 +193,95 @@ module.exports = async (req, res) => {
   assert.strictEqual(r.chunks.length, 100);
   assert.ok(r.body.toString().startsWith('chunk0;chunk1;'));
 });
+
+test('pinned tenant: preload, no eviction, secret scrub, stream', async () => {
+  // wave 3b player shape: pinned prod preloads + warms, keeps
+  // env permanently, streams long-lived without blocking the
+  // host queue, and its secrets are scrubbed from foreign
+  // tenant calls.
+  const { host, root, clock } = fixture(47);
+  const alpha = host.cfg.tenants.alpha;
+  alpha.cap_mb = 35;
+  alpha.pinned_envs = ['prod'];
+  alpha.streaming_paths = ['/radio.mp3'];
+  // rebuild instances with pinned config
+  const { LazyNodeHost: H, makeServer } = await import('./node_host.mjs');
+  fs.writeFileSync(path.join(root, 'alpha', 'router.js'), `
+let warmed = false;
+const handler = async (req, res) => {
+  if (req.url.startsWith('/radio.mp3')) {
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.statusCode = 200;
+    if (res.flushHeaders) res.flushHeaders();
+    res.write('frame1;');
+    await new Promise((r) => setTimeout(r, 60));
+    res.write('frame2;');
+    return res.end();
+  }
+  res.status(200).json({ warmed,
+    token: process.env.TENANT_TOKEN || null });
+};
+handler.warm = async () => { warmed = true; };
+module.exports = handler;`);
+  fs.writeFileSync(path.join(root, 'beta', 'router.js'), `
+module.exports = async (req, res) => {
+  res.status(200).json({ own: process.env.TENANT_TOKEN || null,
+    alphaSecret: process.env.ALPHA_ONLY || null });
+};`);
+  fs.writeFileSync(path.join(root, 'secrets', 'alpha', 'prod', '.env'),
+    'TENANT_TOKEN=alpha-prod-secret\nALPHA_ONLY=pinned-secret\n');
+  const host2 = new H(host.cfg, () => clock.t);
+  assert.deepStrictEqual(host2.preloadPinned(), ['alpha/prod']);
+  await new Promise((r) => setTimeout(r, 10));
+  // pinned env applied permanently, warm ran
+  assert.strictEqual(process.env.ALPHA_ONLY, 'pinned-secret');
+  let r = await hit(host2, 'alpha', 'prod', '/alpha/health');
+  assert.deepStrictEqual(JSON.parse(r.body),
+    { warmed: true, token: 'alpha-prod-secret' });
+  // foreign tenant: own secret present, pinned secret scrubbed,
+  // restored after the call
+  r = await hit(host2, 'beta', 'prod', '/beta/health');
+  assert.deepStrictEqual(JSON.parse(r.body),
+    { own: 'beta-prod-secret', alphaSecret: null });
+  assert.strictEqual(process.env.ALPHA_ONLY, 'pinned-secret');
+  // idle eviction never takes the pinned instance
+  clock.t += 10000;
+  assert.ok(!host2.evictIdle().includes('alpha/prod'));
+  const acct = host2.accounting().tenants
+    .find((t) => t.tenant === 'alpha' && t.env === 'prod');
+  assert.strictEqual(acct.pinned, true);
+  assert.strictEqual(acct.resident, true);
+  // streaming passthrough over real http, concurrent foreign
+  // call completes while the stream is held open
+  const server = makeServer(host2);
+  await new Promise((res) => server.listen(0, '127.0.0.1', res));
+  const port = server.address().port;
+  try {
+    const streamP = fetch(`http://127.0.0.1:${port}/alpha/radio.mp3`,
+      { headers: { 'x-casu-tenant': 'alpha', 'x-casu-env': 'prod' } })
+      .then(async (resp) => ({ status: resp.status,
+        type: resp.headers.get('content-type'),
+        body: await resp.text() }));
+    await new Promise((res) => setTimeout(res, 20));
+    const during = host2.accounting().tenants
+      .find((t) => t.tenant === 'alpha' && t.env === 'prod');
+    assert.strictEqual(during.streams, 1);
+    r = await hit(host2, 'beta', 'prod', '/beta/health');
+    assert.strictEqual(r.status, 200);
+    const stream = await streamP;
+    assert.strictEqual(stream.status, 200);
+    assert.strictEqual(stream.type, 'audio/mpeg');
+    assert.strictEqual(stream.body, 'frame1;frame2;');
+    // non-pinned env streaming path takes buffered drive
+    assert.strictEqual(host2.streamingInstance('/alpha/radio.mp3',
+      { 'x-casu-tenant': 'alpha', 'x-casu-env': 'preview' }), null);
+  } finally {
+    server.close();
+    delete process.env.ALPHA_ONLY;
+    delete process.env.TENANT_TOKEN;
+    delete process.env.CASU_TENANT;
+    delete process.env.CASU_ENV;
+    delete process.env.TENANT_DATA_DIR;
+    delete process.env.TENANT_SECRET_DIR;
+  }
+});

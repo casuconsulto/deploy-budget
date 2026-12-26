@@ -2,7 +2,7 @@
 accounting refusal; wave 3b canonical host dispatch (fn prod
 forced + ?env stripped, ssr shell, statics, redirects).
 run: python3 tenant-hosts/test_router_lazy.py"""
-import http.client, json, os, sys, tempfile, threading, unittest
+import http.client, json, os, sys, tempfile, threading, time, unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -17,6 +17,14 @@ class Upstream(BaseHTTPRequestHandler):
         pass
     def do_GET(self):
         SEEN.append((self.path, dict(self.headers)))
+        if self.path.startswith("/player/radio.mp3"):
+            self.send_response(200)
+            self.send_header("Content-Type", "audio/mpeg")
+            self.end_headers()
+            self.wfile.write(b"frame1;"); self.wfile.flush()
+            time.sleep(0.2)
+            self.wfile.write(b"frame2;"); self.wfile.flush()
+            return
         body = json.dumps({"ok": True}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -43,7 +51,12 @@ class RouterLazyTest(unittest.TestCase):
                "tenants": [],
                "lazy_routes": [{"prefix": "/lazy-py",
                                 "upstream": up,
-                                "tenants": ["agenda", "digest"]}],
+                                "tenants": ["agenda", "digest"]},
+                               {"prefix": "/lazy-node",
+                                "upstream": up,
+                                "tenants": ["player"],
+                                "streaming_paths":
+                                    ["/player/radio.mp3"]}],
                "host_tenants": [
                    {"host": "rng.example", "tenant": "rng",
                     "lazy_upstream": up,
@@ -140,6 +153,25 @@ class RouterLazyTest(unittest.TestCase):
         self.assertEqual(
             self.get("/../etc/passwd",
                       {"Host": "daily.example"})[0], 404)
+
+    def test_lazy_streaming_passthrough(self):
+        # wave 3b player radio: chunked passthrough, env
+        # asserted, body arrives whole despite upstream delay.
+        SEEN.clear()
+        c = http.client.HTTPConnection("127.0.0.1", self.port,
+                                       timeout=5)
+        c.request("GET", "/lazy-node/player/radio.mp3")
+        r = c.getresponse()
+        self.assertEqual(r.status, 200)
+        self.assertEqual(r.getheader("Content-Type"), "audio/mpeg")
+        self.assertEqual(r.getheader("x-router"), "host-router")
+        first = r.read1(64)
+        self.assertIn(b"frame1;", first)
+        rest = r.read()
+        self.assertIn(b"frame2;", rest)
+        c.close()
+        self.assertEqual(SEEN[-1][1]["x-casu-tenant"], "player")
+        self.assertEqual(SEEN[-1][1]["x-casu-env"], "prod")
 
     def test_host_statics_before_shell(self):
         SEEN.clear()

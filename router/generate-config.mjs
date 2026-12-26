@@ -27,7 +27,11 @@ const cfg = { preview_root: process.env.ROUTER_PREVIEW_ROOT || '/srv/preview',
     { prefix:'/lazy-py', upstream:'http://127.0.0.1:8146',
       tenants:['agenda','digest','affect','registry','discourse','cads','casu','switch-writer','ransom','blog','aohell'] },
     { prefix:'/lazy-node', upstream:'http://127.0.0.1:8147',
-      tenants:['rng','dashboard','hub','themes','music','daily','player'] },
+      tenants:['rng','dashboard','hub','themes','music','daily','player'],
+      // wave 3b player flip: radio.mp3 is a long-lived stream
+      // from the pinned player tenant; router passes it through
+      // chunked with no post-header timeout.
+      streaming_paths:['/player/radio.mp3'] },
   ],
   // wave 3b slice2 canonical host dispatch: the six vercel-shim
   // tenants flipped cloudzy -> ec2 lazy-node-host. route shapes

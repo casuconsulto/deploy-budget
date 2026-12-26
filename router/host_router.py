@@ -177,10 +177,45 @@ class Handler(BaseHTTPRequestHandler):
             fwd_query = urlsplit(self.path).query
         if fwd_query:
             path += "?" + fwd_query
+        streaming = remainder in (route.get("streaming_paths")
+                                  or [])
         try:
-            c = http.client.HTTPConnection(u.hostname, u.port, timeout=30)
+            c = http.client.HTTPConnection(
+                u.hostname, u.port, timeout=10 if streaming else 30)
             c.request(self.command, path, body=body, headers=headers)
             r = c.getresponse()
+            if streaming:
+                # long-lived stream (player radio.mp3, wave 3b
+                # pinned tenant): chunked passthrough, no socket
+                # timeout after headers, flush per chunk; a
+                # client disconnect closes the upstream.
+                if c.sock: c.sock.settimeout(None)
+                out = {k: v for k, v in r.getheaders()
+                       if k.lower() not in HOP | {"content-length"}}
+                out["x-served-from"] = env
+                out["x-env-source"] = ("host" if force_env else
+                    "query" if query.get("env") else "default")
+                out["x-router"] = "host-router"
+                self.send_response(r.status)
+                for k, v in out.items(): self.send_header(k, v)
+                self.send_header("Transfer-Encoding", "chunked")
+                self.end_headers()
+                try:
+                    if self.command != "HEAD":
+                        while True:
+                            chunk = (r.read1(65536)
+                                     if hasattr(r, "read1")
+                                     else r.read(65536))
+                            if not chunk: break
+                            self.wfile.write(
+                                b"%x\r\n" % len(chunk) + chunk
+                                + b"\r\n")
+                            self.wfile.flush()
+                    self.wfile.write(b"0\r\n\r\n")
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+                c.close()
+                return
             data = r.read(); c.close()
         except Exception:
             return self.send_bytes(502,

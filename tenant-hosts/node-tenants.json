@@ -1,6 +1,6 @@
 {
  "host": "lazy-node-host",
- "hot_cap_mb": 40,
+ "hot_cap_mb": 47,
  "idle_ttl_s": 720,
  "port": 8147,
  "reaper_s": 5,
@@ -127,11 +127,17 @@
      "vars": {
       "ADD_SERVICE_URL": "https://add.casuconsulto.click",
       "LIBRARY_CACHE_FILE": "{data_dir}/.library-cache.json",
-      "PLAYER_RADIO_ANNOUNCE": "0",
+      "LIBRARY_SUBSCRIBE": "1",
       "PLAYER_STORE_FILE": "{data_dir}/store.json"
      }
     }
    },
+   "pinned_envs": [
+    "prod"
+   ],
+   "streaming_paths": [
+    "/radio.mp3"
+   ],
    "strip_prefix": "/player"
   },
   "rng": {

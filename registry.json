@@ -20,7 +20,7 @@
       "canonical_host": "preview.casuconsulto.click",
       "preview_label": "host-router",
       "preview_mode": "manual",
-      "notes": "one-box wave 1 host-router ec2 :8145 folding canonical-shell x3 + preview-host statics + ssr proxy; no dns flip in proof, old units rollback. lazy static cap 35. wave2: lazy tenant dispatch /lazy-py + /lazy-node with router-asserted env (client x-casu-* stripped); unit exec corrected node->python to match live unit. wave3b slice2: canonical host_tenants dispatch (rng/dashboard/apex+www+iop/themes/music/daily) -> lazy-node tenants prod-forced + ssr shell/statics; dns flipped ec2 dec 25 2026.",
+      "notes": "one-box wave 1 host-router ec2 :8145 folding canonical-shell x3 + preview-host statics + ssr proxy; no dns flip in proof, old units rollback. lazy static cap 35. wave2: lazy tenant dispatch /lazy-py + /lazy-node with router-asserted env (client x-casu-* stripped); unit exec corrected node->python to match live unit. wave3b slice2: canonical host_tenants dispatch (rng/dashboard/apex+www+iop/themes/music/daily) -> lazy-node tenants prod-forced + ssr shell/statics; dns flipped ec2 dec 25 2026. wave3b player flip: lazy streaming_paths /player/radio.mp3 chunked passthrough, no post-header timeout.",
       "lazy": {
         "mode": "static",
         "cap_mb": 35,
@@ -318,12 +318,12 @@
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "lazy-node-host",
       "preview_mode": "manual",
-      "notes": "one-box wave 2b lazy node tenant host ec2 :8147, import-on-hit + idle evict 12m + hot cap 40 + env partition (router-asserted, mismatch refusal). rng pilot + wave2c all six shim tenants (rng/dashboard/hub/themes/music/daily), per-env tenant dirs, no secrets copied (secrets move is oz authority; prod instances run secretless until flip). canonical vercel-shim untouched = rollback, no canonical flip. verification via api /lazy-node handle through host-router. wave3 player tenant cap35 (corpus dedupe/streamed data.json/haystack in player repo; wrapper refuses radio.mp3 stream 501, no library-subscribe, partitioned fresh store, no secrets copied); canonical player-api untouched rollback, no flip. wave3b slice2 dec 25 2026: six shim tenants canonical-flipped to this host (dns ec2, router host dispatch); dashboard env/store + music kv moved mode600; vercel-shim on cloudzy is rollback only.",
+      "notes": "one-box wave 2b lazy node tenant host ec2 :8147, import-on-hit + idle evict 12m + hot cap 40 + env partition (router-asserted, mismatch refusal). rng pilot + wave2c all six shim tenants (rng/dashboard/hub/themes/music/daily), per-env tenant dirs, no secrets copied (secrets move is oz authority; prod instances run secretless until flip). canonical vercel-shim untouched = rollback, no canonical flip. verification via api /lazy-node handle through host-router. wave3 player tenant cap35 (corpus dedupe/streamed data.json/haystack in player repo). wave3b player flip dec 25 2026: player prod is a pinned-streaming tenant (preload+warm subscribe, never evicted, radio.mp3 real stream via host passthrough + router chunked proxy, foreign-call secret scrub), hot cap 40->47 (pinned 35 + one shim 12), unit MemoryMax 70->85M; store/secrets migrated mode600, canonical api /player* flipped to tenant, player-api unit stopped+disabled (rollback in tenant-hosts/README). preview tenant non-pinned/secretless, player-api-preview unit still serves preview. wave3b slice2 dec 25 2026: six shim tenants canonical-flipped to this host (dns ec2, router host dispatch); dashboard env/store + music kv moved mode600; vercel-shim on cloudzy is rollback only.",
       "lazy": {
         "mode": "lazy-module",
-        "cap_mb": 70,
-        "idle_eviction": "10-15m",
-        "evidence": "one-box wave2 node host bucket base30+hot40; pilot rng cap12, shim tenants dashboard/rng/themes/daily/music/projects-hub cap12 ea"
+        "cap_mb": 77,
+        "idle_eviction": "10-15m (pinned player prod exempt)",
+        "evidence": "one-box wave2 node host bucket base30+hot47; shim tenants cap12 ea, player pinned cap35"
       },
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
@@ -427,7 +427,11 @@
           "data/daily/prod",
           "data/daily/preview",
           "secrets/daily/prod",
-          "secrets/daily/preview"
+          "secrets/daily/preview",
+          "data/player/prod",
+          "data/player/preview",
+          "secrets/player/prod",
+          "secrets/player/preview"
         ],
         "sync_sets": [
           {
@@ -634,7 +638,7 @@
         ],
         "unit": {
           "name": "lazy-node-host",
-          "description": "one-box lazy node tenant host :8147 (six shim tenants + player)",
+          "description": "one-box lazy node tenant host :8147 (six shim tenants + pinned player)",
           "user": "ubuntu",
           "working_directory": "/home/ubuntu/lazy-node-host",
           "exec_start": [
@@ -649,8 +653,8 @@
             "LAZY_CONFIG": "/home/ubuntu/lazy-node-host/node-tenants.json",
             "MALLOC_ARENA_MAX": "2"
           },
-          "memory_max_mb": 70,
-          "memory_high_mb": 63,
+          "memory_max_mb": 85,
+          "memory_high_mb": 76,
           "wanted_by": "multi-user.target",
           "install": true,
           "enable": true,
@@ -4195,19 +4199,15 @@
       "preview_label": "player",
       "preview_host": "player.preview.casuconsulto.click",
       "preview_mode": "service-instance",
-      "notes": "la.playa api on api box (oz dec 13 2026): node zero-dep adapter over player handler modules, file store, docs/api-box-migration.md in player repo. [dec 21 2026: player-api-preview merged in \u2014 preview is an environment (preview_service), not a separate property.] [wave3b slice3 2026-12-25 HELD, no flip: tenant library/health/radio.pls byte-identical but radio.mp3 501 in tenant vs canonical 200 audio/mpeg stream, no LIBRARY_SUBSCRIBE in tenant (canonical player-api + player-prod both subscribe=1), tenant secretless + fresh store vs canonical store.json 9.0MB + .env mode600 (passcode hash/pond/bidipoqo/command keys). flip needs oz decision: accept radio/subscribe loss, split-route radio+subscribe to own unit (keeps 122MB-pss unit resident), or pinned-tenant streaming host work; secrets/store move authorized but not done while held (would fork). tunes shell/player-prod/preview stay cloudzy.]",
+      "notes": "la.playa api on api box (oz dec 13 2026): node zero-dep adapter over player handler modules, file store, docs/api-box-migration.md in player repo. [dec 21 2026: player-api-preview merged in \u2014 preview is an environment (preview_service), not a separate property.] [wave3b player flip dec 25 2026: canonical api.casuconsulto.click/player* serves the pinned-streaming lazy-node tenant (preload+warm LIBRARY_SUBSCRIBE=1, radio.mp3 long-lived stream passthrough, hot cap 47); store.json + .env migrated mode600 to lazy-node-host data/secrets player/prod, deploy token in tenant dir; player-api.service stopped+disabled after parity proof. service channel now syncs tenants/player/prod + restarts lazy-node-host (rng slice2 shape); secret rotation = edit secrets/player/prod/.env on ec2 + restart lazy-node-host, driver no longer assembles env. rollback: restore ec2 /etc/caddy/Caddyfile.bak-wave3b-player-<ts>, reload caddy, copy tenant store back to ~/player-api/data/store.json, systemctl enable --now player-api. preview held: player-api-preview unit + /player-preview + player.preview handles unchanged (preview tenant non-pinned cannot co-reside cap35+35>47, radio/subscribe stay on preview unit). tunes shell/player-prod stay cloudzy, switch=preview.]",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
-        "remote_dir": "/home/ubuntu/player-api",
-        "mkdirs": [
-          "data"
-        ],
+        "remote_dir": "/home/ubuntu/lazy-node-host/tenants/player/prod",
         "sync_sets": [
           {
             "src": [
-              "service/player-api.js",
-              "service/migrate-kv.js"
+              "service/player-api.js"
             ],
             "dst": "service"
           },
@@ -4215,59 +4215,15 @@
             "src": [
               "api/player/"
             ],
-            "dst": "api/player"
+            "dst": "api/player",
+            "delete": true
           }
-        ],
-        "env_from_remote": [
-          {
-            "remote_env_file": "/home/ubuntu/tunes-add/.env",
-            "vars": {
-              "PLAYER_OZ_PASSCODE_HASH": "PASSCODE_SHA256",
-              "POND_MACHINE_TOKEN": "POND_MACHINE_TOKEN"
-            },
-            "required": [
-              "PLAYER_OZ_PASSCODE_HASH"
-            ]
-          },
-          {
-            "remote_env_file": "/home/ubuntu/bidipoqo/.env",
-            "vars": {
-              "BIDIPOQO_SUBMIT_TOKEN": "BIDIPOQO_SUBMIT_TOKEN"
-            },
-            "required": []
-          },
-          {
-            "remote_env_file": "/home/ubuntu/casu-mcp/.env",
-            "vars": {
-              "PLAYER_COMMAND_KEY": "PLAYER_COMMAND_KEY"
-            },
-            "required": []
-          }
-        ],
-        "env_header": [
-          "# player api secrets - mode 600, never in git.",
-          "# assembled by driver from tunes-add/bidipoqo/casu-mcp env on box. player passcode = /add passcode (tunes-add PASSCODE_SHA256), NOT bidipoqo ui passcode."
         ],
         "unit": {
-          "name": "player-api",
-          "description": "la.playa api player-api :8019",
-          "user": "ubuntu",
-          "working_directory": "/home/ubuntu/player-api",
-          "environment": {
-            "PORT": "8019",
-            "PLAYER_STORE_FILE": "/home/ubuntu/player-api/data/store.json",
-            "ADD_SERVICE_URL": "https://add.casuconsulto.click",
-            "LIBRARY_SUBSCRIBE": "1"
-          },
-          "environment_file": "-/home/ubuntu/player-api/.env",
-          "exec_start": [
-            "/usr/bin/node",
-            "--max-old-space-size=64",
-            "--expose-gc",
-            "service/player-api.js"
-          ],
-          "restart": "on-failure",
-          "restart_sec": 5
+          "name": "lazy-node-host",
+          "install": false,
+          "restart_service": true,
+          "sudo": true
         },
         "health_urls": [
           "https://api.casuconsulto.click/player/health"
@@ -4277,14 +4233,17 @@
         ],
         "token_verify_base": "https://api.casuconsulto.click/player",
         "caddy": {
-          "site": "api.casuconsulto.click",
-          "handles": [
+          "snippets": [
             {
-              "path": "/player*",
-              "upstream": "127.0.0.1:8019",
-              "comment": "la.playa api (dec 13 2026) - player api on api box, backend :8019. no prefix strip."
+              "marker": "handle /player*",
+              "anchor": "\thandle /ssr-host* {",
+              "position": "before",
+              "text": "\t# player api wave3b flip (2026-12-25) - pinned lazy-node tenant via host-router :8145, env forced prod; rollback player-api.service :8019 (Caddyfile.bak-wave3b-player-* + copy tenant store back + systemctl enable --now player-api)\n\thandle /player* {\n\t\turi query -env\n\t\turi replace /player /lazy-node/player 1\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"
             }
-          ]
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
         }
       },
       "preview_service": {
@@ -4383,9 +4342,9 @@
       ],
       "lazy": {
         "mode": "lazy-module",
-        "evidence": "node tenant; library-subscribe folds in as always-on tenant, not own proc; foot 117",
-        "idle_eviction": "10-15m",
-        "cap_mb": 35
+        "cap_mb": 35,
+        "idle_eviction": "pinned (prod exempt)",
+        "evidence": "pinned-streaming tenant in lazy-node-host, cap35 of hot47"
       }
     },
     "roland-rack": {
