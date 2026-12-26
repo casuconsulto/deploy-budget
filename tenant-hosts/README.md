@@ -562,3 +562,45 @@ not onboarded, blocker named (secrets column = env names only):
   instance keeps old code until evict/restart — per-env
   code trees are the follow-up), hot-cap admission can 503
   under concurrent in-flight tenants.
+
+## wave 4 add-on: ransom blob alignment to la.playa (2026-12-25)
+
+- premise checked, mostly false: ransom corpus (603 blobs,
+  6,065,491,288b, ec2 `lazy-python-host/data/ransom/prod/blobs`)
+  audited against la.playa media (ec2 `~/music-audio`,
+  14,071,559,159b, 2,768 mp3s, audio.casuconsulto.click root;
+  player-api prod already ec2 tenant wave3b). only 12 blobs
+  (43,671,900b, all mix stems) exist byte-identical in
+  `music-audio/youtube/`. 112 songs are in la.playa with
+  different mix bytes (1,141,444,752b mixes), 185 absent
+  (3,675,761,668b mixes, mostly spoken vocal=mix), demucs
+  vocal/instrumental stems are 294 blobs / 1,204,612,968b of
+  derived corpus la.playa never carried.
+- aligned subset done: 12 `blobs/<sha256>.mp3` symlinked to
+  the la.playa files, duplicate copies deleted (preview shares
+  prod blobs, both envs at once). rollback snapshot kept until
+  proof, then deleted; manifest + before/after proof in ec2
+  `~/backups/ransom-wave4-align-rollback/`, manifest committed
+  in ransom repo `docs/blob-alignment-manifest.json` (1d3162f,
+  tool `tools/blob_alignment.py` audit/apply/check/rollback).
+- proof: seeded say seed 343 ("we never love the money",
+  edl fd096ad57d5a8f5b), 12 host-bed renders over each aligned
+  mix, and coverage payload (23,526 unique / 479,855 instances)
+  hashed byte-identical before/after (proof json sha256
+  dca190d2... both runs). canonical + preview health 200
+  after; no code deploy, no tenant restart (data-plane only),
+  host MemoryCurrent 19.5mb post-proof.
+- footprint/disk: blobs du 6,065,491,288 -> 6,021,820,237b
+  (-43,671,051b); ec2 disk 54% used, 35.8gb avail after.
+- blocker for dropping the rest, named not staged: remaining
+  corpus is not duplication. dropping it means ingesting 185
+  ransom-only songs into the la.playa library (stems still
+  apart) or re-deriving stems/transcripts/offsets against
+  la.playa bytes for 112 differing songs (renders change) —
+  oz call either way. "everything on ec2" also not literal
+  yet: tunes shell / player-prod / player preview still
+  cloudzy, switch=preview; aligned subset does not depend on
+  them. coupling: renaming a `music-audio/youtube/` file
+  breaks that song's mix stem (host renders only);
+  `blob_alignment.py check` names drift, rollback from vm
+  corpus copy + manifest.
