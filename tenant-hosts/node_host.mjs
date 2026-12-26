@@ -192,6 +192,13 @@ export class LazyNodeHost {
   }
 
   evictIdle() {
+    // heap pressure (oz 2026-12-26 dashboard 502): pinned player
+    // + polls grew heap to the 64mb wall and OOM-aborted the host,
+    // 502ing every tenant. collect on the reaper tick when heap
+    // is hot instead of letting allocation failure decide.
+    if (globalThis.gc
+        && process.memoryUsage().heapUsed > 48 * 1024 * 1024)
+      globalThis.gc();
     const evicted = [];
     for (const inst of this.instances.values()) {
       if (inst.handler && inst.refcount === 0 && inst.lastHit !== null
