@@ -9075,7 +9075,7 @@
           ]
         }
       ],
-      "notes": "walking-telemetry template instance 1 (oz named it + go-ahead dec 26 2026). preview only: no canonical caddy snippet, no service channel, canonical flip is a separate oz decision. public preview runs WANDERLUST_DEMO=1 synthetic data and refuses import; real health/location data never on a public surface. python3 stdlib + sqlite, db outside staged app dir. spec: specs/wanderlust.md.",
+      "notes": "walking-telemetry template instance 1 (oz named it + go-ahead dec 26 2026). preview only: no canonical caddy snippet, no service channel, canonical flip is a separate oz decision. public preview runs WANDERLUST_DEMO=1 synthetic data and refuses import; real health/location data never on a public surface. python3 stdlib + sqlite, db outside staged app dir. spec: specs/wanderlust.md. private real-data instance is the separate wanderlust-private entry (authenticated, ec2); this preview stays synthetic.",
       "preview_service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -9132,6 +9132,231 @@
         "reason": "preview ui/api must answer whenever oz or a stranger opens it; driver unit spec has no socket-activation shape for this service yet, and the sqlite store is opened at boot",
         "evidence": "python3 stdlib only, synthetic demo store, import refused in demo mode, 64mb import cap on private copies",
         "cap_mb": 128
+      }
+    },
+    "wanderlust-private": {
+      "manifest_version": 1,
+      "label": "wanderlust-private",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/wanderlust",
+      "canonical_host": "wanderlust-private.casuconsulto.click",
+      "preview_label": "wanderlust-private",
+      "preview_host": "wanderlust-private.casuconsulto.click",
+      "preview_mode": "manual",
+      "auth": {
+        "mode": "passkey+passcode",
+        "surfaces": [
+          {
+            "host": "wanderlust-private.casuconsulto.click",
+            "store": "/home/ubuntu/wanderlust-private/data/passkeys.json",
+            "status_url": "https://wanderlust-private.casuconsulto.click/api/auth",
+            "passkey_url": "https://wanderlust-private.casuconsulto.click/api/auth/passkey"
+          }
+        ]
+      },
+      "notes": "private real-data instance (oz chose slice dec 26 2026): authenticated passcode+passkey, demo off, real apple health hourly buckets + timeline segments in db outside staged app dir; coordinates never stored. public preview (wanderlust entry) stays synthetic; canonical wanderlust.casuconsulto.click flip is a separate oz decision, this flat private host is not it. socket-activated idle exit 10m on ec2 :8150 (8148 is lazy python host tenant port there). backup route for data/ owed by name.",
+      "verify_urls": [
+        "https://wanderlust-private.casuconsulto.click/login",
+        "https://wanderlust-private.casuconsulto.click/healthz"
+      ],
+      "verify_checks": [
+        {
+          "url": "https://wanderlust-private.casuconsulto.click/login",
+          "contains": [
+            "wanderlust",
+            "unlock with passkey"
+          ]
+        },
+        {
+          "url": "https://wanderlust-private.casuconsulto.click/healthz",
+          "contains": [
+            "wanderlust",
+            "\"auth_configured\": true",
+            "\"demo\": false"
+          ]
+        },
+        {
+          "url": "https://wanderlust-private.casuconsulto.click/api/days",
+          "expect_status": 401
+        },
+        {
+          "url": "https://wanderlust-private.casuconsulto.click/",
+          "expect_status": 302
+        }
+      ],
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/wanderlust-private",
+        "mkdirs": [
+          "app",
+          "data"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "server/"
+            ],
+            "dst": "app/server",
+            "delete": true,
+            "excludes": [
+              "__pycache__"
+            ]
+          },
+          {
+            "src": [
+              "public/"
+            ],
+            "dst": "app/public",
+            "delete": true,
+            "excludes": [
+              "__pycache__"
+            ]
+          },
+          {
+            "src": [
+              "assets/"
+            ],
+            "dst": "app/assets",
+            "delete": true
+          },
+          {
+            "src": [
+              "package.json"
+            ],
+            "dst": "app",
+            "delete": false
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
+            "env_var": "CASU_UI_PASSCODE_HASH",
+            "required": true
+          },
+          {
+            "local": "~/.config/wanderlust/secret",
+            "env_var": "WANDERLUST_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "env_header": [
+          "# wanderlust-private auth secrets - mode 600, never in git.",
+          "# passcode hash = same oz passcode as infra panel; session secret distinct."
+        ],
+        "remote_steps": [
+          [
+            "chmod",
+            "700",
+            "data"
+          ]
+        ],
+        "unit": {
+          "name": "wanderlust-private",
+          "description": "wanderlust private walking telemetry (authenticated, socket-activated, idle exit 10m)",
+          "user": "ubuntu",
+          "working_directory": "/home/ubuntu/wanderlust-private/app",
+          "exec_start": [
+            "/usr/bin/python3",
+            "/home/ubuntu/wanderlust-private/app/server/app.py"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "enable": false,
+          "restart_service": false,
+          "sudo": true,
+          "memory_high_mb": 32,
+          "memory_max_mb": 64,
+          "memory_swap_max_mb": 32,
+          "environment_file": "/home/ubuntu/wanderlust-private/.env",
+          "environment": {
+            "HOST": "127.0.0.1",
+            "PORT": "8150",
+            "MALLOC_ARENA_MAX": "2",
+            "WANDERLUST_DB": "/home/ubuntu/wanderlust-private/data/wanderlust.db",
+            "WANDERLUST_DEMO": "0",
+            "WANDERLUST_PRIVATE": "1",
+            "WANDERLUST_TZ": "America/Chicago",
+            "WANDERLUST_ORIGINS": "https://wanderlust-private.casuconsulto.click",
+            "WANDERLUST_AUTH_STORE": "/home/ubuntu/wanderlust-private/data/passkeys.json",
+            "WANDERLUST_TOKEN_FILE": "/home/ubuntu/wanderlust-private/.deploy-token"
+          }
+        },
+        "socket": {
+          "name": "wanderlust-private",
+          "description": "wanderlust private socket activation (idle exit 10m)",
+          "listen": "127.0.0.1:8150",
+          "sudo": true
+        },
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "wanderlust-private.casuconsulto.click {",
+              "anchor": "# wave3b slice2 canonical hosts",
+              "position": "before",
+              "text": "# wanderlust private (dec 26, 2026): authenticated real-data instance, socket-activated :8150; public preview stays synthetic, canonical flip separate\nwanderlust-private.casuconsulto.click {\n\tencode zstd gzip\n\treverse_proxy 127.0.0.1:8150\n}\n\n"
+            }
+          ],
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true
+        },
+        "health_urls": [
+          "https://wanderlust-private.casuconsulto.click/healthz"
+        ],
+        "health_checks": [
+          {
+            "url": "https://wanderlust-private.casuconsulto.click/healthz",
+            "contains": [
+              "wanderlust",
+              "\"auth_configured\": true",
+              "\"demo\": false"
+            ]
+          },
+          {
+            "url": "https://wanderlust-private.casuconsulto.click/api/days",
+            "expect_status": 401
+          }
+        ],
+        "verify_urls": [
+          "https://wanderlust-private.casuconsulto.click/login",
+          "https://wanderlust-private.casuconsulto.click/healthz"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://wanderlust-private.casuconsulto.click/login",
+            "contains": [
+              "wanderlust",
+              "unlock with passkey"
+            ]
+          },
+          {
+            "url": "https://wanderlust-private.casuconsulto.click/healthz",
+            "contains": [
+              "wanderlust",
+              "\"auth_configured\": true",
+              "\"demo\": false"
+            ]
+          },
+          {
+            "url": "https://wanderlust-private.casuconsulto.click/api/days",
+            "expect_status": 401
+          },
+          {
+            "url": "https://wanderlust-private.casuconsulto.click/",
+            "expect_status": 302
+          }
+        ],
+        "token_verify_base": "https://wanderlust-private.casuconsulto.click"
+      },
+      "lazy": {
+        "mode": "socket-activated",
+        "idle_eviction": "10m",
+        "cap_mb": 32,
+        "evidence": "python3 stdlib service, idle exit 600s, memory caps in unit; rss to confirm post-deploy"
       }
     }
   }
