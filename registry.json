@@ -9406,7 +9406,7 @@
         },
         {
           "url": "https://gmp.preview.casuconsulto.click/resolve",
-          "expect_status": 401
+          "expect_status": 405
         }
       ],
       "preview_service": {
@@ -9463,7 +9463,8 @@
             "install",
             "-q",
             "-U",
-            "yt-dlp"
+            "yt-dlp",
+            "bgutil-ytdlp-pot-provider"
           ]
         ],
         "unit": {
@@ -9494,7 +9495,8 @@
             "GMP_PLAYER_DIR": "/home/ubuntu/gmp-preview/player",
             "GMP_PUBLIC_BASE": "https://gmp.preview.casuconsulto.click",
             "GMP_TOKEN_FILE": "/home/ubuntu/gmp-preview/.deploy-token",
-            "GMP_IDLE_EXIT_SECONDS": "600"
+            "GMP_IDLE_EXIT_SECONDS": "600",
+            "GMP_YTDLP_EXTRACTOR_ARGS": "youtubepot-bgutilhttp:base_url=http://127.0.0.1:4416"
           }
         },
         "socket": {
