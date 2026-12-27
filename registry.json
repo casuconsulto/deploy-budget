@@ -9533,6 +9533,92 @@
         "cap_mb": 128
       },
       "notes": "preview only; canonical gmp.casuconsulto.click reserved, no dns, no switch. cache deletable wholesale, no backup. rollback: remove entry, caddy snippet, units, /home/ubuntu/gmp-preview, dns a record."
+    },
+    "ansi-label": {
+      "label": "ansi-label",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/bownser/tools/ansi-label",
+      "verify_urls": [
+        "https://api.casuconsulto.click/ansi-label/"
+      ],
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "ansi-label",
+      "preview_mode": "manual",
+      "notes": "blind labeling of 165 art-model shadow disagreements (oz 2026-12-27); bursts.json verdict-free, verdicts.json + labels.json in data/ on box, never synced. labeling only, no promotion/threshold/shadow change.",
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/home/ubuntu/ansi-label",
+        "mkdirs": [
+          "data"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "app.py",
+              "bursts.json",
+              "ansi-label.service",
+              "README.md"
+            ],
+            "dst": ""
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
+            "env_var": "CASU_UI_PASSCODE_HASH",
+            "required": true
+          },
+          {
+            "local": "~/.config/ansi-label/secret",
+            "env_var": "ANSI_LABEL_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "env_header": [
+          "# ansi-label secrets - mode 600, never in git."
+        ],
+        "unit_file": "ansi-label.service",
+        "caddy": {
+          "snippets": [
+            {
+              "marker": "handle /ansi-label*",
+              "anchor": "\thandle /ssr-host* {",
+              "position": "before",
+              "text": "\t# ansi-label blind disagreement labeling (dec 27, 2026) - ec2 unit :8035.\n\thandle /ansi-label* {\n\t\treverse_proxy 127.0.0.1:8035\n\t}\n\n"
+            }
+          ],
+          "validate": [
+            "sudo",
+            "caddy",
+            "validate",
+            "--config",
+            "/etc/caddy/Caddyfile",
+            "--adapter",
+            "caddyfile"
+          ],
+          "reload": [
+            "sudo",
+            "systemctl",
+            "reload",
+            "caddy"
+          ]
+        },
+        "health_urls": [
+          "https://api.casuconsulto.click/ansi-label/"
+        ],
+        "verify_urls": [
+          "https://api.casuconsulto.click/ansi-label/"
+        ],
+        "token_verify_base": "https://api.casuconsulto.click/ansi-label"
+      }
     }
   }
 }
