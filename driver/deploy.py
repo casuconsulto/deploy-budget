@@ -600,6 +600,9 @@ PREVIEW_SERVICE_KEYS = frozenset({
     "mkdirs", "sync_sets", "env_from_remote", "remote_steps",
     "cron", "unit_file", "health_urls", "health_checks",
     "token_verify_base", "token_path",
+    # socket-activated preview services (gmp, dec 26 2026): executor
+    # already passes spec socket through generically.
+    "socket",
 })
 SERVICE_KEYS = frozenset({
     "ssh_host", "ssh_key", "ssh_options", "remote_dir", "mkdirs",
@@ -946,6 +949,8 @@ def validate_manifest(project, entry, channel=None):
                             env_service.get("ssh_options"))
             _validate_unit(project, f"{env}_service.unit",
                            env_service.get("unit"))
+            _validate_socket(project, f"{env}_service.socket",
+                             env_service.get("socket"))
             _validate_caddy(project, f"{env}_service.caddy",
                             env_service.get("caddy"))
             _validate_checks(project, f"{env}_service.verify_checks",

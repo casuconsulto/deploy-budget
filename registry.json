@@ -9381,6 +9381,154 @@
       "preview_host": "gmp-spike.preview.casuconsulto.click",
       "preview_mode": "generic",
       "notes": "gmod media player slice 0 spike (2026-12-26): player page + test renditions (vp9/vp8/h264, gitignored media, rsync only, never git) over https because gmod cef hangs on localhost http; range support in preview-host for seek measurement. preview only, no canonical deploy, no switch. rollback: remove registry entry + caddy block + /srv/preview/gmp-spike + preview-host label."
+    },
+    "gmp": {
+      "manifest_version": 1,
+      "label": "gmp",
+      "channels": [
+        "preview"
+      ],
+      "source_dir": "~/workspace/gmod-media-player",
+      "canonical_host": "gmp.casuconsulto.click",
+      "preview_label": "gmp",
+      "preview_host": "gmp.preview.casuconsulto.click",
+      "preview_mode": "service-instance",
+      "preview_verify_urls": [
+        "https://gmp.preview.casuconsulto.click/health"
+      ],
+      "preview_verify_checks": [
+        {
+          "url": "https://gmp.preview.casuconsulto.click/health",
+          "contains": [
+            "gmp",
+            "yt_dlp"
+          ]
+        },
+        {
+          "url": "https://gmp.preview.casuconsulto.click/resolve",
+          "expect_status": 401
+        }
+      ],
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/gmp-preview",
+        "mkdirs": [
+          "cache"
+        ],
+        "build": [
+          [
+            "/home/hatch/workspace/tools/go/bin/go",
+            "build",
+            "-o",
+            "backend/gmpd",
+            "./backend"
+          ]
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "backend/gmpd"
+            ],
+            "dst": "",
+            "delete": false
+          },
+          {
+            "src": [
+              "player/"
+            ],
+            "dst": "player",
+            "delete": true
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/gmp/shared-secret",
+            "env_var": "GMP_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "remote_steps": [
+          [
+            "python3",
+            "-m",
+            "venv",
+            "venv"
+          ],
+          [
+            "venv/bin/pip",
+            "install",
+            "-q",
+            "-U",
+            "yt-dlp"
+          ]
+        ],
+        "unit": {
+          "name": "gmp-preview",
+          "user": "ubuntu",
+          "description": "gmod media player backend preview (socket-activated, idle exit 10m)",
+          "working_directory": "/home/ubuntu/gmp-preview",
+          "exec_start": [
+            "/home/ubuntu/gmp-preview/gmpd"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "enable": false,
+          "restart_service": false,
+          "sudo": true,
+          "memory_high_mb": 128,
+          "memory_max_mb": 512,
+          "memory_swap_max_mb": 128,
+          "environment_file": "/home/ubuntu/gmp-preview/.env",
+          "environment": {
+            "HOST": "127.0.0.1",
+            "PORT": "8151",
+            "GMP_CACHE_DIR": "/home/ubuntu/gmp-preview/cache",
+            "GMP_CACHE_MAX_BYTES": "10737418240",
+            "GMP_MAX_JOBS": "1",
+            "GMP_YTDLP": "/home/ubuntu/gmp-preview/venv/bin/yt-dlp",
+            "GMP_FFMPEG": "/usr/bin/ffmpeg",
+            "GMP_PLAYER_DIR": "/home/ubuntu/gmp-preview/player",
+            "GMP_PUBLIC_BASE": "https://gmp.preview.casuconsulto.click",
+            "GMP_TOKEN_FILE": "/home/ubuntu/gmp-preview/.deploy-token",
+            "GMP_IDLE_EXIT_SECONDS": "600"
+          }
+        },
+        "socket": {
+          "name": "gmp-preview",
+          "description": "gmp preview socket activation (idle exit 10m)",
+          "listen": "127.0.0.1:8151",
+          "sudo": true
+        },
+        "caddy": {
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true,
+          "snippets": [
+            {
+              "marker": "gmp.preview.casuconsulto.click {",
+              "anchor": "api.casuconsulto.click {\n",
+              "position": "before",
+              "text": "# gmp preview (slice 1 backend)\ngmp.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8151\n}\n\n"
+            }
+          ]
+        },
+        "health_urls": [
+          "https://gmp.preview.casuconsulto.click/health"
+        ],
+        "verify_urls": [
+          "https://gmp.preview.casuconsulto.click/health"
+        ],
+        "token_verify_base": "https://gmp.preview.casuconsulto.click"
+      },
+      "lazy": {
+        "mode": "socket-activated",
+        "idle_eviction": "10m",
+        "evidence": "film-night bursts, idle otherwise; active jobs hold it resident",
+        "cap_mb": 128
+      },
+      "notes": "preview only; canonical gmp.casuconsulto.click reserved, no dns, no switch. cache deletable wholesale, no backup. rollback: remove entry, caddy snippet, units, /home/ubuntu/gmp-preview, dns a record."
     }
   }
 }
