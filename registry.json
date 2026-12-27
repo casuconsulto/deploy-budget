@@ -9358,6 +9358,29 @@
         "cap_mb": 32,
         "evidence": "python3 stdlib service, idle exit 600s, memory caps in unit; rss to confirm post-deploy"
       }
+    },
+    "gmp-spike": {
+      "manifest_version": 1,
+      "channels": [
+        "preview"
+      ],
+      "source_dir": "/home/hatch/workspace/gmod-media-player",
+      "deploy_set": [
+        "player",
+        "media"
+      ],
+      "preview_set": [
+        "player",
+        "media"
+      ],
+      "verify_urls": [
+        "https://gmp-spike.preview.casuconsulto.click/player/index.html"
+      ],
+      "canonical_host": "gmp-spike.casuconsulto.click",
+      "preview_label": "gmp-spike",
+      "preview_host": "gmp-spike.preview.casuconsulto.click",
+      "preview_mode": "generic",
+      "notes": "gmod media player slice 0 spike (2026-12-26): player page + test renditions (vp9/vp8/h264, gitignored media, rsync only, never git) over https because gmod cef hangs on localhost http; range support in preview-host for seek measurement. preview only, no canonical deploy, no switch. rollback: remove registry entry + caddy block + /srv/preview/gmp-spike + preview-host label."
     }
   }
 }
