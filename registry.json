@@ -9420,9 +9420,11 @@
           [
             "/home/hatch/workspace/tools/go/bin/go",
             "build",
+            "-C",
+            "backend",
             "-o",
-            "backend/gmpd",
-            "./backend"
+            "gmpd",
+            "."
           ]
         ],
         "sync_sets": [
