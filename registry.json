@@ -10040,6 +10040,18 @@
         "cap_mb": 64,
         "reason": "fetch instance must be reachable to receive delegated jobs and hold result subscriptions; sleeping instance is a wall"
       }
+    },
+    "tri-surface": {
+      "manifest_version": 1,
+      "label": "tri-surface",
+      "preview_mode": "manual",
+      "source_dir": "~/workspace/tri-surface",
+      "notes": "spec: specs repo tri-surface.md (oz 2026-12-28, pushed 115ca33). library, not a service: declare a service's operations once in code beside its handlers, generate api routes + casu cli verb + casu-mcp tools + deterministic manifest from the one declaration; sensitivity tiers enforced per surface, vendored extensions for what generation cannot express (kb tri-surface). built: casuconsulto/tri-surface public, slice 1 js/bun v0.1.0 pushed 04e152a, 32 tests green; fetch/go hand-built declarations in casu are the conformance candidates. casu stub: casu tri-surface list|doctor enumerates known extensions (fetch, go) + manifest freshness, doctor debt by name. manual preview_mode, no channels/host/process: consumers import or vendor it, nothing deploys. owed: go library slice (parity; timing open call in spec), retrofit queue (15 api+mcp services missing only the casu verb, inventory ~/workspace/response-queue/tri-surface-inventory.md 2026-12-28; fetch/go conform onto the library), discord git-feed registration (#git-misc + #git-projects, public non-registry repo), go proof in flight separately, not done. python retrofit shim only when an existing python service adopts.",
+      "lazy": {
+        "mode": "static",
+        "evidence": "library imported/vendored by consumers (casu, casu-mcp, services); no process, no host, nothing resident",
+        "cap_mb": 0
+      }
     }
   }
 }
