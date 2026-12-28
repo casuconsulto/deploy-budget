@@ -10022,10 +10022,20 @@
       "manifest_version": 1,
       "label": "delegate-fetch",
       "preview_mode": "manual",
-      "notes": "spec: specs repo delegate-fetch.md (oz 2026-12-28). generic fetch service, kind adapters youtube-transcript/article-text/media, scoped no-approval delegation, transitive routing over tailnet abyssinian-hops. nothing built; stub entry born visible, casu fetch list|doctor names the debt. planned instances vm/ec2/cloud/flyusa-32 (macbook someday), self-update from releases once built. no driver service spec until slice 1 lands; manual preview_mode, no public surface ever (tailnet bind only).",
+      "notes": "spec: specs repo delegate-fetch.md (oz 2026-12-28). generic fetch service, kind adapters youtube-transcript/article-text/media, scoped no-approval delegation, transitive routing over tailnet abyssinian-hops. built: casuconsulto/delegate-fetch public, v0.1.0 released; vm instance live 127.0.0.1:47835 v0.1.0 all three kinds, owed transcripts fetched+filed through it. owed installs: flyusa-32 (lenovo unreachable 2026-12-28, local-agent 502), cloud, ec2 (macbook someday); self-update from releases per spec. surfaces per spec: casu fetch verb + casu-mcp fetch module + casu delegate list owed (slice 5). manual preview_mode, no public surface ever (tailnet/loopback bind only).",
+      "instances": [
+        {
+          "name": "vm",
+          "version": "0.1.0",
+          "bind": "127.0.0.1:47835",
+          "bind_class": "loopback",
+          "kinds": ["youtube-transcript", "article-text", "media"]
+        }
+      ],
+      "planned_instances": ["flyusa-32", "cloud", "ec2"],
       "lazy": {
         "mode": "always-on",
-        "evidence": "not built; declaration precedes slice 1",
+        "evidence": "vm instance live v0.1.0 loopback 2026-12-28; fleet installs owed flyusa-32/cloud/ec2",
         "cap_mb": 64,
         "reason": "fetch instance must be reachable to receive delegated jobs and hold result subscriptions; sleeping instance is a wall"
       }
