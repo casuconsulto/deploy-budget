@@ -144,3 +144,11 @@ in the server's `.env` (mode 600), never in git.
 
 this service deploys itself through its own driver, from its own
 manifest in `registry.json`. the budget service budgets itself.
+
+## glossary
+
+| term | meaning |
+|---|---|
+| casuconsulto | the org that owns these projects (and its domain) |
+| canonical | the public production hostname/address |
+| prod | production, the live public deployment |
