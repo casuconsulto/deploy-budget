@@ -39,3 +39,15 @@ fallback, aohell 30s; `streaming_paths` no body timeout).
 `lazy_shell` hosts carry badge cookie + canonical-preview +
 no-store (aohell canonical/preview/prod-origin). `strip_env_query`
 keeps router-consumed `?env=` out of tenant artifact keys.
+
+bun edition (one-process bun estate slice 1, 2026-12-28):
+`router/host-router-bun.mjs` is a behavior-identical bun port of
+`host_router.py` — same router.json, dispatch, env assertion,
+lazy/canonical/lazy_shell handling, streaming + timeout split,
+preview fail-open. run: `ROUTER_PORT=8145 bun
+router/host-router-bun.mjs`. tests: `bun test
+router/host-router-bun.test.mjs` (ports both suites above).
+idle rss measured on router.json: bun ~24mb, python ~21mb,
+both inside the 35mb bucket. not deployed, caddy unchanged;
+flip is a unit-command swap, rollback is swapping back —
+python router stays until the flip proves.
