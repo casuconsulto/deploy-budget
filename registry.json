@@ -9533,6 +9533,122 @@
         "cap_mb": 128
       },
       "notes": "preview only; canonical gmp.casuconsulto.click reserved, no dns, no switch. cache deletable wholesale, no backup. rollback: remove entry, caddy snippet, units, /home/ubuntu/gmp-preview, dns a record."
+    },
+    "noctis-remix": {
+      "manifest_version": 1,
+      "label": "noctis-remix",
+      "channels": [
+        "preview"
+      ],
+      "source_dir": "~/workspace/noctis-remix",
+      "canonical_host": "noctis-remix.casuconsulto.click",
+      "preview_label": "noctis-remix",
+      "preview_host": "noctis-remix.preview.casuconsulto.click",
+      "preview_mode": "service-instance",
+      "preview_verify_urls": [
+        "https://noctis-remix.preview.casuconsulto.click/healthz",
+        "https://noctis-remix.preview.casuconsulto.click/",
+        "https://noctis-remix.preview.casuconsulto.click/og.png"
+      ],
+      "preview_verify_checks": [
+        {
+          "url": "https://noctis-remix.preview.casuconsulto.click/",
+          "contains": [
+            "noctis remix",
+            "og:image"
+          ]
+        },
+        {
+          "url": "https://noctis-remix.preview.casuconsulto.click/healthz",
+          "contains": [
+            "noctis-remix",
+            "\"ok\":true"
+          ]
+        }
+      ],
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/noctis-remix-preview",
+        "mkdirs": [
+          "data"
+        ],
+        "build": [
+          [
+            "/home/hatch/workspace/tools/go/bin/go",
+            "build",
+            "-o",
+            "noctis-remix",
+            "."
+          ]
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "noctis-remix"
+            ],
+            "dst": "",
+            "delete": false
+          }
+        ],
+        "unit": {
+          "name": "noctis-remix-preview",
+          "user": "ubuntu",
+          "description": "noctis remix preview (socket-activated, idle exit 10m)",
+          "working_directory": "/home/ubuntu/noctis-remix-preview",
+          "exec_start": [
+            "/home/ubuntu/noctis-remix-preview/noctis-remix"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "enable": false,
+          "restart_service": false,
+          "sudo": true,
+          "memory_high_mb": 64,
+          "memory_max_mb": 128,
+          "memory_swap_max_mb": 64,
+          "environment": {
+            "HOST": "127.0.0.1",
+            "PORT": "8152",
+            "NOCTIS_DATA_FILE": "/home/ubuntu/noctis-remix-preview/data/data.json",
+            "NOCTIS_TOKEN_FILE": "/home/ubuntu/noctis-remix-preview/.deploy-token",
+            "NOCTIS_IDLE_EXIT_SECONDS": "600"
+          }
+        },
+        "socket": {
+          "name": "noctis-remix-preview",
+          "description": "noctis remix preview socket activation (idle exit 10m)",
+          "listen": "127.0.0.1:8152",
+          "sudo": true
+        },
+        "caddy": {
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true,
+          "snippets": [
+            {
+              "marker": "noctis-remix.preview.casuconsulto.click {",
+              "anchor": "api.casuconsulto.click {\n",
+              "position": "before",
+              "text": "# noctis remix preview (slice 1, dec 28 2026; preview only, canonical flip is oz's call)\nnoctis-remix.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8152\n}\n\n"
+            }
+          ]
+        },
+        "health_urls": [
+          "https://noctis-remix.preview.casuconsulto.click/healthz"
+        ],
+        "verify_urls": [
+          "https://noctis-remix.preview.casuconsulto.click/healthz"
+        ],
+        "token_verify_base": "https://noctis-remix.preview.casuconsulto.click"
+      },
+      "lazy": {
+        "mode": "socket-activated",
+        "idle_eviction": "10m",
+        "evidence": "go stdlib single binary, embedded static game, json file store; presence is heartbeat-based and sub-etha delivery is timestamp-computed, so no resident clock needed",
+        "cap_mb": 64
+      },
+      "notes": "preview only (oz authorized slice 1 dec 28 2026); canonical noctis-remix.casuconsulto.click reserved in manifest only, no dns, no switch, flip is oz's call. guide/memorial/transmission store at data/data.json on box, outside synced binary; backup route owed by name if guide entries accumulate. rollback: remove entry, caddy snippet, units, /home/ubuntu/noctis-remix-preview."
     }
   }
 }
