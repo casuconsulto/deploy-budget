@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ModuleHost, enumerateModules } from './modules.mjs';
 
 const BADGE = '<a id="casu-preview-badge" href="?env=clear" '
   + 'title="development build serving on the canonical url — tap to clear your env override" '
@@ -179,7 +180,18 @@ function forwardHeaders(req, stripExtra) {
   return headers;
 }
 
-export function createRouter(cfg, port = 0) {
+function fwdQueryForModule(url, route, tenant, queryOverride) {
+  let q = queryOverride;
+  if (q == null) {
+    q = url.search.replace(/^\?/, '');
+    if ((route.strip_env_query || []).includes(tenant))
+      q = q.split('&').filter(p => p && !p.startsWith('env=')).join('&');
+  }
+  return q ? '?' + q : '';
+}
+
+export function createRouter(cfg, port = 0, moduleHost = cfg._moduleHost || null) {
+  let server = null;
   async function proxy(req, url, tenant, upstream, mode, source, cookies,
                        body, fallback = false) {
     const u = new URL(upstream);
@@ -258,6 +270,45 @@ export function createRouter(cfg, port = 0) {
     if (segment && !tenant && segment !== '.deploy-token' && segment !== '__lazy')
       return sendBytes(req, 404, 'host-router: unknown lazy tenant\n', 'text/plain',
         { 'x-router': 'host-router' });
+    // slice 2: in-process module dispatch. isolation worker/
+    // process (or no manifest) falls through to proxy below.
+    if (moduleHost && tenant && moduleHost.canServe(tenant)
+        && remainder !== '/__lazy/health'
+        && !remainder.startsWith('/__lazy/')
+        && segment !== '.deploy-token') {
+      const hdrs = {};
+      for (const [k, v] of req.headers.entries()) hdrs[k.toLowerCase()] = v;
+      delete hdrs['x-casu-tenant']; delete hdrs['x-casu-env'];
+      const res = await moduleHost.dispatch(tenant, env, {
+        method: req.method, path: remainder,
+        search: fwdQueryForModule(url, route, tenant, queryOverride),
+        headers: hdrs, body });
+      if (res) {
+        if (fallbackEnv && res.status >= 500
+            && (req.method === 'GET' || req.method === 'HEAD')) {
+          await res.body?.cancel();
+          return proxyLazy(req, url, route, remainder, query,
+            { ...opts, forceEnv: fallbackEnv, servedFrom: 'prod-fallback',
+              canonicalPreview: canonicalPreview != null ? '0' : null });
+        }
+        const out = new Headers(res.headers);
+        out.delete('x-served-from'); out.delete('x-env-source');
+        out.delete('x-router'); out.delete('content-length');
+        if (cookies) for (const ck of cookies) out.append('set-cookie', ck);
+        if (canonicalPreview === '1') out.delete('x-robots-tag');
+        if (noStore) out.set('cache-control', 'no-store');
+        out.set('x-served-from', servedFrom || env);
+        out.set('x-env-source', source || (forceEnv ? 'host'
+          : query.get('env') ? 'query' : 'default'));
+        out.set('x-router', 'host-router');
+        out.set('x-module-host', 'in-process');
+        const noBody = res.status === 204 || res.status === 304
+          || req.method === 'HEAD';
+        if (noBody) await res.body?.cancel();
+        return new Response(noBody ? null : res.body,
+          { status: res.status, headers: out });
+      }
+    }
     const u = new URL(route.upstream);
     const headers = forwardHeaders(req, new Set(
       ['host', 'content-length', 'x-casu-tenant', 'x-casu-env', 'x-canonical-preview']));
@@ -494,6 +545,18 @@ export function createRouter(cfg, port = 0) {
         service: 'host-router', tenants: cfg.tenants.length,
         preview_labels: Object.keys(cfg.preview_labels).length }),
         'application/json');
+    if (url.pathname === '/__modules/accounting') {
+      const ip = server?.requestIP(req)?.address;
+      if (!moduleHost)
+        return sendBytes(req, 404, 'no module host\n', 'text/plain',
+          { 'x-router': 'host-router' });
+      if (!['127.0.0.1', '::1'].includes(ip))
+        return sendBytes(req, 403, 'accounting is loopback-only\n',
+          'text/plain', { 'x-router': 'host-router' });
+      return sendBytes(req, 200,
+        JSON.stringify(moduleHost.accounting(), null, 1) + '\n',
+        'application/json', { 'cache-control': 'no-store' });
+    }
     for (const route of cfg.lazy_routes || []) {
       const prefix = route.prefix;
       if (url.pathname === prefix || url.pathname.startsWith(prefix + '/'))
@@ -545,7 +608,7 @@ export function createRouter(cfg, port = 0) {
       { 'x-router': 'host-router' });
   }
 
-  return Bun.serve({
+  server = Bun.serve({
     hostname: '127.0.0.1', port,
     // long-lived streams (radio) outlive any idle cap; inactivity
     // bounds are ours, per tenant, above
@@ -554,6 +617,9 @@ export function createRouter(cfg, port = 0) {
     error: () => new Response('host-router: internal error\n',
       { status: 500, headers: { 'x-router': 'host-router' } }),
   });
+  if (moduleHost)
+    setInterval(() => moduleHost.evictIdle(), 5000).unref();
+  return server;
 }
 
 if (import.meta.main) {
@@ -562,6 +628,17 @@ if (import.meta.main) {
     || path.join(here, 'router.json');
   const cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
   const port = Number(process.env.ROUTER_PORT || 8145);
-  createRouter(cfg, port);
+  let moduleHost = null;
+  if (process.env.ROUTER_MODULES === '1' || cfg.modules_enabled) {
+    const dir = process.env.ROUTER_MODULES_DIR
+      || cfg.modules_dir || path.join(here, 'modules');
+    const manifests = await enumerateModules(dir);
+    moduleHost = new ModuleHost(manifests, {
+      hot_cap_mb: Number(process.env.ROUTER_MODULES_HOT_CAP_MB || 47),
+      idle_ttl_s: Number(process.env.ROUTER_MODULES_IDLE_TTL_S || 720) });
+    console.log(`modules: ${manifests.map(m =>
+      `${m.name}:${m.isolation}`).join(',')}`);
+  }
+  createRouter(cfg, port, moduleHost);
   console.log(`host-router :${port} tenants=${cfg.tenants.length}`);
 }

@@ -51,3 +51,46 @@ idle rss measured on router.json: bun ~24mb, python ~21mb,
 both inside the 35mb bucket. not deployed, caddy unchanged;
 flip is a unit-command swap, rollback is swapping back —
 python router stays until the flip proves.
+
+## module host (one-process bun estate slice 2, 2026-12-28)
+
+`router/modules.mjs` + `router/modules/<name>/manifest.js`:
+node tenants as modules inside the bun router process.
+manifest declares name, isolation (`in-process|worker|process`),
+cap_mb, strip_prefix, handler_style (`native` (req,ctx)=>Response
+| `vercel-shim` legacy (req,res)), entry per env, envs
+(data/secret dirs, env_file, vars), hosts/paths/operations
+(tri-surface declaration), pinned_envs, streaming_paths, notes.
+enumeration at boot discovers the dispatch table; dynamic
+import() on first hit per (name, env); idle evict 720s; hot cap
+47mb admission evicting coldest idle; accounting loopback-only
+at `/__modules/accounting` (per-tenant resident/hits/cold
+starts/evictions/import_ms/idle, process rss).
+
+enable: `ROUTER_MODULES=1 bun router/host-router-bun.mjs`
+(or `modules_enabled` in router.json). default off — router
+behavior unchanged until enabled. in-process dispatch applies
+on lazy routes (and host_tenant fn paths riding them) when the
+manifest isolation is in-process; response carries
+`x-module-host: in-process`, served-from/env-source headers and
+preview 5xx fallback parity with the proxy path.
+
+env partition: native handlers get ctx.vars, secrets never in
+process.env. vercel-shim handlers keep node-host parity —
+instance vars applied to process.env around import+call,
+foreign secret keys scrubbed, all shim calls serialized on one
+mutex. named limit unchanged: shim code reading process.env
+outside its handler (timers) is not partitionable.
+
+isolation honored, never downgraded: player declares
+`process` (pinned prod timers/subscribe + radio stream +
+warm; stays proxied to node host), themes declares `worker`
+(wrapper chdirs process-global cwd; stays proxied until
+cwd-relative catalogue lookup is fixed or a worker runner
+exists). daily/dashboard/hub/music/rng in-process.
+
+tests: `bun test router/modules.test.mjs` (enumeration, real
+manifests, native+shim dispatch, partition serialization,
+isolation proxied, refusals, evict/hot cap, router integration).
+idle rss modules enabled, real router.json, no tenant imported:
+~27mb (slice 1 router alone ~24mb).

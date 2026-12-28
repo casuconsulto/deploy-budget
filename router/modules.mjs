@@ -1,0 +1,447 @@
+// module host (one-process bun estate slice 2,
+// specs/one-process-bun-estate.md): tenants as modules inside
+// the bun router process. modules/<name>/manifest.js enumerated
+// at boot; dispatch table discovered, never hand-maintained.
+//
+// manifest shape:
+//   export default {
+//     name, isolation: 'in-process'|'worker'|'process',
+//     cap_mb, strip_prefix, handler_style: 'native'|'vercel-shim',
+//     entry: path | {prod: path, preview: path},
+//     envs: {prod: {data_dir, secret_dir, env_file, vars}, ...},
+//     hosts: [], paths: [], operations: [],   // tri-surface decl
+//     pinned_envs: [], streaming_paths: [], notes: '',
+//   }
+//
+// native handler: async (req: Request, ctx) => Response,
+// ctx = {tenant, env, vars, dataDir, secretDir, log, accounting}.
+// secrets live in ctx.vars, never process.env.
+//
+// vercel-shim handler: legacy node-host contract,
+// module.exports = async (req, res). env partition parity with
+// node_host.mjs: per-instance vars applied to process.env around
+// import + call, other instances' secret keys scrubbed, ALL
+// shim calls serialize on one mutex (process.env is global).
+// named limit, same as node host: a shim tenant reading
+// process.env outside its handler (timers) is not partitionable
+// and must declare isolation worker/process instead.
+//
+// isolation honored: only 'in-process' serves here. worker /
+// process modules return null from dispatch and the router
+// proxies them to their existing host — never silently
+// downgraded to in-process.
+//
+// lazy: dynamic import() on first hit per (name, env); idle
+// evict drops handler + require.cache under the entry dir
+// (esm graph may linger in loader cache; parity with node
+// host). hot cap admission evicts coldest idle, 503 when every
+// resident module is in flight. accounting mirrors lazy hosts.
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const ISOLATIONS = ['in-process', 'worker', 'process'];
+const ENVS = ['prod', 'preview', 'dev'];
+
+const envFileCache = new Map();
+export function parseEnvFile(p) {
+  let stamp = null;
+  try { const st = fs.statSync(p); stamp = `${st.mtimeMs}:${st.size}`; }
+  catch { envFileCache.delete(p); return {}; }
+  const hit = envFileCache.get(p);
+  if (hit && hit.stamp === stamp) return hit.env;
+  const out = {};
+  let text;
+  try { text = fs.readFileSync(p, 'utf8'); } catch { return out; }
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#') || !line.includes('=')) continue;
+    const i = line.indexOf('=');
+    let v = line.slice(i + 1).trim();
+    if (v.length >= 2 && v[0] === v.at(-1) && (v[0] === '"' || v[0] === "'"))
+      v = v.slice(1, -1);
+    out[line.slice(0, i).trim()] = v;
+  }
+  envFileCache.set(p, { stamp, env: out });
+  return out;
+}
+
+export function validateManifest(m, dirName) {
+  const bad = (msg) => { throw new Error(`manifest ${dirName}: ${msg}`); };
+  if (!m || typeof m !== 'object') bad('default export must be an object');
+  if (!m.name || typeof m.name !== 'string') bad('name required');
+  if (dirName && m.name !== dirName)
+    bad(`name '${m.name}' != directory '${dirName}'`);
+  if (!ISOLATIONS.includes(m.isolation ?? 'in-process'))
+    bad(`isolation must be one of ${ISOLATIONS.join('|')}`);
+  if (!['native', 'vercel-shim'].includes(m.handler_style ?? 'native'))
+    bad('handler_style must be native|vercel-shim');
+  if (!m.entry) bad('entry required');
+  if (!m.envs || !Object.keys(m.envs).length) bad('envs required');
+  for (const env of Object.keys(m.envs))
+    if (!ENVS.includes(env)) bad(`unknown env ${env}`);
+  if (!(m.cap_mb > 0)) bad('cap_mb must be positive');
+  return { isolation: 'in-process', handler_style: 'native',
+    strip_prefix: `/${m.name}`, hosts: [], paths: [], operations: [],
+    pinned_envs: [], streaming_paths: [], ...m };
+}
+
+export async function enumerateModules(dir) {
+  const manifests = [];
+  if (!fs.existsSync(dir)) return manifests;
+  for (const name of fs.readdirSync(dir).sort()) {
+    const manifestPath = path.join(dir, name, 'manifest.js');
+    if (!fs.existsSync(manifestPath)) continue;
+    const mod = await import(pathToFileURL(manifestPath).href);
+    const m = validateManifest(mod.default, name);
+    if (manifests.some((x) => x.name === m.name))
+      throw new Error(`duplicate module name ${m.name}`);
+    manifests.push(m);
+  }
+  return manifests;
+}
+
+function jsonResponse(status, obj) {
+  return new Response(JSON.stringify(obj, null, 1) + '\n', { status,
+    headers: { 'content-type': 'application/json',
+      'cache-control': 'no-store' } });
+}
+
+export class ModuleHost {
+  constructor(manifests, opts = {}) {
+    this.manifests = new Map(manifests.map((m) => [m.name, m]));
+    this.hotCapMb = opts.hot_cap_mb ?? 47;
+    this.idleTtlS = opts.idle_ttl_s ?? 720;
+    this.now = opts.now || (() => performance.now() / 1000);
+    this.startedAt = this.now();
+    this.logLine = opts.log || ((l) => console.log(`modules ${l}`));
+    this.queue = Promise.resolve(); // shim process.env partition
+    this.instances = new Map();
+    for (const m of manifests)
+      for (const env of Object.keys(m.envs))
+        this.instances.set(`${m.name}/${env}`, {
+          name: m.name, env, manifest: m, handler: null, refcount: 0,
+          hits: 0, coldStarts: 0, evictions: 0, importMs: null,
+          lastHit: null, loadedAt: null, hitsSinceLoad: 0,
+          pinned: (m.pinned_envs || []).includes(env),
+          lastEvictReason: null,
+        });
+  }
+
+  canServe(name) {
+    const m = this.manifests.get(name);
+    return Boolean(m && m.isolation === 'in-process');
+  }
+
+  log(event, fields = {}) {
+    try {
+      this.logLine(JSON.stringify({ event,
+        resident_cap_mb: this.residentCapMb(), ...fields }));
+    } catch { /* logging must never break dispatch */ }
+  }
+
+  residentCapMb() {
+    let sum = 0;
+    for (const inst of this.instances.values())
+      if (inst.handler) sum += inst.manifest.cap_mb;
+    return sum;
+  }
+
+  instanceVars(inst) {
+    const ecfg = inst.manifest.envs[inst.env] || {};
+    const fmt = { tenant: inst.name, env: inst.env,
+      data_dir: ecfg.data_dir || '', secret_dir: ecfg.secret_dir || '' };
+    const vars = { CASU_TENANT: inst.name, CASU_ENV: inst.env,
+      TENANT_DATA_DIR: fmt.data_dir, TENANT_SECRET_DIR: fmt.secret_dir };
+    if (ecfg.env_file) Object.assign(vars, parseEnvFile(ecfg.env_file));
+    for (const [k, v] of Object.entries(ecfg.vars || {}))
+      vars[k] = String(v).replace(/\{(\w+)\}/g, (_, n) => fmt[n] ?? '');
+    return vars;
+  }
+
+  secretKeys(inst) {
+    const f = (inst.manifest.envs[inst.env] || {}).env_file;
+    return f ? Object.keys(parseEnvFile(f)) : [];
+  }
+
+  entryPath(inst) {
+    const e = inst.manifest.entry;
+    return typeof e === 'string' ? e : e[inst.env];
+  }
+
+  // shim parity: apply instance vars, scrub foreign secret keys,
+  // restore after. only ever called under this.queue.
+  async withEnv(inst, fn) {
+    const vars = this.instanceVars(inst);
+    const saved = {}, scrubbed = {};
+    for (const [k, v] of Object.entries(vars)) {
+      saved[k] = process.env[k]; process.env[k] = v;
+    }
+    for (const other of this.instances.values()) {
+      if (other === inst) continue;
+      for (const k of this.secretKeys(other)) {
+        if (k in vars || k in scrubbed) continue;
+        scrubbed[k] = process.env[k]; delete process.env[k];
+      }
+    }
+    try { return await fn(); }
+    finally {
+      for (const k of Object.keys(vars)) {
+        if (saved[k] === undefined) delete process.env[k];
+        else process.env[k] = saved[k];
+      }
+      for (const [k, v] of Object.entries(scrubbed)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  }
+
+  idleCandidates() {
+    return [...this.instances.values()]
+      .filter((i) => i.handler && i.refcount === 0 && !i.pinned)
+      .sort((a, b) => (a.lastHit ?? 0) - (b.lastHit ?? 0)
+        || b.manifest.cap_mb - a.manifest.cap_mb);
+  }
+
+  evict(inst, reason = 'manual') {
+    if (!inst.handler || inst.pinned) return false;
+    const dir = path.dirname(this.entryPath(inst) || '') + path.sep;
+    let dropped = 0;
+    for (const key of Object.keys(require.cache || {}))
+      if (key.startsWith(dir)) { delete require.cache[key]; dropped += 1; }
+    inst.handler = null; inst.loadedAt = null;
+    inst.evictions += 1; inst.lastEvictReason = reason;
+    inst.hitsSinceLoad = 0;
+    this.log('evict', { tenant: inst.name, env: inst.env, reason,
+      cache_entries_dropped: dropped });
+    return true;
+  }
+
+  evictIdle() {
+    const now = this.now(), evicted = [];
+    for (const inst of this.instances.values()) {
+      if (!inst.handler || inst.refcount !== 0 || inst.pinned) continue;
+      if (inst.lastHit !== null && now - inst.lastHit >= this.idleTtlS)
+        if (this.evict(inst, 'idle')) evicted.push(`${inst.name}/${inst.env}`);
+    }
+    while (this.residentCapMb() > this.hotCapMb) {
+      const cand = this.idleCandidates()[0];
+      if (!cand || !this.evict(cand, 'hot_cap')) break;
+      evicted.push(`${cand.name}/${cand.env}`);
+    }
+    return evicted;
+  }
+
+  async acquire(name, env) {
+    const inst = this.instances.get(`${name}/${env}`);
+    if (!inst) return { refusal: jsonResponse(403, { ok: false, error:
+      `env '${env}' not declared for module '${name}'; refusing (no cross-env fallback)` }) };
+    if (!inst.handler) {
+      const need = inst.manifest.cap_mb;
+      if (need > this.hotCapMb)
+        return { refusal: jsonResponse(503, { ok: false, error:
+          `module cap ${need}mb exceeds host hot cap ${this.hotCapMb}mb` }) };
+      while (this.residentCapMb() + need > this.hotCapMb) {
+        const idle = this.idleCandidates();
+        if (!idle.length)
+          return { refusal: jsonResponse(503, { ok: false, error:
+            'hot cap reached and every resident module is in flight',
+            resident_cap_mb: this.residentCapMb(),
+            hot_cap_mb: this.hotCapMb }) };
+        this.evict(idle[0], 'hot_cap');
+      }
+      const entry = this.entryPath(inst);
+      if (!entry)
+        return { refusal: jsonResponse(502, { ok: false, error:
+          `module '${name}' has no entry for env '${env}'` }) };
+      const t0 = this.now();
+      let handler;
+      try {
+        const load = async () => {
+          const mod = await import(pathToFileURL(entry).href);
+          return mod.default ?? mod;
+        };
+        handler = inst.manifest.handler_style === 'vercel-shim'
+          ? await this.serialized(() => this.withEnv(inst, load))
+          : await load();
+      } catch (e) {
+        this.log('load_failed', { tenant: name, env,
+          error: `${e.name}: ${e.message}` });
+        return { refusal: jsonResponse(502, { ok: false, error:
+          `module import failed: ${e.name}: ${e.message}` }) };
+      }
+      if (typeof handler !== 'function')
+        return { refusal: jsonResponse(502, { ok: false, error:
+          'module does not export a handler function' }) };
+      inst.handler = handler;
+      inst.coldStarts += 1;
+      inst.loadedAt = this.now();
+      inst.hitsSinceLoad = 0;
+      inst.importMs = Math.round((this.now() - t0) * 10000) / 10;
+      this.log('load', { tenant: name, env, cap_mb: need,
+        import_ms: inst.importMs });
+    }
+    inst.refcount += 1;
+    inst.hits += 1;
+    inst.hitsSinceLoad += 1;
+    inst.lastHit = this.now();
+    return { inst };
+  }
+
+  release(inst) {
+    inst.refcount = Math.max(0, inst.refcount - 1);
+    inst.lastHit = this.now();
+  }
+
+  serialized(fn) {
+    const run = this.queue.then(fn);
+    const tail = run.catch(() => {});
+    this.queue = tail;
+    tail.then(() => { if (this.queue === tail) this.queue = Promise.resolve(); });
+    return run;
+  }
+
+  ctxFor(inst) {
+    const ecfg = inst.manifest.envs[inst.env] || {};
+    return { tenant: inst.name, env: inst.env,
+      vars: this.instanceVars(inst),
+      dataDir: ecfg.data_dir || null, secretDir: ecfg.secret_dir || null,
+      log: (msg) => this.log('tenant', { tenant: inst.name, env: inst.env, msg }),
+      accounting: () => this.accounting() };
+  }
+
+  // info: {method, path (with tenant prefix), search, headers
+  // (plain object, lowercase), body: Buffer|null}
+  // returns Response, or null when isolation != in-process
+  // (caller proxies to the module's existing host).
+  async dispatch(name, env, info) {
+    const manifest = this.manifests.get(name);
+    if (!manifest || manifest.isolation !== 'in-process') return null;
+    if (!ENVS.includes(env))
+      return jsonResponse(403, { ok: false, error:
+        `unknown env assertion '${env}'; refusing` });
+    const { inst, refusal } = await this.acquire(name, env);
+    if (refusal) return refusal;
+    try {
+      const strip = manifest.strip_prefix || `/${name}`;
+      const inner = (info.path.startsWith(strip)
+        ? info.path.slice(strip.length) || '/' : info.path)
+        + (info.search || '');
+      if (manifest.handler_style === 'vercel-shim')
+        return await this.serialized(() =>
+          this.withEnv(inst, () => this.driveShim(inst, inner, info)));
+      const headers = { ...info.headers };
+      delete headers['x-casu-tenant']; delete headers['x-casu-env'];
+      const req = new Request(`http://modules.local${inner}`, {
+        method: info.method, headers,
+        body: info.body && info.body.length
+          && info.method !== 'GET' && info.method !== 'HEAD'
+          ? info.body : undefined });
+      const res = await inst.handler(req, this.ctxFor(inst));
+      if (!(res instanceof Response))
+        return jsonResponse(502, { ok: false, error:
+          'native module handler did not return a Response' });
+      return res;
+    } catch (e) {
+      return jsonResponse(502, { ok: false, error:
+        `module handler failed: ${e.name}: ${e.message}` });
+    } finally {
+      this.release(inst);
+    }
+  }
+
+  // buffered vercel-shim drive, node_host.mjs parity.
+  async driveShim(inst, inner, info) {
+    const headers = { ...info.headers };
+    delete headers['x-casu-tenant']; delete headers['x-casu-env'];
+    const url = new URL(inner, 'http://localhost');
+    const req = { method: info.method, url: inner, headers,
+      query: Object.fromEntries(url.searchParams) };
+    if (info.body && info.body.length) {
+      req.body = info.body;
+      if ((headers['content-type'] || '').includes('application/json')) {
+        try { req.body = JSON.parse(info.body.toString('utf8')); } catch {}
+      }
+    }
+    const out = { status: 200, headers: [], chunks: [] };
+    const sendImpl = (data) => {
+      out.chunks.push(Buffer.isBuffer(data)
+        ? data : Buffer.from(String(data ?? '')));
+      return res;
+    };
+    const res = {
+      get statusCode() { return out.status; },
+      set statusCode(code) { out.status = code; },
+      headersSent: false, writableEnded: false,
+      setHeader(k, v) { out.headers.push([k, String(v)]); return res; },
+      writeHead(code, hdrs) {
+        out.status = code;
+        for (const [k, v] of Object.entries(hdrs || {})) res.setHeader(k, v);
+        return res;
+      },
+      write(data) {
+        if (data !== undefined)
+          out.chunks.push(Buffer.isBuffer(data)
+            ? data : Buffer.from(String(data)));
+        return true;
+      },
+      getHeader(k) {
+        const hit = out.headers.find(
+          ([h]) => h.toLowerCase() === k.toLowerCase());
+        return hit && hit[1];
+      },
+      hasHeader(k) { return res.getHeader(k) !== undefined; },
+      removeHeader(k) {
+        out.headers = out.headers.filter(
+          ([h]) => h.toLowerCase() !== k.toLowerCase());
+      },
+      status(code) { out.status = code; return res; },
+      json(obj) {
+        if (!res.getHeader('Content-Type'))
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        return sendImpl(JSON.stringify(obj));
+      },
+      send: sendImpl,
+      end(data) { res.writableEnded = true;
+        if (data !== undefined) sendImpl(data); return res; },
+    };
+    await inst.handler(req, res);
+    const hdrs = new Headers();
+    for (const [k, v] of out.headers) hdrs.append(k, v);
+    return new Response(
+      info.method === 'HEAD' ? null : Buffer.concat(out.chunks),
+      { status: out.status, headers: hdrs });
+  }
+
+  accounting() {
+    const now = this.now();
+    const mem = process.memoryUsage();
+    return { ok: true, host: 'bun-module-host',
+      hot_cap_mb: this.hotCapMb, idle_ttl_s: this.idleTtlS,
+      resident_cap_mb: this.residentCapMb(),
+      uptime_s: Math.round(now - this.startedAt),
+      process: { rss_kb: Math.round(mem.rss / 1024),
+        heap_used_kb: Math.round(mem.heapUsed / 1024) },
+      modules: [...this.manifests.values()]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((m) => ({ name: m.name, isolation: m.isolation,
+          cap_mb: m.cap_mb, handler_style: m.handler_style })),
+      tenants: [...this.instances.values()]
+        .sort((a, b) => `${a.name}/${a.env}`.localeCompare(`${b.name}/${b.env}`))
+        .map((inst) => ({ tenant: inst.name, env: inst.env,
+          cap_mb: inst.manifest.cap_mb, resident: Boolean(inst.handler),
+          pinned: inst.pinned, refcount: inst.refcount,
+          hits: inst.hits, hits_since_load: inst.hitsSinceLoad,
+          cold_starts: inst.coldStarts, evictions: inst.evictions,
+          last_evict_reason: inst.lastEvictReason,
+          import_ms: inst.importMs,
+          resident_s: inst.loadedAt === null ? null
+            : Math.round((now - inst.loadedAt) * 10) / 10,
+          idle_s: inst.lastHit === null ? null
+            : Math.round((now - inst.lastHit) * 10) / 10,
+          data_dir: (inst.manifest.envs[inst.env] || {}).data_dir || null })) };
+  }
+}
