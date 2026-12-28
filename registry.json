@@ -10027,6 +10027,7 @@
         {
           "name": "vm",
           "version": "0.1.0",
+          "url": "http://127.0.0.1:47835",
           "bind": "127.0.0.1:47835",
           "bind_class": "loopback",
           "kinds": ["youtube-transcript", "article-text", "media"]
