@@ -62,12 +62,36 @@ contract (specs/one-box-optimization-plan.md wave 2):
   stream, so eviction/hot-cap admission see it in flight.
   timeouts live in the router (per-tenant inactivity bound);
   the host itself imposes none.
+- asgi tenants (lane C, tasks): config `asgi_app` (attr on the
+  module, e.g. fastapi `app`) instead of `handler`. each
+  instance owns one event-loop thread for its whole residency:
+  lifespan.startup runs at import (fail-closed startup checks
+  and seeding happen before first hit, exactly as under
+  uvicorn), lifespan.shutdown at eviction, and every request
+  runs on that same loop — an app whose handlers notify
+  in-process subscribers (bidipoqo bridge sse queues) keeps
+  single-loop semantics; per-request loops would strand them.
+  request bodies arrive buffered (host contract above), so
+  asgi tenants are for small-body apis; response bodies stream
+  through on_chunk as the app emits them, client disconnect
+  raises BrokenPipeError at the app's send and queues
+  http.disconnect for its receive. config `sys_path` (tenant
+  or per-env) prepends dependency dirs (a tenant venv's
+  site-packages) before import and stays inserted — shared
+  deps are charged to the host, not the tenant cap, and a
+  second asgi tenant reuses the same fastapi/starlette graph.
+  env partition is the os-shim rule as usual: call-time
+  os.environ reads see the instance dict (sync endpoints run
+  in starlette's threadpool, the shim is a module attribute so
+  threads do not matter); top-level reads at import see the
+  process env, so an app that captures secrets at import time
+  (up) is not partitionable here.
 """
-import ctypes, gc, importlib, importlib.util, io, json, os, sys, threading, time
+import asyncio, ctypes, gc, importlib, importlib.util, io, json, os, sys, threading, time
 from email.message import Message
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 ENVS = ("prod", "preview", "dev")
 
@@ -163,6 +187,10 @@ class Instance:
         self.module = None
         self.handler_cls = None
         self.app = None
+        self.asgi_app = None
+        self.loop = None
+        self.loop_thread = None
+        self._lifespan = None
         self.sibling_names = []
         self.refcount = 0
         self.hits = 0
@@ -424,27 +452,150 @@ class LazyHost:
                 m.os = OsShim(environ)
         return mod
 
+    def _finish_import(self, inst, mod, environ, t0):
+        """common tail of _import: handler class, app factory,
+        or asgi app + loop thread + lifespan startup. raises
+        Refusal on any failure; caller has already registered
+        the module, so failure here must unregister it (the
+        instance never becomes resident)."""
+        inst.module = mod
+        try:
+            factory = inst.cfg.get("app_factory")
+            if factory:
+                inst.app = getattr(mod, factory)(environ)
+            asgi_attr = inst.cfg.get("asgi_app")
+            if asgi_attr:
+                inst.asgi_app = getattr(mod, asgi_attr)
+                self._asgi_start(inst)
+            else:
+                inst.handler_cls = getattr(
+                    mod, inst.cfg.get("handler", "Handler"))
+        except Refusal:
+            self._unregister(inst)
+            raise
+        except Exception as e:
+            self._unregister(inst)
+            raise Refusal(502, {"ok": False, "error":
+                f"tenant import failed: {type(e).__name__}: {e}"})
+        inst.cold_starts += 1
+        inst.loaded_at = self.now()
+        inst.import_ms = round((self.now() - t0) * 1000, 1)
+
+    def _unregister(self, inst):
+        ns = f"lazy_{inst.tenant}_{inst.env}"
+        for name in [n for n in sys.modules
+                     if n == ns or n.startswith(ns + ".")]:
+            sys.modules.pop(name, None)
+        for stem in inst.sibling_names:
+            sys.modules.pop(stem, None)
+        inst.module = None
+        inst.handler_cls = None
+        inst.app = None
+        inst.asgi_app = None
+        inst.sibling_names = []
+
+    # -- asgi tenants --------------------------------------------------
+    def _asgi_start(self, inst):
+        """one event-loop thread per resident asgi instance;
+        lifespan.startup must complete (or the app must return
+        from lifespan, the no-lifespan shape) before the
+        instance serves. a startup failure is an import
+        failure: the tenant refuses, it never half-serves."""
+        loop = asyncio.new_event_loop()
+        inst.loop = loop
+        inst.loop_thread = threading.Thread(
+            target=loop.run_forever, daemon=True,
+            name=f"lazy-asgi-{inst.tenant}-{inst.env}")
+        inst.loop_thread.start()
+
+        async def lifespan():
+            inbox, outbox = asyncio.Queue(), asyncio.Queue()
+            inst._lifespan = (inbox, outbox)
+            scope = {"type": "lifespan",
+                     "asgi": {"version": "3.0",
+                              "spec_version": "2.0"}}
+            task = asyncio.ensure_future(
+                inst.asgi_app(scope, inbox.get, outbox.put))
+            await inbox.put({"type": "lifespan.startup"})
+            done, _ = await asyncio.wait(
+                {task, asyncio.ensure_future(outbox.get())},
+                return_when=asyncio.FIRST_COMPLETED)
+            if task in done:
+                task.result()  # raises if lifespan blew up;
+                # checked first so a startup.failed message
+                # never leaves the task exception unretrieved
+                return None  # app has no lifespan handling
+            for d in done:
+                msg = d.result()
+                if msg["type"] == "lifespan.startup.failed":
+                    raise RuntimeError(
+                        msg.get("message") or "lifespan startup "
+                        "failed")
+            return task
+
+        fut = asyncio.run_coroutine_threadsafe(lifespan(), loop)
+        try:
+            inst._lifespan_task = fut.result(
+                timeout=inst.cfg.get("asgi_startup_timeout_s", 30))
+        except Exception as e:
+            self._asgi_stop(inst)
+            raise Refusal(502, {"ok": False, "error":
+                f"tenant asgi startup failed: "
+                f"{type(e).__name__}: {e}"})
+
+    def _asgi_stop(self, inst):
+        """best-effort lifespan.shutdown, then stop the loop.
+        called from eviction (refcount 0, nothing in flight)
+        and from failed startup; never blocks eviction long."""
+        loop, thread = inst.loop, inst.loop_thread
+        inst.loop = inst.loop_thread = None
+        if loop is None:
+            return
+        task = getattr(inst, "_lifespan_task", None)
+        if task is not None and inst._lifespan is not None:
+            inbox, outbox = inst._lifespan
+
+            async def shutdown():
+                await inbox.put({"type": "lifespan.shutdown"})
+                try:
+                    await asyncio.wait_for(outbox.get(), 2)
+                except asyncio.TimeoutError:
+                    pass
+            try:
+                asyncio.run_coroutine_threadsafe(
+                    shutdown(), loop).result(timeout=3)
+            except Exception:
+                pass
+        inst._lifespan = None
+        inst._lifespan_task = None
+        loop.call_soon_threadsafe(loop.stop)
+        if thread is not None:
+            thread.join(timeout=2)
+        try:
+            loop.close()
+        except Exception:
+            pass
+
     def _import(self, inst):
         t0 = self.now()
         environ = self.instance_env(inst)
         self.ensure_dirs(inst)
+        ecfg = inst.cfg["envs"][inst.env]
+        # dependency dirs (tenant venv site-packages) stay
+        # inserted: request-time lazy imports resolve, and a
+        # second asgi tenant shares the imported graph.
+        for path in reversed(ecfg.get("sys_path") or
+                             inst.cfg.get("sys_path") or []):
+            if path not in sys.path:
+                sys.path.insert(0, path)
         if inst.cfg.get("package"):
             try:
                 mod = self._import_package(inst, environ)
             except Exception as e:
                 raise Refusal(502, {"ok": False, "error":
                     f"tenant import failed: {type(e).__name__}: {e}"})
-            inst.module = mod
-            inst.handler_cls = getattr(
-                mod, inst.cfg.get("handler", "Handler"))
-            factory = inst.cfg.get("app_factory")
-            if factory:
-                inst.app = getattr(mod, factory)(environ)
-            inst.cold_starts += 1
-            inst.loaded_at = self.now()
-            inst.import_ms = round((self.now() - t0) * 1000, 1)
+            self._finish_import(inst, mod, environ, t0)
             return
-        ecfg = inst.cfg["envs"][inst.env]
         siblings = []          # namespaced module names
         plain = {}             # stem -> prior sys.modules entry
         try:
@@ -471,27 +622,15 @@ class LazyHost:
                     sys.modules.pop(stem, None)
                 else:
                     sys.modules[stem] = prior
-        inst.module = mod
         inst.sibling_names = siblings
-        inst.handler_cls = getattr(
-            mod, inst.cfg.get("handler", "Handler"))
-        inst.cold_starts += 1
-        inst.loaded_at = self.now()
-        inst.import_ms = round((self.now() - t0) * 1000, 1)
+        self._finish_import(inst, mod, environ, t0)
 
     def _evict_locked(self, inst, reason):
         if not inst.resident:
             return False
-        ns = f"lazy_{inst.tenant}_{inst.env}"
-        for name in [n for n in sys.modules
-                     if n == ns or n.startswith(ns + ".")]:
-            sys.modules.pop(name, None)
-        for stem in inst.sibling_names:
-            sys.modules.pop(stem, None)
-        inst.module = None
-        inst.handler_cls = None
-        inst.app = None
-        inst.sibling_names = []
+        if inst.asgi_app is not None:
+            self._asgi_stop(inst)
+        self._unregister(inst)
         inst.evictions += 1
         gc.collect()
         malloc_trim()
@@ -668,6 +807,10 @@ class LazyHost:
             path = path[len(strip):] or "/"
             if path.startswith("?"):
                 path = "/" + path
+        if inst.asgi_app is not None:
+            return self._drive_asgi(inst, method, path, headers,
+                                    body, on_headers, on_chunk,
+                                    emit_json)
         handler = inst.handler_cls.__new__(inst.handler_cls)
         msg = Message()
         for k, v in headers.items():
@@ -717,6 +860,113 @@ class LazyHost:
                     f"{type(e).__name__}: {e}")
             return emit_json(502, {"ok": False, "error":
                 f"tenant handler failed: {type(e).__name__}: {e}"})
+
+
+    def _drive_asgi(self, inst, method, path, headers, body,
+                    on_headers, on_chunk, emit_json):
+        """run one http scope on the instance loop; the calling
+        host thread waits, response chunks forward as emitted.
+        same failure contract as handler tenants: pre-header
+        failure is a 502 json, post-header failure raises
+        TenantStreamError, client disconnect raises
+        BrokenPipeError through the app's send."""
+        url = urlsplit(path)
+        xff = (headers.get("x-forwarded-for") or "") \
+            .split(",")[0].strip()
+        raw_headers = []
+        for k, v in headers.items():
+            if k not in ("x-casu-tenant", "x-casu-env"):
+                raw_headers.append(
+                    (k.encode("latin-1"), v.encode("latin-1")))
+        if body and not any(k == b"content-length"
+                            for k, _ in raw_headers):
+            raw_headers.append(
+                (b"content-length", str(len(body)).encode()))
+        host = (headers.get("x-forwarded-host")
+                or headers.get("host") or "lazy-python-host")
+        scope = {
+            "type": "http", "asgi": {"version": "3.0"},
+            "http_version": "1.1", "method": method,
+            "scheme": headers.get("x-forwarded-proto") or "http",
+            "path": unquote(url.path),
+            "raw_path": url.path.encode("latin-1"),
+            "query_string": url.query.encode("latin-1"),
+            "root_path": "", "headers": raw_headers,
+            "client": (xff or "127.0.0.1", 0),
+            "server": (host.split(":")[0],
+                       self.cfg.get("port", 8146)),
+        }
+        state = {"headers": False, "bytes": 0,
+                 "content_length": None}
+
+        async def run():
+            inbox = asyncio.Queue()
+            await inbox.put({"type": "http.request",
+                             "body": body or b"",
+                             "more_body": False})
+
+            async def receive():
+                return await inbox.get()
+
+            async def send(msg):
+                if msg["type"] == "http.response.start":
+                    out = []
+                    for k, v in msg.get("headers") or []:
+                        lk = k.decode("latin-1").lower()
+                        if lk == "content-length":
+                            try:
+                                state["content_length"] = int(v)
+                            except ValueError:
+                                pass
+                        if lk not in ("content-length",
+                                      "transfer-encoding",
+                                      "connection"):
+                            out.append((k.decode("latin-1"),
+                                        v.decode("latin-1")))
+                    state["headers"] = True
+                    on_headers(
+                        msg["status"], out,
+                        state["content_length"],
+                        state["content_length"] is None
+                        and msg["status"] not in (204, 304))
+                elif msg["type"] == "http.response.body":
+                    data = msg.get("body") or b""
+                    if data:
+                        state["bytes"] += len(data)
+                        if method != "HEAD":
+                            try:
+                                on_chunk(data)
+                            except (BrokenPipeError,
+                                    ConnectionResetError):
+                                inbox.put_nowait(
+                                    {"type": "http.disconnect"})
+                                raise
+                # http.response.trailers: dropped, host framing
+                # has no trailer channel (handler tenants same)
+            await inst.asgi_app(scope, receive, send)
+
+        fut = asyncio.run_coroutine_threadsafe(run(), inst.loop)
+        try:
+            fut.result()
+        except (BrokenPipeError, ConnectionResetError):
+            raise
+        except Exception as e:
+            if state["headers"]:
+                raise TenantStreamError(
+                    f"tenant asgi app failed mid-stream: "
+                    f"{type(e).__name__}: {e}")
+            return emit_json(502, {"ok": False, "error":
+                f"tenant asgi app failed: "
+                f"{type(e).__name__}: {e}"})
+        if not state["headers"]:
+            return emit_json(502, {"ok": False, "error":
+                "tenant asgi app produced no response"})
+        if state["content_length"] is not None \
+                and method != "HEAD" \
+                and state["bytes"] != state["content_length"]:
+            raise TenantStreamError(
+                f"tenant body {state['bytes']} bytes != "
+                f"content-length {state['content_length']}")
 
     def _json(self, status, obj):
         return status, [("Content-Type", "application/json"),

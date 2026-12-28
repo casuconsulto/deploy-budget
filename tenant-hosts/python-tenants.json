@@ -348,6 +348,46 @@
    "siblings": [
     "/home/ubuntu/deploy-budget/service/toggle.py"
    ]
+  },
+  "tasks": {
+   "asgi_app": "app",
+   "cap_mb": 12,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/tasks-preview/data",
+     "env_file": "/home/ubuntu/tasks-preview/.env",
+     "module": "/home/ubuntu/tasks-preview/app.py",
+     "secret_dir": "/home/ubuntu/tasks-preview",
+     "siblings": [
+      "/home/ubuntu/tasks-preview/passkey.py"
+     ],
+     "sys_path": [
+      "/home/ubuntu/tasks-preview/venv/lib/python3.12/site-packages"
+     ],
+     "vars": {
+      "PASSKEY_STATE": "/home/ubuntu/passkeys/passkeys.json",
+      "TASKS_DATA_DIR": "{data_dir}",
+      "TASKS_DEPLOY_TOKEN_FILE": "/home/ubuntu/tasks-preview/.deploy-token"
+     }
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/tasks/data",
+     "env_file": "/home/ubuntu/tasks/.env",
+     "module": "/home/ubuntu/tasks/app.py",
+     "secret_dir": "/home/ubuntu/tasks",
+     "siblings": [
+      "/home/ubuntu/tasks/passkey.py"
+     ],
+     "sys_path": [
+      "/home/ubuntu/tasks/venv/lib/python3.12/site-packages"
+     ],
+     "vars": {
+      "PASSKEY_STATE": "/home/ubuntu/passkeys/passkeys.json",
+      "TASKS_DATA_DIR": "{data_dir}",
+      "TASKS_DEPLOY_TOKEN_FILE": "/home/ubuntu/tasks/.deploy-token"
+     }
+    }
+   }
   }
  },
  "token_file": "/home/ubuntu/lazy-python-host/.deploy-token"

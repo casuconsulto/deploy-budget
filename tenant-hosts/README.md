@@ -92,8 +92,8 @@ stopped, nothing to restore.
 
 not onboarded, blocker named (secrets column = env names only):
 
-- tasks — FastAPI; needs an ASGI adapter in the python host.
-  TASKS_READ_TOKEN, TASKS_BRIDGE_TOKEN.
+- tasks — onboarded as the first ASGI tenant (lane C below),
+  not flipped; canonical + preview units still serving.
 - infra / markus-mirror / elicit — static+api split unwired
   (frontend S, api L). infra carries harness/elicit/vault
   tokens; elicit passkey rp is host-derived, login proof owed
@@ -669,3 +669,89 @@ not onboarded, blocker named (secrets column = env names only):
   foot9. bucket total pss ~85-98 vs budget 122.
   ec2 total pss ~505, mem_available ~235mb, swap used
   ~923mb at measure (parallel wave4 slices in flight).
+
+## lane C python tenant feasibility (2026-12-28)
+
+- tasks onboarded, not flipped: python host gained ASGI
+  tenants (`asgi_app` attr, per-instance event-loop thread,
+  lifespan startup at import / shutdown at eviction, streamed
+  response bodies, disconnect as BrokenPipe + http.disconnect;
+  `sys_path` per-env for dependency dirs). tasks tenant cap 12:
+  per-env code trees + data + env file from the canonical
+  `~/tasks` / `~/tasks-preview` dirs (preview tree has no
+  seed.json, its store stays the preview store — 1 task live,
+  nominally empty), `passkey.py` sibling per env, shared
+  `PASSKEY_STATE` + shared read/bridge/passcode secrets exactly
+  as the two units run today, deps via each tree's venv
+  site-packages (system python3 has no fastapi; the versioned
+  venv path in config is the named debt — a host venv is the
+  durable shape). router lazy list gained `tasks`, so the proof
+  handle is `/lazy-py/tasks/...` (+ `?env=preview`) once host +
+  router deploy; canonical `/tasks*` + `tasks.preview` host +
+  both units untouched, they are the rollback. proof so far is
+  local only: fake-asgi tests (lifespan, partition, streaming,
+  disconnect, startup-refusal, eviction) + real tasks app under
+  its venv python, both envs health/401/token/cross-env-token
+  401, prod import 310ms first-fastapi vs preview 24ms shared
+  graph. flip = caddy `/tasks*` + preview host to router lazy
+  dispatch with env forced, parity proof, stop both units;
+  export cron (`export_tasks.py` 02:00) reads the db file and
+  does not care. found en route, pre-existing: tasks
+  `seed_if_empty` insert has 19 columns / 15 bindings — an
+  empty prod store with seed.json present crashes startup;
+  live prod store is non-empty so it never fires, fresh-store
+  bootstrap is broken upstream of the tenant work.
+- budget full tenant: not straightforward, three named
+  blockers. (1) routes span three prefixes (`/budget`,
+  `/ingest`, `/ssr`) vs the one-segment tenant assertion —
+  needs host alias prefixes (one instance, path unchanged),
+  not three tenant entries (split ingest semaphore/caps).
+  (2) request bodies buffer whole in host + router; ingest
+  bundles cap at 50mb compressed, which undoes the streaming
+  ingest cap work inside a 100mb host — needs request-body
+  streaming, or a split where ingest POST stays on the unit.
+  (3) authority: the canonical `.env` carries s3/r2 backup
+  keys + vercel token; switch-writer precedent keeps backup
+  keys out of the shared host, so a full tenant either moves
+  that authority in (oz call) or onboards with an env
+  allowlist and backup/reconcile stay unit/timer-owned
+  (`reconcile_timer` is `__main__`-only; lazy-on-read covers
+  `GET /budget`). handler shape itself fits (stdlib handler,
+  backup/ingest/toggle siblings, call-time env, sendfile
+  guarded to wfile copy). ssr is a hot canonical-shell path,
+  so residency saving over the unit (MemoryCurrent ~40mb)
+  is marginal anyway.
+- bidipoqo: ASGI-able now (single-loop instance preserves
+  bridge sse subscriber queues; strip_prefix `/bidipoqo`
+  maps public + lazy-handle paths onto its `/api/bidipoqo/*`
+  routes; heartbeat 15s inside the 30s router body bound),
+  but stays isolated: publisher private key + bridge token
+  are signing/wake authority in a shared host, the held
+  bridge sse pins it resident against the hot cap in
+  practice, and source is box-only (`~/bidipoqo`, no repo).
+  direct loopback consumers (`:8004/api/...`, tasks dispatch)
+  would also need rerouting at any flip.
+- up: not a tenant. import-time secret capture + raise
+  (`UPLOAD_TOKEN_SECRET`, `INDEXER_TOKEN`, files dir mkdir,
+  screenshots init), screenshot describe worker thread +
+  queue started at import (eviction leaks the thread, drops
+  queued jobs), multipart uploads to 100mb video vs buffered
+  request bodies, pillow/heif deps, root-path urls. own unit
+  (socket-activated if anything) is the shape; registry
+  always-on cap15 stands.
+- archive: not a tenant. stdlib handler, but config + token
+  are import-time top-level reads (process env, unpartitioned)
+  and the 5s log-tail indexer thread is `__main__`-only —
+  an evicted tenant serves a stale index. own unit stands.
+- host-router: front door, cannot tenant itself.
+- preview env-collapse check: player preview env exists in
+  node-tenants (secretless, no store, radio announce off, no
+  subscribe) but has 0 hits and can never admit: pinned prod
+  cap35 + hot cap47 leaves 12, preview cap35 needs 35 and
+  pinned never evicts — admission 503 by arithmetic, live
+  resident_cap 47/47. collapse needs hot-cap/bucket growth
+  (corpus x2 in a 100mb unit), corpus sharing between envs,
+  or accepting the preview unit (MemoryCurrent ~9mb, store
+  4k) as the cheap shape. tasks preview collapse is the
+  tasks flip above; partition there is data + code tree,
+  secrets/passkeys shared by design today.

@@ -76,7 +76,8 @@
     "ransom",
     "blog",
     "blog-web",
-    "aohell"
+    "aohell",
+    "tasks"
    ],
    "timeouts": {
     "aohell": 240,

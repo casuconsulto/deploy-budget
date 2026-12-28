@@ -38,6 +38,28 @@
 //   call to a streaming path still reaches the handler's own
 //   refusal. handler.warm() runs once after preload.
 // - accounting: GET /__lazy/accounting (loopback peer only).
+// - heap bound (2026-12-28 OOM, heap110/112 after 49.7h): cap_mb
+//   is admission accounting, not a heap bound — a resident set
+//   that fits hot_cap (pinned player 35 + dashboard 12 = 47)
+//   never triggers admission eviction, and a polled tenant never
+//   goes idle, so heap growth inside resident tenants was
+//   unbounded and unlogged. now: load/evict/pressure/recycle
+//   events log one json line each (per-tenant heap delta at
+//   import, reason + resident age at evict); the reaper enforces
+//   resident_cap <= hot_cap, evicts coldest idle non-pinned
+//   tenants under heap pressure (heap_evict_mb, default 80 of
+//   the 112 wall; gc + remeasure between evictions, per-tenant
+//   grace so a just-reloaded tenant is not thrashed), and caps
+//   non-pinned resident age (max_resident_s, default 6h — idle
+//   eviction already forbids relying on in-memory state).
+//   recycle backstop: if heap stays over heap_recycle_mb
+//   (default 96) after gc + evicting every idle non-pinned
+//   tenant, the growth is pinned/host-side and only a restart
+//   sheds it — exit 75 for systemd Restart=always, gated on
+//   zero refcounts/streams/http in flight and min uptime
+//   (recycle_min_uptime_s, default 1h) so it cannot crash-loop
+//   or cut a stream. recycle_max_uptime_s (default 0=off) adds
+//   a blind scheduled recycle under the same idle gates.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -47,7 +69,17 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const ENVS = ['prod', 'preview', 'dev'];
 
+// parsed env files cached by (mtime,size): withEnv/secretKeys
+// run per dispatch, and re-reading+re-parsing every instance's
+// env file per call is pure allocation churn in a 112mb heap.
+// mtime check keeps secret rotation-by-edit working.
+const envFileCache = new Map();
 export function parseEnvFile(p) {
+  let stamp = null;
+  try { const st = fs.statSync(p); stamp = `${st.mtimeMs}:${st.size}`; }
+  catch { envFileCache.delete(p); return {}; }
+  const hit = envFileCache.get(p);
+  if (hit && hit.stamp === stamp) return hit.env;
   const out = {};
   let text;
   try { text = fs.readFileSync(p, 'utf8'); } catch { return out; }
@@ -60,6 +92,7 @@ export function parseEnvFile(p) {
       v = v.slice(1, -1);
     out[line.slice(0, i).trim()] = v;
   }
+  envFileCache.set(p, { stamp, env: out });
   return out;
 }
 
@@ -79,11 +112,29 @@ class Refusal extends Error {
 }
 
 export class LazyNodeHost {
-  constructor(cfg, nowFn = () => performance.now() / 1000) {
+  // opts (tests): {log(line), onRecycle(info), heapUsedBytes()}
+  constructor(cfg, nowFn = () => performance.now() / 1000, opts = {}) {
     this.cfg = cfg;
     this.now = nowFn;
+    this.startedAt = nowFn();
     this.hotCapMb = cfg.hot_cap_mb ?? 40;
     this.idleTtlS = cfg.idle_ttl_s ?? 720;
+    this.heapGcMb = cfg.heap_gc_mb ?? 48;
+    this.heapWarnMb = cfg.heap_warn_mb ?? 64;
+    this.heapEvictMb = cfg.heap_evict_mb ?? 80;
+    this.heapRecycleMb = cfg.heap_recycle_mb ?? 96;
+    this.maxResidentS = cfg.max_resident_s ?? 6 * 3600;
+    this.pressureGraceS = cfg.pressure_evict_grace_s ?? 600;
+    this.recycleMinUptimeS = cfg.recycle_min_uptime_s ?? 3600;
+    this.recycleMaxUptimeS = cfg.recycle_max_uptime_s ?? 0;
+    this.httpInFlight = 0;
+    this.lastHeapLogAt = null;
+    this.recycled = null;
+    this.logLine = opts.log
+      || ((line) => console.log(`lazy-node ${line}`));
+    this.onRecycle = opts.onRecycle || null;
+    this.heapUsedBytes = opts.heapUsedBytes
+      || (() => process.memoryUsage().heapUsed);
     this.instances = new Map();
     this.queue = Promise.resolve(); // global: process.env partition
     for (const [tenant, tcfg] of Object.entries(cfg.tenants)) {
@@ -94,9 +145,28 @@ export class LazyNodeHost {
           hits: 0, coldStarts: 0, evictions: 0, importMs: null,
           lastHit: null, queue: Promise.resolve(), streams: 0,
           pinned: (tcfg.pinned_envs || []).includes(env),
+          loadedAt: null, hitsSinceLoad: 0, heapDeltaKb: null,
+          lastEvictReason: null, evictionsByReason: {},
+          lastPressureEvictAt: null,
         });
       }
     }
+  }
+
+  heapMb() { return this.heapUsedBytes() / 1048576; }
+
+  log(event, fields = {}) {
+    if (this.cfg.log_events === false) return;
+    try {
+      this.logLine(JSON.stringify({ event,
+        heap_mb: Math.round(this.heapMb() * 10) / 10,
+        resident_cap_mb: this.residentCapMb(), ...fields }));
+    } catch { /* logging must never break dispatch */ }
+  }
+
+  residentList() {
+    return [...this.instances.values()].filter((i) => i.handler)
+      .map((i) => `${i.tenant}/${i.env}`);
   }
 
   instanceEnv(inst) {
@@ -180,14 +250,99 @@ export class LazyNodeHost {
     return sum;
   }
 
-  evict(inst) {
-    if (!inst.handler || inst.pinned) return false;
-    const dir = this.tenantDir(inst);
+  cacheEntries(inst) {
+    const dir = this.tenantDir(inst) + path.sep;
+    let n = 0;
     for (const key of Object.keys(require.cache))
-      if (key.startsWith(dir + path.sep)) delete require.cache[key];
+      if (key.startsWith(dir)) n += 1;
+    return n;
+  }
+
+  evict(inst, reason = 'manual') {
+    if (!inst.handler || inst.pinned) return false;
+    const heapBefore = this.heapMb();
+    const dir = this.tenantDir(inst);
+    let dropped = 0;
+    for (const key of Object.keys(require.cache))
+      if (key.startsWith(dir + path.sep)) {
+        delete require.cache[key]; dropped += 1;
+      }
+    const residentS = inst.loadedAt === null ? null
+      : Math.round((this.now() - inst.loadedAt) * 10) / 10;
     inst.handler = null;
+    inst.loadedAt = null;
     inst.evictions += 1;
+    inst.lastEvictReason = reason;
+    inst.evictionsByReason[reason]
+      = (inst.evictionsByReason[reason] || 0) + 1;
+    if (reason === 'heap_pressure')
+      inst.lastPressureEvictAt = this.now();
     if (globalThis.gc) globalThis.gc();
+    this.log('evict', { tenant: inst.tenant, env: inst.env, reason,
+      resident_s: residentS, hits_since_load: inst.hitsSinceLoad,
+      import_heap_delta_kb: inst.heapDeltaKb,
+      cache_entries_dropped: dropped,
+      heap_before_mb: Math.round(heapBefore * 10) / 10 });
+    inst.hitsSinceLoad = 0;
+    return true;
+  }
+
+  // coldest idle non-pinned first (least disruptive); cap as
+  // tiebreak so equal-idle eviction frees the most accounting.
+  idleCandidates() {
+    return [...this.instances.values()]
+      .filter((i) => i.handler && i.refcount === 0 && !i.pinned)
+      .sort((a, b) => (a.lastHit ?? 0) - (b.lastHit ?? 0)
+        || b.cfg.cap_mb - a.cfg.cap_mb);
+  }
+
+  // heap over the evict threshold: gc, remeasure, then shed
+  // coldest idle tenants one at a time until under threshold
+  // or nothing evictable remains. a tenant reloaded after a
+  // pressure eviction gets a grace window (else a pinned-side
+  // leak thrashes it: evict, poll reloads, evict, ...) unless
+  // heap is already at the recycle threshold.
+  pressureEvict(except = null) {
+    const evicted = [];
+    if (this.heapMb() <= this.heapEvictMb) return evicted;
+    if (globalThis.gc) globalThis.gc();
+    while (this.heapMb() > this.heapEvictMb) {
+      const now = this.now();
+      const cand = this.idleCandidates().find((i) => i !== except
+        && (this.heapMb() > this.heapRecycleMb
+          || i.lastPressureEvictAt === null
+          || now - i.lastPressureEvictAt >= this.pressureGraceS
+          || (i.loadedAt !== null
+            && now - i.loadedAt >= this.pressureGraceS)));
+      if (!cand) break;
+      if (!this.evict(cand, 'heap_pressure')) break;
+      evicted.push(`${cand.tenant}/${cand.env}`);
+    }
+    return evicted;
+  }
+
+  // restart backstop, only when provably idle: heap still over
+  // the recycle threshold after pressure eviction means the
+  // growth is pinned/host-side. never cut a stream or a call,
+  // never before min uptime (crash-loop guard).
+  maybeRecycle() {
+    if (this.recycled) return false;
+    const uptimeS = this.now() - this.startedAt;
+    const heapReason = this.heapMb() > this.heapRecycleMb;
+    const ageReason = this.recycleMaxUptimeS > 0
+      && uptimeS >= this.recycleMaxUptimeS;
+    if (!heapReason && !ageReason) return false;
+    if (uptimeS < this.recycleMinUptimeS) return false;
+    if (this.httpInFlight > 0) return false;
+    for (const inst of this.instances.values())
+      if (inst.refcount > 0 || inst.streams > 0) return false;
+    if (heapReason && this.idleCandidates().length) return false;
+    const info = { reason: heapReason ? 'heap' : 'max_uptime',
+      uptime_s: Math.round(uptimeS), resident: this.residentList() };
+    this.recycled = info;
+    this.log('recycle', info);
+    if (this.onRecycle) this.onRecycle(info);
+    else process.exit(75); // systemd Restart=always brings it back
     return true;
   }
 
@@ -196,16 +351,46 @@ export class LazyNodeHost {
     // + polls grew heap to the 64mb wall and OOM-aborted the host,
     // 502ing every tenant. collect on the reaper tick when heap
     // is hot instead of letting allocation failure decide.
-    if (globalThis.gc
-        && process.memoryUsage().heapUsed > 48 * 1024 * 1024)
+    if (globalThis.gc && this.heapMb() > this.heapGcMb)
       globalThis.gc();
     const evicted = [];
+    const now = this.now();
     for (const inst of this.instances.values()) {
-      if (inst.handler && inst.refcount === 0 && inst.lastHit !== null
-          && this.now() - inst.lastHit >= this.idleTtlS) {
-        if (this.evict(inst)) evicted.push(`${inst.tenant}/${inst.env}`);
+      if (!inst.handler || inst.refcount !== 0 || inst.pinned)
+        continue;
+      const idle = inst.lastHit !== null
+        && now - inst.lastHit >= this.idleTtlS;
+      const aged = this.maxResidentS > 0 && inst.loadedAt !== null
+        && now - inst.loadedAt >= this.maxResidentS;
+      if (idle || aged) {
+        if (this.evict(inst, idle ? 'idle' : 'max_resident'))
+          evicted.push(`${inst.tenant}/${inst.env}`);
       }
     }
+    // hot cap is a standing bound, not only an admission check:
+    // a lowered cap (env override) or pinned preload must not
+    // leave resident_cap over it indefinitely.
+    while (this.residentCapMb() > this.hotCapMb) {
+      const cand = this.idleCandidates()[0];
+      if (!cand || !this.evict(cand, 'hot_cap')) break;
+      evicted.push(`${cand.tenant}/${cand.env}`);
+    }
+    evicted.push(...this.pressureEvict());
+    if (this.heapMb() > this.heapWarnMb
+        && (this.lastHeapLogAt === null
+          || now - this.lastHeapLogAt >= 60)) {
+      this.lastHeapLogAt = now;
+      this.log('heap', { resident: this.residentList(),
+        tenants: [...this.instances.values()]
+          .filter((i) => i.handler)
+          .map((i) => ({ tenant: `${i.tenant}/${i.env}`,
+            pinned: i.pinned, cap_mb: i.cfg.cap_mb,
+            import_heap_delta_kb: i.heapDeltaKb,
+            resident_s: i.loadedAt === null ? null
+              : Math.round(now - i.loadedAt),
+            hits_since_load: i.hitsSinceLoad })) });
+    }
+    this.maybeRecycle();
     return evicted;
   }
 
@@ -215,24 +400,39 @@ export class LazyNodeHost {
       `env '${env}' not declared for tenant '${tenant}'; refusing (no cross-env fallback)` });
     if (!inst.handler) {
       const need = inst.cfg.cap_mb;
-      if (need > this.hotCapMb) throw new Refusal(503, { ok: false, error:
-        `tenant cap ${need}mb exceeds host hot cap ${this.hotCapMb}mb` });
+      if (need > this.hotCapMb) {
+        this.log('admit_refused', { tenant, env,
+          reason: 'cap_exceeds_hot_cap', cap_mb: need });
+        throw new Refusal(503, { ok: false, error:
+          `tenant cap ${need}mb exceeds host hot cap ${this.hotCapMb}mb` });
+      }
+      // shed heap before importing into a hot heap, even when
+      // the accounting cap would admit this tenant as-is.
+      this.pressureEvict(inst);
       while (this.residentCapMb() + need > this.hotCapMb) {
-        const idle = [...this.instances.values()]
-          .filter((i) => i.handler && i.refcount === 0 && !i.pinned)
-          .sort((a, b) => (a.lastHit ?? 0) - (b.lastHit ?? 0)
-            || b.cfg.cap_mb - a.cfg.cap_mb);
-        if (!idle.length) throw new Refusal(503, { ok: false, error:
-          'hot cap reached and every resident tenant is in flight',
-          resident_cap_mb: this.residentCapMb(), hot_cap_mb: this.hotCapMb });
-        this.evict(idle[0]);
+        const idle = this.idleCandidates();
+        if (!idle.length) {
+          this.log('admit_refused', { tenant, env,
+            reason: 'hot_cap_all_in_flight', cap_mb: need,
+            resident: this.residentList() });
+          throw new Refusal(503, { ok: false, error:
+            'hot cap reached and every resident tenant is in flight',
+            resident_cap_mb: this.residentCapMb(), hot_cap_mb: this.hotCapMb });
+        }
+        this.evict(idle[0], 'hot_cap');
       }
       const t0 = this.now();
       this.ensureDirs(inst);
+      // gc before measuring so the import delta attributes to
+      // this tenant, not to whatever garbage was pending.
+      if (globalThis.gc) globalThis.gc();
+      const heapBeforeKb = Math.round(this.heapUsedBytes() / 1024);
       let handler;
       try {
         handler = this.withEnv(inst, () => require(this.modulePath(inst)));
       } catch (e) {
+        this.log('load_failed', { tenant, env,
+          error: `${e.name}: ${e.message}` });
         throw new Refusal(502, { ok: false, error:
           `tenant import failed: ${e.name}: ${e.message}` });
       }
@@ -241,10 +441,20 @@ export class LazyNodeHost {
           'tenant module does not export a handler function' });
       inst.handler = handler;
       inst.coldStarts += 1;
+      inst.loadedAt = this.now();
+      inst.hitsSinceLoad = 0;
       inst.importMs = Math.round((this.now() - t0) * 1000 * 10) / 10;
+      inst.heapDeltaKb = Math.round(this.heapUsedBytes() / 1024)
+        - heapBeforeKb;
+      this.log('load', { tenant, env, pinned: inst.pinned,
+        cap_mb: need, import_ms: inst.importMs,
+        heap_delta_kb: inst.heapDeltaKb,
+        cache_entries: this.cacheEntries(inst),
+        resident: this.residentList() });
     }
     inst.refcount += 1;
     inst.hits += 1;
+    inst.hitsSinceLoad += 1;
     inst.lastHit = this.now();
     return inst;
   }
@@ -343,19 +553,38 @@ export class LazyNodeHost {
 
   accounting() {
     const now = this.now();
+    const mem = process.memoryUsage();
     return { ok: true, host: this.cfg.host || 'lazy-node-host',
       hot_cap_mb: this.hotCapMb, idle_ttl_s: this.idleTtlS,
       resident_cap_mb: this.residentCapMb(),
+      uptime_s: Math.round(now - this.startedAt),
+      http_in_flight: this.httpInFlight,
+      heap_thresholds_mb: { gc: this.heapGcMb, warn: this.heapWarnMb,
+        evict: this.heapEvictMb, recycle: this.heapRecycleMb },
+      max_resident_s: this.maxResidentS,
+      recycle_max_uptime_s: this.recycleMaxUptimeS,
       process: { ...smapsSelf(),
-        heap_used_kb: Math.round(process.memoryUsage().heapUsed / 1024) },
+        heap_used_kb: Math.round(mem.heapUsed / 1024),
+        heap_total_kb: Math.round(mem.heapTotal / 1024),
+        external_kb: Math.round(mem.external / 1024),
+        array_buffers_kb: Math.round(mem.arrayBuffers / 1024),
+        rss_kb: Math.round(mem.rss / 1024) },
       tenants: [...this.instances.values()]
         .sort((a, b) => `${a.tenant}/${a.env}`.localeCompare(`${b.tenant}/${b.env}`))
         .map((inst) => ({ tenant: inst.tenant, env: inst.env,
           cap_mb: inst.cfg.cap_mb, resident: Boolean(inst.handler),
           pinned: inst.pinned, streams: inst.streams,
           refcount: inst.refcount, hits: inst.hits,
+          hits_since_load: inst.hitsSinceLoad,
           cold_starts: inst.coldStarts, evictions: inst.evictions,
+          evictions_by_reason: inst.evictionsByReason,
+          last_evict_reason: inst.lastEvictReason,
           import_ms: inst.importMs,
+          import_heap_delta_kb: inst.heapDeltaKb,
+          require_cache_entries: inst.handler
+            ? this.cacheEntries(inst) : 0,
+          resident_s: inst.loadedAt === null ? null
+            : Math.round((now - inst.loadedAt) * 10) / 10,
           idle_s: inst.lastHit === null ? null
             : Math.round((now - inst.lastHit) * 10) / 10,
           data_dir: inst.cfg.envs[inst.env].data_dir })) };
@@ -400,10 +629,17 @@ export class LazyNodeHost {
       throw e;
     }
     try {
-      // serialize host-wide: process.env partition around the call
+      // serialize host-wide: process.env partition around the call.
+      // sever the chain when it drains: an ever-growing promise
+      // chain retains every link's closure (body/headers/result)
+      // for the life of the process.
       const run = this.queue.then(() =>
         this.drive(inst, method, url, headers, body));
-      this.queue = run.catch(() => {});
+      const tail = run.catch(() => {});
+      this.queue = tail;
+      tail.then(() => {
+        if (this.queue === tail) this.queue = Promise.resolve();
+      });
       return await run;
     } finally {
       this.release(inst);
@@ -501,31 +737,40 @@ export function loadConfig(p) {
   if (process.env.LAZY_IDLE_TTL_S) cfg.idle_ttl_s = Number(process.env.LAZY_IDLE_TTL_S);
   if (process.env.LAZY_HOT_CAP_MB) cfg.hot_cap_mb = Number(process.env.LAZY_HOT_CAP_MB);
   if (process.env.LAZY_REAPER_S) cfg.reaper_s = Number(process.env.LAZY_REAPER_S);
+  if (process.env.LAZY_HEAP_EVICT_MB) cfg.heap_evict_mb = Number(process.env.LAZY_HEAP_EVICT_MB);
+  if (process.env.LAZY_HEAP_RECYCLE_MB) cfg.heap_recycle_mb = Number(process.env.LAZY_HEAP_RECYCLE_MB);
+  if (process.env.LAZY_MAX_RESIDENT_S) cfg.max_resident_s = Number(process.env.LAZY_MAX_RESIDENT_S);
+  if (process.env.LAZY_RECYCLE_MAX_UPTIME_S) cfg.recycle_max_uptime_s = Number(process.env.LAZY_RECYCLE_MAX_UPTIME_S);
   return cfg;
 }
 
 export function makeServer(host) {
   return http.createServer(async (req, res) => {
-    const streamInst = host.streamingInstance(req.url, req.headers);
-    if (streamInst) return host.dispatchStream(streamInst, req, res);
-    const chunks = [];
-    for await (const chunk of req) chunks.push(chunk);
-    const body = Buffer.concat(chunks);
-    const pathname = new URL(req.url, 'http://localhost').pathname;
-    let result;
-    if (pathname === '/__lazy/accounting'
-        && !['127.0.0.1', '::1'].includes(req.socket.remoteAddress)) {
-      result = json(403, { ok: false, error: 'accounting is loopback-only' });
-    } else {
-      result = await host.dispatch(req.method, req.url, req.headers, body);
+    host.httpInFlight += 1;
+    try {
+      const streamInst = host.streamingInstance(req.url, req.headers);
+      if (streamInst) return await host.dispatchStream(streamInst, req, res);
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const body = Buffer.concat(chunks);
+      const pathname = new URL(req.url, 'http://localhost').pathname;
+      let result;
+      if (pathname === '/__lazy/accounting'
+          && !['127.0.0.1', '::1'].includes(req.socket.remoteAddress)) {
+        result = json(403, { ok: false, error: 'accounting is loopback-only' });
+      } else {
+        result = await host.dispatch(req.method, req.url, req.headers, body);
+      }
+      const outChunks = result.chunks || [result.body];
+      const length = outChunks.reduce((n, c) => n + c.length, 0);
+      res.writeHead(result.status,
+        [...result.headers, ['Content-Length', String(length)]]);
+      if (req.method === 'HEAD') return res.end();
+      for (const chunk of outChunks) res.write(chunk);
+      res.end();
+    } finally {
+      host.httpInFlight -= 1;
     }
-    const outChunks = result.chunks || [result.body];
-    const length = outChunks.reduce((n, c) => n + c.length, 0);
-    res.writeHead(result.status,
-      [...result.headers, ['Content-Length', String(length)]]);
-    if (req.method === 'HEAD') return res.end();
-    for (const chunk of outChunks) res.write(chunk);
-    res.end();
   });
 }
 
@@ -541,6 +786,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   makeServer(host).listen(port, '127.0.0.1', () => {
     console.log(`${cfg.host || 'lazy-node-host'} :${port} ` +
       `tenants=${Object.keys(cfg.tenants).sort().join(',')} ` +
-      `hot_cap=${host.hotCapMb}mb idle_ttl=${host.idleTtlS}s`);
+      `hot_cap=${host.hotCapMb}mb idle_ttl=${host.idleTtlS}s ` +
+      `heap_evict=${host.heapEvictMb}mb ` +
+      `heap_recycle=${host.heapRecycleMb}mb ` +
+      `max_resident=${host.maxResidentS}s`);
   });
 }

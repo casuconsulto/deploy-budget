@@ -28,7 +28,7 @@ const cfg = { preview_root: process.env.ROUTER_PREVIEW_ROOT || '/srv/preview',
   // x-casu-tenant/x-casu-env, client copies stripped.
   lazy_routes: [
     { prefix:'/lazy-py', upstream:'http://127.0.0.1:8146',
-      tenants:['agenda','digest','affect','registry','discourse','cads','casu','switch-writer','ransom','blog','blog-web','aohell'],
+      tenants:['agenda','digest','affect','registry','discourse','cads','casu','switch-writer','ransom','blog','blog-web','aohell','tasks'],
       // wave 3b aohell unblock: streamed generation (groq
       // retries + baud throttle + incomplete-retry) needs a
       // 240s inactivity bound, not the 30s default; ?env= is

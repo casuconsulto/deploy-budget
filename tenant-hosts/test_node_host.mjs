@@ -15,7 +15,7 @@ module.exports = async (req, res) => {
 };
 `;
 
-function fixture(hotCap = 40) {
+function fixture(hotCap = 40, cfgExtra = {}, opts = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lazy-node-'));
   const tenants = {};
   for (const name of ['alpha', 'beta']) {
@@ -40,8 +40,8 @@ function fixture(hotCap = 40) {
   const host = new LazyNodeHost(
     { host: 'test-host', port: 0, hot_cap_mb: hotCap, idle_ttl_s: 10,
       root_dir: root, token_file: path.join(root, '.deploy-token'),
-      tenants },
-    () => clock.t);
+      tenants, ...cfgExtra },
+    () => clock.t, opts);
   return { host, clock, root };
 }
 
@@ -284,4 +284,144 @@ module.exports = async (req, res) => {
     delete process.env.TENANT_DATA_DIR;
     delete process.env.TENANT_SECRET_DIR;
   }
+});
+
+test('load/evict logging + accounting fields', async () => {
+  const lines = [];
+  const { host, clock } = fixture(40, {}, { log: (l) => lines.push(JSON.parse(l)) });
+  await hit(host);
+  await hit(host);
+  clock.t += 11;
+  assert.deepStrictEqual(host.evictIdle(), ['alpha/prod']);
+  const load = lines.find((l) => l.event === 'load');
+  assert.strictEqual(load.tenant, 'alpha');
+  assert.strictEqual(typeof load.heap_delta_kb, 'number');
+  assert.strictEqual(typeof load.heap_mb, 'number');
+  assert.deepStrictEqual(load.resident, ['alpha/prod']);
+  const evict = lines.find((l) => l.event === 'evict');
+  assert.strictEqual(evict.reason, 'idle');
+  assert.strictEqual(evict.hits_since_load, 2);
+  assert.ok(evict.cache_entries_dropped >= 1);
+  const acct = host.accounting();
+  assert.strictEqual(typeof acct.uptime_s, 'number');
+  assert.strictEqual(acct.heap_thresholds_mb.evict, 80);
+  assert.strictEqual(acct.heap_thresholds_mb.recycle, 96);
+  assert.ok(acct.process.heap_total_kb > 0);
+  const alpha = acct.tenants.find((t) => t.tenant === 'alpha' && t.env === 'prod');
+  assert.strictEqual(alpha.last_evict_reason, 'idle');
+  assert.deepStrictEqual(alpha.evictions_by_reason, { idle: 1 });
+  assert.strictEqual(alpha.resident_s, null);
+  assert.strictEqual(typeof alpha.import_heap_delta_kb, 'number');
+});
+
+test('heap pressure evicts idle non-pinned, grace stops thrash', async () => {
+  // fake heap: 90mb while anything resident, 10mb empty —
+  // pressure eviction must shed residents even though hot cap
+  // (47) and idle ttl both say keep them (2026-12-28 shape).
+  const lines = [];
+  let hostRef;
+  const heapUsedBytes = () => (hostRef && hostRef.residentCapMb() > 0
+    ? 90 : 10) * 1048576;
+  const { host, clock } = fixture(47,
+    { idle_ttl_s: 100000 },
+    { log: (l) => lines.push(JSON.parse(l)), heapUsedBytes });
+  hostRef = host;
+  await hit(host, 'alpha', 'prod');
+  clock.t += 1;
+  await hit(host, 'beta', 'prod');
+  // admission into a hot heap already shed alpha (pressure),
+  // even though cap 47 admits 12+12 without eviction.
+  assert.deepStrictEqual(host.residentList(), ['beta/prod']);
+  clock.t += 1;
+  const evicted = host.evictIdle();
+  assert.deepStrictEqual(evicted, ['beta/prod']);
+  assert.strictEqual(host.residentCapMb(), 0);
+  assert.ok(lines.some((l) => l.event === 'evict'
+    && l.reason === 'heap_pressure'));
+  // reload alpha inside the grace window: heap hot again, but
+  // pressure eviction must not immediately thrash it back out.
+  await hit(host, 'alpha', 'prod');
+  clock.t += 5;
+  assert.deepStrictEqual(host.evictIdle(), []);
+  assert.strictEqual(host.residentCapMb(), 12);
+  // after grace, pressure evicts again.
+  clock.t += 601;
+  assert.deepStrictEqual(host.evictIdle(), ['alpha/prod']);
+});
+
+test('max resident age evicts a continuously polled tenant', async () => {
+  const { host, clock } = fixture(40,
+    { idle_ttl_s: 100000, max_resident_s: 100 },
+    { log: () => {} });
+  await hit(host);
+  clock.t += 50;
+  await hit(host); // poll keeps idle fresh
+  clock.t += 49;
+  assert.deepStrictEqual(host.evictIdle(), []);
+  clock.t += 2; // resident 101s, idle 51s
+  assert.deepStrictEqual(host.evictIdle(), ['alpha/prod']);
+  const alpha = host.accounting().tenants
+    .find((t) => t.tenant === 'alpha' && t.env === 'prod');
+  assert.strictEqual(alpha.last_evict_reason, 'max_resident');
+});
+
+test('reaper enforces hot cap as standing bound', async () => {
+  const { host, clock } = fixture(40, { idle_ttl_s: 100000 },
+    { log: () => {} });
+  await hit(host, 'alpha', 'prod');
+  clock.t += 1;
+  await hit(host, 'beta', 'prod');
+  assert.strictEqual(host.residentCapMb(), 24);
+  host.hotCapMb = 12; // cap lowered under resident set
+  assert.deepStrictEqual(host.evictIdle(), ['alpha/prod']);
+  assert.strictEqual(host.residentCapMb(), 12);
+});
+
+test('recycle backstop: gated on idle, uptime, evictable tenants', async () => {
+  const lines = [];
+  const recycled = [];
+  let hostRef;
+  // heap stuck at 100mb no matter what evicts (pinned/host leak)
+  const heapUsedBytes = () => 100 * 1048576;
+  const { host, clock } = fixture(47,
+    { idle_ttl_s: 100000, recycle_min_uptime_s: 3600 },
+    { log: (l) => lines.push(JSON.parse(l)), heapUsedBytes,
+      onRecycle: (info) => recycled.push(info) });
+  hostRef = host;
+  await hit(host, 'alpha', 'prod');
+  // young process: no recycle even over threshold
+  host.evictIdle();
+  assert.deepStrictEqual(recycled, []);
+  // old + idle + nothing left evictable: recycle fires once
+  clock.t += 3601;
+  host.evictIdle();
+  assert.strictEqual(recycled.length, 1);
+  assert.strictEqual(recycled[0].reason, 'heap');
+  assert.ok(lines.some((l) => l.event === 'recycle'));
+  host.evictIdle();
+  assert.strictEqual(recycled.length, 1);
+});
+
+test('recycle never cuts in-flight work', async () => {
+  const recycled = [];
+  const { host, clock } = fixture(47,
+    { idle_ttl_s: 100000, recycle_min_uptime_s: 10 },
+    { log: () => {}, heapUsedBytes: () => 100 * 1048576,
+      onRecycle: (info) => recycled.push(info) });
+  await hit(host, 'alpha', 'prod');
+  clock.t += 100;
+  host.httpInFlight = 1;
+  assert.strictEqual(host.maybeRecycle(), false);
+  host.httpInFlight = 0;
+  const inst = host.instances.get('alpha/prod');
+  inst.refcount = 1;
+  assert.strictEqual(host.maybeRecycle(), false);
+  inst.refcount = 0;
+  inst.streams = 1;
+  assert.strictEqual(host.maybeRecycle(), false);
+  inst.streams = 0;
+  // alpha still resident+evictable: pressure path owns it first
+  assert.strictEqual(host.maybeRecycle(), false);
+  host.evictIdle(); // pressure-evicts alpha, then recycle gate opens
+  assert.strictEqual(recycled.length, 1);
 });

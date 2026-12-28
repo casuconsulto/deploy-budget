@@ -462,5 +462,171 @@ class StreamingHostTest(unittest.TestCase):
         self.assertEqual(len(events), 1)  # no body forwarded
 
 
+ASGI_TENANT = '''
+import asyncio, json, os
+STATE = {"startup": 0, "shutdown": 0, "disconnect": 0}
+async def app(scope, receive, send):
+    if scope["type"] == "lifespan":
+        while True:
+            msg = await receive()
+            if msg["type"] == "lifespan.startup":
+                if os.environ.get("TENANT_TOKEN") == "bad-startup":
+                    await send({"type": "lifespan.startup.failed",
+                                "message": "nope"})
+                else:
+                    STATE["startup"] += 1
+                    await send({"type": "lifespan.startup.complete"})
+            elif msg["type"] == "lifespan.shutdown":
+                STATE["shutdown"] += 1
+                await send({"type": "lifespan.shutdown.complete"})
+                return
+    body = b""
+    while True:
+        msg = await receive()
+        if msg["type"] == "http.disconnect":
+            STATE["disconnect"] += 1
+            return
+        body += msg.get("body") or b""
+        if not msg.get("more_body"):
+            break
+    if scope["path"] == "/echo":
+        raw = json.dumps({
+            "env": os.environ.get("CASU_ENV"),
+            "token": os.environ.get("TENANT_TOKEN"),
+            "startup": STATE["startup"],
+            "method": scope["method"],
+            "query": scope["query_string"].decode(),
+            "body": body.decode()}).encode()
+        await send({"type": "http.response.start", "status": 200,
+                    "headers": [(b"content-type", b"application/json"),
+                                (b"content-length",
+                                 str(len(raw)).encode())]})
+        await send({"type": "http.response.body", "body": raw})
+    elif scope["path"] == "/stream":
+        await send({"type": "http.response.start", "status": 200,
+                    "headers": [(b"content-type", b"text/plain")]})
+        await send({"type": "http.response.body", "body": b"first-",
+                    "more_body": True})
+        await asyncio.sleep(0.3)
+        await send({"type": "http.response.body", "body": b"second"})
+    elif scope["path"] == "/boom":
+        await send({"type": "http.response.start", "status": 200,
+                    "headers": [(b"content-type", b"text/plain")]})
+        await send({"type": "http.response.body", "body": b"partial",
+                    "more_body": True})
+        raise RuntimeError("asgi mid-stream boom")
+'''
+
+
+class AsgiHostTest(unittest.TestCase):
+    # tasks shape: fastapi-style app attr, lifespan startup
+    # before first hit, per-env environ partition, streaming
+    # body, one loop thread per instance evicted with it.
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        mod = root / "asgi_app.py"
+        mod.write_text(ASGI_TENANT)
+        envs = {}
+        for env in ("prod", "preview"):
+            secret = root / "secrets" / env
+            secret.mkdir(parents=True)
+            (secret / ".env").write_text(
+                f"TENANT_TOKEN=asgi-{env}-secret\n")
+            envs[env] = {"data_dir": str(root / "data" / env),
+                         "secret_dir": str(secret),
+                         "env_file": str(secret / ".env"),
+                         "vars": {}}
+        cfg = {"host": "test-host", "port": 0, "hot_cap_mb": 75,
+               "idle_ttl_s": 10, "root_dir": str(root),
+               "tenants": {"asgi": {"module": str(mod),
+                                    "asgi_app": "app",
+                                    "strip_prefix": "/asgi",
+                                    "cap_mb": 12, "envs": envs}}}
+        self.clock = [1000.0]
+        self.host = python_host.LazyHost(
+            cfg, now_fn=lambda: self.clock[0])
+
+    def tearDown(self):
+        self.clock[0] += 100
+        self.host.evict_idle()
+        self.tmp.cleanup()
+
+    def hit(self, env="prod", path="/asgi/echo?x=1", method="POST",
+            body=b"hello"):
+        return self.host.dispatch(
+            method, path,
+            {"x-casu-tenant": "asgi", "x-casu-env": env}, body)
+
+    def test_lifespan_and_env_partition(self):
+        status, _, body = self.hit()
+        self.assertEqual(status, 200, body)
+        got = json.loads(body)
+        self.assertEqual(got["token"], "asgi-prod-secret")
+        self.assertEqual(got["startup"], 1)  # ran at import
+        self.assertEqual(got["body"], "hello")
+        self.assertEqual(got["query"], "x=1")
+        status, _, body = self.hit(env="preview")
+        got = json.loads(body)
+        self.assertEqual(got["token"], "asgi-preview-secret")
+        self.assertEqual(got["env"], "preview")
+        self.assertNotIn("TENANT_TOKEN", os.environ)
+        # separate loop threads per instance
+        insts = [self.host.instances[("asgi", e)]
+                 for e in ("prod", "preview")]
+        self.assertTrue(all(i.loop_thread.is_alive()
+                            for i in insts))
+        self.assertIsNot(insts[0].loop, insts[1].loop)
+
+    def test_streaming_and_mid_stream_failure(self):
+        events = []
+        t0 = time.monotonic()
+        self.host.dispatch_stream(
+            "GET", "/asgi/stream",
+            {"x-casu-tenant": "asgi", "x-casu-env": "prod"}, b"",
+            lambda s, h, cl, ch: events.append(("h", s, cl, ch)),
+            lambda d: events.append(
+                ("c", round(time.monotonic() - t0, 2), d)))
+        self.assertEqual(events[0], ("h", 200, None, True))
+        chunks = [(t, d) for _, t, d in events[1:]]
+        self.assertEqual(b"".join(d for _, d in chunks),
+                         b"first-second")
+        self.assertLess(chunks[0][0], 0.2)  # progressive
+        status, _, body = self.hit(path="/asgi/boom",
+                                   method="GET", body=b"")
+        self.assertEqual(status, 502)
+        self.assertIn(b"mid-stream", body)
+
+    def test_disconnect_and_eviction_shutdown(self):
+        self.hit()
+        inst = self.host.instances[("asgi", "prod")]
+        mod = sys.modules["lazy_asgi_prod"]
+        def gone(data):
+            raise BrokenPipeError("client left")
+        with self.assertRaises(BrokenPipeError):
+            self.host.dispatch_stream(
+                "GET", "/asgi/stream",
+                {"x-casu-tenant": "asgi", "x-casu-env": "prod"},
+                b"", lambda *a: None, gone)
+        self.clock[0] += 11
+        self.assertEqual(self.host.evict_idle(), ["asgi/prod"])
+        self.assertEqual(mod.STATE["shutdown"], 1)
+        self.assertFalse(inst.loop_thread)
+        self.assertNotIn("lazy_asgi_prod", sys.modules)
+        # cold restart re-runs lifespan on a fresh loop
+        status, _, body = self.hit()
+        self.assertEqual(json.loads(body)["startup"], 1)
+
+    def test_startup_failure_refuses(self):
+        root = Path(self.tmp.name)
+        secret = root / "secrets" / "prod"
+        (secret / ".env").write_text("TENANT_TOKEN=bad-startup\n")
+        status, _, body = self.hit()
+        self.assertEqual(status, 502)
+        self.assertIn(b"asgi startup failed", body)
+        self.assertEqual(self.host.resident_cap_mb(), 0)
+        self.assertNotIn("lazy_asgi_prod", sys.modules)
+
+
 if __name__ == "__main__":
     unittest.main()
