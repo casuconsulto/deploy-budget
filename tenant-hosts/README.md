@@ -755,3 +755,24 @@ not onboarded, blocker named (secrets column = env names only):
   4k) as the cheap shape. tasks preview collapse is the
   tasks flip above; partition there is data + code tree,
   secrets/passkeys shared by design today.
+
+## go rewrite assessment (2026-12-28, oz asked; fractional gains noted)
+
+13 python tenants (caps sum 172mb, hot cap 75, bucket ~100mb)
+vs 7 node tenants. no structural blocker to rewriting tenants
+in go, but the host model changes: go cannot import/evict
+modules in-process, so go tenants are either compiled into one
+binary (all resident, no idle eviction, redeploy = whole host)
+or separate binaries spawned on demand (units again, fast cold
+start). gains, mostly fractional at estate traffic: lower base
+memory (no interpreter; python host base ~25mb), smaller
+per-tenant residency, static-binary deploys, type safety,
+concurrency headroom nobody currently needs. losses: rewrite
+risk/behavior drift across 13 services, python ecosystem bits
+(aohell generation, blog rendering), lazy-eviction model.
+host-router (611 lines python, chosen over node for the 35mb
+bucket) is the one piece with no structural tie to python and
+the clearest go fit. casu (cap 30, largest tenant) is the
+expensive end; agenda/digest/affect/registry (cap 8) the cheap
+end. javascript/bun tenants could instead join the existing
+node-host pattern without a new host model.
