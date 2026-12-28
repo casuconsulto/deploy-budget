@@ -9649,6 +9649,172 @@
         "cap_mb": 64
       },
       "notes": "preview only (oz authorized slice 1 dec 28 2026); canonical noctis-remix.casuconsulto.click reserved in manifest only, no dns, no switch, flip is oz's call. guide/memorial/transmission store at data/data.json on box, outside synced binary; backup route owed by name if guide entries accumulate. rollback: remove entry, caddy snippet, units, /home/ubuntu/noctis-remix-preview."
+    },
+    "go": {
+      "manifest_version": 1,
+      "label": "go",
+      "channels": [
+        "preview"
+      ],
+      "source_dir": "~/workspace/go",
+      "canonical_host": "go.casuconsulto.click",
+      "preview_label": "go",
+      "preview_host": "go.preview.casuconsulto.click",
+      "preview_mode": "service-instance",
+      "preview_verify_urls": [
+        "https://go.preview.casuconsulto.click/healthz",
+        "https://go.preview.casuconsulto.click/login",
+        "https://go.preview.casuconsulto.click/og.png"
+      ],
+      "preview_verify_checks": [
+        {
+          "url": "https://go.preview.casuconsulto.click/login",
+          "contains": [
+            "go",
+            "og:image",
+            "unlock with passkey"
+          ]
+        },
+        {
+          "url": "https://go.preview.casuconsulto.click/healthz",
+          "contains": [
+            "\"service\":\"go\"",
+            "\"ok\":true",
+            "\"auth_configured\":true"
+          ]
+        },
+        {
+          "url": "https://go.preview.casuconsulto.click/api/links",
+          "expect_status": 401
+        }
+      ],
+      "auth": {
+        "mode": "passkey+passcode",
+        "surfaces": [
+          {
+            "host": "go.preview.casuconsulto.click",
+            "store": "/home/ubuntu/go-preview/data/passkeys.json",
+            "status_url": "https://go.preview.casuconsulto.click/api/auth",
+            "passkey_url": "https://go.preview.casuconsulto.click/api/auth/passkey"
+          }
+        ]
+      },
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/go-preview",
+        "mkdirs": [
+          "data"
+        ],
+        "build": [
+          [
+            "/home/hatch/workspace/tools/go/bin/go",
+            "build",
+            "-o",
+            "go",
+            "."
+          ]
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "go"
+            ],
+            "dst": "",
+            "delete": false
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
+            "env_var": "CASU_UI_PASSCODE_HASH",
+            "required": true
+          },
+          {
+            "local": "~/.config/golinks/secret",
+            "env_var": "GO_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/golinks/agent-token",
+            "env_var": "GO_AGENT_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "env_header": [
+          "# go preview auth secrets - mode 600, never in git.",
+          "# passcode hash shared with infra panel; session secret + agent token distinct."
+        ],
+        "remote_steps": [
+          [
+            "chmod",
+            "700",
+            "data"
+          ]
+        ],
+        "unit": {
+          "name": "go-preview",
+          "user": "ubuntu",
+          "description": "go url minifier preview (socket-activated, idle exit 10m)",
+          "working_directory": "/home/ubuntu/go-preview",
+          "exec_start": [
+            "/home/ubuntu/go-preview/go"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "enable": false,
+          "restart_service": false,
+          "sudo": true,
+          "memory_high_mb": 32,
+          "memory_max_mb": 64,
+          "memory_swap_max_mb": 32,
+          "environment_file": "/home/ubuntu/go-preview/.env",
+          "environment": {
+            "HOST": "127.0.0.1",
+            "PORT": "8153",
+            "GO_DB": "/home/ubuntu/go-preview/data/go.db",
+            "GO_AUTH_STORE": "/home/ubuntu/go-preview/data/passkeys.json",
+            "GO_TOKEN_FILE": "/home/ubuntu/go-preview/.deploy-token",
+            "GO_IDLE_EXIT_SECONDS": "600",
+            "GO_ORIGINS": "https://go.preview.casuconsulto.click,https://go.casuconsulto.click"
+          }
+        },
+        "socket": {
+          "name": "go-preview",
+          "description": "go minifier preview socket activation (idle exit 10m)",
+          "listen": "127.0.0.1:8153",
+          "sudo": true
+        },
+        "caddy": {
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true,
+          "snippets": [
+            {
+              "marker": "go.preview.casuconsulto.click {",
+              "anchor": "api.casuconsulto.click {\n",
+              "position": "before",
+              "text": "# go minifier preview (dec 28 2026; preview opt-in, canonical flip is oz's call)\ngo.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8153\n}\n\n"
+            }
+          ]
+        },
+        "health_urls": [
+          "https://go.preview.casuconsulto.click/healthz"
+        ],
+        "verify_urls": [
+          "https://go.preview.casuconsulto.click/healthz"
+        ],
+        "token_verify_base": "https://go.preview.casuconsulto.click"
+      },
+      "lazy": {
+        "mode": "socket-activated",
+        "idle_eviction": "10m",
+        "evidence": "go single binary (modernc sqlite), embedded static, rss ~13mb measured locally; resolve wakes on demand, no resident clock needed",
+        "cap_mb": 32
+      },
+      "notes": "preview opt-in (oz dec 28 2026: public-facing redirect surface; prod-direct is estate default, preview deliberate here). canonical go.casuconsulto.click reserved in manifest only, no dns, no switch, flip is oz's call; preview dns record points at ec2 like noctis-remix. oz-only creation, public resolve, never open redirector. link db + passkeys at data/ on box, outside synced binary; backup route owed by name if links accumulate. first real link only after oz prod flip; preview proof links are example.com and disabled after proof. rollback: remove entry, caddy snippet, units, /home/ubuntu/go-preview, preview dns record."
     }
   }
 }
