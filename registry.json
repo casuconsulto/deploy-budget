@@ -9731,13 +9731,13 @@
             "required": true
           },
           {
-            "local": "~/.config/golinks/secret",
+            "local": "~/.config/go/secret",
             "env_var": "GO_SECRET",
             "required": true,
             "generate_if_absent": true
           },
           {
-            "local": "~/.config/golinks/agent-token",
+            "local": "~/.config/go/agent-token",
             "env_var": "GO_AGENT_TOKEN",
             "required": true,
             "generate_if_absent": true
