@@ -776,3 +776,18 @@ the clearest go fit. casu (cap 30, largest tenant) is the
 expensive end; agenda/digest/affect/registry (cap 8) the cheap
 end. javascript/bun tenants could instead join the existing
 node-host pattern without a new host model.
+
+correction + bun option (2026-12-28): go does have dynamic
+loading (plugin .so, cgo/dlopen) but no unload and strict
+toolchain version lockstep — no .net AssemblyLoadContext
+equivalent. a go tenant host is buildable subprocess+rpc shape
+(spawn on hit, kill on idle, cgroup caps), losing in-process
+call cheapness. moving python tenants to javascript/bun
+instead: joins the existing node-host pattern (7 tenants),
+one host model estate-wide, shared code with casu/casu-mcp,
+bun:sqlite/fetch built in, faster execution than python.
+costs: same 13 rewrites, bun base memory is not obviously
+below python's (jsc vs cpython), module eviction is
+drop-the-reference only (esm graph stays in loader cache, as
+node host already documents), python ecosystem pieces lost.
+gains consolidation-shaped, not performance-shaped.
