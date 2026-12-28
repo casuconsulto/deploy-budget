@@ -8491,7 +8491,7 @@
       "manifest_version": 1,
       "label": "bidipoqo",
       "preview_mode": "manual",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit bidipoqo; source box-only /home/ubuntu/bidipoqo, enroll or accept source-missing wave4 slice A cap15 applied 2026-12-25: drop-in MemoryHigh15/Max80/SwapMax48 + arena2; fresh foot38, capped pss15.1. socket demotion evaluated: bridge SSE stream held long-lived + wake spool, stays A. rollback remove drop-in + daemon-reload + restart.",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit bidipoqo; source box-only /home/ubuntu/bidipoqo, enroll or accept source-missing wave4 slice A cap15 applied 2026-12-25: drop-in MemoryHigh15/Max80/SwapMax48 + arena2; fresh foot38, capped pss15.1. socket demotion evaluated: bridge SSE stream held long-lived + wake spool, stays A. rollback remove drop-in + daemon-reload + restart. [placement verified 2026-12-28: placed \u2014 ec2 unit bidipoqo active; manual preview_mode retained, no driver service spec.]",
       "lazy": {
         "mode": "always-on",
         "evidence": "wake spool held; foot 33/pss 8; timer+socket eval wave 4",
@@ -8503,7 +8503,7 @@
       "manifest_version": 1,
       "label": "tcpbot",
       "preview_mode": "manual",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit tcpbot; source box-only /srv/projects/tcpbot wave4 slice A cap30 applied 2026-12-25: drop-in MemoryHigh30/Max160/SwapMax96 + arena2; fresh foot67, capped pss30.4. rollback remove drop-in + daemon-reload + restart.",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit tcpbot; source box-only /srv/projects/tcpbot wave4 slice A cap30 applied 2026-12-25: drop-in MemoryHigh30/Max160/SwapMax96 + arena2; fresh foot67, capped pss30.4. rollback remove drop-in + daemon-reload + restart. [placement verified 2026-12-28: placed \u2014 ec2 unit tcpbot active; manual preview_mode retained, no driver service spec.]",
       "lazy": {
         "mode": "always-on",
         "evidence": "irc connection held (ruby); foot 91/27",
@@ -8516,7 +8516,7 @@
       "label": "bownser",
       "preview_mode": "manual",
       "source_dir": "~/workspace/bownser",
-      "notes": "wave0 reconcile 2026-12-23: ec2 units bouncer-brain + bouncer-holder wave4 slice A cap18 applied 2026-12-25: brain MemoryHigh12/Max64/SwapMax32 + holder MemoryHigh6/Max32/SwapMax16 (holder runtime set-property, no restart/presence drop; drop-in lands next restart), GOMEMLIMIT/GOGC; capped pss brain11.5+holder6.8=18.3. rollback remove drop-ins + daemon-reload + restart brain (holder deliberate).",
+      "notes": "wave0 reconcile 2026-12-23: ec2 units bouncer-brain + bouncer-holder wave4 slice A cap18 applied 2026-12-25: brain MemoryHigh12/Max64/SwapMax32 + holder MemoryHigh6/Max32/SwapMax16 (holder runtime set-property, no restart/presence drop; drop-in lands next restart), GOMEMLIMIT/GOGC; capped pss brain11.5+holder6.8=18.3. rollback remove drop-ins + daemon-reload + restart brain (holder deliberate). [placement verified 2026-12-28: placed \u2014 ec2 units bouncer-brain + bouncer-holder active; manual preview_mode retained, no driver service spec.]",
       "lazy": {
         "mode": "always-on",
         "evidence": "irc connection holder+brain; group foot 37/24",
@@ -8529,7 +8529,7 @@
       "label": "bownser-archive",
       "preview_mode": "manual",
       "source_dir": "~/workspace/bownser",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit archive",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit archive [placement verified 2026-12-28: placed \u2014 ec2 unit archive active, archive.socket active; manual preview_mode retained, no driver service spec.]",
       "lazy": {
         "mode": "lazy-module",
         "evidence": "scrollback query api; foot 18/7",
@@ -8542,7 +8542,7 @@
       "label": "casu-mcp",
       "preview_mode": "manual",
       "source_dir": "~/workspace/casu-mcp",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit casu-mcp wave4 slice A cap40 applied 2026-12-25: drop-in 10-one-box-cap.conf MemoryHigh40/Max160/SwapMax96 + MALLOC_ARENA_MAX=2 (deploy-budget wave4-a/caps/); fresh foot47, capped pss37.4 measured; cold start ~54s under reclaim (was ~23s) named cost. rollback remove drop-in + daemon-reload + restart.",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit casu-mcp wave4 slice A cap40 applied 2026-12-25: drop-in 10-one-box-cap.conf MemoryHigh40/Max160/SwapMax96 + MALLOC_ARENA_MAX=2 (deploy-budget wave4-a/caps/); fresh foot47, capped pss37.4 measured; cold start ~54s under reclaim (was ~23s) named cost. rollback remove drop-in + daemon-reload + restart. [placement verified 2026-12-28: placed \u2014 ec2 unit casu-mcp active; manual preview_mode retained, no driver service spec.]",
       "lazy": {
         "mode": "always-on",
         "evidence": "mcp sessions, hottest service; foot 90/32",
@@ -8555,7 +8555,7 @@
       "label": "casu-discord-admin",
       "preview_mode": "manual",
       "source_dir": "~/workspace/casu-discord-admin",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit casu-discord-admin wave4 slice A cap9 applied 2026-12-25: drop-in MemoryHigh9/Max32/SwapMax16 + GOMEMLIMIT7MiB; fresh foot12.4, capped pss10.2 (over cap, go base; steady pre-cap pss7). rollback remove drop-in + daemon-reload + restart.",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit casu-discord-admin wave4 slice A cap9 applied 2026-12-25: drop-in MemoryHigh9/Max32/SwapMax16 + GOMEMLIMIT7MiB; fresh foot12.4, capped pss10.2 (over cap, go base; steady pre-cap pss7). rollback remove drop-in + daemon-reload + restart. [placement verified 2026-12-28: placed \u2014 ec2 unit casu-discord-admin active; manual preview_mode retained, no driver service spec.]",
       "lazy": {
         "mode": "always-on",
         "evidence": "discord admin gateway; foot 9/8",
@@ -8568,7 +8568,7 @@
       "label": "gigglebitch-api",
       "preview_mode": "manual",
       "source_dir": "~/workspace/gigglebitch-api",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit gigglebitch-api. [wave4 2026-12-25: thinning lazy httpx/webauthn + malloc_trim (aad0480), foot190->50, pss45 fresh, cgroup peak51mb; cap48 as MemoryHigh48/Max96 drop-in, renderer sidecar MemoryHigh48/Max64 (was512). K socket-idle not taken: /health poll 2867/day loopback defeats idle-exit and cold import ~2-4s would flap poller; resident pss already <48.]",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit gigglebitch-api. [wave4 2026-12-25: thinning lazy httpx/webauthn + malloc_trim (aad0480), foot190->50, pss45 fresh, cgroup peak51mb; cap48 as MemoryHigh48/Max96 drop-in, renderer sidecar MemoryHigh48/Max64 (was512). K socket-idle not taken: /health poll 2867/day loopback defeats idle-exit and cold import ~2-4s would flap poller; resident pss already <48.] [placement verified 2026-12-28: placed \u2014 ec2 unit gigglebitch-api active; manual preview_mode retained, no driver service spec.]",
       "lazy": {
         "mode": "always-on",
         "evidence": "foot50/pss45 after wave4 thinning (was foot149-190); health poll 2867/day defeats K idle-exit; cap48 MemoryHigh",
@@ -8581,7 +8581,7 @@
       "label": "gigglebitch-renderer",
       "preview_mode": "manual",
       "source_dir": "~/workspace/gigglebitch-api",
-      "notes": "[wave4 2026-12-25: renderer sidecar cap64 MemoryHigh48/Max64 drop-in ec2 (was MemoryMax512), foot1 idle, peak4.4mb after restart, render smoke 200.]",
+      "notes": "[wave4 2026-12-25: renderer sidecar cap64 MemoryHigh48/Max64 drop-in ec2 (was MemoryMax512), foot1 idle, peak4.4mb after restart, render smoke 200.] [placement verified 2026-12-28: placed \u2014 ec2 unit gigglebitch-renderer active, socket active; manual preview_mode retained, no driver service spec.]",
       "lazy": {
         "mode": "socket-activated",
         "evidence": "render spike, idle shutdown 10m; foot 85/4",
@@ -8593,7 +8593,7 @@
       "manifest_version": 1,
       "label": "bgutil-pot",
       "preview_mode": "manual",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit bgutil-pot; source box-only third-party /home/ubuntu/bgutil-pot-provider",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit bgutil-pot; source box-only third-party /home/ubuntu/bgutil-pot-provider [placement verified 2026-12-28: placed \u2014 ec2 bgutil-pot.socket active listening 127.0.0.1:4416, service idle-dead by design; manual preview_mode retained, no driver service spec.]",
       "lazy": {
         "mode": "socket-activated",
         "evidence": "pure cold, 6 cpu-s/257h; foot 90/2",
@@ -8606,7 +8606,7 @@
       "label": "343-harness",
       "preview_mode": "manual",
       "source_dir": "~/workspace/343-harness",
-      "notes": "wave0 reconcile 2026-12-23: cloudzy unit harness. [wave4 2026-12-25: ec2 own unit harness cap22 MemoryHigh22/Max56, binary+state+harness.env+providers.toml migrated mode600 hash-verified, loopback 18085 direct; no driver service spec (binary not in git, build on box not viable 1gb) - deploy debt named, unit file in deploy-budget tenant-hosts README wave4.]",
+      "notes": "wave0 reconcile 2026-12-23: cloudzy unit harness. [wave4 2026-12-25: ec2 own unit harness cap22 MemoryHigh22/Max56, binary+state+harness.env+providers.toml migrated mode600 hash-verified, loopback 18085 direct; no driver service spec (binary not in git, build on box not viable 1gb) - deploy debt named, unit file in deploy-budget tenant-hosts README wave4.] [placement verified 2026-12-28: placed \u2014 ec2 unit harness active listening 127.0.0.1:18085; manual preview_mode retained, no driver service spec.]",
       "lazy": {
         "mode": "always-on",
         "evidence": "agent harness state; foot17/pss13 measured cloudzy dec25, cap22",
@@ -8619,7 +8619,7 @@
       "label": "toys-host",
       "preview_mode": "manual",
       "source_dir": "~/workspace/toys",
-      "notes": "wave0 reconcile 2026-12-23: cloudzy unit toys-host",
+      "notes": "wave0 reconcile 2026-12-23: cloudzy unit toys-host [placement verified 2026-12-28: placed \u2014 cloudzy unit toys-host active, live toy traffic; sole cloudzy placement of this set; manual preview_mode retained, no driver service spec.]",
       "lazy": {
         "mode": "static",
         "evidence": "router tenant; foot 12/4",
