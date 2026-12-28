@@ -791,3 +791,17 @@ below python's (jsc vs cpython), module eviction is
 drop-the-reference only (esm graph stays in loader cache, as
 node host already documents), python ecosystem pieces lost.
 gains consolidation-shaped, not performance-shaped.
+
+all-javascript estate (2026-12-28, oz curiosity, caddy stays):
+rewrite scope = 13 python tenants + host-router (611 lines);
+go services (go/minifier) unaffected unless separately chosen.
+javascript everywhere does not require one process — router,
+tenant host(s) can stay separate bun processes keeping today's
+blast-radius boundaries. gains: one language estate-wide,
+shared code router/tenants/casu/casu-mcp, one host model,
+bun:sqlite/fetch, faster than python (fractional at traffic).
+costs: 13 rewrites + drift risk, bun base memory not below
+python's, module eviction drop-reference only, single-thread
+event loop (blocking tenant stalls its host), env/secret
+partition convention-grade in-process, python ecosystem loss.
+main gain cognitive/maintenance, not performance/memory.
