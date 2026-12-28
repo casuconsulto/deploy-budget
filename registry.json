@@ -10017,6 +10017,18 @@
         "cap_mb": 32
       },
       "notes": "prod live (oz flip dec 28 2026: 'flip go to prod, then create the muse link'). canonical go.casuconsulto.click service instance ec2 :8154 (/home/ubuntu/go, own db/passkeys/agent token/secret, rp go.casuconsulto.click); preview go.preview.casuconsulto.click stays its own instance :8153 (/home/ubuntu/go-preview, own db/passkeys/agent-token-preview/secret-preview, disposable example.com proof links only). preview was a deliberate opt-in at birth (public-facing redirect surface); prod-direct is estate default. oz-only creation, public resolve, never open redirector. link db + passkeys at data/ per instance on box, outside synced binary; backup route owed by name if links accumulate. static fallback snapshot must not regenerate from prod db into git (targets would publish); private/redacted snapshot route owed. api surface api.casuconsulto.click/go/... (preview /go-preview/...) same handlers, agent token create-only, resolve only on go host. rollback: remove canonical dns record, caddy snippet, go units, /home/ubuntu/go (created links die with it); preview unaffected."
+    },
+    "delegate-fetch": {
+      "manifest_version": 1,
+      "label": "delegate-fetch",
+      "preview_mode": "manual",
+      "notes": "spec: specs repo delegate-fetch.md (oz 2026-12-28). generic fetch service, kind adapters youtube-transcript/article-text/media, scoped no-approval delegation, transitive routing over tailnet abyssinian-hops. nothing built; stub entry born visible, casu fetch list|doctor names the debt. planned instances vm/ec2/cloud/flyusa-32 (macbook someday), self-update from releases once built. no driver service spec until slice 1 lands; manual preview_mode, no public surface ever (tailnet bind only).",
+      "lazy": {
+        "mode": "always-on",
+        "evidence": "not built; declaration precedes slice 1",
+        "cap_mb": 64,
+        "reason": "fetch instance must be reachable to receive delegated jobs and hold result subscriptions; sleeping instance is a wall"
+      }
     }
   }
 }
