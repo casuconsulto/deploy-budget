@@ -327,6 +327,10 @@ export default {
    "source": "vars"
   }
  ],
+ "store": { "db": "{data_dir}/paste.db", "tables": [
+   { "name": "pastes", "writable": true, "hide_columns": ["body"] },
+   { "name": "api_tokens", "writable": false, "hide_columns": ["hash"] } ] },
+ "admin": { "extension": "paste/admin.js" },
  "pinned_envs": [],
  "streaming_paths": [],
  "notes": "casu-paste module (dpaste dialect native, hastebin/ix shims, burn, scoped tokens); code tree /home/ubuntu/paste synced from casu-paste repo, entry there like casu/aohell. prod env only; preview refusal is honest (no preview paste store)."

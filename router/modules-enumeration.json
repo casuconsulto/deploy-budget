@@ -3,6 +3,75 @@
  "hot_cap_mb": 122,
  "modules": [
   {
+   "name": "admin",
+   "isolation": "in-process",
+   "handler_style": "native",
+   "cap_mb": 8,
+   "strip_prefix": "",
+   "hosts": [
+    "infra.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/admin"
+   ],
+   "envs": {
+    "prod": {
+     "data_dir": "/home/ubuntu/host-router/data/admin",
+     "secret_dir": "/home/ubuntu/paste/secrets",
+     "env_file": "/home/ubuntu/paste/.env",
+     "vars": []
+    }
+   },
+   "env_needs": [
+    {
+     "name": "PASTE_PASSCODE_HASH",
+     "secret": true,
+     "required": true,
+     "source": "env_file"
+    }
+   ],
+   "operations": [
+    {
+     "name": "admin.admin",
+     "description": "GET /admin",
+     "api": {
+      "method": "GET",
+      "path": "/admin"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "admin.admin",
+     "description": "POST /admin",
+     "api": {
+      "method": "POST",
+      "path": "/admin"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    }
+   ],
+   "enriches": [
+    {
+     "point": "admin",
+     "precedence": 0
+    }
+   ],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "generic admin from vendored per-property extensions, core chrome/auth/audit. rollback: remove manifest, /admin 404s, properties unaffected."
+  },
+  {
    "name": "affect",
    "isolation": "in-process",
    "handler_style": "native",
@@ -121,6 +190,10 @@
      }
     }
    ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
@@ -270,6 +343,10 @@
      }
     }
    ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
@@ -380,6 +457,10 @@
      }
     }
    ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
    "pinned_envs": [],
    "streaming_paths": [
     "/f/"
@@ -615,6 +696,10 @@
      "tier": "read"
     }
    ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
@@ -777,6 +862,10 @@
      "tier": "read"
     }
    ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
@@ -993,6 +1082,10 @@
      "tier": "read"
     }
    ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
@@ -1163,6 +1256,10 @@
      }
     }
    ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": {
@@ -1214,6 +1311,10 @@
      "tier": "read"
     }
    ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
@@ -1308,6 +1409,10 @@
      "tier": "read"
     }
    ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
@@ -1474,6 +1579,10 @@
      }
     }
    ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
@@ -1714,6 +1823,10 @@
      "tier": "read"
     }
    ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
@@ -1761,6 +1874,10 @@
      "tier": "read"
     }
    ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
@@ -1812,6 +1929,10 @@
      "tier": "read"
     }
    ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
@@ -2140,6 +2261,31 @@
      }
     }
    ],
+   "enriches": [],
+   "injection_points": [],
+   "store": {
+    "db": "{data_dir}/paste.db",
+    "tables": [
+     {
+      "name": "pastes",
+      "writable": true,
+      "hide_columns": [
+       "body"
+      ]
+     },
+     {
+      "name": "api_tokens",
+      "writable": false,
+      "hide_columns": [
+       "hash"
+      ]
+     }
+    ]
+   },
+   "admin": {
+    "extension": "paste/admin.js",
+    "sections": []
+   },
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
@@ -2234,6 +2380,10 @@
      "tier": "read"
     }
    ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
    "pinned_envs": [],
    "streaming_paths": [
     "/radio.mp3"
@@ -2452,6 +2602,10 @@
      "tier": "read"
     }
    ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
@@ -2767,6 +2921,10 @@
      }
     }
    ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
@@ -2814,10 +2972,83 @@
      "tier": "read"
     }
    ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
    "notes": "vercel-shim tenant (slice 2), node-host parity env partition; secretless env_file."
+  },
+  {
+   "name": "store",
+   "isolation": "in-process",
+   "handler_style": "native",
+   "cap_mb": 8,
+   "strip_prefix": "",
+   "hosts": [
+    "infra.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/admin/store"
+   ],
+   "envs": {
+    "prod": {
+     "data_dir": "/home/ubuntu/host-router/data/store",
+     "secret_dir": "/home/ubuntu/paste/secrets",
+     "env_file": "/home/ubuntu/paste/.env",
+     "vars": []
+    }
+   },
+   "env_needs": [
+    {
+     "name": "PASTE_PASSCODE_HASH",
+     "secret": true,
+     "required": true,
+     "source": "env_file"
+    }
+   ],
+   "operations": [
+    {
+     "name": "store.admin-store",
+     "description": "GET /admin/store",
+     "api": {
+      "method": "GET",
+      "path": "/admin/store"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "store.admin-store",
+     "description": "POST /admin/store",
+     "api": {
+      "method": "POST",
+      "path": "/admin/store"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    }
+   ],
+   "enriches": [
+    {
+     "point": "admin/store",
+     "precedence": 0
+    }
+   ],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "sqlite explorer over manifest-declared store tables; read-only default, writable declared, hidden columns never displayed, mutations audited. rollback: remove manifest, /admin/store 404s, properties unaffected."
   },
   {
    "name": "switch-writer",
@@ -2935,6 +3166,10 @@
      "tier": "read"
     }
    ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
@@ -3209,6 +3444,10 @@
      "tier": "read"
     }
    ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
@@ -3268,6 +3507,18 @@
      "tier": "read"
     }
    ],
+   "enriches": [
+    {
+     "point": "catalogue",
+     "precedence": 0,
+     "targets": [
+      "themes.casuconsulto.click"
+     ]
+    }
+   ],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
@@ -3275,9 +3526,9 @@
   }
  ],
  "totals": {
-  "modules": 21,
-  "cap_mb": 291,
-  "serveable_cap_mb": 291,
-  "operations": 129
+  "modules": 23,
+  "cap_mb": 307,
+  "serveable_cap_mb": 307,
+  "operations": 133
  }
 }

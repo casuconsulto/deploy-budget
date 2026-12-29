@@ -28,6 +28,8 @@ export default {
   "/themes"
  ],
  "operations": ["GET /healthz", "GET /catalogue.json"],
+ "enriches": [{ "point": "catalogue", "precedence": 0,
+   "targets": ["themes.casuconsulto.click"] }],
  "env_needs": [],
  "pinned_envs": [],
  "streaming_paths": [],

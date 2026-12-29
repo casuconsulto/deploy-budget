@@ -65,6 +65,13 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const ISOLATIONS = ['in-process', 'worker', 'process'];
+// enricher contract (specs/enricher-modules.md): core-owned
+// injection points; route owners may declare more via manifest
+// injection_points. enrichers fill points, precedence later
+// wins, broken enricher degrades never breaks (enrich()).
+export const CORE_INJECTION_POINTS = ['catalogue', 'sidebar',
+  'infra', 'og', 'help', 'static-overlay', 'headers', 'admin',
+  'admin/store'];
 const ENVS = ['prod', 'preview', 'dev'];
 
 const envFileCache = new Map();
@@ -112,9 +119,28 @@ export function validateManifest(m, dirName) {
       if (m.timeouts[k] !== undefined && !(m.timeouts[k] > 0))
         bad(`timeouts.${k} must be positive`);
   }
+  for (const e of m.enriches || []) {
+    if (!e || typeof e.point !== 'string' || !e.point)
+      bad('enriches[] needs point');
+    if (e.precedence !== undefined && typeof e.precedence !== 'number')
+      bad('enriches[].precedence must be a number');
+  }
+  for (const pt of m.injection_points || [])
+    if (!pt || typeof pt.name !== 'string' || !pt.name)
+      bad('injection_points[] needs name');
+  if (m.store !== undefined) {
+    if (!m.store || !Array.isArray(m.store.tables))
+      bad('store.tables required');
+    for (const t of m.store.tables)
+      if (!t || typeof t.name !== 'string') bad('store.tables[] needs name');
+  }
+  if (m.admin !== undefined && (!m.admin
+      || typeof m.admin.extension !== 'string'))
+    bad('admin.extension required');
   return { isolation: 'in-process', handler_style: 'native',
     strip_prefix: `/${m.name}`, hosts: [], paths: [], operations: [],
-    pinned_envs: [], streaming_paths: [], ...m };
+    pinned_envs: [], streaming_paths: [], enriches: [],
+    injection_points: [], ...m };
 }
 
 export async function enumerateModules(dir) {
@@ -185,6 +211,60 @@ export class ModuleHost {
           && this.canServe(m.name))
         return m.name;
     return null;
+  }
+
+  injectionPoints() {
+    const pts = new Map(CORE_INJECTION_POINTS.map(
+      (name) => [name, { name, owner: 'core', required: false }]));
+    for (const m of this.manifests.values())
+      for (const pt of m.injection_points || [])
+        pts.set(pt.name, { name: pt.name, owner: m.name,
+          required: Boolean(pt.required) });
+    return pts;
+  }
+
+  /** point -> enrichers, highest precedence first (later wins). */
+  enrichments(point) {
+    const out = [];
+    for (const m of this.manifests.values())
+      for (const e of m.enriches || [])
+        if (e.point === point)
+          out.push({ module: m.name, precedence: e.precedence || 0,
+            targets: e.targets || [] });
+    return out.sort((a, b) => b.precedence - a.precedence
+      || a.module.localeCompare(b.module));
+  }
+
+  /** run enrichers for a point: fn(enricher) may return a value;
+   * first non-null wins; an erroring enricher is logged and
+   * skipped — enrichment degrades, never breaks the route. */
+  async enrich(point, fn, fallback = null) {
+    for (const e of this.enrichments(point)) {
+      try {
+        const v = await fn(e);
+        if (v !== null && v !== undefined) return v;
+      } catch (err) {
+        this.log('enricher_failed', { point, module: e.module,
+          error: `${err.name}: ${err.message}` });
+      }
+    }
+    return fallback;
+  }
+
+  manifestOf(name) { return this.manifests.get(name) || null; }
+
+  /** host-mediated vendored extension load (admin): extension
+   * path declared in the property manifest, resolved relative
+   * to the modules dir; admin module never imports another
+   * module's internals directly. */
+  async loadExtension(name, modulesDir) {
+    const m = this.manifests.get(name);
+    if (!m?.admin?.extension) return null;
+    const p = path.isAbsolute(m.admin.extension)
+      ? m.admin.extension
+      : path.join(modulesDir, m.admin.extension);
+    const mod = await import(pathToFileURL(p).href);
+    return mod.default ?? mod;
   }
 
   inFlight() {
@@ -605,6 +685,14 @@ export class ModuleHost {
       dataDir: ecfg.data_dir || null, secretDir: ecfg.secret_dir || null,
       contentDir: ecfg.content_dir || null,
       pin: (reason, opts) => this.pin(inst, reason, opts),
+      property: info.property || null,
+      modulesDir: info.modules_dir || null,
+      manifests: () => [...this.manifests.values()],
+      manifestOf: (n) => this.manifestOf(n),
+      enrichments: (pt) => this.enrichments(pt),
+      enrich: (pt, fn, fb) => this.enrich(pt, fn, fb),
+      loadExtension: (n) => this.loadExtension(n, info.modules_dir),
+      dispatchModule: (n, env2, info2) => this.dispatch(n, env2, info2),
       log: (msg) => this.log('tenant', { tenant: inst.name, env: inst.env, msg }),
       accounting: () => this.accounting() };
   }

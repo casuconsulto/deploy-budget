@@ -33,7 +33,7 @@ const handler = `export default async () => new Response('ok');`;
 test('real manifests: doctor clean, enumeration complete', async () => {
   expect(await doctorEstate(modulesDir)).toEqual([]);
   const e = await estateEnumeration(modulesDir);
-  expect(e.totals.modules).toBe(21);
+  expect(e.totals.modules).toBe(23); // +admin +store (enricher)
   const paste = e.modules.find((m) => m.name === 'paste');
   expect(paste.host_dispatch).toBe(true);
   expect(paste.hosts).toEqual(['paste.casuconsulto.click']);

@@ -28,10 +28,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { enumerateModules } from './modules.mjs';
+import { enumerateModules, CORE_INJECTION_POINTS } from './modules.mjs';
 
 export const ESTATE_FLAG_KINDS = [
-  'estate-process-env', 'estate-internals', 'estate-manifest'];
+  'estate-process-env', 'estate-internals', 'estate-manifest',
+  'estate-enricher'];
 
 const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-')
   .replace(/^-|-$/g, '');
@@ -74,6 +75,14 @@ export function normalizeManifest(m) {
       required: Boolean(n.required), source: n.source || 'env_file' })),
     operations: (m.operations || []).map(
       (op) => normalizeOperation(op, m.name)),
+    enriches: m.enriches || [],
+    injection_points: m.injection_points || [],
+    store: m.store ? { db: m.store.db || null,
+      tables: (m.store.tables || []).map((t) => ({
+        name: t.name, writable: Boolean(t.writable),
+        hide_columns: t.hide_columns || [] })) } : null,
+    admin: m.admin ? { extension: m.admin.extension,
+      sections: m.admin.sections || [] } : null,
     pinned_envs: m.pinned_envs || [],
     streaming_paths: m.streaming_paths || [],
     timeouts: m.timeouts || null,
@@ -168,6 +177,32 @@ export async function doctorEstate(modulesDir) {
       }
     }
   }
+  // enricher contract: points declared by core or route owners;
+  // enrichers targeting nonexistent points, precedence conflicts
+  // on one point, and required points left unfilled all flag.
+  const points = new Map(CORE_INJECTION_POINTS.map(
+    (name) => [name, { owner: 'core', required: false }]));
+  for (const m of manifests)
+    for (const pt of m.injection_points || [])
+      points.set(pt.name, { owner: m.name,
+        required: Boolean(pt.required) });
+  const byPoint = new Map();
+  for (const m of manifests)
+    for (const e of m.enriches || []) {
+      if (!points.has(e.point))
+        flags.push({ kind: 'estate-enricher', module: m.name,
+          detail: `enriches nonexistent injection point '${e.point}'` });
+      const key = `${e.point}@${e.precedence || 0}`;
+      if (byPoint.has(key))
+        flags.push({ kind: 'estate-enricher', module: m.name,
+          detail: `precedence conflict on '${e.point}' @${e.precedence || 0} with ${byPoint.get(key)}` });
+      else byPoint.set(key, m.name);
+    }
+  for (const [name, pt] of points)
+    if (pt.required && ![...manifests].some(
+        (m) => (m.enriches || []).some((e) => e.point === name)))
+      flags.push({ kind: 'estate-enricher', module: pt.owner,
+        detail: `required injection point '${name}' unfilled` });
   return flags;
 }
 

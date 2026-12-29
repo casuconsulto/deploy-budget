@@ -287,7 +287,8 @@ export function createRouter(cfg, port = 0, moduleHost = cfg._moduleHost || null
       const res = await moduleHost.dispatch(tenant, env, {
         method: req.method, path: remainder,
         search: fwdQueryForModule(url, route, tenant, queryOverride),
-        headers: hdrs, body,
+        headers: hdrs, body, modules_dir: cfg._modulesDir || null,
+        property: hdrs['x-casu-property'] || null,
         client_ip: server?.requestIP(req)?.address || null,
         // timeout parity with proxy path: preview header budget
         // bounds the fallback decision, tenant timeout bounds
@@ -570,6 +571,47 @@ export function createRouter(cfg, port = 0, moduleHost = cfg._moduleHost || null
         JSON.stringify(moduleHost.accounting(), null, 1) + '\n',
         'application/json', { 'cache-control': 'no-store' });
     }
+    // enricher admin/store mounts (specs/enricher-modules.md):
+    // /admin and /admin/store are their own modules, mounted
+    // property-local (host declares property) and aggregated
+    // (?property=<name>, infra sidebar). intercepted before
+    // tenant dispatch so a host_dispatch property (paste)
+    // does not swallow its own admin surface.
+    if (moduleHost && (url.pathname === '/admin'
+        || url.pathname.startsWith('/admin/')
+        || url.pathname === '/admin/store'
+        || url.pathname.startsWith('/admin/store/'))) {
+      const isStore = url.pathname === '/admin/store'
+        || url.pathname.startsWith('/admin/store/');
+      const tenant = isStore ? 'store' : 'admin';
+      if (moduleHost.canServe(tenant)) {
+        const ht = (cfg.host_tenants || []).find((h) => h.host === host);
+        const property = query.get('property')
+          || moduleHost.moduleForHost(host)
+          || ht?.tenant || null;
+        const hdrs = {};
+        for (const [k, v] of req.headers.entries())
+          hdrs[k.toLowerCase()] = v;
+        delete hdrs['x-casu-tenant']; delete hdrs['x-casu-env'];
+        delete hdrs['x-casu-property'];
+        const res = await moduleHost.dispatch(tenant, 'prod', {
+          method: req.method, path: '/' + tenant + url.pathname,
+          search: url.search, headers: hdrs, body,
+          modules_dir: cfg._modulesDir || null, property,
+          client_ip: server?.requestIP(req)?.address || null });
+        if (res) {
+          const out = new Headers(res.headers);
+          out.set('x-router', 'host-router');
+          out.set('x-module-host', moduleHost.isolationOf(tenant));
+          out.set('cache-control', 'no-store');
+          const noBody = res.status === 204 || res.status === 304
+            || req.method === 'HEAD';
+          if (noBody) await res.body?.cancel();
+          return new Response(noBody ? null : res.body,
+            { status: res.status, headers: out });
+        }
+      }
+    }
     for (const route of cfg.lazy_routes || []) {
       const prefix = route.prefix;
       if (url.pathname === prefix || url.pathname.startsWith(prefix + '/'))
@@ -678,6 +720,7 @@ if (import.meta.main) {
   if (process.env.ROUTER_MODULES === '1' || cfg.modules_enabled) {
     const dir = process.env.ROUTER_MODULES_DIR
       || cfg.modules_dir || path.join(here, 'modules');
+    cfg._modulesDir = dir;
     const manifests = await enumerateModules(dir);
     moduleHost = new ModuleHost(manifests, {
       hot_cap_mb: Number(process.env.ROUTER_MODULES_HOT_CAP_MB || 122),
