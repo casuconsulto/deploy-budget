@@ -943,7 +943,7 @@
           "data"
         ]
       },
-      "notes": "toggle shell project (dec 12 2026, third after rng/trackist; oz picked ssr route after preview gate 501): prod deploy_set is vercel shell (rewrites canonical to api.casuconsulto.click/ssr/dashboard/, /view to view.html, api+assets stay vercel); index/view live in prod ingest bundle + preview_set (kanban-board branch). default env preview while under active development (oz dec 12 15:45); flip prod for batched release via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical dns CNAME cloud.casuconsulto.click (cloudzy); caddy vhost /api/* -> vercel-shim :8090, /assets/* /srv/canonical-statics/dashboard, fallback rewrite /ssr/dashboard{uri} -> api host ssr (shell via ingest bundle, switch=prod). service channel syncs api/dashboard/ (incl _passkey) into /srv/vercel-shim/dashboard/api/dashboard + env_files ~/.config/dashboard/<var> -> remote .env (router.js loads it; shim unit has no env), restart-only shared vercel-shim unit (brief restart hits themes/rng/daily/hub/music too), no caddy edit (vhost exists; token at /api/dashboard/.deploy-token). router derives route from pathname (shim passes no ?route=; that was the unknown-route 404 anomaly). prod channel removed dec 18 2026 (oz: not using vercel; driver prod = legacy vercel deploy, fair-use blocked, morning sync rc5). prod shell ships driver/ingest.py ship dashboard bundle; prod api driver --channel service. dashboard_sync.py routes switch-prod to ingest, switch-preview to driver preview. DEC 18 2026 registry gap fix (oz fix it): /assets/* canonical-statics now a service sync_set (absolute dst + sudo rsync), no hand copy. WAVE3B SLICE2 FLIP dec 25 2026 (oz authorized flip all ready): canonical dns -> ec2, caddy vhost -> host-router host dispatch (:8145) -> lazy-node-host tenant (env=prod forced, ?env stripped) + ssr shell/statics; service channel now syncs the ec2 tenant dir + restarts lazy-node-host. rollback: dns back to cloud.casuconsulto.click (apex A 172.86.85.253), cloudzy vhosts + vercel-shim untouched (dashboard store/music kv writes after flip live only on ec2). secrets: tenant env_file secrets/dashboard/prod/.env + data/dashboard/prod/store.json moved cloudzy->ec2 mode600; env_files removed from manifest because driver assembles root/.env, which dashboard router top-level ../../.env load would leak into shared process.env (partition break) \u2014 secret rotation is a tenant env_file edit + lazy-node-host restart.",
+      "notes": "toggle shell project (dec 12 2026, third after rng/trackist; oz picked ssr route after preview gate 501): prod deploy_set is vercel shell (rewrites canonical to api.casuconsulto.click/ssr/dashboard/, /view to view.html, api+assets stay vercel); index/view live in prod ingest bundle + preview_set (kanban-board branch). default env preview while under active development (oz dec 12 15:45); flip prod for batched release via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical dns CNAME cloud.casuconsulto.click (cloudzy); caddy vhost /api/* -> vercel-shim :8090, /assets/* /srv/canonical-statics/dashboard, fallback rewrite /ssr/dashboard{uri} -> api host ssr (shell via ingest bundle, switch=prod). service channel syncs api/dashboard/ (incl _passkey) into /srv/vercel-shim/dashboard/api/dashboard + env_files ~/.config/dashboard/<var> -> remote .env (router.js loads it; shim unit has no env), restart-only shared vercel-shim unit (brief restart hits themes/rng/daily/hub/music too), no caddy edit (vhost exists; token at /api/dashboard/.deploy-token). router derives route from pathname (shim passes no ?route=; that was the unknown-route 404 anomaly). prod channel removed dec 18 2026 (oz: not using vercel; driver prod = legacy vercel deploy, fair-use blocked, morning sync rc5). prod shell ships driver/ingest.py ship dashboard bundle; prod api driver --channel service. dashboard_sync.py routes switch-prod to ingest, switch-preview to driver preview. DEC 18 2026 registry gap fix (oz fix it): /assets/* canonical-statics now a service sync_set (absolute dst + sudo rsync), no hand copy. WAVE3B SLICE2 FLIP dec 25 2026 (oz authorized flip all ready): canonical dns -> ec2, caddy vhost -> host-router host dispatch (:8145) -> lazy-node-host tenant (env=prod forced, ?env stripped) + ssr shell/statics; service channel now syncs the ec2 tenant dir + restarts lazy-node-host. rollback: dns back to cloud.casuconsulto.click (apex A 172.86.85.253), cloudzy vhosts + vercel-shim untouched (dashboard store/music kv writes after flip live only on ec2). secrets: tenant env_file secrets/dashboard/prod/.env + data/dashboard/prod/store.json moved cloudzy->ec2 mode600; env_files removed from manifest because driver assembles root/.env, which dashboard router top-level ../../.env load would leak into shared process.env (partition break) \u2014 secret rotation is a tenant env_file edit + lazy-node-host restart. GRAMMAR FLIP dec 29 2026 (oz promote to prod): this entry keeps api/assets/view duties on dashboard.casuconsulto.click \u2014 caddy path-split /api/dashboard/* + /assets/* + exact /view -> host-router :8145; app surface (/, /login, /builder, /view/oz) -> dashboard-grammar :8156 (see dashboard-grammar entry; dual canonical_host claim is this documented split). producer-feed route added for grammar providers. rollback = restore dated Caddyfile backup, validate, reload.",
       "lazy": {
         "mode": "lazy-module",
         "evidence": "vercel-shim node tenant, shared runtime",
@@ -10220,7 +10220,8 @@
       "manifest_version": 1,
       "label": "dashboard-grammar",
       "channels": [
-        "preview"
+        "preview",
+        "service"
       ],
       "source_dir": "~/workspace/dashboard-grammar",
       "preview_label": "dashboard-grammar",
@@ -10257,8 +10258,14 @@
         }
       ],
       "auth": {
-        "mode": "username+passcode+passkey",
+        "mode": "username+passcode+passkey (oz: existing dashboard passcode via auth bridge + local bootstrap verifier; passkey enroll on canonical rp)",
         "surfaces": [
+          {
+            "host": "dashboard.casuconsulto.click",
+            "store": "/home/ubuntu/dashboard-grammar/data/store.json",
+            "status_url": "https://dashboard.casuconsulto.click/healthz",
+            "passkey_url": "https://dashboard.casuconsulto.click/api/passkey/options"
+          },
           {
             "host": "dashboard-grammar.preview.casuconsulto.click",
             "store": "/home/ubuntu/dashboard-grammar-preview/data/store.json",
@@ -10381,11 +10388,176 @@
       },
       "lazy": {
         "mode": "always-on",
-        "cap_mb": 64,
-        "reason": "second-person synthetic demo must answer when Patch/Joe open it; bun service, memory-capped unit",
-        "evidence": "bun 1.4 service, no deps; rss to be measured live after first deploy"
+        "cap_mb": 96,
+        "reason": "canonical dashboard app surface must answer; bun service, memory-capped unit",
+        "evidence": "bun 1.4 service, no deps; preview instance rss measured live dec 28 2026"
       },
-      "notes": "preview opt-in (oz 2026-12-28 ratified relay-to-Patch sequence; second-person surface): synthetic demo tenant only on the public preview host, provisioned by hand via seed-demo with a fresh passcode (env only, verifier at rest, never in repo/spec/spine). canonical dashboard.casuconsulto.click untouched, no flip; promotion to a canonical subdomain + registry canonical entry is oz's call. repo casuconsulto/dashboard-grammar. rollback = stop/disable unit + remove caddy block; data/store.json stays."
+      "notes": "canonical app surface for dashboard.casuconsulto.click (oz promote-to-prod 2026-12-29): grammar unit dashboard-grammar 127.0.0.1:8156 owns /, /login, /builder, /view/oz, /healthz, /.deploy-token; caddy path-split sends /api/dashboard/* + /assets/* + exact /view to host-router :8145 (dashboard entry keeps api/assets/view duties \u2014 dual canonical_host claim is this documented split, grammar claims the host for the app surface). preview demo unit :8155 unchanged. fresh canonical store, oz tenant only (unencrypted, public view on), demo excluded, Joe not provisioned. producer feed: GET /api/dashboard/producer-feed scope=public|authed bearer DASHBOARD_PRODUCER_TOKEN. rollback: restore dated Caddyfile backup + caddy validate + reload + verify x-served-from prod (exact commands in dashboard-grammar README). pre-flip service deploy cannot observe canonical token/health (old shell still owns host); flip, then redeploy service for driver token proof.",
+      "canonical_host": "dashboard.casuconsulto.click",
+      "verify_urls": [
+        "https://dashboard.casuconsulto.click/healthz",
+        "https://dashboard.casuconsulto.click/login"
+      ],
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/home/ubuntu/dashboard-grammar",
+        "mkdirs": [
+          "data"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "src/"
+            ],
+            "dst": "src",
+            "delete": true
+          },
+          {
+            "src": [
+              "demo/"
+            ],
+            "dst": "demo",
+            "delete": true
+          },
+          {
+            "src": [
+              "templates/"
+            ],
+            "dst": "templates",
+            "delete": true
+          },
+          {
+            "src": [
+              "assets/"
+            ],
+            "dst": "assets",
+            "delete": true
+          },
+          {
+            "src": [
+              "docs/"
+            ],
+            "dst": "docs",
+            "delete": true
+          },
+          {
+            "src": [
+              "package.json",
+              "README.md"
+            ],
+            "dst": "",
+            "delete": false
+          }
+        ],
+        "env_files": [
+          {
+            "env_var": "DASHBOARD_PRODUCER_TOKEN",
+            "local": "~/.config/dashboard-grammar/producer-token",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "env_from_remote": [
+          {
+            "remote_env_file": "/home/ubuntu/lazy-node-host/secrets/dashboard/prod/.env",
+            "vars": {
+              "TASKS_BRIDGE_TOKEN": "TASKS_BRIDGE_TOKEN",
+              "TASKS_READ_TOKEN": "TASKS_READ_TOKEN"
+            },
+            "required": [
+              "TASKS_BRIDGE_TOKEN",
+              "TASKS_READ_TOKEN"
+            ]
+          }
+        ],
+        "env_header": [
+          "# dashboard-grammar canonical env, assembled by deploy-budget driver; mode 600, never in git.",
+          "# DASHBOARD_PRODUCER_TOKEN from ~/.config/dashboard-grammar/producer-token (same value installed in dashboard tenant env); TASKS_* copied ec2-side from dashboard tenant env."
+        ],
+        "remote_steps": [
+          [
+            "chmod",
+            "700",
+            "data"
+          ]
+        ],
+        "unit": {
+          "name": "dashboard-grammar",
+          "user": "ubuntu",
+          "description": "dashboard grammar canonical (dashboard.casuconsulto.click app surface)",
+          "working_directory": "/home/ubuntu/dashboard-grammar",
+          "exec_start": [
+            "/home/ubuntu/.bun/bin/bun",
+            "src/server.js"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "enable": true,
+          "restart_service": true,
+          "sudo": true,
+          "memory_high_mb": 96,
+          "memory_max_mb": 160,
+          "memory_swap_max_mb": 64,
+          "environment_file": "/home/ubuntu/dashboard-grammar/.env",
+          "environment": {
+            "HOST": "127.0.0.1",
+            "PORT": "8156",
+            "STORE_PATH": "/home/ubuntu/dashboard-grammar/data/store.json",
+            "PASSKEY_RP_ID": "dashboard.casuconsulto.click",
+            "PASSKEY_ORIGIN": "https://dashboard.casuconsulto.click",
+            "SUPPORT_DOCS_PATH": "/home/ubuntu/dashboard-grammar/docs/support.md",
+            "DEPLOY_TOKEN_FILE": "/home/ubuntu/dashboard-grammar/.deploy-token"
+          }
+        },
+        "health_urls": [
+          "https://dashboard.casuconsulto.click/healthz"
+        ],
+        "verify_urls": [
+          "https://dashboard.casuconsulto.click/healthz",
+          "https://dashboard.casuconsulto.click/login"
+        ],
+        "verify_checks": [
+          {
+            "url": "https://dashboard.casuconsulto.click/login",
+            "contains": [
+              "dashboard",
+              "og:image",
+              "use passkey"
+            ]
+          },
+          {
+            "url": "https://dashboard.casuconsulto.click/healthz",
+            "contains": [
+              "\"service\":\"dashboard-grammar\"",
+              "\"ok\":true"
+            ]
+          },
+          {
+            "url": "https://dashboard.casuconsulto.click/api/me",
+            "expect_status": 401
+          },
+          {
+            "url": "https://dashboard.casuconsulto.click/view/demo",
+            "expect_status": 404
+          },
+          {
+            "url": "https://dashboard.casuconsulto.click/view/joe",
+            "expect_status": 404
+          },
+          {
+            "url": "https://dashboard.casuconsulto.click/api/dashboard/health",
+            "contains": [
+              "\"service\":\"dashboard-api\""
+            ]
+          }
+        ],
+        "token_verify_base": "https://dashboard.casuconsulto.click"
+      }
     }
   }
 }
