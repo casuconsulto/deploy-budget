@@ -55,6 +55,7 @@ export default {
   "POST /tasks/:id/check",
   "POST /tasks/:id/update"
  ],
+ "env_needs": [{"name": "TASKS_READ_TOKEN", "secret": true, "required": false, "source": "env_file"}, {"name": "TASKS_BRIDGE_TOKEN", "secret": true, "required": false, "source": "env_file"}, {"name": "TASKS_UI_PASSCODE_HASH", "secret": true, "required": false, "source": "env_file"}, {"name": "TASKS_UI_SECRET", "secret": true, "required": false, "source": "env_file"}, {"name": "BIDIPOQO_SUBMIT_TOKEN", "secret": true, "required": false, "source": "env_file"}, {"name": "TASKS_SEED_FILE", "secret": false, "required": false, "source": "vars"}],
  "pinned_envs": [],
  "streaming_paths": [],
  "notes": "passkey registry shared prod/preview via PASSKEY_STATE, as today. TASKS_SEED_FILE is slice-4-only (seed.json lives in the tenant code tree; preview tree has none). dispatch submits to bidipoqo loopback as today."

@@ -77,7 +77,8 @@
     "blog",
     "blog-web",
     "aohell",
-    "tasks"
+    "tasks",
+    "paste"
    ],
    "timeouts": {
     "aohell": 240,

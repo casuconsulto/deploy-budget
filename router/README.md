@@ -244,3 +244,45 @@ command/env change, `ROUTER_MODULES=1`. hot cap default
 47mb is tight against slice 4 caps (switch 25 + ransom
 20 alone); raising `ROUTER_MODULES_HOT_CAP_MB` or
 re-measuring caps is a flip-time sizing call.
+
+## slice 6: doctor rules, enumeration, watchdog, paste (2026-12-28)
+
+`router/estate.mjs`: one declaration, every surface. manifests
+normalize into `router/modules-enumeration.json`
+(`bun router/estate.mjs --write`, generated, never hand-edited;
+secret names/flags only, never values) — the infra panel sidebar
+section, `casu estate modules`, casu doctor, and casu-mcp
+`casu_estate_modules` all read that enumeration. doctor rules
+(`bun router/estate.mjs --doctor`, mirrored as casu doctor flag
+kinds): `estate-process-env` (native tenant code never reads
+process.env, ctx.vars is the partition), `estate-internals`
+(tenant code imports own dir + `_shared` contracts only, never
+another module's internals), `estate-manifest` (hosts, paths,
+operations, env_needs, notes, cap, envs with data_dir, entry —
+all declared). manifest gaps the rule caught (shim hosts/
+operations, slice-4 env_needs) are filled from router.json /
+box env_file key names.
+
+host dispatch: a manifest with `host_dispatch: true` serves its
+declared host directly (paste.casuconsulto.click, prod forced) —
+no router.json host_tenant entry to hand-maintain. api-face
+modules declare the api host for enumeration only and never
+capture it.
+
+hot-cap sizing decision: 122mb = python host 75 + node host 47,
+the admission envelope the two hosts carried between them.
+default 47 could not hold aohell 15 + casu 30, or switch-writer
+25 + ransom 20, plus anything else resident — every pairing
+evicted the rest of the estate. unit MemoryMax 192M (router 35 +
+python 100 freed, worker heap + paste inside it; combined old
+maxes were 279M). watchdog/recycle: rss >160mb or uptime >24h
+recycles the process idle-only (nothing in flight), systemd
+Restart=always supervises, caddy serves statics during restart;
+bounds env-tunable, 0 disables.
+
+python host retirement: after the bun flip proves live, the
+lazy-python-host unit stops+disables (tree, data, secrets, unit
+file all kept — rollback is enable+start it and swap the router
+unit back to python, host_router.py stays in tree and synced).
+node host stays: player (process) and themes (worker+shim) still
+proxy there, never downgraded.

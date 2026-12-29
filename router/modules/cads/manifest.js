@@ -49,6 +49,7 @@ export default {
   "POST /cads/journal/merge",
   "GET /cads/revisions.json"
  ],
+ "env_needs": [{"name": "CADS_WRITE_TOKEN", "secret": true, "required": false, "source": "env_file"}],
  "pinned_envs": [],
  "streaming_paths": [],
  "notes": "native port of cads-api app.py; same sqlite db/schema, redaction on public reads. capture.py chat parsing stays python-side (not http surface)."

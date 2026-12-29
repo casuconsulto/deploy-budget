@@ -130,7 +130,11 @@ function jsonResponse(status, obj) {
 export class ModuleHost {
   constructor(manifests, opts = {}) {
     this.manifests = new Map(manifests.map((m) => [m.name, m]));
-    this.hotCapMb = opts.hot_cap_mb ?? 47;
+    // hot cap 122 = python host 75 + node host 47, the admission
+    // envelope the two retired hosts carried between them (slice
+    // 6 sizing: default 47 could not hold aohell 15 + casu 30, or
+    // switch-writer 25 + ransom 20, plus anything else resident).
+    this.hotCapMb = opts.hot_cap_mb ?? 122;
     this.idleTtlS = opts.idle_ttl_s ?? 720;
     this.now = opts.now || (() => performance.now() / 1000);
     this.startedAt = this.now();
@@ -155,6 +159,25 @@ export class ModuleHost {
     if (m.isolation === 'in-process') return true;
     // worker runner speaks native (req, ctx); shim-in-worker owed
     return m.isolation === 'worker' && m.handler_style === 'native';
+  }
+
+  /** module declaring this host, if any (enumeration dispatch:
+   * paste.casuconsulto.click routes by manifest hosts +
+   * host_dispatch:true (api-face modules declare api host for
+   * enumeration only and must never capture it), no
+   * router.json host_tenant entry to hand-maintain). */
+  moduleForHost(host) {
+    for (const m of this.manifests.values())
+      if (m.host_dispatch && (m.hosts || []).includes(host)
+          && this.canServe(m.name))
+        return m.name;
+    return null;
+  }
+
+  inFlight() {
+    let n = 0;
+    for (const inst of this.instances.values()) n += inst.refcount;
+    return n;
   }
 
   isolationOf(name) {

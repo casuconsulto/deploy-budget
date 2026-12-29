@@ -51,6 +51,7 @@ export default {
   "POST /discourse/commentary/sweep",
   "POST /discourse/commentary/drafts/:id/approve"
  ],
+ "env_needs": [{"name": "DISCOURSE_WRITE_TOKEN", "secret": true, "required": false, "source": "env_file"}],
  "pinned_envs": [],
  "streaming_paths": [],
  "notes": "native port of discourse-api app.py; same sqlite db/schema, private discourses invisible on public reads, redaction on public reads. commentary rate-limit state is in-module."

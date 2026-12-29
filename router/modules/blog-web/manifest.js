@@ -48,6 +48,7 @@ export default {
   "GET /feed.xml",
   "GET /assets/*"
  ],
+ "env_needs": [{"name": "BLOG_WEB_ROOT", "secret": false, "required": true, "source": "vars"}],
  "pinned_envs": [],
  "streaming_paths": [],
  "notes": "ssr tier, stateless; both envs read the prod api. BLOG_WEB_ROOT is slice-4-only: assets + boot-snippet.html stay in the per-env tenant code tree, the module reads them from there."

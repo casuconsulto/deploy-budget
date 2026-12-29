@@ -28,12 +28,13 @@ export default {
    }
   }
  },
- "hosts": [],
+ "hosts": ["music.casuconsulto.click"],
  "paths": [
   "/music"
  ],
- "operations": [],
+ "operations": ["GET /api/music/counts"],
+ "env_needs": [],
  "pinned_envs": [],
  "streaming_paths": [],
- "notes": ""
+ "notes": "vercel-shim tenant (slice 2), node-host parity env partition; secretless env_file."
 };

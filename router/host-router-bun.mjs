@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ModuleHost, enumerateModules } from './modules.mjs';
+import { recycleDecision } from './estate.mjs';
 
 const BADGE = '<a id="casu-preview-badge" href="?env=clear" '
   + 'title="development build serving on the canonical url — tap to clear your env override" '
@@ -577,6 +578,20 @@ export function createRouter(cfg, port = 0, moduleHost = cfg._moduleHost || null
     }
     for (const ht of cfg.host_tenants || [])
       if (ht.host === host) return handleHostTenant(req, url, query, ht, body);
+    // slice 6 enumeration dispatch: a module declaring this host
+    // in its manifest serves it (paste), prod env forced, path
+    // prefixed with the tenant segment module dispatch expects.
+    // hosts with a host_tenant/shell entry above keep their shape.
+    if (moduleHost) {
+      const modName = moduleHost.moduleForHost(host);
+      if (modName && !(cfg.tenants || []).some((t) => t.host === host)) {
+        const route = { upstream: 'http://127.0.0.1:8146',
+          tenants: [modName] };
+        return proxyLazy(req, url, route, '/' + modName + url.pathname,
+          query, { forceEnv: 'prod', queryOverride:
+            url.search.replace(/^\?/, ''), body, source: 'host' });
+      }
+    }
     const tenant = byHost[host];
     if (url.pathname === '/.deploy-token' && !tenant && cfg.token_file
         && fs.existsSync(cfg.token_file))
@@ -629,8 +644,27 @@ export function createRouter(cfg, port = 0, moduleHost = cfg._moduleHost || null
     error: () => new Response('host-router: internal error\n',
       { status: 500, headers: { 'x-router': 'host-router' } }),
   });
-  if (moduleHost)
-    setInterval(() => moduleHost.evictIdle(), 5000).unref();
+  if (moduleHost) {
+    const startedAt = Date.now();
+    setInterval(() => {
+      moduleHost.evictIdle();
+      // watchdog/recycle (slice 6): rss/uptime bound, idle only;
+      // systemd Restart=always is the supervisor, caddy serves
+      // statics during the restart. ROUTER_RECYCLE_RSS_MB=0 /
+      // ROUTER_RECYCLE_UPTIME_S=0 disable a bound.
+      const why = recycleDecision({
+        rssMb: process.memoryUsage().rss / 1048576,
+        rssLimitMb: Number(process.env.ROUTER_RECYCLE_RSS_MB ?? 160),
+        uptimeS: (Date.now() - startedAt) / 1000,
+        uptimeLimitS: Number(process.env.ROUTER_RECYCLE_UPTIME_S ?? 86400),
+        inFlight: moduleHost.inFlight() });
+      if (why) {
+        console.log(`host-router recycle: ${why}`);
+        server.stop(true);
+        process.exit(0);
+      }
+    }, 5000).unref();
+  }
   return server;
 }
 
@@ -646,7 +680,7 @@ if (import.meta.main) {
       || cfg.modules_dir || path.join(here, 'modules');
     const manifests = await enumerateModules(dir);
     moduleHost = new ModuleHost(manifests, {
-      hot_cap_mb: Number(process.env.ROUTER_MODULES_HOT_CAP_MB || 47),
+      hot_cap_mb: Number(process.env.ROUTER_MODULES_HOT_CAP_MB || 122),
       idle_ttl_s: Number(process.env.ROUTER_MODULES_IDLE_TTL_S || 720) });
     console.log(`modules: ${manifests.map(m =>
       `${m.name}:${m.isolation}`).join(',')}`);

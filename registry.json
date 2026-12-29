@@ -20,11 +20,12 @@
       "canonical_host": "preview.casuconsulto.click",
       "preview_label": "host-router",
       "preview_mode": "manual",
-      "notes": "one-box wave 1 host-router ec2 :8145 folding canonical-shell x3 + preview-host statics + ssr proxy; no dns flip in proof, old units rollback. lazy static cap 35. wave2: lazy tenant dispatch /lazy-py + /lazy-node with router-asserted env (client x-casu-* stripped); unit exec corrected node->python to match live unit. wave3b slice2: canonical host_tenants dispatch (rng/dashboard/apex+www+iop/themes/music/daily) -> lazy-node tenants prod-forced + ssr shell/statics; dns flipped ec2 dec 25 2026. wave3b player flip: lazy streaming_paths /player/radio.mp3 chunked passthrough, no post-header timeout. [wave3b blog shell flip 2026-12-25: blog canonical + preview/prod origin hosts are lazy_shell host_tenants -> blog-web tenant; blog shell tenant removed from router tenants.] [wave3b aohell flip 2026-12-25: proxy_lazy/proxy_raw stream chunked (header/body timeout split, per-tenant timeouts, strip_env_query, header-time fallback); aohell canonical+origin hosts lazy_shell with badge cookie.]",
+      "notes": "one-box wave 1 host-router ec2 :8145 folding canonical-shell x3 + preview-host statics + ssr proxy; no dns flip in proof, old units rollback. lazy static cap 35. wave2: lazy tenant dispatch /lazy-py + /lazy-node with router-asserted env (client x-casu-* stripped); unit exec corrected node->python to match live unit. wave3b slice2: canonical host_tenants dispatch (rng/dashboard/apex+www+iop/themes/music/daily) -> lazy-node tenants prod-forced + ssr shell/statics; dns flipped ec2 dec 25 2026. wave3b player flip: lazy streaming_paths /player/radio.mp3 chunked passthrough, no post-header timeout. [wave3b blog shell flip 2026-12-25: blog canonical + preview/prod origin hosts are lazy_shell host_tenants -> blog-web tenant; blog shell tenant removed from router tenants.] [wave3b aohell flip 2026-12-25: proxy_lazy/proxy_raw stream chunked (header/body timeout split, per-tenant timeouts, strip_env_query, header-time fallback); aohell canonical+origin hosts lazy_shell with badge cookie.] [bun estate flip 2026-12-28: unit exec bun router/host-router-bun.mjs ROUTER_MODULES=1, hot cap 122 (python 75 + node 47), MemoryMax 192M, watchdog recycle rss>160mb/uptime>24h idle-only; modules enumerated from router/modules manifests, paste host_dispatch. rollback: unit exec back to /usr/bin/python3 router/host_router.py (kept synced) + lazy-python-host enable/start; router.json/modules stay harmless.]",
       "lazy": {
-        "mode": "static",
-        "cap_mb": 35,
-        "evidence": "one-box wave1 router bucket"
+        "mode": "lazy-module",
+        "cap_mb": 192,
+        "idle_eviction": "12m",
+        "evidence": "one bun process: router + module tenants, hot cap 122 (python 75 + node 47), MemoryMax 192M"
       },
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
@@ -56,10 +57,22 @@
           {
             "src": [
               "router/host_router.py",
+              "router/host-router-bun.mjs",
+              "router/modules.mjs",
+              "router/worker-entry.mjs",
+              "router/estate.mjs",
+              "router/modules-enumeration.json",
               "router/router.json",
               "router/README.md"
             ],
             "dst": "router"
+          },
+          {
+            "src": [
+              "router/modules/"
+            ],
+            "dst": "router/modules",
+            "delete": true
           },
           {
             "src": [
@@ -70,19 +83,24 @@
         ],
         "unit": {
           "name": "host-router",
-          "description": "one-box host-router (shells+preview statics+ssr proxy) :8145",
+          "description": "one-process bun estate host-router + module tenants :8145",
           "user": "ubuntu",
           "working_directory": "/home/ubuntu/host-router",
           "exec_start": [
-            "/usr/bin/python3",
-            "router/host_router.py"
+            "/home/ubuntu/.bun/bin/bun",
+            "router/host-router-bun.mjs"
           ],
-          "memory_max_mb": 35,
+          "memory_max_mb": 192,
+          "memory_high_mb": 160,
           "restart": "always",
           "restart_sec": 3,
           "environment": {
             "ROUTER_PORT": "8145",
             "ROUTER_CONFIG": "/home/ubuntu/host-router/router/router.json",
+            "ROUTER_MODULES": "1",
+            "ROUTER_MODULES_HOT_CAP_MB": "122",
+            "ROUTER_RECYCLE_RSS_MB": "160",
+            "ROUTER_RECYCLE_UPTIME_S": "86400",
             "MALLOC_ARENA_MAX": "2"
           },
           "wanted_by": "multi-user.target",
@@ -91,6 +109,127 @@
           "restart_service": true,
           "sudo": true
         }
+      }
+    },
+    "paste": {
+      "manifest_version": 1,
+      "label": "paste",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/casu-paste",
+      "verify_urls": [
+        "https://paste.casuconsulto.click/healthz",
+        "https://paste.casuconsulto.click/og.png",
+        "https://api.casuconsulto.click/paste/healthz"
+      ],
+      "verify_checks": [
+        {
+          "url": "https://paste.casuconsulto.click/",
+          "contains": [
+            "paste",
+            "og:image",
+            "og:title"
+          ]
+        },
+        {
+          "url": "https://paste.casuconsulto.click/healthz",
+          "contains": [
+            "ok"
+          ]
+        }
+      ],
+      "canonical_host": "paste.casuconsulto.click",
+      "preview_label": "paste",
+      "preview_mode": "manual",
+      "notes": "promoted 2026-12-28 (oz go): pastebin module in the one-process bun estate, host_dispatch manifest in deploy-budget router/modules/paste, code tree /home/ubuntu/paste synced from casu-paste, sqlite data/paste.db, no own unit (host-router process serves it; rollback = remove manifest/revert router unit, store stays). dpaste dialect native + hastebin/ix shims, burn, slugs, scoped tokens hashed at rest: tcpbot create-only, tacitus create+manage, minted on box into mode-600 env files. og identity /og.png 1200x630 generic, paste views never unfurl title/content. passcode login shares CASU_UI passcode hash; per-host passkey owed (spec casu-paste slice 2 residual). api face api.casuconsulto.click/paste/* rewrites to lazy tenant segment.",
+      "auth": {
+        "mode": "passcode+scoped-tokens",
+        "surfaces": [
+          {
+            "host": "paste.casuconsulto.click",
+            "store": "/home/ubuntu/paste/data/paste.db",
+            "status_url": "https://paste.casuconsulto.click/healthz"
+          }
+        ]
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "cap_mb": 12,
+        "idle_eviction": "12m",
+        "evidence": "estate module in host-router bun process, import on first hit"
+      },
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/home/ubuntu/paste",
+        "mkdirs": [
+          "data",
+          "secrets"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "modules/paste/"
+            ],
+            "dst": "modules/paste",
+            "delete": true
+          },
+          {
+            "src": [
+              "static/"
+            ],
+            "dst": "static",
+            "delete": true
+          },
+          {
+            "src": [
+              "README.md"
+            ],
+            "dst": ""
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
+            "env_var": "PASTE_PASSCODE_HASH",
+            "required": true
+          }
+        ],
+        "env_header": [
+          "# paste secrets - mode 600, never in git. passcode hash shared with infra panel."
+        ],
+        "caddy": {
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true,
+          "snippets": [
+            {
+              "marker": "paste.casuconsulto.click {",
+              "anchor": "api.casuconsulto.click {\n",
+              "position": "before",
+              "text": "# paste canonical (promotion 2026-12-28): estate module in host-router bun :8145, host_dispatch manifest\npaste.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8145 {\n\t\tflush_interval -1\n\t}\n}\n\n"
+            },
+            {
+              "marker": "handle /paste*",
+              "anchor": "\thandle /ssr-host* {",
+              "position": "before",
+              "text": "\t# paste api face (promotion 2026-12-28): api.../paste/* -> lazy tenant segment in host-router\n\thandle /paste* {\n\t\turi replace /paste /lazy-py/paste 1\n\t\treverse_proxy 127.0.0.1:8145 {\n\t\t\tflush_interval -1\n\t\t}\n\t}\n\n"
+            }
+          ]
+        },
+        "health_urls": [
+          "https://paste.casuconsulto.click/healthz"
+        ],
+        "verify_urls": [
+          "https://paste.casuconsulto.click/healthz",
+          "https://paste.casuconsulto.click/og.png"
+        ],
+        "token_verify_base": "https://paste.casuconsulto.click"
       }
     },
     "lazy-python-host": {
@@ -6492,7 +6631,13 @@
         "sync_sets": [
           {
             "src": [
-              "server/app.py",
+              "src/server.js",
+              "src/server-main.js"
+            ],
+            "dst": "src"
+          },
+          {
+            "src": [
               "server/README.md",
               "server/casu.service"
             ],
@@ -6535,7 +6680,13 @@
         "sync_sets": [
           {
             "src": [
-              "server/app.py",
+              "src/server.js",
+              "src/server-main.js"
+            ],
+            "dst": "src"
+          },
+          {
+            "src": [
               "server/README.md",
               "server/casu-preview.service"
             ],

@@ -1,0 +1,3285 @@
+{
+ "generated_by": "router/estate.mjs --write (manifests are source)",
+ "hot_cap_mb": 122,
+ "modules": [
+  {
+   "name": "affect",
+   "isolation": "in-process",
+   "handler_style": "native",
+   "cap_mb": 8,
+   "strip_prefix": "/affect",
+   "hosts": [
+    "api.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/affect",
+    "/affect/health",
+    "/affect/manifest.json",
+    "/affect/readout.json",
+    "/affect/readout",
+    "/affect/.deploy-token"
+   ],
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/affect/preview",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/affect/preview",
+     "env_file": "/home/ubuntu/lazy-python-host/secrets/affect/preview/.env",
+     "vars": [
+      "AFFECT_DATA",
+      "DEPLOY_TOKEN_FILE"
+     ]
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/affect/data",
+     "secret_dir": "/home/ubuntu/affect",
+     "env_file": "/home/ubuntu/affect/.env",
+     "vars": [
+      "AFFECT_DATA",
+      "DEPLOY_TOKEN_FILE"
+     ]
+    }
+   },
+   "env_needs": [
+    {
+     "name": "AFFECT_WRITE_TOKEN",
+     "secret": true,
+     "required": true,
+     "source": "env_file"
+    },
+    {
+     "name": "AFFECT_DATA",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "DEPLOY_TOKEN_FILE",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    }
+   ],
+   "operations": [
+    {
+     "surfaces": [
+      "api",
+      "cli",
+      "mcp"
+     ],
+     "tier": "read",
+     "name": "affect.health",
+     "description": "liveness + readout generated_at/shadow",
+     "cli": {
+      "verb": [
+       "affect",
+       "health"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/affect/health"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli",
+      "mcp"
+     ],
+     "tier": "read",
+     "name": "affect.readout",
+     "description": "latest published readout; 404 until first ingest",
+     "cli": {
+      "verb": [
+       "affect",
+       "readout"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/affect/readout.json"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli"
+     ],
+     "tier": "publish",
+     "name": "affect.publish",
+     "description": "ingest one readout, replace-latest (bearer)",
+     "cli": {
+      "verb": [
+       "affect",
+       "publish"
+      ]
+     },
+     "api": {
+      "method": "POST",
+      "path": "/affect/readout"
+     }
+    }
+   ],
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "native port of affect-api/app.py (slice 3); public reads carry cors *."
+  },
+  {
+   "name": "agenda",
+   "isolation": "in-process",
+   "handler_style": "native",
+   "cap_mb": 8,
+   "strip_prefix": "/agenda",
+   "hosts": [
+    "api.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/agenda",
+    "/agenda/health",
+    "/agenda/events.json",
+    "/agenda/extras.json",
+    "/agenda/oauth/callback",
+    "/agenda/.deploy-token"
+   ],
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/agenda/preview",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/agenda/preview",
+     "env_file": "/home/ubuntu/lazy-python-host/secrets/agenda/preview/.env",
+     "vars": [
+      "AGENDA_STATE_FILE",
+      "AGENDA_TOKEN_FILE",
+      "DEPLOY_TOKEN_FILE"
+     ]
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/agenda/data",
+     "secret_dir": "/home/ubuntu/agenda",
+     "env_file": "/home/ubuntu/agenda/.env",
+     "vars": [
+      "AGENDA_STATE_FILE",
+      "AGENDA_TOKEN_FILE",
+      "DEPLOY_TOKEN_FILE"
+     ]
+    }
+   },
+   "env_needs": [
+    {
+     "name": "AGENDA_READ_TOKEN",
+     "secret": true,
+     "required": true,
+     "source": "env_file"
+    },
+    {
+     "name": "GOOGLE_CLIENT_ID",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "GOOGLE_CLIENT_SECRET",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "GOOGLE_REFRESH_TOKEN",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "AGENDA_TOKEN_FILE",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "AGENDA_STATE_FILE",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "DEPLOY_TOKEN_FILE",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    }
+   ],
+   "operations": [
+    {
+     "surfaces": [
+      "api",
+      "cli",
+      "mcp"
+     ],
+     "tier": "read",
+     "name": "agenda.health",
+     "description": "liveness + provisioning state, no data",
+     "cli": {
+      "verb": [
+       "agenda",
+       "health"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/agenda/health"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli"
+     ],
+     "tier": "oz-session-only",
+     "name": "agenda.events",
+     "description": "all calendar events, 21-day window (bearer)",
+     "cli": {
+      "verb": [
+       "agenda",
+       "events"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/agenda/events.json"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli"
+     ],
+     "tier": "oz-session-only",
+     "name": "agenda.extras",
+     "description": "calendar extras, 8-day window (bearer)",
+     "cli": {
+      "verb": [
+       "agenda",
+       "extras"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/agenda/extras.json"
+     }
+    }
+   ],
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "native port of agenda-api/app.py (slice 3). cache keyed by env; oauth callback is not an operation (one-shot browser landing)."
+  },
+  {
+   "name": "aohell",
+   "isolation": "worker",
+   "handler_style": "native",
+   "cap_mb": 15,
+   "strip_prefix": "/aohell",
+   "hosts": [
+    "aohell.casuconsulto.click",
+    "aohell.preview.casuconsulto.click",
+    "aohell-prod.preview.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/aohell",
+    "/aohell/health",
+    "/aohell/_aohell/connect",
+    "/aohell/_aohell/eras",
+    "/aohell/f/"
+   ],
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/aohell/preview",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/aohell/preview",
+     "env_file": "/home/ubuntu/lazy-python-host/secrets/aohell/preview/.env",
+     "vars": [
+      "AOHELL_DB",
+      "AOHELL_ENV",
+      "AOHELL_TOKEN_FILE"
+     ]
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/aohell/prod",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/aohell/prod",
+     "env_file": "/home/ubuntu/lazy-python-host/secrets/aohell/prod/.env",
+     "vars": [
+      "AOHELL_DB",
+      "AOHELL_ENV",
+      "AOHELL_TOKEN_FILE"
+     ]
+    }
+   },
+   "env_needs": [
+    {
+     "name": "GROQ_API_KEY",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "AOHELL_DB",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "AOHELL_ENV",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "AOHELL_TOKEN_FILE",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    }
+   ],
+   "operations": [
+    {
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read",
+     "name": "aohell.health",
+     "description": "liveness + env name",
+     "api": {
+      "method": "GET",
+      "path": "/aohell/health"
+     }
+    },
+    {
+     "surfaces": [
+      "api"
+     ],
+     "tier": "publish",
+     "name": "aohell.connect",
+     "description": "seed fetch / keyword fork creation",
+     "api": {
+      "method": "POST",
+      "path": "/aohell/_aohell/connect"
+     }
+    },
+    {
+     "surfaces": [
+      "api"
+     ],
+     "tier": "publish",
+     "name": "aohell.artifact",
+     "description": "canon hit or streamed generation, era-leak aware",
+     "api": {
+      "method": "GET",
+      "path": "/aohell/f/{fork}/{era}/"
+     }
+    }
+   ],
+   "pinned_envs": [],
+   "streaming_paths": [
+    "/f/"
+   ],
+   "timeouts": {
+    "header_s": 240,
+    "body_s": 240,
+    "preview_header_s": 30
+   },
+   "notes": "worker: long generation streams + baud + per-env state off router loop, own heap, crash restarts worker only; process base would blow cap 15. timeouts parity: 240s tenant inactivity, 30s canonical-preview header budget before prod fallback. streaming catch-all under /f/ (prefix declaration). python tenant = rollback until flip."
+  },
+  {
+   "name": "blog",
+   "isolation": "in-process",
+   "handler_style": "native",
+   "cap_mb": 10,
+   "strip_prefix": "/blog",
+   "hosts": [
+    "api.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/blog",
+    "/blog-preview"
+   ],
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/blog-preview/data",
+     "secret_dir": "/home/ubuntu/blog-preview",
+     "env_file": "/home/ubuntu/blog-preview/.env",
+     "vars": [
+      "BLOG_DB",
+      "BLOG_DEPLOY_TOKEN_FILE"
+     ]
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/blog/data",
+     "secret_dir": "/home/ubuntu/blog",
+     "env_file": "/home/ubuntu/blog/.env",
+     "vars": [
+      "BLOG_DB",
+      "BLOG_DEPLOY_TOKEN_FILE"
+     ]
+    }
+   },
+   "env_needs": [
+    {
+     "name": "BLOG_WRITE_TOKEN",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "BLOG_DB",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "BLOG_DEPLOY_TOKEN_FILE",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    }
+   ],
+   "operations": [
+    {
+     "name": "blog.blog-health",
+     "description": "GET /blog/health",
+     "api": {
+      "method": "GET",
+      "path": "/blog/health"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog.blog-manifest-json",
+     "description": "GET /blog/manifest.json",
+     "api": {
+      "method": "GET",
+      "path": "/blog/manifest.json"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog.blog-posts-json",
+     "description": "GET /blog/posts.json",
+     "api": {
+      "method": "GET",
+      "path": "/blog/posts.json"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog.blog-posts-txt",
+     "description": "GET /blog/posts.txt",
+     "api": {
+      "method": "GET",
+      "path": "/blog/posts.txt"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog.blog-slug-json",
+     "description": "GET /blog/:slug.json",
+     "api": {
+      "method": "GET",
+      "path": "/blog/:slug.json"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog.blog-feed-xml",
+     "description": "GET /blog/feed.xml",
+     "api": {
+      "method": "GET",
+      "path": "/blog/feed.xml"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog.blog-atom-xml",
+     "description": "GET /blog/atom.xml",
+     "api": {
+      "method": "GET",
+      "path": "/blog/atom.xml"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog.blog-publications-json",
+     "description": "GET /blog/publications.json",
+     "api": {
+      "method": "GET",
+      "path": "/blog/publications.json"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog.blog-posts",
+     "description": "POST /blog/posts",
+     "api": {
+      "method": "POST",
+      "path": "/blog/posts"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog.blog-posts-slug",
+     "description": "PUT /blog/posts/:slug",
+     "api": {
+      "method": "PUT",
+      "path": "/blog/posts/:slug"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog.blog-posts-slug-publish",
+     "description": "POST /blog/posts/:slug/publish",
+     "api": {
+      "method": "POST",
+      "path": "/blog/posts/:slug/publish"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog.blog-comments",
+     "description": "POST /blog/comments",
+     "api": {
+      "method": "POST",
+      "path": "/blog/comments"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog.blog-comments-queue-json",
+     "description": "GET /blog/comments/queue.json",
+     "api": {
+      "method": "GET",
+      "path": "/blog/comments/queue.json"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog.blog-comments-id-moderate",
+     "description": "POST /blog/comments/:id/moderate",
+     "api": {
+      "method": "POST",
+      "path": "/blog/comments/:id/moderate"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    }
+   ],
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "native port of blog/api app.py; same sqlite db/schema, draft gate by auth or draft_key, etag conditional reads."
+  },
+  {
+   "name": "blog-web",
+   "isolation": "in-process",
+   "handler_style": "native",
+   "cap_mb": 8,
+   "strip_prefix": "/blog-web",
+   "hosts": [
+    "blog.casuconsulto.click",
+    "blog.preview.casuconsulto.click",
+    "blog-prod.preview.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/blog-web"
+   ],
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/blog-web/preview",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/blog-web/preview",
+     "env_file": null,
+     "vars": [
+      "BLOG_API_BASE",
+      "BLOG_TOKEN_FILE",
+      "BLOG_WEB_ENV",
+      "BLOG_WEB_ROOT"
+     ]
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/blog-web/prod",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/blog-web/prod",
+     "env_file": null,
+     "vars": [
+      "BLOG_API_BASE",
+      "BLOG_TOKEN_FILE",
+      "BLOG_WEB_ENV",
+      "BLOG_WEB_ROOT"
+     ]
+    }
+   },
+   "env_needs": [
+    {
+     "name": "BLOG_WEB_ROOT",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    }
+   ],
+   "operations": [
+    {
+     "name": "blog-web.root",
+     "description": "GET /",
+     "api": {
+      "method": "GET",
+      "path": "/"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog-web.health",
+     "description": "GET /health",
+     "api": {
+      "method": "GET",
+      "path": "/health"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog-web.tacitus",
+     "description": "GET /tacitus",
+     "api": {
+      "method": "GET",
+      "path": "/tacitus"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog-web.oz",
+     "description": "GET /oz",
+     "api": {
+      "method": "GET",
+      "path": "/oz"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog-web.autosummaries",
+     "description": "GET /autosummaries",
+     "api": {
+      "method": "GET",
+      "path": "/autosummaries"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog-web.posts-slug",
+     "description": "GET /posts/:slug",
+     "api": {
+      "method": "GET",
+      "path": "/posts/:slug"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog-web.publications-slug",
+     "description": "GET /publications/:slug",
+     "api": {
+      "method": "GET",
+      "path": "/publications/:slug"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog-web.feed-xml",
+     "description": "GET /feed.xml",
+     "api": {
+      "method": "GET",
+      "path": "/feed.xml"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "blog-web.assets",
+     "description": "GET /assets/*",
+     "api": {
+      "method": "GET",
+      "path": "/assets/*"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    }
+   ],
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "ssr tier, stateless; both envs read the prod api. BLOG_WEB_ROOT is slice-4-only: assets + boot-snippet.html stay in the per-env tenant code tree, the module reads them from there."
+  },
+  {
+   "name": "cads",
+   "isolation": "in-process",
+   "handler_style": "native",
+   "cap_mb": 10,
+   "strip_prefix": "/cads",
+   "hosts": [
+    "cads.preview.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/cads"
+   ],
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/cads-preview/data",
+     "secret_dir": "/home/ubuntu/cads-preview",
+     "env_file": "/home/ubuntu/cads-preview/.env",
+     "vars": [
+      "CADS_DB",
+      "CADS_DEPLOY_TOKEN_FILE"
+     ]
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/cads/data",
+     "secret_dir": "/home/ubuntu/cads",
+     "env_file": "/home/ubuntu/cads/.env",
+     "vars": [
+      "CADS_DB",
+      "CADS_DEPLOY_TOKEN_FILE"
+     ]
+    }
+   },
+   "env_needs": [
+    {
+     "name": "CADS_WRITE_TOKEN",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    }
+   ],
+   "operations": [
+    {
+     "name": "cads.cads-health",
+     "description": "GET /cads/health",
+     "api": {
+      "method": "GET",
+      "path": "/cads/health"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "cads.cads-manifest-json",
+     "description": "GET /cads/manifest.json",
+     "api": {
+      "method": "GET",
+      "path": "/cads/manifest.json"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "cads.cads-entries-json",
+     "description": "GET /cads/entries.json",
+     "api": {
+      "method": "GET",
+      "path": "/cads/entries.json"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "cads.cads-entries-csv",
+     "description": "GET /cads/entries.csv",
+     "api": {
+      "method": "GET",
+      "path": "/cads/entries.csv"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "cads.cads-entries-txt",
+     "description": "GET /cads/entries.txt",
+     "api": {
+      "method": "GET",
+      "path": "/cads/entries.txt"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "cads.cads-latest-json",
+     "description": "GET /cads/latest.json",
+     "api": {
+      "method": "GET",
+      "path": "/cads/latest.json"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "cads.cads-measures-json",
+     "description": "GET /cads/measures.json",
+     "api": {
+      "method": "GET",
+      "path": "/cads/measures.json"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "cads.cads-lifelog-json",
+     "description": "GET /cads/lifelog.json",
+     "api": {
+      "method": "GET",
+      "path": "/cads/lifelog.json"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "cads.cads-entries",
+     "description": "POST /cads/entries",
+     "api": {
+      "method": "POST",
+      "path": "/cads/entries"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "cads.cads-lifelog",
+     "description": "POST /cads/lifelog",
+     "api": {
+      "method": "POST",
+      "path": "/cads/lifelog"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "cads.cads-followups",
+     "description": "POST /cads/followups",
+     "api": {
+      "method": "POST",
+      "path": "/cads/followups"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "cads.cads-journal",
+     "description": "PUT /cads/journal",
+     "api": {
+      "method": "PUT",
+      "path": "/cads/journal"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "cads.cads-journal-merge",
+     "description": "POST /cads/journal/merge",
+     "api": {
+      "method": "POST",
+      "path": "/cads/journal/merge"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "cads.cads-revisions-json",
+     "description": "GET /cads/revisions.json",
+     "api": {
+      "method": "GET",
+      "path": "/cads/revisions.json"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    }
+   ],
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "native port of cads-api app.py; same sqlite db/schema, redaction on public reads. capture.py chat parsing stays python-side (not http surface)."
+  },
+  {
+   "name": "casu",
+   "isolation": "in-process",
+   "handler_style": "native",
+   "cap_mb": 30,
+   "strip_prefix": "",
+   "hosts": [
+    "api.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/casu",
+    "/casu/health",
+    "/casu/status.json",
+    "/casu/structure.json",
+    "/casu/processes.json",
+    "/casu/stores.json",
+    "/casu/logs.json",
+    "/casu/units.json",
+    "/casu/manifest.json",
+    "/casu/audit.json",
+    "/casu/audit/run.json",
+    "/casu/audit/history.json",
+    "/casu/registry-doctor.json"
+   ],
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/casu-preview",
+     "secret_dir": "/home/ubuntu/casu-preview",
+     "env_file": null,
+     "vars": [
+      "CASU_AUDIT_STORE",
+      "CASU_BASE",
+      "CASU_DEPLOY_TOKEN_FILE",
+      "CASU_HOST_LABEL",
+      "CASU_REGISTRY_DOCTOR_FILE",
+      "CASU_SCAN_ROOT"
+     ]
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/casu",
+     "secret_dir": "/home/ubuntu/casu",
+     "env_file": null,
+     "vars": [
+      "CASU_AUDIT_STORE",
+      "CASU_BASE",
+      "CASU_DEPLOY_TOKEN_FILE",
+      "CASU_HOST_LABEL",
+      "CASU_REGISTRY_DOCTOR_FILE",
+      "CASU_SCAN_ROOT"
+     ]
+    }
+   },
+   "env_needs": [
+    {
+     "name": "CASU_BASE",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "CASU_HOST_LABEL",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "CASU_SCAN_ROOT",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "CASU_AUDIT_STORE",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "CASU_REGISTRY_DOCTOR_FILE",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "CASU_DEPLOY_TOKEN_FILE",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    }
+   ],
+   "operations": [
+    {
+     "surfaces": [
+      "api",
+      "cli",
+      "mcp"
+     ],
+     "tier": "read",
+     "name": "casu.status",
+     "description": "host status summary",
+     "cli": {
+      "verb": [
+       "casu",
+       "status"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/casu/status.json"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli",
+      "mcp"
+     ],
+     "tier": "read",
+     "name": "casu.audit",
+     "description": "cached host audit collectors + trends",
+     "cli": {
+      "verb": [
+       "casu",
+       "audit"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/casu/audit.json"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli"
+     ],
+     "tier": "publish",
+     "name": "casu.audit-run",
+     "description": "run collector subset, cooldown/single-flight",
+     "cli": {
+      "verb": [
+       "casu",
+       "audit"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/casu/audit/run.json"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "mcp"
+     ],
+     "tier": "read",
+     "name": "casu.registry-doctor",
+     "description": "published registry/doctor payload, stale labeled",
+     "api": {
+      "method": "GET",
+      "path": "/casu/registry-doctor.json"
+     }
+    }
+   ],
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": {
+    "header_s": 30,
+    "body_s": 30,
+    "preview_header_s": 30
+   },
+   "notes": "js core direct (src/server.js); python app.py shim deleted slice 5, rollback = revert casu commit + proxy to python host. audit scheduler stays timer/main-owned, module never starts a second one."
+  },
+  {
+   "name": "daily",
+   "isolation": "in-process",
+   "handler_style": "vercel-shim",
+   "cap_mb": 12,
+   "strip_prefix": "/daily",
+   "hosts": [
+    "daily.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/daily"
+   ],
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/daily/preview",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/daily/preview",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/daily/preview/.env",
+     "vars": []
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/daily/prod",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/daily/prod",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/daily/prod/.env",
+     "vars": []
+    }
+   },
+   "env_needs": [],
+   "operations": [
+    {
+     "name": "daily.cad-pems",
+     "description": "GET /cad-pems",
+     "api": {
+      "method": "GET",
+      "path": "/cad-pems"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    }
+   ],
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "vercel-shim tenant (slice 2), node-host parity env partition; secretless env_file."
+  },
+  {
+   "name": "dashboard",
+   "isolation": "in-process",
+   "handler_style": "vercel-shim",
+   "cap_mb": 12,
+   "strip_prefix": "/dashboard",
+   "hosts": [
+    "dashboard.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/dashboard"
+   ],
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/dashboard/preview",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/dashboard/preview",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/dashboard/preview/.env",
+     "vars": [
+      "DASHBOARD_STORE_FILE"
+     ]
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/dashboard/prod",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/dashboard/prod",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/dashboard/prod/.env",
+     "vars": [
+      "DASHBOARD_STORE_FILE"
+     ]
+    }
+   },
+   "env_needs": [
+    {
+     "name": "DASHBOARD_REFRESH_TOKEN",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "DASHBOARD_UI_PASSCODE_HASH",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "TASKS_BRIDGE_TOKEN",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "TASKS_READ_TOKEN",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "AGENDA_READ_TOKEN",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "DASHBOARD_TRAVEL_CONFIG",
+     "secret": false,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "DASHBOARD_STORE_FILE",
+     "secret": false,
+     "required": false,
+     "source": "env_file"
+    }
+   ],
+   "operations": [
+    {
+     "name": "dashboard.api-dashboard-health",
+     "description": "GET /api/dashboard/health",
+     "api": {
+      "method": "GET",
+      "path": "/api/dashboard/health"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    }
+   ],
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "vercel-shim tenant (slice 2), node-host parity env partition."
+  },
+  {
+   "name": "digest",
+   "isolation": "in-process",
+   "handler_style": "native",
+   "cap_mb": 8,
+   "strip_prefix": "/digest",
+   "hosts": [
+    "api.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/digest",
+    "/digest/health",
+    "/digest/manifest.json",
+    "/digest/latest.json",
+    "/digest/editions.json",
+    "/digest/editions/<date>.json",
+    "/digest/editions",
+    "/digest/.deploy-token"
+   ],
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/digest/preview",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/digest/preview",
+     "env_file": "/home/ubuntu/lazy-python-host/secrets/digest/preview/.env",
+     "vars": [
+      "DEPLOY_TOKEN_FILE",
+      "DIGEST_DB"
+     ]
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/digest/data",
+     "secret_dir": "/home/ubuntu/digest",
+     "env_file": "/home/ubuntu/digest/.env",
+     "vars": [
+      "DEPLOY_TOKEN_FILE",
+      "DIGEST_DB"
+     ]
+    }
+   },
+   "env_needs": [
+    {
+     "name": "DIGEST_WRITE_TOKEN",
+     "secret": true,
+     "required": true,
+     "source": "env_file"
+    },
+    {
+     "name": "DIGEST_DB",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "DEPLOY_TOKEN_FILE",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    }
+   ],
+   "operations": [
+    {
+     "surfaces": [
+      "api",
+      "cli",
+      "mcp"
+     ],
+     "tier": "read",
+     "name": "digest.health",
+     "description": "liveness + edition count/latest date",
+     "cli": {
+      "verb": [
+       "digest",
+       "health"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/digest/health"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli",
+      "mcp"
+     ],
+     "tier": "read",
+     "name": "digest.latest",
+     "description": "latest + previous edition + archive",
+     "cli": {
+      "verb": [
+       "digest",
+       "latest"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/digest/latest.json"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli",
+      "mcp"
+     ],
+     "tier": "read",
+     "name": "digest.editions",
+     "description": "archive list, newest first",
+     "cli": {
+      "verb": [
+       "digest",
+       "editions"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/digest/editions.json"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli",
+      "mcp"
+     ],
+     "tier": "read",
+     "name": "digest.edition",
+     "description": "one edition by date",
+     "cli": {
+      "verb": [
+       "digest",
+       "edition"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/digest/editions/<date>.json"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli"
+     ],
+     "tier": "publish",
+     "name": "digest.publish",
+     "description": "ingest one edition, upsert by date (bearer)",
+     "cli": {
+      "verb": [
+       "digest",
+       "publish"
+      ]
+     },
+     "api": {
+      "method": "POST",
+      "path": "/digest/editions"
+     }
+    }
+   ],
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "native port of digest-api/app.py (slice 3); bun:sqlite, same db file/schema."
+  },
+  {
+   "name": "discourse",
+   "isolation": "in-process",
+   "handler_style": "native",
+   "cap_mb": 10,
+   "strip_prefix": "/discourse",
+   "hosts": [
+    "discourse.preview.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/discourse"
+   ],
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/discourse-preview/data",
+     "secret_dir": "/home/ubuntu/discourse-preview",
+     "env_file": "/home/ubuntu/discourse-preview/.env",
+     "vars": [
+      "DISCOURSE_DB",
+      "DISCOURSE_DEPLOY_TOKEN_FILE"
+     ]
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/discourse/data",
+     "secret_dir": "/home/ubuntu/discourse",
+     "env_file": "/home/ubuntu/discourse/.env",
+     "vars": [
+      "DISCOURSE_DB",
+      "DISCOURSE_DEPLOY_TOKEN_FILE"
+     ]
+    }
+   },
+   "env_needs": [
+    {
+     "name": "DISCOURSE_WRITE_TOKEN",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    }
+   ],
+   "operations": [
+    {
+     "name": "discourse.discourse-health",
+     "description": "GET /discourse/health",
+     "api": {
+      "method": "GET",
+      "path": "/discourse/health"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "discourse.discourse-manifest-json",
+     "description": "GET /discourse/manifest.json",
+     "api": {
+      "method": "GET",
+      "path": "/discourse/manifest.json"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "discourse.discourse-index-json",
+     "description": "GET /discourse/index.json",
+     "api": {
+      "method": "GET",
+      "path": "/discourse/index.json"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "discourse.discourse-index-txt",
+     "description": "GET /discourse/index.txt",
+     "api": {
+      "method": "GET",
+      "path": "/discourse/index.txt"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "discourse.discourse-id-json",
+     "description": "GET /discourse/:id.json",
+     "api": {
+      "method": "GET",
+      "path": "/discourse/:id.json"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "discourse.discourse-id-txt",
+     "description": "GET /discourse/:id.txt",
+     "api": {
+      "method": "GET",
+      "path": "/discourse/:id.txt"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "discourse.discourse-id-turns-json",
+     "description": "GET /discourse/:id/turns.json",
+     "api": {
+      "method": "GET",
+      "path": "/discourse/:id/turns.json"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "discourse.discourse-id-fragment",
+     "description": "GET /discourse/:id/fragment",
+     "api": {
+      "method": "GET",
+      "path": "/discourse/:id/fragment"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "discourse.discourse",
+     "description": "POST /discourse",
+     "api": {
+      "method": "POST",
+      "path": "/discourse"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "discourse.discourse-id-revise",
+     "description": "POST /discourse/:id/revise",
+     "api": {
+      "method": "POST",
+      "path": "/discourse/:id/revise"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "discourse.discourse-id-turns",
+     "description": "POST /discourse/:id/turns",
+     "api": {
+      "method": "POST",
+      "path": "/discourse/:id/turns"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "discourse.discourse-id-publish",
+     "description": "POST /discourse/:id/publish",
+     "api": {
+      "method": "POST",
+      "path": "/discourse/:id/publish"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "discourse.discourse-id-commentary",
+     "description": "POST /discourse/:id/commentary",
+     "api": {
+      "method": "POST",
+      "path": "/discourse/:id/commentary"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "discourse.discourse-commentary-queue-json",
+     "description": "GET /discourse/commentary/queue.json",
+     "api": {
+      "method": "GET",
+      "path": "/discourse/commentary/queue.json"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "discourse.discourse-commentary-sweep",
+     "description": "POST /discourse/commentary/sweep",
+     "api": {
+      "method": "POST",
+      "path": "/discourse/commentary/sweep"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "discourse.discourse-commentary-drafts-id-approve",
+     "description": "POST /discourse/commentary/drafts/:id/approve",
+     "api": {
+      "method": "POST",
+      "path": "/discourse/commentary/drafts/:id/approve"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    }
+   ],
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "native port of discourse-api app.py; same sqlite db/schema, private discourses invisible on public reads, redaction on public reads. commentary rate-limit state is in-module."
+  },
+  {
+   "name": "hub",
+   "isolation": "in-process",
+   "handler_style": "vercel-shim",
+   "cap_mb": 12,
+   "strip_prefix": "/hub",
+   "hosts": [
+    "casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/hub"
+   ],
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/hub/preview",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/hub/preview",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/hub/preview/.env",
+     "vars": []
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/hub/prod",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/hub/prod",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/hub/prod/.env",
+     "vars": []
+    }
+   },
+   "env_needs": [],
+   "operations": [
+    {
+     "name": "hub.api-hub-runtime",
+     "description": "GET /api/hub-runtime",
+     "api": {
+      "method": "GET",
+      "path": "/api/hub-runtime"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    }
+   ],
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "vercel-shim tenant (slice 2), node-host parity env partition; secretless env_file."
+  },
+  {
+   "name": "music",
+   "isolation": "in-process",
+   "handler_style": "vercel-shim",
+   "cap_mb": 12,
+   "strip_prefix": "/music",
+   "hosts": [
+    "music.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/music"
+   ],
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/music/preview",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/music/preview",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/music/preview/.env",
+     "vars": [
+      "MUSIC_KV_FILE"
+     ]
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/music/prod",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/music/prod",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/music/prod/.env",
+     "vars": [
+      "MUSIC_KV_FILE"
+     ]
+    }
+   },
+   "env_needs": [],
+   "operations": [
+    {
+     "name": "music.api-music-counts",
+     "description": "GET /api/music/counts",
+     "api": {
+      "method": "GET",
+      "path": "/api/music/counts"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    }
+   ],
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "vercel-shim tenant (slice 2), node-host parity env partition; secretless env_file."
+  },
+  {
+   "name": "paste",
+   "isolation": "in-process",
+   "handler_style": "native",
+   "cap_mb": 12,
+   "strip_prefix": "/paste",
+   "hosts": [
+    "paste.casuconsulto.click"
+   ],
+   "host_dispatch": true,
+   "paths": [
+    "/",
+    "/api/",
+    "/api/pastes",
+    "/documents",
+    "/raw",
+    "/healthz"
+   ],
+   "envs": {
+    "prod": {
+     "data_dir": "/home/ubuntu/paste/data",
+     "secret_dir": "/home/ubuntu/paste/secrets",
+     "env_file": "/home/ubuntu/paste/.env",
+     "vars": [
+      "DEPLOY_TOKEN_FILE",
+      "PASTE_BASE_URL",
+      "PASTE_DB_PATH"
+     ]
+    }
+   },
+   "env_needs": [
+    {
+     "name": "PASTE_PASSCODE_HASH",
+     "secret": true,
+     "required": true,
+     "source": "env_file"
+    },
+    {
+     "name": "PASTE_DB_PATH",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "PASTE_BASE_URL",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "DEPLOY_TOKEN_FILE",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    }
+   ],
+   "operations": [
+    {
+     "surfaces": [
+      "cli",
+      "api",
+      "mcp"
+     ],
+     "tier": "write",
+     "name": "paste.create",
+     "description": "Create a paste on paste.casuconsulto.click (dpaste dialect) and return its url + metadata — never the content back. content is utf-8 text up to 2mb; title up to 200 chars; lexer is a highlighting key from a fixed allowlist (unknown degrades to plain text, never an error); slug is an optional lowercase [a-z0-9][a-z0-9-]{2,63} alias in the same namespace as the generated 8-char base62 id (taken/reserved slug refused); expires is onetime|never|3600|86400|604800|2592000|7776000 seconds (omit = 90d default); burn=true purges after the first non-creator read. read is public by link — the unguessable url is the capability — so create only content oz asked to share or output too long for the channel. secret-shaped content (private keys, known token shapes) returns warnings and flags the paste for oz; it never blocks. ids/slugs are never reused, even after delete.",
+     "cli": {
+      "verb": [
+       "paste",
+       "create"
+      ]
+     },
+     "api": {
+      "method": "POST",
+      "path": "/api/"
+     },
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "content": {
+        "type": "string",
+        "description": "paste body, utf-8 text, 2mb cap; never echoed back in the result",
+        "x-cli": {
+         "positional": 0
+        }
+       },
+       "title": {
+        "type": "string",
+        "description": "optional title, up to 200 chars",
+        "x-cli": {
+         "flag": "--title"
+        }
+       },
+       "lexer": {
+        "type": "string",
+        "description": "optional highlighting key (ruby, python, bash, ...); unknown degrades to plain text",
+        "x-cli": {
+         "flag": "--lexer"
+        }
+       },
+       "slug": {
+        "type": "string",
+        "description": "optional custom slug, lowercase [a-z0-9][a-z0-9-]{2,63}, not reserved; omit for id form only",
+        "x-cli": {
+         "flag": "--slug"
+        }
+       },
+       "expires": {
+        "type": "string",
+        "description": "optional expiry: onetime|never|3600|86400|604800|2592000|7776000 (seconds); omit = 90d",
+        "x-cli": {
+         "flag": "--expires"
+        }
+       },
+       "burn": {
+        "type": "boolean",
+        "description": "optional burn-after-read: first non-creator read serves, then purges",
+        "x-cli": {
+         "flag": "--burn"
+        }
+       }
+      },
+      "required": [
+       "content"
+      ]
+     },
+     "result_schema": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "slug": {
+        "type": "string"
+       },
+       "url": {
+        "type": "string"
+       },
+       "raw_url": {
+        "type": "string"
+       },
+       "lexer": {
+        "type": "string"
+       },
+       "title": {
+        "type": "string"
+       },
+       "expires_at": {
+        "type": "string"
+       },
+       "warnings": {
+        "type": "array"
+       }
+      }
+     }
+    },
+    {
+     "surfaces": [
+      "cli",
+      "api",
+      "mcp"
+     ],
+     "tier": "operator",
+     "name": "paste.list",
+     "description": "List pastes, metadata only: id, slug, title, language, created/expires, burn, disabled/deleted state, creator, view count, secret_flag — never a body. operator tier (manage scope); a create-only token (tcpbot's) cannot list. newest first, up to 200. read-only.",
+     "cli": {
+      "verb": [
+       "paste",
+       "list"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/api/pastes"
+     },
+     "input_schema": {
+      "type": "object",
+      "properties": {},
+      "required": []
+     },
+     "result_schema": {
+      "type": "object",
+      "properties": {
+       "pastes": {
+        "type": "array"
+       },
+       "count": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    {
+     "surfaces": [
+      "cli",
+      "api",
+      "mcp"
+     ],
+     "tier": "operator",
+     "name": "paste.disable",
+     "description": "Disable a paste by id or slug: reads serve 410, the tombstone keeps the id/slug namespace honest (never reused). operator tier (manage scope). use when a paste should stop resolving but the record should stay named.",
+     "cli": {
+      "verb": [
+       "paste",
+       "disable"
+      ]
+     },
+     "api": {
+      "method": "PATCH",
+      "path": "/api/pastes/<id>"
+     },
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "description": "paste id or slug to disable",
+        "x-cli": {
+         "positional": 0
+        }
+       }
+      },
+      "required": [
+       "id"
+      ]
+     },
+     "result_schema": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "disabled": {
+        "type": "boolean"
+       }
+      }
+     }
+    },
+    {
+     "surfaces": [
+      "cli",
+      "api",
+      "mcp"
+     ],
+     "tier": "operator",
+     "name": "paste.delete",
+     "description": "Delete a paste by id or slug: body purged, tombstone kept, id/slug never reused, reads serve 410. operator tier (manage scope). destructive and not undoable — disable instead when the record should stay readable to oz.",
+     "cli": {
+      "verb": [
+       "paste",
+       "delete"
+      ]
+     },
+     "api": {
+      "method": "DELETE",
+      "path": "/api/pastes/<id>"
+     },
+     "input_schema": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "description": "paste id or slug to delete (body purged)",
+        "x-cli": {
+         "positional": 0
+        }
+       }
+      },
+      "required": [
+       "id"
+      ]
+     },
+     "result_schema": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "deleted": {
+        "type": "boolean"
+       }
+      }
+     }
+    },
+    {
+     "surfaces": [
+      "cli",
+      "api"
+     ],
+     "tier": "read",
+     "name": "paste.doctor",
+     "description": "Paste service doctor: healthz reachable, token presence (never the value) and validity against the manage list, expiry/burn counts, secret-flagged pastes named by id. read-only. cli+api only — not an mcp tool.",
+     "cli": {
+      "verb": [
+       "paste",
+       "doctor"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/healthz"
+     },
+     "input_schema": {
+      "type": "object",
+      "properties": {},
+      "required": []
+     },
+     "result_schema": {
+      "type": "object",
+      "properties": {
+       "ok": {
+        "type": "boolean"
+       },
+       "flags": {
+        "type": "array"
+       },
+       "token_present": {
+        "type": "boolean"
+       }
+      }
+     }
+    }
+   ],
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "casu-paste module (dpaste dialect native, hastebin/ix shims, burn, scoped tokens); code tree /home/ubuntu/paste synced from casu-paste repo, entry there like casu/aohell. prod env only; preview refusal is honest (no preview paste store)."
+  },
+  {
+   "name": "player",
+   "isolation": "process",
+   "handler_style": "vercel-shim",
+   "cap_mb": 35,
+   "strip_prefix": "/player",
+   "hosts": [
+    "api.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/player"
+   ],
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/player/preview",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/player/preview",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/player/preview/.env",
+     "vars": [
+      "ADD_SERVICE_URL",
+      "LIBRARY_CACHE_FILE",
+      "PLAYER_RADIO_ANNOUNCE",
+      "PLAYER_STORE_FILE"
+     ]
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/player/prod",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/player/prod",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/player/prod/.env",
+     "vars": [
+      "ADD_SERVICE_URL",
+      "LIBRARY_CACHE_FILE",
+      "LIBRARY_SUBSCRIBE",
+      "PLAYER_STORE_FILE"
+     ]
+    }
+   },
+   "env_needs": [
+    {
+     "name": "PLAYER_OZ_PASSCODE_HASH",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "POND_MACHINE_TOKEN",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "BIDIPOQO_SUBMIT_TOKEN",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "PLAYER_COMMAND_KEY",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    }
+   ],
+   "operations": [
+    {
+     "name": "player.health",
+     "description": "GET /health",
+     "api": {
+      "method": "GET",
+      "path": "/health"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "player.radio-mp3",
+     "description": "GET /radio.mp3",
+     "api": {
+      "method": "GET",
+      "path": "/radio.mp3"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    }
+   ],
+   "pinned_envs": [
+    "prod"
+   ],
+   "streaming_paths": [
+    "/radio.mp3"
+   ],
+   "timeouts": null,
+   "notes": "pinned prod: timers/subscribe stream + radio.mp3 long-lived stream + warm(); env permanent. stays proxied to node host until process-isolation runner exists."
+  },
+  {
+   "name": "ransom",
+   "isolation": "in-process",
+   "handler_style": "native",
+   "cap_mb": 20,
+   "strip_prefix": "/ransom",
+   "hosts": [
+    "ransom.casuconsulto.click",
+    "ransom.preview.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/ransom",
+    "/ransom-preview"
+   ],
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/ransom/preview",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/ransom/preview",
+     "env_file": "/home/ubuntu/lazy-python-host/secrets/ransom/preview/.env",
+     "vars": [
+      "RANSOM_CODE_ROOT",
+      "RANSOM_RENDER_LOCK",
+      "RANSOM_ROOT",
+      "RANSOM_TENANT"
+     ]
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/ransom/prod",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/ransom/prod",
+     "env_file": "/home/ubuntu/lazy-python-host/secrets/ransom/prod/.env",
+     "vars": [
+      "RANSOM_CODE_ROOT",
+      "RANSOM_RENDER_LOCK",
+      "RANSOM_ROOT",
+      "RANSOM_TENANT"
+     ]
+    }
+   },
+   "env_needs": [
+    {
+     "name": "RANSOM_PASSCODE_HASH",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "RANSOM_GUEST_PASSCODE_HASH",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "RANSOM_GUEST2_PASSCODE_HASH",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "RANSOM_SERVICE_TOKEN",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    }
+   ],
+   "operations": [
+    {
+     "name": "ransom.root",
+     "description": "GET /",
+     "api": {
+      "method": "GET",
+      "path": "/"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "ransom.health",
+     "description": "GET /health",
+     "api": {
+      "method": "GET",
+      "path": "/health"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "ransom.api-me",
+     "description": "GET /api/me",
+     "api": {
+      "method": "GET",
+      "path": "/api/me"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "ransom.api-auth",
+     "description": "POST /api/auth",
+     "api": {
+      "method": "POST",
+      "path": "/api/auth"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "ransom.api-logout",
+     "description": "POST /api/logout",
+     "api": {
+      "method": "POST",
+      "path": "/api/logout"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "ransom.api-coverage",
+     "description": "GET /api/coverage",
+     "api": {
+      "method": "GET",
+      "path": "/api/coverage"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "ransom.api-corpus",
+     "description": "GET /api/corpus",
+     "api": {
+      "method": "GET",
+      "path": "/api/corpus"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "ransom.api-say",
+     "description": "POST /api/say",
+     "api": {
+      "method": "POST",
+      "path": "/api/say"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "ransom.api-flag",
+     "description": "POST /api/flag",
+     "api": {
+      "method": "POST",
+      "path": "/api/flag"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "ransom.renders-hash-wav",
+     "description": "GET /renders/:hash.wav",
+     "api": {
+      "method": "GET",
+      "path": "/renders/:hash.wav"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "ransom.assets",
+     "description": "GET /assets/*",
+     "api": {
+      "method": "GET",
+      "path": "/assets/*"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "ransom.og-image-png",
+     "description": "GET /og-image.png",
+     "api": {
+      "method": "GET",
+      "path": "/og-image.png"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    }
+   ],
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "native port of web/server.py tenant mode; say spawns the existing python render_worker.py (numpy stays out of this process), coverage aggregation runs in a worker thread on cache miss. same corpus db/blobs/renders/flags.db."
+  },
+  {
+   "name": "registry",
+   "isolation": "in-process",
+   "handler_style": "native",
+   "cap_mb": 8,
+   "strip_prefix": "/registry",
+   "hosts": [
+    "api.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/registry",
+    "/registry/health",
+    "/registry/manifest.json",
+    "/registry/projects.json",
+    "/registry/projects.txt",
+    "/registry/projects/<id>.json",
+    "/registry/projects/<id>.txt",
+    "/registry/github.json",
+    "/registry/github.txt",
+    "/registry/hub.json",
+    "/registry/categories.json",
+    "/registry/categories.txt",
+    "/registry/now.json",
+    "/registry/now.txt",
+    "/registry/fragments/hub-cards.html",
+    "/registry/v1/fragments/hub-cards.html",
+    "/registry/projects/<id>",
+    "/registry/github-overrides/<repo>",
+    "/registry/.deploy-token"
+   ],
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/registry-preview/data",
+     "secret_dir": "/home/ubuntu/registry-preview",
+     "env_file": "/home/ubuntu/registry-preview/.env",
+     "vars": [
+      "REGISTRY_DB",
+      "REGISTRY_DEPLOY_TOKEN_FILE",
+      "REGISTRY_SEED"
+     ]
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/registry/data",
+     "secret_dir": "/home/ubuntu/registry",
+     "env_file": "/home/ubuntu/registry/.env",
+     "vars": [
+      "REGISTRY_DB",
+      "REGISTRY_DEPLOY_TOKEN_FILE",
+      "REGISTRY_SEED"
+     ]
+    }
+   },
+   "env_needs": [
+    {
+     "name": "REGISTRY_WRITE_TOKEN",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "REGISTRY_DB",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "REGISTRY_SEED",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "REGISTRY_DEPLOY_TOKEN_FILE",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "REGISTRY_BASE",
+     "secret": false,
+     "required": false,
+     "source": "vars"
+    },
+    {
+     "name": "REGISTRY_GITHUB_TTL",
+     "secret": false,
+     "required": false,
+     "source": "env_file"
+    }
+   ],
+   "operations": [
+    {
+     "surfaces": [
+      "api",
+      "cli",
+      "mcp"
+     ],
+     "tier": "read",
+     "name": "registry.health",
+     "description": "liveness + visible project count",
+     "cli": {
+      "verb": [
+       "registry",
+       "health"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/registry/health"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli",
+      "mcp"
+     ],
+     "tier": "read",
+     "name": "registry.manifest",
+     "description": "service manifest with counts",
+     "cli": {
+      "verb": [
+       "registry",
+       "manifest"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/registry/manifest.json"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli",
+      "mcp"
+     ],
+     "tier": "read",
+     "name": "registry.projects",
+     "description": "visible projects + category counts",
+     "cli": {
+      "verb": [
+       "registry",
+       "projects"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/registry/projects.json"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli",
+      "mcp"
+     ],
+     "tier": "read",
+     "name": "registry.project",
+     "description": "one project record by id",
+     "cli": {
+      "verb": [
+       "registry",
+       "project"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/registry/projects/<id>.json"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli",
+      "mcp"
+     ],
+     "tier": "read",
+     "name": "registry.github",
+     "description": "computed github rows",
+     "cli": {
+      "verb": [
+       "registry",
+       "github"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/registry/github.json"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli",
+      "mcp"
+     ],
+     "tier": "read",
+     "name": "registry.hub",
+     "description": "seed-shaped hub bundle",
+     "cli": {
+      "verb": [
+       "registry",
+       "hub"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/registry/hub.json"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli",
+      "mcp"
+     ],
+     "tier": "read",
+     "name": "registry.categories",
+     "description": "category list",
+     "cli": {
+      "verb": [
+       "registry",
+       "categories"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/registry/categories.json"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli",
+      "mcp"
+     ],
+     "tier": "read",
+     "name": "registry.now",
+     "description": "now rows",
+     "cli": {
+      "verb": [
+       "registry",
+       "now"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/registry/now.json"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli"
+     ],
+     "tier": "publish",
+     "name": "registry.upsert-project",
+     "description": "upsert one project record (bearer)",
+     "cli": {
+      "verb": [
+       "registry",
+       "upsert-project"
+      ]
+     },
+     "api": {
+      "method": "PUT",
+      "path": "/registry/projects/<id>"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli"
+     ],
+     "tier": "destructive",
+     "name": "registry.hide-project",
+     "description": "soft-hide one project record (bearer)",
+     "cli": {
+      "verb": [
+       "registry",
+       "hide-project"
+      ]
+     },
+     "api": {
+      "method": "DELETE",
+      "path": "/registry/projects/<id>"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli"
+     ],
+     "tier": "publish",
+     "name": "registry.github-override",
+     "description": "description/language override (bearer)",
+     "cli": {
+      "verb": [
+       "registry",
+       "github-override"
+      ]
+     },
+     "api": {
+      "method": "PUT",
+      "path": "/registry/github-overrides/<repo>"
+     }
+    }
+   ],
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "native port of registry-api/app.py (slice 3); bun:sqlite, same db file/schema/seed. preview env sets no REGISTRY_BASE, so preview links name the prod base, same as the python tenant today."
+  },
+  {
+   "name": "rng",
+   "isolation": "in-process",
+   "handler_style": "vercel-shim",
+   "cap_mb": 12,
+   "strip_prefix": "/rng",
+   "hosts": [
+    "rng.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/rng"
+   ],
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/rng/preview",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/rng/preview",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/rng/preview/.env",
+     "vars": []
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/rng/prod",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/rng/prod",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/rng/prod/.env",
+     "vars": []
+    }
+   },
+   "env_needs": [],
+   "operations": [
+    {
+     "name": "rng.api-generate",
+     "description": "GET /api/generate",
+     "api": {
+      "method": "GET",
+      "path": "/api/generate"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    }
+   ],
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "vercel-shim tenant (slice 2), node-host parity env partition; secretless env_file."
+  },
+  {
+   "name": "switch-writer",
+   "isolation": "in-process",
+   "handler_style": "native",
+   "cap_mb": 25,
+   "strip_prefix": "/switch-writer",
+   "hosts": [
+    "api.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/switch-writer",
+    "/budget/switch"
+   ],
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-python-host/data/switch-writer/preview",
+     "secret_dir": "/home/ubuntu/lazy-python-host/secrets/switch-writer/preview",
+     "env_file": null,
+     "vars": [
+      "BUDGET_DB",
+      "BUDGET_TOKEN_FILE"
+     ]
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/deploy-budget/data",
+     "secret_dir": "/home/ubuntu/deploy-budget",
+     "env_file": null,
+     "vars": [
+      "BUDGET_DB",
+      "BUDGET_TOKEN_FILE"
+     ]
+    }
+   },
+   "env_needs": [
+    {
+     "name": "BUDGET_TOKEN",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "BUDGET_DB",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "BUDGET_TOKEN_FILE",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    }
+   ],
+   "operations": [
+    {
+     "name": "switch-writer.health",
+     "description": "GET /health",
+     "api": {
+      "method": "GET",
+      "path": "/health"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "switch-writer.switch-slug-mode",
+     "description": "GET /switch/:slug/mode",
+     "api": {
+      "method": "GET",
+      "path": "/switch/:slug/mode"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "switch-writer.switch",
+     "description": "GET /switch",
+     "api": {
+      "method": "GET",
+      "path": "/switch"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "switch-writer.switch-slug",
+     "description": "GET /switch/:slug",
+     "api": {
+      "method": "GET",
+      "path": "/switch/:slug"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "switch-writer.switch-slug",
+     "description": "POST /switch/:slug",
+     "api": {
+      "method": "POST",
+      "path": "/switch/:slug"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    }
+   ],
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "writer-only slice of deploy-budget; ingest/backup/ssr stay in the canonical budget unit. prod writes the canonical ledger db, token line only from the canonical .env."
+  },
+  {
+   "name": "tasks",
+   "isolation": "in-process",
+   "handler_style": "native",
+   "cap_mb": 12,
+   "strip_prefix": "/tasks",
+   "hosts": [
+    "tasks.preview.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/tasks"
+   ],
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/tasks-preview/data",
+     "secret_dir": "/home/ubuntu/tasks-preview",
+     "env_file": "/home/ubuntu/tasks-preview/.env",
+     "vars": [
+      "PASSKEY_STATE",
+      "TASKS_DATA_DIR",
+      "TASKS_DEPLOY_TOKEN_FILE",
+      "TASKS_SEED_FILE"
+     ]
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/tasks/data",
+     "secret_dir": "/home/ubuntu/tasks",
+     "env_file": "/home/ubuntu/tasks/.env",
+     "vars": [
+      "PASSKEY_STATE",
+      "TASKS_DATA_DIR",
+      "TASKS_DEPLOY_TOKEN_FILE",
+      "TASKS_SEED_FILE"
+     ]
+    }
+   },
+   "env_needs": [
+    {
+     "name": "TASKS_READ_TOKEN",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "TASKS_BRIDGE_TOKEN",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "TASKS_UI_PASSCODE_HASH",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "TASKS_UI_SECRET",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "BIDIPOQO_SUBMIT_TOKEN",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "TASKS_SEED_FILE",
+     "secret": false,
+     "required": false,
+     "source": "vars"
+    }
+   ],
+   "operations": [
+    {
+     "name": "tasks.tasks-health",
+     "description": "GET /tasks/health",
+     "api": {
+      "method": "GET",
+      "path": "/tasks/health"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "tasks.tasks",
+     "description": "GET /tasks",
+     "api": {
+      "method": "GET",
+      "path": "/tasks"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "tasks.tasks",
+     "description": "POST /tasks",
+     "api": {
+      "method": "POST",
+      "path": "/tasks"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "tasks.tasks-id",
+     "description": "GET /tasks/:id",
+     "api": {
+      "method": "GET",
+      "path": "/tasks/:id"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "tasks.tasks-id",
+     "description": "PATCH /tasks/:id",
+     "api": {
+      "method": "PATCH",
+      "path": "/tasks/:id"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "tasks.tasks-id-history",
+     "description": "GET /tasks/:id/history",
+     "api": {
+      "method": "GET",
+      "path": "/tasks/:id/history"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "tasks.tasks-export",
+     "description": "GET /tasks/export",
+     "api": {
+      "method": "GET",
+      "path": "/tasks/export"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "tasks.tasks-view",
+     "description": "GET /tasks/view",
+     "api": {
+      "method": "GET",
+      "path": "/tasks/view"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "tasks.tasks-auth",
+     "description": "POST /tasks/auth",
+     "api": {
+      "method": "POST",
+      "path": "/tasks/auth"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "tasks.tasks-auth-passkey-login-options",
+     "description": "POST /tasks/auth/passkey/login/options",
+     "api": {
+      "method": "POST",
+      "path": "/tasks/auth/passkey/login/options"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "tasks.tasks-auth-passkey-login-finish",
+     "description": "POST /tasks/auth/passkey/login/finish",
+     "api": {
+      "method": "POST",
+      "path": "/tasks/auth/passkey/login/finish"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "tasks.tasks-auth-passkey-register-options",
+     "description": "POST /tasks/auth/passkey/register/options",
+     "api": {
+      "method": "POST",
+      "path": "/tasks/auth/passkey/register/options"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "tasks.tasks-auth-passkey-register-finish",
+     "description": "POST /tasks/auth/passkey/register/finish",
+     "api": {
+      "method": "POST",
+      "path": "/tasks/auth/passkey/register/finish"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "tasks.tasks-id-dispatch",
+     "description": "POST /tasks/:id/dispatch",
+     "api": {
+      "method": "POST",
+      "path": "/tasks/:id/dispatch"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "tasks.tasks-id-check",
+     "description": "POST /tasks/:id/check",
+     "api": {
+      "method": "POST",
+      "path": "/tasks/:id/check"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "tasks.tasks-id-update",
+     "description": "POST /tasks/:id/update",
+     "api": {
+      "method": "POST",
+      "path": "/tasks/:id/update"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    }
+   ],
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "passkey registry shared prod/preview via PASSKEY_STATE, as today. TASKS_SEED_FILE is slice-4-only (seed.json lives in the tenant code tree; preview tree has none). dispatch submits to bidipoqo loopback as today."
+  },
+  {
+   "name": "themes",
+   "isolation": "worker",
+   "handler_style": "vercel-shim",
+   "cap_mb": 12,
+   "strip_prefix": "/themes",
+   "hosts": [
+    "themes.casuconsulto.click"
+   ],
+   "host_dispatch": false,
+   "paths": [
+    "/themes"
+   ],
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/themes/preview",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/themes/preview",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/themes/preview/.env",
+     "vars": []
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/themes/prod",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/themes/prod",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/themes/prod/.env",
+     "vars": []
+    }
+   },
+   "env_needs": [],
+   "operations": [
+    {
+     "name": "themes.healthz",
+     "description": "GET /healthz",
+     "api": {
+      "method": "GET",
+      "path": "/healthz"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "themes.catalogue-json",
+     "description": "GET /catalogue.json",
+     "api": {
+      "method": "GET",
+      "path": "/catalogue.json"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    }
+   ],
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "wrapper chdir()s process-global cwd around handler (catalogue resolved relative to cwd); in router process that races static serving. stays proxied until cwd-relative lookup fixed or worker runner exists."
+  }
+ ],
+ "totals": {
+  "modules": 21,
+  "cap_mb": 291,
+  "serveable_cap_mb": 244,
+  "operations": 129
+ }
+}

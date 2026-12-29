@@ -24,12 +24,13 @@ export default {
    "vars": {}
   }
  },
- "hosts": [],
+ "hosts": ["daily.casuconsulto.click"],
  "paths": [
   "/daily"
  ],
- "operations": [],
+ "operations": ["GET /cad-pems"],
+ "env_needs": [],
  "pinned_envs": [],
  "streaming_paths": [],
- "notes": ""
+ "notes": "vercel-shim tenant (slice 2), node-host parity env partition; secretless env_file."
 };

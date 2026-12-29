@@ -28,12 +28,13 @@ export default {
    }
   }
  },
- "hosts": [],
+ "hosts": ["dashboard.casuconsulto.click"],
  "paths": [
   "/dashboard"
  ],
- "operations": [],
+ "operations": ["GET /api/dashboard/health"],
+ "env_needs": [{"name": "DASHBOARD_REFRESH_TOKEN", "secret": true, "required": false, "source": "env_file"}, {"name": "DASHBOARD_UI_PASSCODE_HASH", "secret": true, "required": false, "source": "env_file"}, {"name": "TASKS_BRIDGE_TOKEN", "secret": true, "required": false, "source": "env_file"}, {"name": "TASKS_READ_TOKEN", "secret": true, "required": false, "source": "env_file"}, {"name": "AGENDA_READ_TOKEN", "secret": true, "required": false, "source": "env_file"}, {"name": "DASHBOARD_TRAVEL_CONFIG", "secret": false, "required": false, "source": "env_file"}, {"name": "DASHBOARD_STORE_FILE", "secret": false, "required": false, "source": "env_file"}],
  "pinned_envs": [],
  "streaming_paths": [],
- "notes": ""
+ "notes": "vercel-shim tenant (slice 2), node-host parity env partition."
 };

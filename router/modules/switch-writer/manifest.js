@@ -25,7 +25,7 @@ export default {
    }
   }
  },
- "hosts": [],
+ "hosts": ["api.casuconsulto.click"],
  "paths": [
   "/switch-writer",
   "/budget/switch"
@@ -37,6 +37,7 @@ export default {
   "GET /switch/:slug",
   "POST /switch/:slug"
  ],
+ "env_needs": [{"name": "BUDGET_TOKEN", "secret": true, "required": false, "source": "env_file"}, {"name": "BUDGET_DB", "secret": false, "required": true, "source": "vars"}, {"name": "BUDGET_TOKEN_FILE", "secret": false, "required": true, "source": "vars"}],
  "pinned_envs": [],
  "streaming_paths": [],
  "notes": "writer-only slice of deploy-budget; ingest/backup/ssr stay in the canonical budget unit. prod writes the canonical ledger db, token line only from the canonical .env."

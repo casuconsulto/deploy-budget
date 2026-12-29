@@ -34,11 +34,12 @@ export default {
    }
   }
  },
- "hosts": [],
+ "hosts": ["api.casuconsulto.click"],
  "paths": [
   "/player"
  ],
- "operations": [],
+ "operations": ["GET /health", "GET /radio.mp3"],
+ "env_needs": [{"name": "PLAYER_OZ_PASSCODE_HASH", "secret": true, "required": false, "source": "env_file"}, {"name": "POND_MACHINE_TOKEN", "secret": true, "required": false, "source": "env_file"}, {"name": "BIDIPOQO_SUBMIT_TOKEN", "secret": true, "required": false, "source": "env_file"}, {"name": "PLAYER_COMMAND_KEY", "secret": true, "required": false, "source": "env_file"}],
  "pinned_envs": [
   "prod"
  ],

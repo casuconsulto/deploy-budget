@@ -27,7 +27,7 @@ export default {
    }
   }
  },
- "hosts": [],
+ "hosts": ["api.casuconsulto.click"],
  "paths": [
   "/blog",
   "/blog-preview"
@@ -48,6 +48,7 @@ export default {
   "GET /blog/comments/queue.json",
   "POST /blog/comments/:id/moderate"
  ],
+ "env_needs": [{"name": "BLOG_WRITE_TOKEN", "secret": true, "required": false, "source": "env_file"}, {"name": "BLOG_DB", "secret": false, "required": true, "source": "vars"}, {"name": "BLOG_DEPLOY_TOKEN_FILE", "secret": false, "required": true, "source": "vars"}],
  "pinned_envs": [],
  "streaming_paths": [],
  "notes": "native port of blog/api app.py; same sqlite db/schema, draft gate by auth or draft_key, etag conditional reads."

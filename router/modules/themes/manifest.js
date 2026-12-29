@@ -24,11 +24,12 @@ export default {
    "vars": {}
   }
  },
- "hosts": [],
+ "hosts": ["themes.casuconsulto.click"],
  "paths": [
   "/themes"
  ],
- "operations": [],
+ "operations": ["GET /healthz", "GET /catalogue.json"],
+ "env_needs": [],
  "pinned_envs": [],
  "streaming_paths": [],
  "notes": "wrapper chdir()s process-global cwd around handler (catalogue resolved relative to cwd); in router process that races static serving. stays proxied until cwd-relative lookup fixed or worker runner exists."
