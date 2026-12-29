@@ -1721,10 +1721,12 @@
         "favicon.svg",
         "manifest.webmanifest",
         "icon-192.png",
-        "icon-512.png"
+        "icon-512.png",
+        "terrarium"
       ],
       "verify_urls": [
-        "https://themes.casuconsulto.click/"
+        "https://themes.casuconsulto.click/",
+        "https://themes.casuconsulto.click/terrarium/"
       ],
       "canonical_host": "themes.casuconsulto.click",
       "preview_label": "themes",
@@ -1811,7 +1813,8 @@
               "favicon.svg",
               "manifest.webmanifest",
               "icon-192.png",
-              "icon-512.png"
+              "icon-512.png",
+              "terrarium"
             ],
             "dst": "/srv/preview/themes/dist",
             "delete": false
