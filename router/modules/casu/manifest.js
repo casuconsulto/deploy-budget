@@ -24,6 +24,7 @@ export default {
     "preview": {
       "data_dir": "/home/ubuntu/casu-preview",
       "secret_dir": "/home/ubuntu/casu-preview",
+      "env_file": "/home/ubuntu/casu-preview/.env",
       "vars": {
         "CASU_AUDIT_STORE": "/home/ubuntu/casu-preview/audit-history.jsonl",
         "CASU_BASE": "/casu",
@@ -36,6 +37,7 @@ export default {
     "prod": {
       "data_dir": "/home/ubuntu/casu",
       "secret_dir": "/home/ubuntu/casu",
+      "env_file": "/home/ubuntu/casu/.env",
       "vars": {
         "CASU_AUDIT_STORE": "/home/ubuntu/casu/audit-history.jsonl",
         "CASU_BASE": "/casu",
