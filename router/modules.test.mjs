@@ -170,12 +170,13 @@ test('idle evict + hot cap admission', async () => {
   const host = new ModuleHost(await enumerateModules(modulesDir),
     { log: () => {}, idle_ttl_s: 10, hot_cap_mb: 24,
       now: () => now });
-  await host.dispatch('native1', 'prod', info('/native1/'));
-  await host.dispatch('shim1', 'prod', info('/shim1/'));
+  // consume bodies: refcount holds until stream done (slice 5)
+  await (await host.dispatch('native1', 'prod', info('/native1/'))).text();
+  await (await host.dispatch('shim1', 'prod', info('/shim1/'))).text();
   expect(host.residentCapMb()).toBe(24);
   // third module: coldest idle evicted to admit
   now += 1;
-  await host.dispatch('shim2', 'prod', info('/shim2/'));
+  await (await host.dispatch('shim2', 'prod', info('/shim2/'))).text();
   expect(host.residentCapMb()).toBe(24);
   const acct = host.accounting();
   expect(acct.tenants.some(t => t.evictions > 0

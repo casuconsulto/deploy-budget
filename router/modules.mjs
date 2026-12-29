@@ -1,4 +1,4 @@
-// module host (one-process bun estate slice 2,
+// module host (one-process bun estate slices 2+5,
 // specs/one-process-bun-estate.md): tenants as modules inside
 // the bun router process. modules/<name>/manifest.js enumerated
 // at boot; dispatch table discovered, never hand-maintained.
@@ -11,6 +11,7 @@
 //     envs: {prod: {data_dir, secret_dir, env_file, vars}, ...},
 //     hosts: [], paths: [], operations: [],   // tri-surface decl
 //     pinned_envs: [], streaming_paths: [], notes: '',
+//     timeouts: {header_s, body_s, preview_header_s},  // optional
 //   }
 //
 // native handler: async (req: Request, ctx) => Response,
@@ -26,10 +27,20 @@
 // process.env outside its handler (timers) is not partitionable
 // and must declare isolation worker/process instead.
 //
-// isolation honored: only 'in-process' serves here. worker /
-// process modules return null from dispatch and the router
-// proxies them to their existing host — never silently
-// downgraded to in-process.
+// isolation honored, never downgraded: 'in-process' serves on
+// the router loop; 'worker' + native serves in a bun Worker
+// thread per (name, env) via worker-entry.mjs (slice 5: own
+// event loop + heap, ctx.vars posted at init, response streamed
+// back chunk by chunk, client cancel drains in the worker so
+// generation can still canonize); 'worker' + vercel-shim and
+// 'process' return null and the router proxies them to their
+// existing host until a shim-in-worker / process runner exists.
+//
+// timeouts parity with the proxy path: manifest timeouts (or
+// router-passed header/body overrides, e.g. preview header
+// budget before prod fallback) bound head wait and body
+// inactivity. header timeout -> 502 (router fallback can fire);
+// body inactivity -> stream errors mid-body, truncation visible.
 //
 // lazy: dynamic import() on first hit per (name, env); idle
 // evict drops handler + require.cache under the entry dir
@@ -83,6 +94,13 @@ export function validateManifest(m, dirName) {
   for (const env of Object.keys(m.envs))
     if (!ENVS.includes(env)) bad(`unknown env ${env}`);
   if (!(m.cap_mb > 0)) bad('cap_mb must be positive');
+  if (m.timeouts !== undefined) {
+    if (!m.timeouts || typeof m.timeouts !== 'object')
+      bad('timeouts must be an object');
+    for (const k of ['header_s', 'body_s', 'preview_header_s'])
+      if (m.timeouts[k] !== undefined && !(m.timeouts[k] > 0))
+        bad(`timeouts.${k} must be positive`);
+  }
   return { isolation: 'in-process', handler_style: 'native',
     strip_prefix: `/${m.name}`, hosts: [], paths: [], operations: [],
     pinned_envs: [], streaming_paths: [], ...m };
@@ -122,7 +140,8 @@ export class ModuleHost {
     for (const m of manifests)
       for (const env of Object.keys(m.envs))
         this.instances.set(`${m.name}/${env}`, {
-          name: m.name, env, manifest: m, handler: null, refcount: 0,
+          name: m.name, env, manifest: m, handler: null, worker: null,
+          pending: new Map(), nextId: 1, refcount: 0,
           hits: 0, coldStarts: 0, evictions: 0, importMs: null,
           lastHit: null, loadedAt: null, hitsSinceLoad: 0,
           pinned: (m.pinned_envs || []).includes(env),
@@ -132,8 +151,21 @@ export class ModuleHost {
 
   canServe(name) {
     const m = this.manifests.get(name);
-    return Boolean(m && m.isolation === 'in-process');
+    if (!m) return false;
+    if (m.isolation === 'in-process') return true;
+    // worker runner speaks native (req, ctx); shim-in-worker owed
+    return m.isolation === 'worker' && m.handler_style === 'native';
   }
+
+  isolationOf(name) {
+    return this.manifests.get(name)?.isolation || null;
+  }
+
+  timeoutsFor(name) {
+    return this.manifests.get(name)?.timeouts || {};
+  }
+
+  resident(inst) { return Boolean(inst.handler || inst.worker); }
 
   log(event, fields = {}) {
     try {
@@ -145,7 +177,7 @@ export class ModuleHost {
   residentCapMb() {
     let sum = 0;
     for (const inst of this.instances.values())
-      if (inst.handler) sum += inst.manifest.cap_mb;
+      if (this.resident(inst)) sum += inst.manifest.cap_mb;
     return sum;
   }
 
@@ -201,17 +233,24 @@ export class ModuleHost {
 
   idleCandidates() {
     return [...this.instances.values()]
-      .filter((i) => i.handler && i.refcount === 0 && !i.pinned)
+      .filter((i) => this.resident(i) && i.refcount === 0 && !i.pinned)
       .sort((a, b) => (a.lastHit ?? 0) - (b.lastHit ?? 0)
         || b.manifest.cap_mb - a.manifest.cap_mb);
   }
 
   evict(inst, reason = 'manual') {
-    if (!inst.handler || inst.pinned) return false;
+    if (!this.resident(inst) || inst.pinned) return false;
     const dir = path.dirname(this.entryPath(inst) || '') + path.sep;
     let dropped = 0;
     for (const key of Object.keys(require.cache || {}))
       if (key.startsWith(dir)) { delete require.cache[key]; dropped += 1; }
+    if (inst.worker) {
+      for (const pend of inst.pending.values())
+        pend.fail(new Error(`module evicted (${reason})`));
+      inst.pending.clear();
+      try { inst.worker.terminate(); } catch { /* already gone */ }
+      inst.worker = null;
+    }
     inst.handler = null; inst.loadedAt = null;
     inst.evictions += 1; inst.lastEvictReason = reason;
     inst.hitsSinceLoad = 0;
@@ -223,7 +262,7 @@ export class ModuleHost {
   evictIdle() {
     const now = this.now(), evicted = [];
     for (const inst of this.instances.values()) {
-      if (!inst.handler || inst.refcount !== 0 || inst.pinned) continue;
+      if (!this.resident(inst) || inst.refcount !== 0 || inst.pinned) continue;
       if (inst.lastHit !== null && now - inst.lastHit >= this.idleTtlS)
         if (this.evict(inst, 'idle')) evicted.push(`${inst.name}/${inst.env}`);
     }
@@ -235,11 +274,158 @@ export class ModuleHost {
     return evicted;
   }
 
+  // worker spawn + init handshake (slice 5). vars posted once at
+  // init and re-posted when the env file / vars change, so secret
+  // rotation lands without an eviction. entry import failure or
+  // init timeout terminates the worker and refuses the hit.
+  async spawnWorker(inst, entry) {
+    const worker = new Worker(
+      new URL('./worker-entry.mjs', import.meta.url).href);
+    inst.worker = worker;
+    const vars = this.instanceVars(inst);
+    inst.varsJson = JSON.stringify(vars);
+    const ready = new Promise((resolve, reject) => {
+      inst.initResolve = resolve;
+      inst.initReject = reject;
+    });
+    worker.onmessage = (e) => this.workerMessage(inst, e.data);
+    worker.onerror = (e) => {
+      const err = new Error(e.message || 'worker error');
+      this.log('worker_error', { tenant: inst.name, env: inst.env,
+        error: err.message });
+      if (inst.initReject) { inst.initReject(err); inst.initReject = null; }
+      for (const pend of inst.pending.values()) pend.fail(err);
+      inst.pending.clear();
+      if (inst.worker === worker) {
+        inst.worker = null; inst.loadedAt = null;
+      }
+    };
+    const ecfg = inst.manifest.envs[inst.env] || {};
+    worker.postMessage({ type: 'init',
+      entry: pathToFileURL(entry).href,
+      tenant: inst.name, env: inst.env, vars,
+      dataDir: ecfg.data_dir || null,
+      secretDir: ecfg.secret_dir || null });
+    let timer = null;
+    try {
+      await Promise.race([ready, new Promise((_, rej) => {
+        timer = setTimeout(
+          () => rej(new Error('worker init timeout (30s)')), 30000);
+      })]);
+    } catch (e) {
+      try { worker.terminate(); } catch { /* gone */ }
+      if (inst.worker === worker) inst.worker = null;
+      throw e;
+    } finally {
+      if (timer) clearTimeout(timer);
+      inst.initResolve = null; inst.initReject = null;
+    }
+  }
+
+  workerMessage(inst, msg) {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'ready') { inst.initResolve?.(); return; }
+    if (msg.type === 'init_error') {
+      inst.initReject?.(new Error(msg.error || 'worker init failed'));
+      return;
+    }
+    if (msg.type === 'log') {
+      this.log('tenant', { tenant: inst.name, env: inst.env,
+        msg: msg.msg });
+      return;
+    }
+    const pend = inst.pending.get(msg.id);
+    if (!pend) return;
+    if (msg.type === 'head') pend.head(msg);
+    else if (msg.type === 'chunk') pend.chunk(msg.data);
+    else if (msg.type === 'end') { pend.end(); inst.pending.delete(msg.id); }
+    else if (msg.type === 'error') {
+      pend.fail(new Error(msg.error || 'worker handler failed'));
+      inst.pending.delete(msg.id);
+    }
+  }
+
+  // one request into the worker; resolves at head with a streamed
+  // body. cancel() tells the worker the client left; the worker
+  // drains the handler stream (canonize-on-disconnect parity)
+  // and stops posting chunks.
+  dispatchWorker(inst, inner, info) {
+    const vars = this.instanceVars(inst);
+    const varsJson = JSON.stringify(vars);
+    if (varsJson !== inst.varsJson) {
+      inst.varsJson = varsJson;
+      inst.worker.postMessage({ type: 'vars', vars });
+    }
+    const id = inst.nextId++;
+    let headResolve, headReject;
+    const headPromise = new Promise((res, rej) => {
+      headResolve = res; headReject = rej;
+    });
+    const queue = [];
+    let notify = null, done = false, failure = null, cancelled = false;
+    const wake = () => { if (notify) { const n = notify; notify = null; n(); } };
+    const pend = {
+      head: (msg) => headResolve(msg),
+      chunk: (data) => { if (!cancelled) queue.push(data); wake(); },
+      end: () => { done = true; wake(); },
+      fail: (err) => {
+        failure = err; done = true; wake();
+        headReject(err);
+      },
+    };
+    inst.pending.set(id, pend);
+    const headers = { ...info.headers };
+    delete headers['x-casu-tenant']; delete headers['x-casu-env'];
+    inst.worker.postMessage({ type: 'request', id,
+      method: info.method, path: inner, headers,
+      body: info.body && info.body.length
+        && info.method !== 'GET' && info.method !== 'HEAD'
+        ? new Uint8Array(info.body) : null,
+      clientIp: info.client_ip || null,
+      accounting: this.accounting() });
+    const cancel = () => {
+      if (cancelled) return;
+      cancelled = true;
+      try { inst.worker?.postMessage({ type: 'cancel', id }); }
+      catch { /* worker gone */ }
+      wake();
+    };
+    const body = new ReadableStream({
+      async pull(controller) {
+        for (;;) {
+          if (queue.length) {
+            controller.enqueue(queue.shift());
+            return;
+          }
+          if (failure) {
+            inst.pending.delete(id);
+            controller.error(failure);
+            return;
+          }
+          if (done || cancelled) {
+            inst.pending.delete(id);
+            controller.close();
+            return;
+          }
+          await new Promise((r) => { notify = r; });
+        }
+      },
+      cancel,
+    });
+    return { headPromise, body, cancel,
+      cleanup: () => inst.pending.delete(id) };
+  }
+
   async acquire(name, env) {
     const inst = this.instances.get(`${name}/${env}`);
     if (!inst) return { refusal: jsonResponse(403, { ok: false, error:
       `env '${env}' not declared for module '${name}'; refusing (no cross-env fallback)` }) };
-    if (!inst.handler) {
+    if (!this.resident(inst)) {
+      if (inst.loading) {
+        const refusal = await inst.loading;
+        if (refusal) return { refusal };
+        return this.acquire(name, env);
+      }
       const need = inst.manifest.cap_mb;
       if (need > this.hotCapMb)
         return { refusal: jsonResponse(503, { ok: false, error:
@@ -258,31 +444,42 @@ export class ModuleHost {
         return { refusal: jsonResponse(502, { ok: false, error:
           `module '${name}' has no entry for env '${env}'` }) };
       const t0 = this.now();
-      let handler;
-      try {
-        const load = async () => {
-          const mod = await import(pathToFileURL(entry).href);
-          return mod.default ?? mod;
-        };
-        handler = inst.manifest.handler_style === 'vercel-shim'
-          ? await this.serialized(() => this.withEnv(inst, load))
-          : await load();
-      } catch (e) {
-        this.log('load_failed', { tenant: name, env,
-          error: `${e.name}: ${e.message}` });
-        return { refusal: jsonResponse(502, { ok: false, error:
-          `module import failed: ${e.name}: ${e.message}` }) };
-      }
-      if (typeof handler !== 'function')
-        return { refusal: jsonResponse(502, { ok: false, error:
-          'module does not export a handler function' }) };
-      inst.handler = handler;
-      inst.coldStarts += 1;
-      inst.loadedAt = this.now();
-      inst.hitsSinceLoad = 0;
-      inst.importMs = Math.round((this.now() - t0) * 10000) / 10;
-      this.log('load', { tenant: name, env, cap_mb: need,
-        import_ms: inst.importMs });
+      const loadPromise = (async () => {
+        try {
+          if (inst.manifest.isolation === 'worker') {
+            await this.spawnWorker(inst, entry);
+          } else {
+            const load = async () => {
+              const mod = await import(pathToFileURL(entry).href);
+              return mod.default ?? mod;
+            };
+            const handler = inst.manifest.handler_style === 'vercel-shim'
+              ? await this.serialized(() => this.withEnv(inst, load))
+              : await load();
+            if (typeof handler !== 'function')
+              return jsonResponse(502, { ok: false, error:
+                'module does not export a handler function' });
+            inst.handler = handler;
+          }
+        } catch (e) {
+          this.log('load_failed', { tenant: name, env,
+            error: `${e.name}: ${e.message}` });
+          return jsonResponse(502, { ok: false, error:
+            `module import failed: ${e.name}: ${e.message}` });
+        }
+        inst.coldStarts += 1;
+        inst.loadedAt = this.now();
+        inst.hitsSinceLoad = 0;
+        inst.importMs = Math.round((this.now() - t0) * 10000) / 10;
+        this.log('load', { tenant: name, env, cap_mb: need,
+          isolation: inst.manifest.isolation,
+          import_ms: inst.importMs });
+        return null;
+      })();
+      inst.loading = loadPromise;
+      const refusal = await loadPromise;
+      inst.loading = null;
+      if (refusal) return { refusal };
     }
     inst.refcount += 1;
     inst.hits += 1;
@@ -304,9 +501,10 @@ export class ModuleHost {
     return run;
   }
 
-  ctxFor(inst) {
+  ctxFor(inst, info = {}) {
     const ecfg = inst.manifest.envs[inst.env] || {};
     return { tenant: inst.name, env: inst.env,
+      clientIp: info.client_ip || null,
       vars: this.instanceVars(inst),
       dataDir: ecfg.data_dir || null, secretDir: ecfg.secret_dir || null,
       log: (msg) => this.log('tenant', { tenant: inst.name, env: inst.env, msg }),
@@ -314,42 +512,134 @@ export class ModuleHost {
   }
 
   // info: {method, path (with tenant prefix), search, headers
-  // (plain object, lowercase), body: Buffer|null}
-  // returns Response, or null when isolation != in-process
+  // (plain object, lowercase), body: Buffer|null, client_ip,
+  // header_timeout_s, body_timeout_s}
+  // returns Response, or null when isolation cannot serve here
   // (caller proxies to the module's existing host).
   async dispatch(name, env, info) {
     const manifest = this.manifests.get(name);
-    if (!manifest || manifest.isolation !== 'in-process') return null;
+    if (!manifest || !this.canServe(name)) return null;
     if (!ENVS.includes(env))
       return jsonResponse(403, { ok: false, error:
         `unknown env assertion '${env}'; refusing` });
     const { inst, refusal } = await this.acquire(name, env);
     if (refusal) return refusal;
+    let released = false;
+    const releaseOnce = () => {
+      if (!released) { released = true; this.release(inst); }
+    };
     try {
-      const strip = manifest.strip_prefix || `/${name}`;
-      const inner = (info.path.startsWith(strip)
+      const strip = manifest.strip_prefix ?? `/${name}`;
+      const inner = (strip && info.path.startsWith(strip)
         ? info.path.slice(strip.length) || '/' : info.path)
         + (info.search || '');
-      if (manifest.handler_style === 'vercel-shim')
-        return await this.serialized(() =>
-          this.withEnv(inst, () => this.driveShim(inst, inner, info)));
-      const headers = { ...info.headers };
-      delete headers['x-casu-tenant']; delete headers['x-casu-env'];
-      const req = new Request(`http://modules.local${inner}`, {
-        method: info.method, headers,
-        body: info.body && info.body.length
-          && info.method !== 'GET' && info.method !== 'HEAD'
-          ? info.body : undefined });
-      const res = await inst.handler(req, this.ctxFor(inst));
-      if (!(res instanceof Response))
-        return jsonResponse(502, { ok: false, error:
-          'native module handler did not return a Response' });
-      return res;
+      const headerTimeoutS = info.header_timeout_s
+        ?? manifest.timeouts?.header_s ?? null;
+      const bodyTimeoutS = info.body_timeout_s
+        ?? manifest.timeouts?.body_s ?? null;
+      let cancelFn = null;
+      const produce = async () => {
+        if (manifest.isolation === 'worker') {
+          const w = this.dispatchWorker(inst, inner, info);
+          cancelFn = w.cancel;
+          let head;
+          try {
+            head = await w.headPromise;
+          } catch (e) {
+            w.cleanup();
+            throw e;
+          }
+          const hdrs = new Headers();
+          for (const [k, v] of head.headers) hdrs.append(k, v);
+          return new Response(
+            info.method === 'HEAD' ? null : w.body,
+            { status: head.status, headers: hdrs });
+        }
+        if (manifest.handler_style === 'vercel-shim')
+          return this.serialized(() =>
+            this.withEnv(inst, () => this.driveShim(inst, inner, info)));
+        const headers = { ...info.headers };
+        delete headers['x-casu-tenant']; delete headers['x-casu-env'];
+        const req = new Request(`http://modules.local${inner}`, {
+          method: info.method, headers,
+          body: info.body && info.body.length
+            && info.method !== 'GET' && info.method !== 'HEAD'
+            ? info.body : undefined });
+        const res = await inst.handler(req, this.ctxFor(inst, info));
+        if (!(res instanceof Response))
+          return jsonResponse(502, { ok: false, error:
+            'native module handler did not return a Response' });
+        return res;
+      };
+      let res;
+      if (headerTimeoutS) {
+        let timer = null;
+        const timedOut = Symbol('header-timeout');
+        res = await Promise.race([produce(), new Promise((r) => {
+          timer = setTimeout(() => r(timedOut), headerTimeoutS * 1000);
+        })]).finally(() => clearTimeout(timer));
+        if (res === timedOut) {
+          // worker: tell it the client left (drain parity).
+          // in-process: handler keeps running orphaned, named.
+          cancelFn?.();
+          this.log('header_timeout', { tenant: name, env,
+            header_timeout_s: headerTimeoutS });
+          releaseOnce();
+          return jsonResponse(502, { ok: false, error:
+            `module header timeout after ${headerTimeoutS}s` });
+        }
+      } else {
+        res = await produce();
+      }
+      if (!res.body) { releaseOnce(); return res; }
+      // hold the refcount until the body finishes/cancels/errors
+      // (streaming generation outlives dispatch), and bound body
+      // inactivity when declared: truncation stays visible.
+      const reader = res.body.getReader();
+      const wrapped = new ReadableStream({
+        async pull(controller) {
+          let timer = null;
+          try {
+            const read = reader.read();
+            const { done, value } = bodyTimeoutS
+              ? await Promise.race([read, new Promise((_, rej) => {
+                  timer = setTimeout(() => {
+                    cancelFn?.();
+                    rej(new Error('body inactivity timeout'));
+                  }, bodyTimeoutS * 1000);
+                })])
+              : await read;
+            if (done) { controller.close(); releaseOnce(); }
+            else controller.enqueue(value);
+          } catch (e) {
+            controller.error(e);
+            releaseOnce();
+          } finally {
+            if (timer) clearTimeout(timer);
+          }
+        },
+        cancel() {
+          cancelFn?.();
+          reader.cancel().catch(() => {});
+          releaseOnce();
+        },
+      });
+      return new Response(wrapped,
+        { status: res.status, headers: res.headers });
     } catch (e) {
+      releaseOnce();
       return jsonResponse(502, { ok: false, error:
         `module handler failed: ${e.name}: ${e.message}` });
-    } finally {
-      this.release(inst);
+    }
+  }
+
+  close() {
+    for (const inst of this.instances.values()) {
+      if (inst.worker) {
+        try { inst.worker.terminate(); } catch { /* gone */ }
+        inst.worker = null;
+      }
+      inst.handler = null;
     }
   }
 
@@ -432,7 +722,8 @@ export class ModuleHost {
       tenants: [...this.instances.values()]
         .sort((a, b) => `${a.name}/${a.env}`.localeCompare(`${b.name}/${b.env}`))
         .map((inst) => ({ tenant: inst.name, env: inst.env,
-          cap_mb: inst.manifest.cap_mb, resident: Boolean(inst.handler),
+          cap_mb: inst.manifest.cap_mb, resident: this.resident(inst),
+          worker: Boolean(inst.worker),
           pinned: inst.pinned, refcount: inst.refcount,
           hits: inst.hits, hits_since_load: inst.hitsSinceLoad,
           cold_starts: inst.coldStarts, evictions: inst.evictions,

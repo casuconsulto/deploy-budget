@@ -270,8 +270,9 @@ export function createRouter(cfg, port = 0, moduleHost = cfg._moduleHost || null
     if (segment && !tenant && segment !== '.deploy-token' && segment !== '__lazy')
       return sendBytes(req, 404, 'host-router: unknown lazy tenant\n', 'text/plain',
         { 'x-router': 'host-router' });
-    // slice 2: in-process module dispatch. isolation worker/
-    // process (or no manifest) falls through to proxy below.
+    // slice 2+5: module dispatch (in-process, or worker+native).
+    // isolation process / worker+shim (or no manifest) falls
+    // through to proxy below — never downgraded.
     if (moduleHost && tenant && moduleHost.canServe(tenant)
         && remainder !== '/__lazy/health'
         && !remainder.startsWith('/__lazy/')
@@ -279,10 +280,21 @@ export function createRouter(cfg, port = 0, moduleHost = cfg._moduleHost || null
       const hdrs = {};
       for (const [k, v] of req.headers.entries()) hdrs[k.toLowerCase()] = v;
       delete hdrs['x-casu-tenant']; delete hdrs['x-casu-env'];
+      const mt = moduleHost.timeoutsFor(tenant);
+      const explicitTimeout = timeoutS || (route.timeouts || {})[tenant]
+        || null;
       const res = await moduleHost.dispatch(tenant, env, {
         method: req.method, path: remainder,
         search: fwdQueryForModule(url, route, tenant, queryOverride),
-        headers: hdrs, body });
+        headers: hdrs, body,
+        client_ip: server?.requestIP(req)?.address || null,
+        // timeout parity with proxy path: preview header budget
+        // bounds the fallback decision, tenant timeout bounds
+        // header (non-fallback) + body inactivity
+        header_timeout_s: fallbackEnv
+          ? (previewTimeoutS ?? mt.preview_header_s ?? 30)
+          : (explicitTimeout ?? mt.header_s ?? null),
+        body_timeout_s: explicitTimeout ?? mt.body_s ?? null });
       if (res) {
         if (fallbackEnv && res.status >= 500
             && (req.method === 'GET' || req.method === 'HEAD')) {
@@ -301,7 +313,7 @@ export function createRouter(cfg, port = 0, moduleHost = cfg._moduleHost || null
         out.set('x-env-source', source || (forceEnv ? 'host'
           : query.get('env') ? 'query' : 'default'));
         out.set('x-router', 'host-router');
-        out.set('x-module-host', 'in-process');
+        out.set('x-module-host', moduleHost.isolationOf(tenant));
         const noBody = res.status === 204 || res.status === 304
           || req.method === 'HEAD';
         if (noBody) await res.body?.cancel();

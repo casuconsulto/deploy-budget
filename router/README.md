@@ -138,3 +138,39 @@ hot cap note: module host default hot cap is still 47mb;
 four cap-8 tenants plus resident shim tenants evict
 coldest-idle under admission, same mechanism as slice 2.
 raising the cap is a flip-time sizing call, not this slice.
+
+## slice 5: worker runner, aohell + casu (2026-12-28)
+
+`router/worker-entry.mjs` + worker support in `modules.mjs`:
+`isolation: worker` + native handler serves in a bun Worker
+thread per (name, env) — ctx.vars posted at init and re-posted
+on rotation, response streamed chunk by chunk, client cancel
+drains in the worker (generation canonizes), eviction
+terminates the thread, crash refuses the hit and respawns on
+next. worker+vercel-shim (themes) and process (player) still
+proxy — never downgraded. manifest `timeouts`
+{header_s, body_s, preview_header_s} plus router-passed
+explicit tenant/preview budgets bound head wait (502, so
+canonical-preview prod fallback fires) and body inactivity
+(stream errors, truncation visible) — proxy parity. response
+refcount holds until the body finishes/cancels, so streaming
+generation cannot be evicted mid-flight. `x-module-host`
+carries the isolation.
+
+aohell declares worker (cap 15, timeouts 240/240/30): long
+generation streams + baud + per-env state off the router
+loop, own heap, crash restarts the worker only; process
+isolation would pay a second bun base against the cap. js
+port lives in the aohell repo (`aohell/handler.js`), same
+sqlite canon as python. casu declares in-process (cap 30,
+strip_prefix "" — handler base /casu kept): js core direct
+module `src/server.js` in the casu repo, python `server/app.py`
+shim deleted there after parity tests; rollback is reverting
+that casu commit and proxying casu back to the python host.
+aohell rollback is the python tenant, unchanged. neither is
+deployed/flipped by this slice; modules stay default-off.
+
+tests: `bun test router/slice5-modules.test.mjs` (worker
+streaming/timeouts/cancel-drain/evict/rotation, real
+aohell+casu dispatch and router integration with local entry
+overrides, preview header-timeout fallback).
