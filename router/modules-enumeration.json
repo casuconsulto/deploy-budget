@@ -1027,7 +1027,7 @@
     "preview": {
      "data_dir": "/home/ubuntu/casu-preview",
      "secret_dir": "/home/ubuntu/casu-preview",
-     "env_file": null,
+     "env_file": "/home/ubuntu/casu-preview/.env",
      "vars": [
       "CASU_AUDIT_STORE",
       "CASU_BASE",
@@ -1040,7 +1040,7 @@
     "prod": {
      "data_dir": "/home/ubuntu/casu",
      "secret_dir": "/home/ubuntu/casu",
-     "env_file": null,
+     "env_file": "/home/ubuntu/casu/.env",
      "vars": [
       "CASU_AUDIT_STORE",
       "CASU_BASE",
@@ -2147,8 +2147,8 @@
   },
   {
    "name": "player",
-   "isolation": "process",
-   "handler_style": "vercel-shim",
+   "isolation": "in-process",
+   "handler_style": "native",
    "cap_mb": 35,
    "strip_prefix": "/player",
    "hosts": [
@@ -2234,14 +2234,12 @@
      "tier": "read"
     }
    ],
-   "pinned_envs": [
-    "prod"
-   ],
+   "pinned_envs": [],
    "streaming_paths": [
     "/radio.mp3"
    ],
    "timeouts": null,
-   "notes": "pinned prod: timers/subscribe stream + radio.mp3 long-lived stream + warm(); env permanent. stays proxied to node host until process-isolation runner exists."
+   "notes": "in-process under pin/lease: radio listener holds ctx.pin(radio-stream) with heartbeat, released on last disconnect; subscribe/warm on import; env applied permanent at load (node-host pinned parity, named deviation). rollback: isolation process + handler_style vercel-shim + entry tenant wrapper + pinned_envs [prod], restart."
   },
   {
    "name": "ransom",
@@ -3218,8 +3216,8 @@
   },
   {
    "name": "themes",
-   "isolation": "worker",
-   "handler_style": "vercel-shim",
+   "isolation": "in-process",
+   "handler_style": "native",
    "cap_mb": 12,
    "strip_prefix": "/themes",
    "hosts": [
@@ -3273,13 +3271,13 @@
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
-   "notes": "wrapper chdir()s process-global cwd around handler (catalogue resolved relative to cwd); in router process that races static serving. stays proxied until cwd-relative lookup fixed or worker runner exists."
+   "notes": "content injection: route(pathname, ctx.contentDir), absolute paths under injected root, no chdir. rollback: isolation worker + handler_style vercel-shim + entry tenant wrapper, restart."
   }
  ],
  "totals": {
   "modules": 21,
   "cap_mb": 291,
-  "serveable_cap_mb": 244,
+  "serveable_cap_mb": 291,
   "operations": 129
  }
 }

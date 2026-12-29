@@ -101,14 +101,13 @@ test('real manifests enumerate with named isolation', async () => {
   const byName = Object.fromEntries(ms.map(m => [m.name, m]));
   for (const [name, isolation] of Object.entries({
     daily: 'in-process', dashboard: 'in-process', hub: 'in-process',
-    music: 'in-process', player: 'process', rng: 'in-process',
-    themes: 'worker', // slice 2
+    music: 'in-process', player: 'in-process', rng: 'in-process',
+    themes: 'in-process', // pin/lease + content injection 2026-12-28
     blog: 'in-process', 'blog-web': 'in-process', cads: 'in-process',
     discourse: 'in-process', ransom: 'in-process',
     'switch-writer': 'in-process', tasks: 'in-process', // slice 4
   })) expect(byName[name]?.isolation).toBe(isolation);
-  const shim = ['daily', 'dashboard', 'hub', 'music', 'player',
-    'rng', 'themes'];
+  const shim = ['daily', 'dashboard', 'hub', 'music', 'rng'];
   for (const m of ms) {
     if (shim.includes(m.name)) {
       expect(m.handler_style).toBe('vercel-shim');

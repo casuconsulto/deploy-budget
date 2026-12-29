@@ -47,6 +47,17 @@
 // (esm graph may linger in loader cache; parity with node
 // host). hot cap admission evicts coldest idle, 503 when every
 // resident module is in flight. accounting mirrors lazy hosts.
+//
+// pin/lease (oz 2026-12-28): ctx.pin(reason, {ttl_s}) returns
+// {release, renew}; eviction (idle + hot-cap) only when idle
+// expired AND refcount 0 AND no active leases. leases expire
+// (default 900s) unless renewed, so a crashed handler cannot
+// pin forever; expiry + active pins are accounting-visible.
+// pinned counts as not-idle for watchdog/recycle (inFlight).
+// optional handler.dispose() runs on evict (fire-and-log).
+// ctx.contentDir = manifest env content_dir (content
+// injection: catalogue/content root declared per env, handler
+// resolves absolute paths under it, never chdir).
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -136,6 +147,7 @@ export class ModuleHost {
     // switch-writer 25 + ransom 20, plus anything else resident).
     this.hotCapMb = opts.hot_cap_mb ?? 122;
     this.idleTtlS = opts.idle_ttl_s ?? 720;
+    this.pinTtlS = opts.pin_ttl_s ?? 900;
     this.now = opts.now || (() => performance.now() / 1000);
     this.startedAt = this.now();
     this.logLine = opts.log || ((l) => console.log(`modules ${l}`));
@@ -149,6 +161,7 @@ export class ModuleHost {
           hits: 0, coldStarts: 0, evictions: 0, importMs: null,
           lastHit: null, loadedAt: null, hitsSinceLoad: 0,
           pinned: (m.pinned_envs || []).includes(env),
+          pins: new Map(), nextPinId: 1,
           lastEvictReason: null,
         });
   }
@@ -176,8 +189,54 @@ export class ModuleHost {
 
   inFlight() {
     let n = 0;
-    for (const inst of this.instances.values()) n += inst.refcount;
+    for (const inst of this.instances.values())
+      n += inst.refcount + this.activePins(inst).length;
     return n;
+  }
+
+  // prune expired leases; returns live ones. expiry is the
+  // crash guard: a handler that dies holding a pin loses it
+  // at ttl unless it renews (heartbeat).
+  activePins(inst) {
+    const now = this.now();
+    for (const [id, pin] of inst.pins)
+      if (now >= pin.expiresAt) {
+        inst.pins.delete(id);
+        this.log('pin_expired', { tenant: inst.name, env: inst.env,
+          reason: pin.reason });
+      }
+    return [...inst.pins.values()];
+  }
+
+  pin(inst, reason, opts = {}) {
+    const ttlS = opts.ttl_s > 0 ? opts.ttl_s : this.pinTtlS;
+    const id = inst.nextPinId++;
+    const lease = { id, reason: String(reason || 'unspecified'),
+      acquiredAt: this.now(), expiresAt: this.now() + ttlS, ttlS };
+    inst.pins.set(id, lease);
+    this.log('pin', { tenant: inst.name, env: inst.env,
+      reason: lease.reason, ttl_s: ttlS });
+    let released = false;
+    return {
+      reason: lease.reason,
+      get expiresAt() { return lease.expiresAt; },
+      renew: () => {
+        if (released || !inst.pins.has(id)) return false;
+        lease.expiresAt = this.now() + ttlS;
+        return true;
+      },
+      release: () => {
+        if (released) return false;
+        released = true;
+        const had = inst.pins.delete(id);
+        if (had) {
+          inst.lastHit = this.now();
+          this.log('pin_release', { tenant: inst.name,
+            env: inst.env, reason: lease.reason });
+        }
+        return had;
+      },
+    };
   }
 
   isolationOf(name) {
@@ -256,13 +315,26 @@ export class ModuleHost {
 
   idleCandidates() {
     return [...this.instances.values()]
-      .filter((i) => this.resident(i) && i.refcount === 0 && !i.pinned)
+      .filter((i) => this.resident(i) && i.refcount === 0 && !i.pinned
+        && this.activePins(i).length === 0)
       .sort((a, b) => (a.lastHit ?? 0) - (b.lastHit ?? 0)
         || b.manifest.cap_mb - a.manifest.cap_mb);
   }
 
   evict(inst, reason = 'manual') {
     if (!this.resident(inst) || inst.pinned) return false;
+    if (this.activePins(inst).length) return false;
+    if (inst.handler && typeof inst.handler.dispose === 'function') {
+      try {
+        const r = inst.handler.dispose();
+        if (r && r.catch) r.catch((e) => this.log('dispose_failed',
+          { tenant: inst.name, env: inst.env,
+            error: `${e.name}: ${e.message}` }));
+      } catch (e) {
+        this.log('dispose_failed', { tenant: inst.name,
+          env: inst.env, error: `${e.name}: ${e.message}` });
+      }
+    }
     const dir = path.dirname(this.entryPath(inst) || '') + path.sep;
     let dropped = 0;
     for (const key of Object.keys(require.cache || {}))
@@ -286,6 +358,7 @@ export class ModuleHost {
     const now = this.now(), evicted = [];
     for (const inst of this.instances.values()) {
       if (!this.resident(inst) || inst.refcount !== 0 || inst.pinned) continue;
+      if (this.activePins(inst).length) continue;
       if (inst.lastHit !== null && now - inst.lastHit >= this.idleTtlS)
         if (this.evict(inst, 'idle')) evicted.push(`${inst.name}/${inst.env}`);
     }
@@ -530,6 +603,8 @@ export class ModuleHost {
       clientIp: info.client_ip || null,
       vars: this.instanceVars(inst),
       dataDir: ecfg.data_dir || null, secretDir: ecfg.secret_dir || null,
+      contentDir: ecfg.content_dir || null,
+      pin: (reason, opts) => this.pin(inst, reason, opts),
       log: (msg) => this.log('tenant', { tenant: inst.name, env: inst.env, msg }),
       accounting: () => this.accounting() };
   }
@@ -748,6 +823,10 @@ export class ModuleHost {
           cap_mb: inst.manifest.cap_mb, resident: this.resident(inst),
           worker: Boolean(inst.worker),
           pinned: inst.pinned, refcount: inst.refcount,
+          pins: this.activePins(inst).map((pin) => ({
+            reason: pin.reason,
+            acquired_s_ago: Math.round((now - pin.acquiredAt) * 10) / 10,
+            expires_in_s: Math.round((pin.expiresAt - now) * 10) / 10 })),
           hits: inst.hits, hits_since_load: inst.hitsSinceLoad,
           cold_starts: inst.coldStarts, evictions: inst.evictions,
           last_evict_reason: inst.lastEvictReason,

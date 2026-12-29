@@ -286,3 +286,29 @@ file all kept — rollback is enable+start it and swap the router
 unit back to python, host_router.py stays in tree and synced).
 node host stays: player (process) and themes (worker+shim) still
 proxy there, never downgraded.
+
+## pin/lease + player/themes in-process (2026-12-28, oz)
+
+`ctx.pin(reason, {ttl_s})` lease: eviction (idle + hot-cap)
+only when idle expired AND refcount 0 AND no active leases.
+leases expire (default 900s) unless `renew()` heartbeat, so a
+crashed handler cannot pin forever; active pins + expiry are
+in `/__modules/accounting`; pinned counts as not-idle for
+watchdog/recycle. optional `handler.dispose()` on evict.
+
+player: native adapter over existing tenant tree
+(`ctx.contentDir`), streaming res, radio listener holds
+`pin('radio-stream')` (300s ttl, 60s heartbeat), released on
+last disconnect; idle player evicts normally. env_bridge
+declared: ctx.vars applied to process.env at load (tenant
+tree reads it in subscribe/radio; node-host pinned parity).
+subscribe loop has no stop hook in tenant tree — may outlive
+eviction, named. rollback: manifest back to
+process/vercel-shim/tenant-wrapper/pinned prod + restart.
+
+themes: content injection — catalogue root via
+`ctx.contentDir`, `route(pathname, root)` absolute paths, no
+chdir. rollback: manifest back to worker/vercel-shim/wrapper
++ restart.
+
+tests: `bun test router/pin-lease.test.mjs`.

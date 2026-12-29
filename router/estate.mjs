@@ -140,12 +140,15 @@ export async function doctorEstate(modulesDir) {
 
     // tenant code rules. shim tenants' code lives in their entry
     // trees (node-host parity, process.env partition by host);
-    // native tenant code in modules/<name>/ is held to ctx.vars.
+    // native tenant code in modules/<name>/ is held to ctx.vars,
+    // unless manifest declares env_bridge (adapter applies
+    // ctx.vars to process.env for legacy tenant tree that reads
+    // it in timers/streams; declared + noted, never silent).
     const dir = path.join(modulesDir, m.name);
     for (const file of tenantFiles(dir)) {
       const text = fs.readFileSync(file, 'utf8');
       const rel = path.relative(modulesDir, file);
-      if (m.handler_style === 'native' && /\bprocess\.env\b/.test(text))
+      if (m.handler_style === 'native' && !m.env_bridge && /\bprocess\.env\b/.test(text))
         flags.push({ kind: 'estate-process-env', module: m.name,
           detail: `${rel} reads process.env; ctx.vars is the partition` });
       for (const hit of text.matchAll(IMPORT_RE)) {

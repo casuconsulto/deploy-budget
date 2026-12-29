@@ -112,8 +112,8 @@ test('real slice5 manifests: aohell worker justified, casu js core', async () =>
   const host = new ModuleHost(ms, { log: () => {} });
   expect(host.canServe('aohell')).toBe(true);
   expect(host.canServe('casu')).toBe(true);
-  expect(host.canServe('themes')).toBe(false); // worker+shim proxied
-  expect(host.canServe('player')).toBe(false); // process proxied
+  expect(host.canServe('themes')).toBe(true); // content injection in-process
+  expect(host.canServe('player')).toBe(true); // pin/lease in-process
   host.close();
 });
 
