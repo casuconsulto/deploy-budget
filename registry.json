@@ -223,13 +223,13 @@
           ]
         },
         "health_urls": [
-          "https://paste.casuconsulto.click/healthz"
+          "https://api.casuconsulto.click/paste/healthz"
         ],
         "verify_urls": [
-          "https://paste.casuconsulto.click/healthz",
-          "https://paste.casuconsulto.click/og.png"
+          "https://api.casuconsulto.click/paste/healthz",
+          "https://api.casuconsulto.click/paste/og.png"
         ],
-        "token_verify_base": "https://paste.casuconsulto.click"
+        "token_verify_base": "https://api.casuconsulto.click/paste"
       }
     },
     "lazy-python-host": {
