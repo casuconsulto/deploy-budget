@@ -94,3 +94,47 @@ manifests, native+shim dispatch, partition serialization,
 isolation proxied, refusals, evict/hot cap, router integration).
 idle rss modules enabled, real router.json, no tenant imported:
 ~27mb (slice 1 router alone ~24mb).
+
+## cap-8 python tenants as native modules (slice 3, 2026-12-28)
+
+agenda, digest, affect, registry ported from their python
+`app.py` (agenda-api/digest-api/affect-api/registry-api) to
+`router/modules/<name>/index.js`, native `(req, ctx)`
+handlers, cap 8 each, in-process. manifests carry the
+enumeration shape (hosts/paths/operations in tri-surface
+declaration form, env_needs with secret flags, caps) and envs
+mirroring `tenant-hosts/python-tenants.json` exactly — same
+data/secret dirs and env files, so enabling modules serves
+the same state the python tenant serves, and disabling (or
+removing a manifest) returns the tenant to the python host
+proxy unchanged. that is the rollback; no deploy or flip in
+this slice, modules stay default-off.
+
+shared helpers in `router/modules/_shared.mjs`: python-shaped
+json (separators, ensure_ascii, float repr) so bodies and
+stored json match the python tenants byte for byte on the
+parity surface, html escaping, central-time iso stamps,
+501-for-unimplemented-method parity. digest/registry use
+bun:sqlite against the same db files/schemas; agenda cache
+is keyed by env (prod/preview share the module graph
+in-process; the python host had separate instances).
+
+parity: `bun test router/slice3-parity.test.mjs` runs the
+same fixture sequence against the python apps and the bun
+modules (status, body bytes with volatile timestamps
+normalized, content-type/cache/cors), plus stored-file/db
+row parity, agenda shaping/oauth guards, registry github
+stale path, manifest shape, router lazy-py dispatch. named
+deviations: json syntax-error message text (status and
+shape same), python float `42.0` prints as `42` (javascript
+numbers carry no int/float split), malformed-type payloads
+that crash the python handler (attribute errors) get
+normalized or refused here, 501 page follows current
+cpython wording, server/date headers are bun's. agenda
+provisioned google fetch and registry github fetch are
+covered by injected-fetcher tests, not live network parity.
+
+hot cap note: module host default hot cap is still 47mb;
+four cap-8 tenants plus resident shim tenants evict
+coldest-idle under admission, same mechanism as slice 2.
+raising the cap is a flip-time sizing call, not this slice.
