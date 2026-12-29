@@ -10215,6 +10215,177 @@
         "evidence": "library imported/vendored by consumers (casu, casu-mcp, services); no process, no host, nothing resident",
         "cap_mb": 0
       }
+    },
+    "dashboard-grammar": {
+      "manifest_version": 1,
+      "label": "dashboard-grammar",
+      "channels": [
+        "preview"
+      ],
+      "source_dir": "~/workspace/dashboard-grammar",
+      "preview_label": "dashboard-grammar",
+      "preview_host": "dashboard-grammar.preview.casuconsulto.click",
+      "preview_mode": "service-instance",
+      "preview_verify_urls": [
+        "https://dashboard-grammar.preview.casuconsulto.click/healthz",
+        "https://dashboard-grammar.preview.casuconsulto.click/login",
+        "https://dashboard-grammar.preview.casuconsulto.click/og.png"
+      ],
+      "preview_verify_checks": [
+        {
+          "url": "https://dashboard-grammar.preview.casuconsulto.click/login",
+          "contains": [
+            "dashboard grammar",
+            "og:image",
+            "use passkey"
+          ]
+        },
+        {
+          "url": "https://dashboard-grammar.preview.casuconsulto.click/healthz",
+          "contains": [
+            "\"service\":\"dashboard-grammar\"",
+            "\"ok\":true"
+          ]
+        },
+        {
+          "url": "https://dashboard-grammar.preview.casuconsulto.click/api/me",
+          "expect_status": 401
+        },
+        {
+          "url": "https://dashboard-grammar.preview.casuconsulto.click/view/demo",
+          "expect_status": 404
+        }
+      ],
+      "auth": {
+        "mode": "username+passcode+passkey",
+        "surfaces": [
+          {
+            "host": "dashboard-grammar.preview.casuconsulto.click",
+            "store": "/home/ubuntu/dashboard-grammar-preview/data/store.json",
+            "status_url": "https://dashboard-grammar.preview.casuconsulto.click/healthz",
+            "passkey_url": "https://dashboard-grammar.preview.casuconsulto.click/api/passkey/options"
+          }
+        ]
+      },
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/home/ubuntu/dashboard-grammar-preview",
+        "mkdirs": [
+          "data"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "src/"
+            ],
+            "dst": "src",
+            "delete": true
+          },
+          {
+            "src": [
+              "demo/"
+            ],
+            "dst": "demo",
+            "delete": true
+          },
+          {
+            "src": [
+              "templates/"
+            ],
+            "dst": "templates",
+            "delete": true
+          },
+          {
+            "src": [
+              "assets/"
+            ],
+            "dst": "assets",
+            "delete": true
+          },
+          {
+            "src": [
+              "docs/"
+            ],
+            "dst": "docs",
+            "delete": true
+          },
+          {
+            "src": [
+              "package.json",
+              "README.md"
+            ],
+            "dst": "",
+            "delete": false
+          }
+        ],
+        "remote_steps": [
+          [
+            "chmod",
+            "700",
+            "data"
+          ]
+        ],
+        "unit": {
+          "name": "dashboard-grammar-preview",
+          "user": "ubuntu",
+          "description": "dashboard grammar preview (synthetic demo, second-person surface)",
+          "working_directory": "/home/ubuntu/dashboard-grammar-preview",
+          "exec_start": [
+            "/home/ubuntu/.bun/bin/bun",
+            "src/server.js"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "enable": true,
+          "restart_service": true,
+          "sudo": true,
+          "memory_high_mb": 64,
+          "memory_max_mb": 128,
+          "memory_swap_max_mb": 64,
+          "environment": {
+            "HOST": "127.0.0.1",
+            "PORT": "8155",
+            "STORE_PATH": "/home/ubuntu/dashboard-grammar-preview/data/store.json",
+            "PASSKEY_RP_ID": "dashboard-grammar.preview.casuconsulto.click",
+            "PASSKEY_ORIGIN": "https://dashboard-grammar.preview.casuconsulto.click",
+            "SUPPORT_DOCS_PATH": "/home/ubuntu/dashboard-grammar-preview/docs/support.md",
+            "DEPLOY_TOKEN_FILE": "/home/ubuntu/dashboard-grammar-preview/.deploy-token"
+          }
+        },
+        "caddy": {
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true,
+          "snippets": [
+            {
+              "marker": "dashboard-grammar.preview.casuconsulto.click {",
+              "anchor": "api.casuconsulto.click {\n",
+              "position": "before",
+              "text": "# dashboard grammar preview (dec 28 2026; synthetic demo for second-person relay, preview opt-in)\ndashboard-grammar.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8155 {\n\t\tflush_interval -1\n\t}\n}\n\n"
+            }
+          ]
+        },
+        "health_urls": [
+          "https://dashboard-grammar.preview.casuconsulto.click/healthz"
+        ],
+        "verify_urls": [
+          "https://dashboard-grammar.preview.casuconsulto.click/healthz",
+          "https://dashboard-grammar.preview.casuconsulto.click/login"
+        ],
+        "token_verify_base": "https://dashboard-grammar.preview.casuconsulto.click"
+      },
+      "lazy": {
+        "mode": "always-on",
+        "cap_mb": 64,
+        "reason": "second-person synthetic demo must answer when Patch/Joe open it; bun service, memory-capped unit",
+        "evidence": "bun 1.4 service, no deps; rss to be measured live after first deploy"
+      },
+      "notes": "preview opt-in (oz 2026-12-28 ratified relay-to-Patch sequence; second-person surface): synthetic demo tenant only on the public preview host, provisioned by hand via seed-demo with a fresh passcode (env only, verifier at rest, never in repo/spec/spine). canonical dashboard.casuconsulto.click untouched, no flip; promotion to a canonical subdomain + registry canonical entry is oz's call. repo casuconsulto/dashboard-grammar. rollback = stop/disable unit + remove caddy block; data/store.json stays."
     }
   }
 }
