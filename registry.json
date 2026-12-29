@@ -155,6 +155,7 @@
       },
       "lazy": {
         "mode": "lazy-module",
+        "host_unit": "host-router",
         "cap_mb": 12,
         "idle_eviction": "12m",
         "evidence": "estate module in host-router bun process, import on first hit"
@@ -235,6 +236,7 @@
     "lazy-python-host": {
       "manifest_version": 1,
       "label": "lazy-python-host",
+      "retired": true,
       "channels": [
         "service"
       ],
@@ -3180,6 +3182,7 @@
       },
       "lazy": {
         "mode": "lazy-module",
+        "host_unit": "host-router",
         "evidence": "python api tenant, cold",
         "idle_eviction": "10-15m",
         "cap_mb": 8
@@ -3257,6 +3260,7 @@
       },
       "lazy": {
         "mode": "lazy-module",
+        "host_unit": "host-router",
         "evidence": "python api tenant; inventory agenda/digest/affect foot 32 total, cold",
         "idle_eviction": "10-15m",
         "cap_mb": 8
@@ -3346,6 +3350,7 @@
       },
       "lazy": {
         "mode": "lazy-module",
+        "host_unit": "host-router",
         "evidence": "python api tenant; cold, <10 req/day class",
         "idle_eviction": "10-15m",
         "cap_mb": 8
@@ -3569,6 +3574,7 @@
       ],
       "lazy": {
         "mode": "lazy-module",
+        "host_unit": "host-router",
         "evidence": "static frontend + api L cap20 (wave3 cap40 ceiling; measured host pss 20mb total with ransom prod+aohell preview resident, est module 62kb, coverage sql-aggregated+cached; cap20/env lets prod+preview co-reside under hot75) ec2 tenant, render K subprocess worker peak 49mb maxrss 14-word, chunked dsp; foot was 218",
         "idle_eviction": "10-15m",
         "cap_mb": 20
@@ -3710,6 +3716,7 @@
       },
       "lazy": {
         "mode": "lazy-module",
+        "host_unit": "host-router",
         "evidence": "static frontend + python api; aohell group foot 76, prod cold",
         "idle_eviction": "10-15m",
         "cap_mb": 15
@@ -3864,6 +3871,7 @@
       ],
       "lazy": {
         "mode": "lazy-module",
+        "host_unit": "host-router",
         "evidence": "python api tenant; foot 28 env pair",
         "idle_eviction": "10-15m",
         "cap_mb": 10
@@ -4256,6 +4264,7 @@
       ],
       "lazy": {
         "mode": "lazy-module",
+        "host_unit": "host-router",
         "evidence": "python tenant or static file + router; foot 33",
         "idle_eviction": "10-15m",
         "cap_mb": 8
@@ -4731,6 +4740,7 @@
       ],
       "lazy": {
         "mode": "lazy-module",
+        "host_unit": "host-router",
         "evidence": "python api tenant",
         "idle_eviction": "10-15m",
         "cap_mb": 10
@@ -4870,6 +4880,7 @@
       },
       "lazy": {
         "mode": "lazy-module",
+        "host_unit": "host-router",
         "evidence": "blog-web ssr tenant, per-env code trees, draft-key + fresh comments via api per request",
         "idle_eviction": "10-15m",
         "cap_mb": 8
@@ -5220,6 +5231,7 @@
       ],
       "lazy": {
         "mode": "lazy-module",
+        "host_unit": "host-router",
         "evidence": "python api tenant; cads foot 27 env pair",
         "idle_eviction": "10-15m",
         "cap_mb": 10
