@@ -312,3 +312,29 @@ chdir. rollback: manifest back to worker/vercel-shim/wrapper
 + restart.
 
 tests: `bun test router/pin-lease.test.mjs`.
+
+## enricher modules + admin/store (2026-12-28)
+
+manifest `enriches: [{point, precedence, targets}]` +
+`injection_points: [{name, required}]`; core points catalogue,
+sidebar, infra, og, help, static-overlay, headers, admin,
+admin/store. host `enrich(point, fn, fallback)`: highest
+precedence first, broken enricher logged + skipped, route
+serves unenriched. doctor `estate-enricher` flags nonexistent
+points, precedence conflicts, unfilled required points.
+themes declares catalogue enricher, behavior unchanged.
+
+admin (`modules/admin`) and store (`modules/store`) are
+separate modules: /admin generic admin from vendored
+per-property extensions (`admin.extension` in property
+manifest, host-mediated load), /admin/store sqlite explorer
+over declared `store.tables` (read-only default, writable
+declared, hide_columns never displayed). oz-session auth,
+mutations audited to data-dir admin-audit.jsonl, values never
+logged. router intercepts /admin* before tenant dispatch;
+property from ?property= or host declaration. mounts:
+property-local (paste.casuconsulto.click/admin[/store]) and
+aggregated api face (/host-router/admin?property=) for infra
+sidebar iframes. paste first tenant. rollback: remove
+admin/store manifests + redeploy host-router; properties
+unaffected. tests: `bun test router/enricher.test.mjs`.
