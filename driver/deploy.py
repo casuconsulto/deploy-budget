@@ -583,6 +583,9 @@ ENTRY_KEYS = frozenset({
     "dev_host", "dev_mode", "dev_verify_urls",
     "dev_verify_checks", "dev_service",
     "notes", "lazy", "auth",
+    # recorded standing deploy approval (oz dec 29 2026, tacitus
+    # corner); casu deploy gates read it, driver only admits the key.
+    "deploy_standing_approval",
 })
 PREVIEW_SERVICE_KEYS = frozenset({
     "ssh_host", "ssh_key", "ssh_options", "remote_dir",
