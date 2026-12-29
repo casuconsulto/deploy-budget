@@ -93,16 +93,38 @@ test('manifest validation refuses bad shapes loud', () => {
     envs: { prod: {} } }, 'z')).toThrow(/directory/);
 });
 
-test('real node-tenant manifests enumerate with named isolation', async () => {
+test('real manifests enumerate with named isolation', async () => {
   const ms = await enumerateModules(
     path.join(import.meta.dir, 'modules'));
-  expect(ms.map(m => `${m.name}:${m.isolation}`)).toEqual([
-    'daily:in-process', 'dashboard:in-process', 'hub:in-process',
-    'music:in-process', 'player:process', 'rng:in-process',
-    'themes:worker']);
+  // subset, not equality: slices 3/4 add native manifests in
+  // parallel; each slice's own tests pin its tenants.
+  const byName = Object.fromEntries(ms.map(m => [m.name, m]));
+  for (const [name, isolation] of Object.entries({
+    daily: 'in-process', dashboard: 'in-process', hub: 'in-process',
+    music: 'in-process', player: 'process', rng: 'in-process',
+    themes: 'worker', // slice 2
+    blog: 'in-process', 'blog-web': 'in-process', cads: 'in-process',
+    discourse: 'in-process', ransom: 'in-process',
+    'switch-writer': 'in-process', tasks: 'in-process', // slice 4
+  })) expect(byName[name]?.isolation).toBe(isolation);
+  const shim = ['daily', 'dashboard', 'hub', 'music', 'player',
+    'rng', 'themes'];
   for (const m of ms) {
-    expect(m.handler_style).toBe('vercel-shim');
-    expect(m.envs.prod.data_dir).toContain(m.name);
+    if (shim.includes(m.name)) {
+      expect(m.handler_style).toBe('vercel-shim');
+      expect(m.envs.prod.data_dir).toContain(m.name);
+    } else if (m.handler_style === 'native') {
+      // native modules ship with the router (manifest-relative
+      // index.js), except repo-owned modules declared by absolute
+      // entry path per env (slice 5: aohell handler.js, casu
+      // src/server.js js core).
+      const entries = typeof m.entry === 'string'
+        ? [m.entry] : Object.values(m.entry);
+      for (const e of entries)
+        expect(e === path.join(import.meta.dir, 'modules',
+          m.name, 'index.js') || (path.isAbsolute(e)
+          && e.endsWith('.js'))).toBe(true);
+    }
   }
   expect(ms.find(m => m.name === 'player').notes).toContain('stream');
   expect(ms.find(m => m.name === 'themes').notes).toContain('chdir');

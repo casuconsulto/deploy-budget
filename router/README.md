@@ -174,3 +174,73 @@ tests: `bun test router/slice5-modules.test.mjs` (worker
 streaming/timeouts/cancel-drain/evict/rotation, real
 aohell+casu dispatch and router integration with local entry
 overrides, preview header-timeout fallback).
+
+## slice 4: middle python tenants as native modules (2026-12-28)
+
+cads, discourse, blog, blog-web, tasks, ransom, switch-writer
+ported from their python tenants to
+`router/modules/<name>/{manifest.js,index.js}`, native
+`(req, ctx)` handlers, in-process, caps carried over from
+`tenant-hosts/python-tenants.json` (10/10/10/8/12/20/25).
+manifest envs mirror the tenant config exactly — same
+data/secret dirs, env files, vars — with two declared
+additions: blog-web `BLOG_WEB_ROOT` (assets + boot-snippet
+stay in the per-env tenant code tree) and tasks
+`TASKS_SEED_FILE` (seed.json lives in the tenant code tree;
+preview tree has none). tenant code reads ctx.vars only,
+never process.env. sqlite schemas/data dirs are the python
+tenants', so disabling modules (default) or removing a
+manifest returns each tenant to the python host proxy on
+the same state. that is the rollback; no deploy or flip in
+this slice.
+
+shared helpers in `router/modules/_shared/` (http, redact,
+tz): python-shaped json bodies, python json error wording
+where tenants echo it, redaction identical to redact.py,
+america/chicago stamps. slice 3's `_shared.mjs` overlaps in
+purpose; merging the two helper sets is later work.
+
+per tenant: cads battery/journal/lifelog with redacted
+public reads (capture.py chat parsing is not http surface,
+stays python-side). discourse private-invisible public
+reads, commentary intake/sweep/draft approval. blog posts/
+publications/comments/feeds with draft gate + etag reads;
+blog-web ssr byte-identical against a stub api (static
+export renderer not ported, ssr only). tasks passcode
+session + full passkey verifier port (ES256/EdDSA/RS256,
+attestation none + packed self, same registry file format
+and mode 600, shared prod/preview) + dispatch to bidipoqo
+loopback; seed bootstrap repaired (python seed insert
+binds 15 values to 19 columns and crashes a fresh store
+with seed.json). ransom tenant-mode shell/auth/coverage/
+corpus/flag; say spawns the existing python
+`web/render_worker.py` under `RANSOM_CODE_ROOT` (numpy
+never enters this process, same as the python tenant),
+coverage aggregation runs in a worker thread on cache
+miss so cold coverage cannot stall the router loop.
+switch-writer flips + ledger on the canonical db, token
+line only from the canonical .env.
+
+parity: `bun test router/slice4-*.test.mjs` drives the
+same fixture sequence at each python tenant and its bun
+module (status + body, volatile ids/timestamps normalized;
+blog-web byte-identical; tasks includes a real ES256
+enroll + login ceremony on both surfaces; ransom say
+covers refusal paths through the real render worker, no
+fixture blobs so no rendered-wav comparison). named
+deviations: 501 body is plain text, not the python html
+error page; malformed-type payloads that crash python
+handlers get a 400 here; client-ip fallback is
+x-forwarded-for or loopback/unknown (module ctx has no
+direct client ip); discourse commentary rate-limit state
+may survive module eviction (esm graph linger); python
+float `42.0` prints as `42`; tasks cors preflight cannot
+reach the module (router answers options itself) and
+trailing-slash redirect on /tasks/ collapses in strip.
+
+flip prerequisites (not this slice): registry sync_sets
+must carry router/modules + bun router to the box, unit
+command/env change, `ROUTER_MODULES=1`. hot cap default
+47mb is tight against slice 4 caps (switch 25 + ransom
+20 alone); raising `ROUTER_MODULES_HOT_CAP_MB` or
+re-measuring caps is a flip-time sizing call.
