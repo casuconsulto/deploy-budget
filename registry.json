@@ -6819,7 +6819,6 @@
       },
       "lazy": {
         "mode": "lazy-module",
-        "host_unit": "host-router",
         "cap_mb": 30,
         "idle_eviction": "10-15m",
         "evidence": "casu tenant module in host-router bun process"
