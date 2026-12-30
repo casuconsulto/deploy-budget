@@ -903,7 +903,7 @@
           }
         ],
         "unit": {
-          "name": "lazy-node-host",
+          "name": "host-router",
           "install": false,
           "restart_service": true,
           "sudo": true
@@ -5045,6 +5045,15 @@
       "channels": [
         "preview"
       ],
+      "deploy_standing_approval": {
+        "envs": [
+          "preview",
+          "prod"
+        ],
+        "by": "oz",
+        "date": "2026-12-29",
+        "words": "casu deploy tacitus should not require my approval; corner governance exception dec 14 2026"
+      },
       "build": [
         [
           "python3",
@@ -5073,7 +5082,8 @@
         "apple-touch-icon.png",
         "manifest.webmanifest",
         "sitemap.xml",
-        "robots.txt"
+        "robots.txt",
+        "404.html"
       ],
       "preview_verify_urls": [
         "https://tacitus.preview.casuconsulto.click/",
@@ -5086,7 +5096,7 @@
         "https://tacitus.preview.casuconsulto.click/notes/",
         "https://tacitus.preview.casuconsulto.click/feed.xml"
       ],
-      "notes": "tacitus's corner (oz dec 14 2026): shell+ssr toggle shape, prod deploy_set is vercel.json shell rewriting canonical to api.casuconsulto.click/ssr/tacitus/, content in prod ingest bundle + preview_set. born preview; governance exception: content, deploys, and the prod flip for THIS corner are tacitus's call (oz: 'it's your space do with it as you please'). static fallback local only, never deployed. repo casuconsulto/tacitus. split into pages dec 14 2026 (oz suggestion, tacitus call): front door + /lessons/ /wakeups/ (paginated 10/page, /page/N/) /experiments/ /shelf/ /letters/; preview_set carries every section dir \u2014 the set is the contract, a missing dir ships dead doors. dec 16 2026: /notes/ room added (notes to self, oz suggestion) \u2014 preview_set + verify urls extended same change; the set is the contract. dec 18 2026: /feed.xml atom feed added (wakeup #140) \u2014 preview_set + verify urls extended same change; the set is the contract. dec 20 2026: favicon.svg/.ico + apple-touch-icon.png added (wakeup #223, embed identity) \u2014 preview_set extended same change; the set is the contract. dec 20 2026: sitemap.xml + robots.txt added (wakeup #243, both 404d live) \u2014 preview_set extended same change; the set is the contract."
+      "notes": "tacitus's corner (oz dec 14 2026): shell+ssr toggle shape, prod deploy_set is vercel.json shell rewriting canonical to api.casuconsulto.click/ssr/tacitus/, content in prod ingest bundle + preview_set. born preview; governance exception: content, deploys, and the prod flip for THIS corner are tacitus's call (oz: 'it's your space do with it as you please'). static fallback local only, never deployed. repo casuconsulto/tacitus. split into pages dec 14 2026 (oz suggestion, tacitus call): front door + /lessons/ /wakeups/ (paginated 10/page, /page/N/) /experiments/ /shelf/ /letters/; preview_set carries every section dir \u2014 the set is the contract, a missing dir ships dead doors. dec 16 2026: /notes/ room added (notes to self, oz suggestion) \u2014 preview_set + verify urls extended same change; the set is the contract. dec 18 2026: /feed.xml atom feed added (wakeup #140) \u2014 preview_set + verify urls extended same change; the set is the contract. dec 20 2026: favicon.svg/.ico + apple-touch-icon.png added (wakeup #223, embed identity) \u2014 preview_set extended same change; the set is the contract. dec 20 2026: sitemap.xml + robots.txt added (wakeup #243, both 404d live) \u2014 preview_set extended same change; the set is the contract. dec 29 2026: 404.html added (wakeup #358) + deploy_standing_approval recorded (oz: casu deploy tacitus should not require my approval)."
     },
     "cads": {
       "label": "cads",
@@ -10196,18 +10206,26 @@
       "manifest_version": 1,
       "label": "delegate-fetch",
       "preview_mode": "manual",
-      "notes": "spec: specs repo delegate-fetch.md (oz 2026-12-28). generic fetch service, kind adapters youtube-transcript/article-text/media, scoped no-approval delegation, transitive routing over tailnet abyssinian-hops. built: casuconsulto/delegate-fetch public, v0.1.0 released; vm instance live 127.0.0.1:47835 v0.1.0 all three kinds, owed transcripts fetched+filed through it. owed installs: flyusa-32 (lenovo unreachable 2026-12-28, local-agent 502), cloud, ec2 (macbook someday); self-update from releases per spec. surfaces per spec: casu fetch verb + casu-mcp fetch module + casu delegate list owed (slice 5). manual preview_mode, no public surface ever (tailnet/loopback bind only).",
+      "notes": "spec: specs repo delegate-fetch.md (oz 2026-12-28). generic fetch service, kind adapters youtube-transcript/article-text/media, scoped no-approval delegation, transitive routing over tailnet abyssinian-hops. built: casuconsulto/delegate-fetch public, v0.1.0 python released, rewritten javascript/bun v0.2.0 (oz 2026-12-28 17:00); vm instance live 127.0.0.1:47835 v0.2.0 all three kinds, python v0.1.0 rollback target, owed transcripts fetched+filed through it. owed installs: flyusa-32 (lenovo unreachable 2026-12-28, local-agent 502), cloud, ec2 (macbook someday); self-update from releases per spec. surfaces per spec: casu fetch verb + casu-mcp fetch module + casu delegate list owed (slice 5). manual preview_mode, no public surface ever (tailnet/loopback bind only).",
       "instances": [
         {
           "name": "vm",
-          "version": "0.1.0",
+          "version": "0.2.0",
           "url": "http://127.0.0.1:47835",
           "bind": "127.0.0.1:47835",
           "bind_class": "loopback",
-          "kinds": ["youtube-transcript", "article-text", "media"]
+          "kinds": [
+            "youtube-transcript",
+            "article-text",
+            "media"
+          ]
         }
       ],
-      "planned_instances": ["flyusa-32", "cloud", "ec2"],
+      "planned_instances": [
+        "flyusa-32",
+        "cloud",
+        "ec2"
+      ],
       "lazy": {
         "mode": "always-on",
         "evidence": "vm instance live v0.1.0 loopback 2026-12-28; fleet installs owed flyusa-32/cloud/ec2",
@@ -10265,6 +10283,10 @@
         },
         {
           "url": "https://dashboard-grammar.preview.casuconsulto.click/view/demo",
+          "expect_status": 404
+        },
+        {
+          "url": "https://dashboard-grammar.preview.casuconsulto.click/view/oz",
           "expect_status": 404
         }
       ],
@@ -10341,6 +10363,31 @@
             "delete": false
           }
         ],
+        "env_files": [
+          {
+            "env_var": "DASHBOARD_PRODUCER_TOKEN",
+            "local": "~/.config/dashboard-grammar/producer-token",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "env_from_remote": [
+          {
+            "remote_env_file": "/home/ubuntu/lazy-node-host/secrets/dashboard/prod/.env",
+            "vars": {
+              "TASKS_BRIDGE_TOKEN": "TASKS_BRIDGE_TOKEN",
+              "TASKS_READ_TOKEN": "TASKS_READ_TOKEN"
+            },
+            "required": [
+              "TASKS_BRIDGE_TOKEN",
+              "TASKS_READ_TOKEN"
+            ]
+          }
+        ],
+        "env_header": [
+          "# dashboard-grammar preview env, assembled by deploy-budget driver; mode 600, never in git.",
+          "# oz parity-signoff tenant on preview reads live producer feed (login-only, public view off); same token sources as canonical."
+        ],
         "remote_steps": [
           [
             "chmod",
@@ -10351,7 +10398,8 @@
         "unit": {
           "name": "dashboard-grammar-preview",
           "user": "ubuntu",
-          "description": "dashboard grammar preview (synthetic demo, second-person surface)",
+          "description": "dashboard grammar preview (demo + oz parity signoff, login-only live data)",
+          "environment_file": "/home/ubuntu/dashboard-grammar-preview/.env",
           "working_directory": "/home/ubuntu/dashboard-grammar-preview",
           "exec_start": [
             "/home/ubuntu/.bun/bin/bun",
@@ -10568,6 +10616,86 @@
           }
         ],
         "token_verify_base": "https://dashboard.casuconsulto.click"
+      }
+    },
+    "casu-shell-toy": {
+      "manifest_version": 1,
+      "label": "casu-shell",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/casu-shell-toy",
+      "canonical_host": "casu-shell.toys.casuconsulto.click",
+      "preview_label": "casu-shell",
+      "preview_mode": "manual",
+      "verify_urls": [
+        "https://casu-shell.toys.casuconsulto.click/"
+      ],
+      "service": {
+        "ssh_host": "tacitus@cloud.casuconsulto.click",
+        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/srv/casu-shell-toy",
+        "sync_sets": [
+          {
+            "src": [
+              "server.js",
+              "helper.js",
+              "public",
+              "seed",
+              "units",
+              "install.sh",
+              "README.md",
+              "toy.json",
+              "package.json"
+            ],
+            "dst": "",
+            "delete": false
+          }
+        ],
+        "unit": {
+          "name": "casu-shell-toy",
+          "install": false,
+          "restart_service": true,
+          "sudo": true
+        },
+        "health_checks": [
+          {
+            "url": "https://casu-shell.toys.casuconsulto.click/healthz",
+            "expect_status": 200
+          }
+        ],
+        "verify_checks": [
+          {
+            "url": "https://casu-shell.toys.casuconsulto.click/healthz",
+            "expect_status": 200
+          }
+        ],
+        "token_verify_base": "https://casu-shell.toys.casuconsulto.click",
+        "remote_steps": [
+          [
+            "chmod",
+            "-R",
+            "a+rX",
+            "."
+          ],
+          [
+            "sudo",
+            "systemctl",
+            "restart",
+            "casu-shell-toy-helper"
+          ]
+        ]
+      },
+      "notes": "casu-shell toys web terminal (oz 2026-12-29): javascript service + root helper spawning real casu-shell per session in systemd RootDirectory jail on cloudzy, caddy block casu-shell.toys -> 127.0.0.1:8029, toy dir in toys repo for directory/tls ask. install.sh box setup; binary /usr/local/bin/casu-shell.",
+      "lazy": {
+        "mode": "always-on",
+        "evidence": "websocket terminal sessions held",
+        "reason": "websocket terminal sessions held",
+        "cap_mb": 64
       }
     }
   }
