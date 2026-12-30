@@ -6644,7 +6644,8 @@
       "source_dir": "~/workspace/casu",
       "verify_urls": [
         "https://api.casuconsulto.click/casu/health",
-        "https://api.casuconsulto.click/casu/manifest.json"
+        "https://api.casuconsulto.click/casu/manifest.json",
+          "https://api.casuconsulto.click/casu/egress/health"
       ],
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "casu-api",
@@ -6655,6 +6656,13 @@
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "remote_dir": "/home/ubuntu/casu",
+        "env_files": [
+          {"local": "~/.config/casu/CASU_QUEUE_TOKEN", "env_var": "CASU_QUEUE_TOKEN", "required": true},
+          {"local": "~/.config/casu/CASU_ERRORS_TOKEN", "env_var": "CASU_ERRORS_TOKEN", "required": true},
+          {"local": "~/.config/casu/CASU_UI_PASSCODE_HASH", "env_var": "CASU_UI_PASSCODE_HASH", "required": true},
+          {"local": "~/.config/casu/CASU_UI_SECRET", "env_var": "CASU_UI_SECRET", "required": true},
+          {"local": "~/.config/casu/CASU_EGRESS_TOKEN", "env_var": "CASU_EGRESS_TOKEN", "required": true, "generate_if_absent": true}
+        ],
         "sync_sets": [
           {
             "src": [
@@ -6662,7 +6670,8 @@
               "src/server-main.js",
               "src/errors.js",
               "src/logs.js",
-              "src/queue.js"
+              "src/queue.js",
+              "src/egress-proxy.js"
             ],
             "dst": "src"
           },
@@ -6699,7 +6708,8 @@
         ],
         "verify_urls": [
           "https://api.casuconsulto.click/casu/health",
-          "https://api.casuconsulto.click/casu/manifest.json"
+          "https://api.casuconsulto.click/casu/manifest.json",
+          "https://api.casuconsulto.click/casu/egress/health"
         ],
         "token_verify_base": "https://api.casuconsulto.click/casu"
       },
@@ -6707,6 +6717,13 @@
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "remote_dir": "/home/ubuntu/casu-preview",
+        "env_files": [
+          {"local": "~/.config/casu/CASU_QUEUE_TOKEN", "env_var": "CASU_QUEUE_TOKEN", "required": true},
+          {"local": "~/.config/casu/CASU_ERRORS_TOKEN", "env_var": "CASU_ERRORS_TOKEN", "required": true},
+          {"local": "~/.config/casu/CASU_UI_PASSCODE_HASH", "env_var": "CASU_UI_PASSCODE_HASH", "required": true},
+          {"local": "~/.config/casu/CASU_UI_SECRET", "env_var": "CASU_UI_SECRET", "required": true},
+          {"local": "~/.config/casu/CASU_EGRESS_TOKEN", "env_var": "CASU_EGRESS_TOKEN", "required": true, "generate_if_absent": true}
+        ],
         "sync_sets": [
           {
             "src": [
@@ -6714,7 +6731,8 @@
               "src/server-main.js",
               "src/errors.js",
               "src/logs.js",
-              "src/queue.js"
+              "src/queue.js",
+              "src/egress-proxy.js"
             ],
             "dst": "src"
           },
@@ -6764,6 +6782,108 @@
         "evidence": "casu server foot 108 x3 env copies, env as data",
         "idle_eviction": "10-15m",
         "cap_mb": 30
+      }
+    },
+    "egress-proxy": {
+      "manifest_version": 1,
+      "label": "egress-proxy",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/casu",
+      "verify_urls": [
+        "https://api.casuconsulto.click/casu/egress/health"
+      ],
+      "verify_checks": [
+        {
+          "url": "https://api.casuconsulto.click/casu/egress/health",
+          "contains": [
+            "egress-proxy",
+            "\"ok\": true"
+          ]
+        }
+      ],
+      "canonical_host": "api.casuconsulto.click",
+      "preview_label": "egress-proxy",
+      "preview_mode": "manual",
+      "notes": "deny-default egress proxy slice1 2026-12-30 (spec egress-proxy): casu server module surface api.casuconsulto.click/casu/egress/, shared casu tree/unit with casu-api (token at /casu/.deploy-token), store /home/ubuntu/casu/egress.json mode600, no seed grants, grant creation oz web tap only, cli never grants. rollback revert+redeploy casu-api/host-router, store survives.",
+      "auth": {
+        "mode": "passcode",
+        "surfaces": [
+          {
+            "host": "api.casuconsulto.click",
+            "store": "/home/ubuntu/casu/egress.json",
+            "status_url": "https://api.casuconsulto.click/casu/egress/health"
+          }
+        ]
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "host_unit": "host-router",
+        "cap_mb": 30,
+        "idle_eviction": "10-15m",
+        "evidence": "casu tenant module in host-router bun process"
+      },
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "remote_dir": "/home/ubuntu/casu",
+        "env_files": [
+          {
+            "local": "~/.config/casu/CASU_QUEUE_TOKEN",
+            "env_var": "CASU_QUEUE_TOKEN",
+            "required": true
+          },
+          {
+            "local": "~/.config/casu/CASU_ERRORS_TOKEN",
+            "env_var": "CASU_ERRORS_TOKEN",
+            "required": true
+          },
+          {
+            "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
+            "env_var": "CASU_UI_PASSCODE_HASH",
+            "required": true
+          },
+          {
+            "local": "~/.config/casu/CASU_UI_SECRET",
+            "env_var": "CASU_UI_SECRET",
+            "required": true
+          },
+          {
+            "local": "~/.config/casu/CASU_EGRESS_TOKEN",
+            "env_var": "CASU_EGRESS_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "src/server.js",
+              "src/server-main.js",
+              "src/errors.js",
+              "src/logs.js",
+              "src/queue.js",
+              "src/egress-proxy.js"
+            ],
+            "dst": "src"
+          },
+          {
+            "src": [
+              "server/README.md",
+              "server/casu.service"
+            ],
+            "dst": ""
+          }
+        ],
+        "unit_file": "casu.service",
+        "health_urls": [
+          "https://api.casuconsulto.click/casu/egress/health"
+        ],
+        "verify_urls": [
+          "https://api.casuconsulto.click/casu/egress/health"
+        ],
+        "token_verify_base": "https://api.casuconsulto.click/casu"
       }
     },
     "casu-host-cloudzy": {

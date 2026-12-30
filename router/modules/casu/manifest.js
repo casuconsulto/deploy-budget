@@ -33,7 +33,8 @@ export default {
         "CASU_REGISTRY_DOCTOR_FILE": "/home/ubuntu/casu-preview/registry-doctor.json",
         "CASU_SCAN_ROOT": "/home/ubuntu",
         "CASU_LOGS_STORE": "/home/ubuntu/casu-preview/snapshots/logs.db",
-        "CASU_LOGS_TOKENS_FILE": "/home/ubuntu/casu-preview/logs-tokens.json"
+        "CASU_LOGS_TOKENS_FILE": "/home/ubuntu/casu-preview/logs-tokens.json",
+        "CASU_EGRESS_STORE": "/home/ubuntu/casu-preview/egress.json"
       }
     },
     "prod": {
@@ -48,7 +49,8 @@ export default {
         "CASU_REGISTRY_DOCTOR_FILE": "/home/ubuntu/casu/registry-doctor.json",
         "CASU_SCAN_ROOT": "/home/ubuntu",
         "CASU_LOGS_STORE": "/home/ubuntu/casu/snapshots/logs.db",
-        "CASU_LOGS_TOKENS_FILE": "/home/ubuntu/casu/logs-tokens.json"
+        "CASU_LOGS_TOKENS_FILE": "/home/ubuntu/casu/logs-tokens.json",
+        "CASU_EGRESS_STORE": "/home/ubuntu/casu/egress.json"
       }
     }
   },
@@ -61,7 +63,10 @@ export default {
     "/casu/registry-doctor.json", "/casu/logs/ingest",
     "/casu/logs/events.json", "/casu/logs/problems.json",
     "/casu/errors/report", "/casu/queue/add", "/casu/queue/event",
-    "/casu/queue/state", "/casu/queue.json", "/casu/queue/aging.json"],
+    "/casu/queue/state", "/casu/queue.json", "/casu/queue/aging.json",
+    "/casu/egress/", "/casu/egress/health", "/casu/egress/fetch",
+    "/casu/egress/check", "/casu/egress/request",
+    "/casu/egress/status.json", "/casu/egress/pending.json"],
   "operations": [
     { "name": "casu.status", "description": "host status summary",
       "cli": { "verb": ["casu", "status"] },
@@ -76,6 +81,10 @@ export default {
       "description": "run collector subset, cooldown/single-flight",
       "cli": { "verb": ["casu", "audit"] },
       "api": { "method": "GET", "path": "/casu/audit/run.json" },
+      "surfaces": ["api", "cli"], "tier": "publish" },
+    { "name": "casu.egress", "description": "deny-default egress proxy queue/whitelist (oz web tap grants only)",
+      "cli": { "verb": ["casu", "egress"] },
+      "api": { "method": "GET", "path": "/casu/egress/health" },
       "surfaces": ["api", "cli"], "tier": "publish" },
     { "name": "casu.registry-doctor",
       "description": "published registry/doctor payload, stale labeled",
