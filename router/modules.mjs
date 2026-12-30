@@ -62,6 +62,27 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
+import { createLogger } from './log-producer.mjs';
+
+// central logging (spec central-logging slice 3): estate module
+// name -> enrolled property name (casu logs enroll). modules not
+// listed log local only until enrolled; never invent a token.
+export const LOG_PROPERTY = {
+  affect: 'affect-api', agenda: 'agenda', aohell: 'aohell',
+  blog: 'blog', 'blog-web': 'blog-shell', cads: 'cads',
+  casu: 'casu', daily: 'daily', dashboard: 'dashboard',
+  digest: 'digest-api', discourse: 'discourse', hub: 'projects-hub',
+  music: 'music', paste: 'paste', player: 'player-prod',
+  ransom: 'ransom', registry: 'registry', rng: 'rng',
+  tasks: 'tasks', themes: 'themes',
+};
+// host events forwarded central per tenant; unlisted stay local.
+const LOG_LEVEL = {
+  load_failed: 'error', worker_error: 'error',
+  enricher_failed: 'error', dispose_failed: 'error',
+  header_timeout: 'warning', pin_expired: 'warning',
+  load: 'info',
+};
 
 const require = createRequire(import.meta.url);
 const ISOLATIONS = ['in-process', 'worker', 'process'];
@@ -177,6 +198,12 @@ export class ModuleHost {
     this.now = opts.now || (() => performance.now() / 1000);
     this.startedAt = this.now();
     this.logLine = opts.log || ((l) => console.log(`modules ${l}`));
+    // per-property producer tokens (map property->bearer) + url;
+    // absent = local-only logging, dispatch unaffected.
+    this.logsTokens = opts.logs_tokens || {};
+    this.logsUrl = opts.logs_url || undefined;
+    this.logsFetch = opts.logs_fetch || undefined;
+    this.loggers = new Map();
     this.queue = Promise.resolve(); // shim process.env partition
     this.instances = new Map();
     for (const m of manifests)
@@ -329,11 +356,40 @@ export class ModuleHost {
 
   resident(inst) { return Boolean(inst.handler || inst.worker); }
 
+  loggerFor(moduleName) {
+    const property = LOG_PROPERTY[moduleName];
+    const token = property && this.logsTokens[property];
+    if (!token) return null;
+    if (!this.loggers.has(property)) {
+      try {
+        this.loggers.set(property, createLogger({ property, token,
+          ...(this.logsUrl ? { url: this.logsUrl } : {}),
+          ...(this.logsFetch ? { fetchFn: this.logsFetch } : {}) }));
+      } catch { return null; }
+    }
+    return this.loggers.get(property);
+  }
+
+  // central forward, fire-and-forget; producer buffers/redacts and
+  // never throws at the log site. local line always kept.
+  forwardLog(moduleName, level, kind, msg, fields = {}) {
+    try {
+      this.loggerFor(moduleName)?.log(level, kind, String(msg),
+        { module: moduleName, ...fields });
+    } catch { /* logging must never break dispatch */ }
+  }
+
   log(event, fields = {}) {
     try {
       this.logLine(JSON.stringify({ event,
         resident_cap_mb: this.residentCapMb(), ...fields }));
     } catch { /* logging must never break dispatch */ }
+    const level = LOG_LEVEL[event];
+    const tenant = fields.tenant || fields.module;
+    if (level && tenant)
+      this.forwardLog(tenant, level, `estate.${event}`,
+        fields.msg || event, { env: fields.env || null,
+          ...(fields.error ? { error: String(fields.error) } : {}) });
   }
 
   residentCapMb() {
@@ -693,7 +749,15 @@ export class ModuleHost {
       enrich: (pt, fn, fb) => this.enrich(pt, fn, fb),
       loadExtension: (n) => this.loadExtension(n, info.modules_dir),
       dispatchModule: (n, env2, info2) => this.dispatch(n, env2, info2),
-      log: (msg) => this.log('tenant', { tenant: inst.name, env: inst.env, msg }),
+      // ctx.log(msg[, level[, kind]]): local line + central
+      // producer; failure-shaped messages default error, rest info.
+      log: (msg, level, kind) => {
+        this.log('tenant', { tenant: inst.name, env: inst.env, msg });
+        this.forwardLog(inst.name,
+          level || (/\b(failed|error)\b/i.test(String(msg))
+            ? 'error' : 'info'),
+          kind || 'tenant.log', msg, { env: inst.env });
+      },
       accounting: () => this.accounting() };
   }
 

@@ -59,6 +59,7 @@
               "router/host_router.py",
               "router/host-router-bun.mjs",
               "router/modules.mjs",
+              "router/log-producer.mjs",
               "router/worker-entry.mjs",
               "router/estate.mjs",
               "router/modules-enumeration.json",
@@ -101,6 +102,7 @@
             "ROUTER_MODULES_HOT_CAP_MB": "122",
             "ROUTER_RECYCLE_RSS_MB": "160",
             "ROUTER_RECYCLE_UPTIME_S": "86400",
+            "CASU_LOGS_TOKENS_FILE": "/home/ubuntu/host-router/logs-tokens.json",
             "MALLOC_ARENA_MAX": "2"
           },
           "wanted_by": "multi-user.target",

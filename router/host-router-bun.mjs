@@ -722,9 +722,24 @@ if (import.meta.main) {
       || cfg.modules_dir || path.join(here, 'modules');
     cfg._modulesDir = dir;
     const manifests = await enumerateModules(dir);
+    // central logging producer tokens (spec central-logging
+    // slice 3): token map file outside git, mode 600 on box;
+    // absent/unreadable = local-only, never blocks boot. values
+    // never logged, count only.
+    let logsTokens = {};
+    const tokensFile = process.env.CASU_LOGS_TOKENS_FILE
+      || path.join(here, '..', 'logs-tokens.json');
+    try {
+      const parsed = JSON.parse(fs.readFileSync(tokensFile, 'utf8'));
+      logsTokens = parsed.tokens || parsed || {};
+    } catch { /* local-only logging */ }
     moduleHost = new ModuleHost(manifests, {
       hot_cap_mb: Number(process.env.ROUTER_MODULES_HOT_CAP_MB || 122),
-      idle_ttl_s: Number(process.env.ROUTER_MODULES_IDLE_TTL_S || 720) });
+      idle_ttl_s: Number(process.env.ROUTER_MODULES_IDLE_TTL_S || 720),
+      logs_tokens: logsTokens,
+      logs_url: process.env.CASU_LOGS_URL || undefined });
+    console.log(`logs: producer tokens for ${
+      Object.keys(logsTokens).length} properties`);
     console.log(`modules: ${manifests.map(m =>
       `${m.name}:${m.isolation}`).join(',')}`);
   }
