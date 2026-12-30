@@ -6647,7 +6647,10 @@
           {
             "src": [
               "src/server.js",
-              "src/server-main.js"
+              "src/server-main.js",
+              "src/errors.js",
+              "src/logs.js",
+              "src/queue.js"
             ],
             "dst": "src"
           },
@@ -6696,7 +6699,10 @@
           {
             "src": [
               "src/server.js",
-              "src/server-main.js"
+              "src/server-main.js",
+              "src/errors.js",
+              "src/logs.js",
+              "src/queue.js"
             ],
             "dst": "src"
           },

@@ -31,7 +31,9 @@ export default {
         "CASU_DEPLOY_TOKEN_FILE": "/home/ubuntu/casu-preview/.deploy-token",
         "CASU_HOST_LABEL": "ec2",
         "CASU_REGISTRY_DOCTOR_FILE": "/home/ubuntu/casu-preview/registry-doctor.json",
-        "CASU_SCAN_ROOT": "/home/ubuntu"
+        "CASU_SCAN_ROOT": "/home/ubuntu",
+        "CASU_LOGS_STORE": "/home/ubuntu/casu-preview/snapshots/logs.db",
+        "CASU_LOGS_TOKENS_FILE": "/home/ubuntu/casu-preview/logs-tokens.json"
       }
     },
     "prod": {
@@ -44,7 +46,9 @@ export default {
         "CASU_DEPLOY_TOKEN_FILE": "/home/ubuntu/casu/.deploy-token",
         "CASU_HOST_LABEL": "ec2",
         "CASU_REGISTRY_DOCTOR_FILE": "/home/ubuntu/casu/registry-doctor.json",
-        "CASU_SCAN_ROOT": "/home/ubuntu"
+        "CASU_SCAN_ROOT": "/home/ubuntu",
+        "CASU_LOGS_STORE": "/home/ubuntu/casu/snapshots/logs.db",
+        "CASU_LOGS_TOKENS_FILE": "/home/ubuntu/casu/logs-tokens.json"
       }
     }
   },
@@ -54,7 +58,10 @@ export default {
     "/casu/stores.json", "/casu/logs.json", "/casu/units.json",
     "/casu/manifest.json", "/casu/audit.json",
     "/casu/audit/run.json", "/casu/audit/history.json",
-    "/casu/registry-doctor.json"],
+    "/casu/registry-doctor.json", "/casu/logs/ingest",
+    "/casu/logs/events.json", "/casu/logs/problems.json",
+    "/casu/errors/report", "/casu/queue/add", "/casu/queue/event",
+    "/casu/queue/state", "/casu/queue.json", "/casu/queue/aging.json"],
   "operations": [
     { "name": "casu.status", "description": "host status summary",
       "cli": { "verb": ["casu", "status"] },
