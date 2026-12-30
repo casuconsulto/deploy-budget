@@ -177,7 +177,8 @@
   "tacitus": {
    "canonical_host": "tacitus.casuconsulto.click",
    "preview_origin": "https://tacitus.preview.casuconsulto.click",
-   "prod_bundle": "tacitus"
+   "prod_bundle": "tacitus",
+   "not_found": "404.html"
   },
   "ai-or-nah": {
    "canonical_host": "ai-or-nah.casuconsulto.click",

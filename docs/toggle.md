@@ -148,7 +148,11 @@ becomes rare (rewrite/api changes only, budgeted, oz-approved
 in daytime per the dec 12 deploy rule).
 
 extensionless paths fall back to the bundle's `index.html`
-(spa shape); everything else 404s honestly.
+(spa shape); everything else 404s honestly. multi-page
+projects opt out per project with `"not_found": "404.html"`
+in ssr-projects.json (tacitus, dec 29 2026): the root-index
+fallback drops out of the candidate chain and misses serve
+that bundle page with a real 404 status.
 
 ## onboarding a project
 

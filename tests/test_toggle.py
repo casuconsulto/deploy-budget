@@ -141,6 +141,11 @@ class ToggleCase(unittest.TestCase):
                             "paths": ["/"],
                             "preview_url": "http://127.0.0.1:1/runtime",
                             "prod_url": "http://127.0.0.1:1/runtime"}},
+            "corner": {"canonical_host":
+                       "tacitus.casuconsulto.click",
+                       "preview_origin": preview_origin,
+                       "prod_bundle": "rng",
+                       "not_found": "404.html"},
             "mw": {"canonical_host": "mw.casuconsulto.click",
                    "preview_origin": "http://127.0.0.1:1",
                    "prod_bundle": None,
@@ -155,6 +160,7 @@ class ToggleCase(unittest.TestCase):
         root = ingest.ingest_root(cls.db)
         result = ingest.submit(conn, root, "rng", bundle_bytes({
             "index.html": b"<html><body>prod rng</body></html>",
+            "404.html": b"<html><body>no such room</body></html>",
             "view.html": b"<html><body>prod view</body></html>",
             "sub/index.html": b"<html><body>prod sub</body></html>",
             ".deploy-token": b"token=rng-prodtoken\n",
@@ -399,6 +405,27 @@ class TestSsrRouter(ToggleCase):
         status, _, body = self.get("/ssr/rng/no-such-page")
         self.assertEqual(status, 200)
         self.assertIn(b"prod rng", body)
+
+    def test_not_found_opt_out(self):
+        # not_found project (tacitus corner): unknown paths are
+        # honest 404s with the bundle's 404 page, never the
+        # root spa fallback; known paths unchanged. rng (no
+        # opt-out) keeps the fallback, asserted above.
+        for path in ("/ssr/corner/no-such-page",
+                     "/ssr/corner/nope/",
+                     "/ssr/corner/missing.html"):
+            status, headers, body = self.get(path)
+            self.assertEqual(status, 404, path)
+            self.assertIn(b"no such room", body, path)
+            self.assertEqual(headers["X-Served-From"], "prod")
+        for path, marker in (("/ssr/corner/", b"prod rng"),
+                             ("/ssr/corner/view", b"prod view"),
+                             ("/ssr/corner/sub/", b"prod sub"),
+                             ("/ssr/corner/404.html",
+                              b"no such room")):
+            status, _, body = self.get(path)
+            self.assertEqual(status, 200, path)
+            self.assertIn(marker, body, path)
 
     def test_prod_extensionless_html(self):
         # dashboard /view -> view.html in the bundle, not the

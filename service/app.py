@@ -1845,13 +1845,20 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return fetched
 
-    def _serve_prod_bundle(self, conn, config, relpath):
-        """(status, ctype, body, bundle_id) from the active ingest
-        bundle; extensionless paths serve <path>.html when the
-        bundle has it (dashboard /view -> view.html), directory
-        paths serve their own index.html, other extensionless
-        paths fall back to the root index (spa shape)."""
-        root = self._ingest_root()
+    @staticmethod
+    def _bundle_candidates(config, relpath):
+        """Prod-bundle candidate chain for one path.
+
+        Extensionless paths serve <path>.html when the bundle
+        has it (dashboard /view -> view.html), directory paths
+        serve their own index.html, other extensionless paths
+        fall back to the root index (spa shape) — unless the
+        project opts out with not_found: <bundle path> in
+        ssr-projects.json (tacitus corner, dec 29 2026: a
+        multi-page site, unknown paths are honest 404s, not
+        the front door). Opt-out drops only the root-index
+        fallback; exact/.html/directory candidates unchanged.
+        """
         candidates = [relpath] if relpath else ["index.html"]
         if relpath and not is_probe_path(relpath) and \
                 "." not in relpath.rsplit("/", 1)[-1]:
@@ -1860,13 +1867,29 @@ class Handler(BaseHTTPRequestHandler):
             # multi-page static bundles (hub): /hardchats/ is
             # hardchats/index.html, not the root page
             candidates.append(relpath.rstrip("/") + "/index.html")
-            candidates.append("index.html")
-        for candidate in candidates:
+            if not config.get("not_found"):
+                candidates.append("index.html")
+        return candidates
+
+    def _serve_prod_bundle(self, conn, config, relpath):
+        """(status, ctype, body, bundle_id) from the active ingest
+        bundle; candidate chain per _bundle_candidates. A miss
+        on a not_found project serves that bundle page with a
+        real 404 status."""
+        root = self._ingest_root()
+        for candidate in self._bundle_candidates(config, relpath):
             found = ingest_channel.active_file(
                 conn, root, config["prod_bundle"], candidate)
             if found is not None:
                 data, ctype, bundle_id, _sha = found
                 return 200, ctype, data, bundle_id
+        not_found = config.get("not_found")
+        if not_found:
+            found = ingest_channel.active_file(
+                conn, root, config["prod_bundle"], not_found)
+            if found is not None:
+                data, ctype, bundle_id, _sha = found
+                return 404, ctype, data, bundle_id
         return 404, "text/html; charset=utf-8", (
             b"<!doctype html><title>not found</title>"
             b"<p>not found in the prod bundle.</p>"), None
@@ -1875,14 +1898,7 @@ class Handler(BaseHTTPRequestHandler):
         """active_file_info for the prod-bundle candidate chain
         (same candidates as _serve_prod_bundle), or None."""
         root = self._ingest_root()
-        candidates = [relpath] if relpath else ["index.html"]
-        if relpath and not is_probe_path(relpath) and \
-                "." not in relpath.rsplit("/", 1)[-1]:
-            if not relpath.endswith("/"):
-                candidates.append(relpath + ".html")
-            candidates.append(relpath.rstrip("/") + "/index.html")
-            candidates.append("index.html")
-        for candidate in candidates:
+        for candidate in self._bundle_candidates(config, relpath):
             info = ingest_channel.active_file_info(
                 conn, root, config["prod_bundle"], candidate)
             if info is not None:
@@ -1910,12 +1926,17 @@ class Handler(BaseHTTPRequestHandler):
                 relpath=info["path"],
                 extra_headers={
                     "X-Ingest-Bundle": info["bundle_id"]})
+        # miss: not_found projects answer with their own 404
+        # page at a real 404; everyone else the generic page.
+        # _serve_prod_bundle owns both shapes.
+        status, ctype, body, bundle_id = self._serve_prod_bundle(
+            conn, config, rest)
         return self._send_bytes(
-            404, b"<!doctype html><title>not found</title>"
-            b"<p>not found in the prod bundle.</p>",
-            "text/html; charset=utf-8", mode, source,
+            status, body, ctype, mode, source,
             relpath=rest, set_cookie=set_cookie,
-            head_only=head_only, slug=slug)
+            head_only=head_only, slug=slug,
+            extra_headers={"X-Ingest-Bundle": bundle_id}
+            if bundle_id else None)
 
     _og_data_cache = {}
 
