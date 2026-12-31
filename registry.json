@@ -1842,8 +1842,8 @@
       "preview_host": "tunes.preview.casuconsulto.click",
       "preview_mode": "service",
       "preview_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none",
@@ -1907,7 +1907,7 @@
           }
         ]
       },
-      "notes": "toggle middleware project (dec 13 2026): middleware.js asks budget service mode; prod pass-through to functions, preview detours page requests to ssr router. switch slug tunes via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical is tunes-shell switch proxy (prod origin player-prod :8094 cloudzy, preview :8012); switch keeps preview. this entry is preview channel only; prod origin deploys as player-prod service, shell as tunes-shell service. middleware.js/vercel.json retired artifacts (rewrites now in player-prod.js).",
+      "notes": "toggle middleware project (dec 13 2026): middleware.js asks budget service mode; prod pass-through to functions, preview detours page requests to ssr router. switch slug tunes via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical is tunes-shell switch proxy (prod origin player-prod :8094 cloudzy, preview :8012); switch keeps preview. this entry is preview channel only; prod origin deploys as player-prod service, shell as tunes-shell service. middleware.js/vercel.json retired artifacts (rewrites now in player-prod.js). | wave4+reconcile final 2026-12-31 (oz go full migration): preview-player ec2 :8012 capped MemoryHigh40/Max80, tree exact-copied cloudzy token-hash matched, tunes.preview explicit dns ec2, shell preview origin http://127.0.0.1:8012; cloudzy unit stopped post-flip (rollback dns+restart).",
       "lazy": {
         "mode": "static",
         "evidence": "preview-player unit folds into router; player-prod/api lazy",
@@ -3113,13 +3113,14 @@
         "icon-192.png",
         "icon-512.png"
       ],
-      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/kinesys/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug kinesys via driver/switch.py. docs/toggle.md",
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/kinesys/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug kinesys via driver/switch.py. docs/toggle.md | wave4+reconcile final 2026-12-31 (oz go full migration): kinesys ec2: unit kinesys :8002 already ec2 (render job-shaped), canonical caddy ssr rewrite -> :8008, kinesys+kinesys.preview dns ec2; preview dist host-router label.",
       "lazy": {
         "mode": "socket-activated",
         "evidence": "job-shaped; foot 36/11",
         "cap_mb": 40,
         "idle_eviction": "10-15m"
-      }
+      },
+      "hosting": "ec2"
     },
     "living-wiki-explorer": {
       "channels": [
@@ -5583,7 +5584,11 @@
     },
     "preview-host": {
       "manifest_version": 1,
-      "delegate_expected_inactive": {"host": "ec2", "reason": "cloudzy->ec2 migration: preview-host unit inactive on ec2, preview vhosts served by host-router/caddy; expected inactive until unit retired-or-restarted call", "until": "2027-01-14"},
+      "delegate_expected_inactive": {
+        "host": "ec2",
+        "reason": "cloudzy->ec2 migration: preview-host unit inactive on ec2, preview vhosts served by host-router/caddy; expected inactive until unit retired-or-restarted call",
+        "until": "2027-01-14"
+      },
       "label": "preview",
       "channels": [
         "service"
@@ -6382,7 +6387,7 @@
       "canonical_host": "tunes.casuconsulto.click",
       "preview_label": "tunes-shell",
       "preview_mode": "manual",
-      "notes": "tunes canonical shell (dec 18 2026 vercel exit): caddy tunes.casuconsulto.click -> canonical-shell :8093, switch-aware proxy prod origin player-prod :8094 / preview :8012, badge injected into preview html (ssr router used to), noindex stripped on canonical preview. replaces vercel middleware detour + dec 16 caddy hard-wire to preview origin (canonical /api/player/* 501'd, ?env=prod ignored). switch KEEPS preview; shell deploy is not a flip. | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; shell ec2 :8093, origins cloudzy https (player wave4)",
+      "notes": "tunes canonical shell (dec 18 2026 vercel exit): caddy tunes.casuconsulto.click -> canonical-shell :8093, switch-aware proxy prod origin player-prod :8094 / preview :8012, badge injected into preview html (ssr router used to), noindex stripped on canonical preview. replaces vercel middleware detour + dec 16 caddy hard-wire to preview origin (canonical /api/player/* 501'd, ?env=prod ignored). switch KEEPS preview; shell deploy is not a flip. | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; shell ec2 :8093, origins cloudzy https (player wave4) | wave4+reconcile final 2026-12-31 (oz go full migration): shell origins ec2-local http://127.0.0.1:8094 prod / :8012 preview.",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -6416,8 +6421,8 @@
           "environment": {
             "SHELL_SLUG": "tunes",
             "SHELL_PORT": "8093",
-            "SHELL_PROD": "https://tunes-prod.preview.casuconsulto.click",
-            "SHELL_PREVIEW": "https://tunes.preview.casuconsulto.click",
+            "SHELL_PROD": "http://127.0.0.1:8094",
+            "SHELL_PREVIEW": "http://127.0.0.1:8012",
             "SHELL_TOKEN_FILE": "/srv/canonical-shell/tunes/.deploy-token",
             "SHELL_BADGE_INJECT": "1",
             "SHELL_ALWAYS_PROD_PREFIXES": "/api/player/"
@@ -6473,13 +6478,15 @@
       "preview_label": "tunes-prod",
       "preview_host": "tunes-prod.preview.casuconsulto.click",
       "preview_mode": "manual",
-      "notes": "player canonical prod origin on cloudzy (dec 18 2026 vercel exit): service/player-prod.js :8094 serves ssr library pages (api/player/_ssr.js, live pond merge) + static surface; /api/player/* proxies to player-api on the api box (single store, no fork). canonical routing is tunes-shell (switch keeps preview; ?env=prod reaches this origin). prod origin vhost tunes-prod.preview.casuconsulto.click for token/health, blog-prod pattern. seed stays baked (_tracks/_meta/_ids parity test tests/seed-parity.test.js; no live seed source exists). | unified auth slice 2: client tunes scopes tunes:player:read tunes:player:write tunes:command:send; passcode door removed, oz-session no longer accepted",
+      "notes": "player canonical prod origin on cloudzy (dec 18 2026 vercel exit): service/player-prod.js :8094 serves ssr library pages (api/player/_ssr.js, live pond merge) + static surface; /api/player/* proxies to player-api on the api box (single store, no fork). canonical routing is tunes-shell (switch keeps preview; ?env=prod reaches this origin). prod origin vhost tunes-prod.preview.casuconsulto.click for token/health, blog-prod pattern. seed stays baked (_tracks/_meta/_ids parity test tests/seed-parity.test.js; no live seed source exists). | unified auth slice 2: client tunes scopes tunes:player:read tunes:player:write tunes:command:send; passcode door removed, oz-session no longer accepted | wave4+reconcile final 2026-12-31 (oz go full migration): player-prod ec2 :8094 capped MemoryHigh40/Max80 old-space48, tree exact-copied token-hash matched, tunes-prod.preview explicit dns ec2, shell prod origin http://127.0.0.1:8094; heavy api stays player-api/add ec2 + lazy-node player tenant; cloudzy unit stopped post-flip.",
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
-          "ProxyCommand=none"
+          "ProxyCommand=none",
+          "-p",
+          "22"
         ],
         "remote_dir": "/srv/player-prod",
         "build": [
@@ -6530,11 +6537,11 @@
         "unit": {
           "name": "player-prod",
           "description": "la.playa canonical prod origin (dec 18 2026)",
-          "user": "tacitus",
+          "user": "ubuntu",
           "working_directory": "/srv/player-prod",
           "exec_start": [
             "/usr/bin/node",
-            "--max-old-space-size=64",
+            "--max-old-space-size=48",
             "--expose-gc",
             "service/player-prod.js"
           ],
@@ -6733,7 +6740,11 @@
         ]
       },
       "manifest_version": 1,
-      "delegate_expected_inactive": {"host": "ec2", "reason": "cloudzy->ec2 migration: panel served caddy-direct on ec2; /srv/projects/infra tree+unit not materialized, absence expected until reconciled", "until": "2027-01-14"},
+      "delegate_expected_inactive": {
+        "host": "ec2",
+        "reason": "cloudzy->ec2 migration: panel served caddy-direct on ec2; /srv/projects/infra tree+unit not materialized, absence expected until reconciled",
+        "until": "2027-01-14"
+      },
       "label": "infra",
       "channels": [
         "dev",
@@ -8758,7 +8769,11 @@
     },
     "redline": {
       "manifest_version": 1,
-      "delegate_expected_inactive": {"host": "ec2", "reason": "cloudzy->ec2 migration: generic preview dir not materialized on ec2 yet; absence expected until preview deploy lands there (spot https ok)", "until": "2027-01-14"},
+      "delegate_expected_inactive": {
+        "host": "ec2",
+        "reason": "cloudzy->ec2 migration: generic preview dir not materialized on ec2 yet; absence expected until preview deploy lands there (spot https ok)",
+        "until": "2027-01-14"
+      },
       "channels": [
         "dev",
         "preview"
@@ -9604,7 +9619,7 @@
       "manifest_version": 1,
       "label": "bidipoqo",
       "preview_mode": "manual",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit bidipoqo; source box-only /home/ubuntu/bidipoqo, enroll or accept source-missing wave4 slice A cap15 applied 2026-12-25: drop-in MemoryHigh15/Max80/SwapMax48 + arena2; fresh foot38, capped pss15.1. socket demotion evaluated: bridge SSE stream held long-lived + wake spool, stays A. rollback remove drop-in + daemon-reload + restart. [placement verified 2026-12-28: placed \u2014 ec2 unit bidipoqo active; manual preview_mode retained, no driver service spec.] | exception: server source box-only, enroll/recover before cutover",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit bidipoqo; source box-only /home/ubuntu/bidipoqo, enroll or accept source-missing wave4 slice A cap15 applied 2026-12-25: drop-in MemoryHigh15/Max80/SwapMax48 + arena2; fresh foot38, capped pss15.1. socket demotion evaluated: bridge SSE stream held long-lived + wake spool, stays A. rollback remove drop-in + daemon-reload + restart. [placement verified 2026-12-28: placed \u2014 ec2 unit bidipoqo active; manual preview_mode retained, no driver service spec.] | exception: server source box-only, enroll/recover before cutover | wave4+reconcile final 2026-12-31 (oz go full migration): hosting named ec2 (unit verified live ec2, no cloudzy copy running).",
       "lazy": {
         "mode": "always-on",
         "evidence": "wake spool held; foot 33/pss 8; timer+socket eval wave 4",
@@ -9618,134 +9633,145 @@
             "host": "bidipoqo.casuconsulto.click"
           }
         ]
-      }
+      },
+      "hosting": "ec2"
     },
     "tcpbot": {
       "manifest_version": 1,
       "label": "tcpbot",
       "preview_mode": "manual",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit tcpbot; source box-only /srv/projects/tcpbot wave4 slice A cap30 applied 2026-12-25: drop-in MemoryHigh30/Max160/SwapMax96 + arena2; fresh foot67, capped pss30.4. rollback remove drop-in + daemon-reload + restart. [placement verified 2026-12-28: placed \u2014 ec2 unit tcpbot active; manual preview_mode retained, no driver service spec.]",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit tcpbot; source box-only /srv/projects/tcpbot wave4 slice A cap30 applied 2026-12-25: drop-in MemoryHigh30/Max160/SwapMax96 + arena2; fresh foot67, capped pss30.4. rollback remove drop-in + daemon-reload + restart. [placement verified 2026-12-28: placed \u2014 ec2 unit tcpbot active; manual preview_mode retained, no driver service spec.] | wave4+reconcile final 2026-12-31 (oz go full migration): hosting named ec2 (unit verified live ec2, no cloudzy copy running).",
       "lazy": {
         "mode": "always-on",
         "evidence": "irc connection held (ruby); foot 91/27",
         "cap_mb": 30,
         "reason": "irc connection held (ruby); foot 91/27"
-      }
+      },
+      "hosting": "ec2"
     },
     "bownser": {
       "manifest_version": 1,
       "label": "bownser",
       "preview_mode": "manual",
       "source_dir": "~/workspace/bownser",
-      "notes": "wave0 reconcile 2026-12-23: ec2 units bouncer-brain + bouncer-holder wave4 slice A cap18 applied 2026-12-25: brain MemoryHigh12/Max64/SwapMax32 + holder MemoryHigh6/Max32/SwapMax16 (holder runtime set-property, no restart/presence drop; drop-in lands next restart), GOMEMLIMIT/GOGC; capped pss brain11.5+holder6.8=18.3. rollback remove drop-ins + daemon-reload + restart brain (holder deliberate). [placement verified 2026-12-28: placed \u2014 ec2 units bouncer-brain + bouncer-holder active; manual preview_mode retained, no driver service spec.]",
+      "notes": "wave0 reconcile 2026-12-23: ec2 units bouncer-brain + bouncer-holder wave4 slice A cap18 applied 2026-12-25: brain MemoryHigh12/Max64/SwapMax32 + holder MemoryHigh6/Max32/SwapMax16 (holder runtime set-property, no restart/presence drop; drop-in lands next restart), GOMEMLIMIT/GOGC; capped pss brain11.5+holder6.8=18.3. rollback remove drop-ins + daemon-reload + restart brain (holder deliberate). [placement verified 2026-12-28: placed \u2014 ec2 units bouncer-brain + bouncer-holder active; manual preview_mode retained, no driver service spec.] | wave4+reconcile final 2026-12-31 (oz go full migration): hosting named ec2 (unit verified live ec2, no cloudzy copy running).",
       "lazy": {
         "mode": "always-on",
         "evidence": "irc connection holder+brain; group foot 37/24",
         "cap_mb": 18,
         "reason": "irc connection holder+brain; group foot 37/24"
-      }
+      },
+      "hosting": "ec2"
     },
     "bownser-archive": {
       "manifest_version": 1,
       "label": "bownser-archive",
       "preview_mode": "manual",
       "source_dir": "~/workspace/bownser",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit archive [placement verified 2026-12-28: placed \u2014 ec2 unit archive active, archive.socket active; manual preview_mode retained, no driver service spec.]",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit archive [placement verified 2026-12-28: placed \u2014 ec2 unit archive active, archive.socket active; manual preview_mode retained, no driver service spec.] | wave4+reconcile final 2026-12-31 (oz go full migration): hosting named ec2 (unit verified live ec2, no cloudzy copy running).",
       "lazy": {
         "mode": "lazy-module",
         "evidence": "scrollback query api; foot 18/7",
         "cap_mb": 10,
         "idle_eviction": "10-15m"
-      }
+      },
+      "hosting": "ec2"
     },
     "casu-mcp": {
       "manifest_version": 1,
       "label": "casu-mcp",
       "preview_mode": "manual",
       "source_dir": "~/workspace/casu-mcp",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit casu-mcp wave4 slice A cap40 applied 2026-12-25: drop-in 10-one-box-cap.conf MemoryHigh40/Max160/SwapMax96 + MALLOC_ARENA_MAX=2 (deploy-budget wave4-a/caps/); fresh foot47, capped pss37.4 measured; cold start ~54s under reclaim (was ~23s) named cost. rollback remove drop-in + daemon-reload + restart. [placement verified 2026-12-28: placed \u2014 ec2 unit casu-mcp active; manual preview_mode retained, no driver service spec.]",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit casu-mcp wave4 slice A cap40 applied 2026-12-25: drop-in 10-one-box-cap.conf MemoryHigh40/Max160/SwapMax96 + MALLOC_ARENA_MAX=2 (deploy-budget wave4-a/caps/); fresh foot47, capped pss37.4 measured; cold start ~54s under reclaim (was ~23s) named cost. rollback remove drop-in + daemon-reload + restart. [placement verified 2026-12-28: placed \u2014 ec2 unit casu-mcp active; manual preview_mode retained, no driver service spec.] | wave4+reconcile final 2026-12-31 (oz go full migration): hosting named ec2 (unit verified live ec2, no cloudzy copy running).",
       "lazy": {
         "mode": "always-on",
         "evidence": "mcp sessions, hottest service; foot 90/32",
         "cap_mb": 40,
         "reason": "mcp sessions, hottest service; foot 90/32"
-      }
+      },
+      "hosting": "ec2"
     },
     "casu-discord-admin": {
       "manifest_version": 1,
       "label": "casu-discord-admin",
       "preview_mode": "manual",
       "source_dir": "~/workspace/casu-discord-admin",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit casu-discord-admin wave4 slice A cap9 applied 2026-12-25: drop-in MemoryHigh9/Max32/SwapMax16 + GOMEMLIMIT7MiB; fresh foot12.4, capped pss10.2 (over cap, go base; steady pre-cap pss7). rollback remove drop-in + daemon-reload + restart. [placement verified 2026-12-28: placed \u2014 ec2 unit casu-discord-admin active; manual preview_mode retained, no driver service spec.]",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit casu-discord-admin wave4 slice A cap9 applied 2026-12-25: drop-in MemoryHigh9/Max32/SwapMax16 + GOMEMLIMIT7MiB; fresh foot12.4, capped pss10.2 (over cap, go base; steady pre-cap pss7). rollback remove drop-in + daemon-reload + restart. [placement verified 2026-12-28: placed \u2014 ec2 unit casu-discord-admin active; manual preview_mode retained, no driver service spec.] | wave4+reconcile final 2026-12-31 (oz go full migration): hosting named ec2 (unit verified live ec2, no cloudzy copy running).",
       "lazy": {
         "mode": "always-on",
         "evidence": "discord admin gateway; foot 9/8",
         "cap_mb": 9,
         "reason": "discord admin gateway; foot 9/8"
-      }
+      },
+      "hosting": "ec2"
     },
     "gigglebitch-api": {
       "manifest_version": 1,
       "label": "gigglebitch-api",
       "preview_mode": "manual",
       "source_dir": "~/workspace/gigglebitch-api",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit gigglebitch-api. [wave4 2026-12-25: thinning lazy httpx/webauthn + malloc_trim (aad0480), foot190->50, pss45 fresh, cgroup peak51mb; cap48 as MemoryHigh48/Max96 drop-in, renderer sidecar MemoryHigh48/Max64 (was512). K socket-idle not taken: /health poll 2867/day loopback defeats idle-exit and cold import ~2-4s would flap poller; resident pss already <48.] [placement verified 2026-12-28: placed \u2014 ec2 unit gigglebitch-api active; manual preview_mode retained, no driver service spec.]",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit gigglebitch-api. [wave4 2026-12-25: thinning lazy httpx/webauthn + malloc_trim (aad0480), foot190->50, pss45 fresh, cgroup peak51mb; cap48 as MemoryHigh48/Max96 drop-in, renderer sidecar MemoryHigh48/Max64 (was512). K socket-idle not taken: /health poll 2867/day loopback defeats idle-exit and cold import ~2-4s would flap poller; resident pss already <48.] [placement verified 2026-12-28: placed \u2014 ec2 unit gigglebitch-api active; manual preview_mode retained, no driver service spec.] | wave4+reconcile final 2026-12-31 (oz go full migration): hosting named ec2 (unit verified live ec2, no cloudzy copy running).",
       "lazy": {
         "mode": "always-on",
         "evidence": "foot50/pss45 after wave4 thinning (was foot149-190); health poll 2867/day defeats K idle-exit; cap48 MemoryHigh",
         "reason": "api root fallback + discord bot dependency + health poller; K idle-exit defeated by poll",
         "cap_mb": 48
-      }
+      },
+      "hosting": "ec2"
     },
     "gigglebitch-renderer": {
       "manifest_version": 1,
       "label": "gigglebitch-renderer",
       "preview_mode": "manual",
       "source_dir": "~/workspace/gigglebitch-api",
-      "notes": "[wave4 2026-12-25: renderer sidecar cap64 MemoryHigh48/Max64 drop-in ec2 (was MemoryMax512), foot1 idle, peak4.4mb after restart, render smoke 200.] [placement verified 2026-12-28: placed \u2014 ec2 unit gigglebitch-renderer active, socket active; manual preview_mode retained, no driver service spec.]",
+      "notes": "[wave4 2026-12-25: renderer sidecar cap64 MemoryHigh48/Max64 drop-in ec2 (was MemoryMax512), foot1 idle, peak4.4mb after restart, render smoke 200.] [placement verified 2026-12-28: placed \u2014 ec2 unit gigglebitch-renderer active, socket active; manual preview_mode retained, no driver service spec.] | wave4+reconcile final 2026-12-31 (oz go full migration): hosting named ec2 (unit verified live ec2, no cloudzy copy running).",
       "lazy": {
         "mode": "socket-activated",
         "evidence": "render spike, idle shutdown 10m; foot 85/4",
         "cap_mb": 64,
         "idle_eviction": "10-15m"
-      }
+      },
+      "hosting": "ec2"
     },
     "bgutil-pot": {
       "manifest_version": 1,
       "label": "bgutil-pot",
       "preview_mode": "manual",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit bgutil-pot; source box-only third-party /home/ubuntu/bgutil-pot-provider [placement verified 2026-12-28: placed \u2014 ec2 bgutil-pot.socket active listening 127.0.0.1:4416, service idle-dead by design; manual preview_mode retained, no driver service spec.]",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit bgutil-pot; source box-only third-party /home/ubuntu/bgutil-pot-provider [placement verified 2026-12-28: placed \u2014 ec2 bgutil-pot.socket active listening 127.0.0.1:4416, service idle-dead by design; manual preview_mode retained, no driver service spec.] | wave4+reconcile final 2026-12-31 (oz go full migration): hosting named ec2 (unit verified live ec2, no cloudzy copy running).",
       "lazy": {
         "mode": "socket-activated",
         "evidence": "pure cold, 6 cpu-s/257h; foot 90/2",
         "cap_mb": 48,
         "idle_eviction": "10-15m"
-      }
+      },
+      "hosting": "ec2"
     },
     "343-harness": {
       "manifest_version": 1,
       "label": "343-harness",
       "preview_mode": "manual",
       "source_dir": "~/workspace/343-harness",
-      "notes": "wave0 reconcile 2026-12-23: cloudzy unit harness. [wave4 2026-12-25: ec2 own unit harness cap22 MemoryHigh22/Max56, binary+state+harness.env+providers.toml migrated mode600 hash-verified, loopback 18085 direct; no driver service spec (binary not in git, build on box not viable 1gb) - deploy debt named, unit file in deploy-budget tenant-hosts README wave4.] [placement verified 2026-12-28: placed \u2014 ec2 unit harness active listening 127.0.0.1:18085; manual preview_mode retained, no driver service spec.]",
+      "notes": "wave0 reconcile 2026-12-23: cloudzy unit harness. [wave4 2026-12-25: ec2 own unit harness cap22 MemoryHigh22/Max56, binary+state+harness.env+providers.toml migrated mode600 hash-verified, loopback 18085 direct; no driver service spec (binary not in git, build on box not viable 1gb) - deploy debt named, unit file in deploy-budget tenant-hosts README wave4.] [placement verified 2026-12-28: placed \u2014 ec2 unit harness active listening 127.0.0.1:18085; manual preview_mode retained, no driver service spec.] | wave4+reconcile final 2026-12-31 (oz go full migration): hosting named ec2 (unit verified live ec2, no cloudzy copy running).",
       "lazy": {
         "mode": "always-on",
         "evidence": "agent harness state; foot17/pss13 measured cloudzy dec25, cap22",
         "reason": "agent harness state",
         "cap_mb": 22
-      }
+      },
+      "hosting": "ec2"
     },
     "toys-host": {
       "manifest_version": 1,
       "label": "toys-host",
       "preview_mode": "manual",
       "source_dir": "~/workspace/toys",
-      "notes": "wave0 reconcile 2026-12-23: cloudzy unit toys-host [placement verified 2026-12-28: placed \u2014 cloudzy unit toys-host active, live toy traffic; sole cloudzy placement of this set; manual preview_mode retained, no driver service spec.]",
+      "notes": "wave0 reconcile 2026-12-23: cloudzy unit toys-host [placement verified 2026-12-28: placed \u2014 cloudzy unit toys-host active, live toy traffic; sole cloudzy placement of this set; manual preview_mode retained, no driver service spec.] | wave4+reconcile final 2026-12-31 (oz go full migration): toys-host ec2 :8017 capped MemoryHigh16/Max40, /srv/toys-repo exact-copied, toys+*.toys dns ec2, caddy on_demand ask 127.0.0.1:8017; cloudzy unit stopped post-flip.",
       "lazy": {
         "mode": "static",
         "evidence": "router tenant; foot 12/4",
         "cap_mb": 0
-      }
+      },
+      "hosting": "ec2"
     },
     "up": {
       "manifest_version": 1,
@@ -9851,13 +9877,14 @@
       "manifest_version": 1,
       "label": "vercel-shim",
       "preview_mode": "manual",
-      "notes": "wave0 reconcile 2026-12-23: cloudzy unit vercel-shim; source box-only /srv/vercel-shim/server.mjs",
+      "notes": "wave0 reconcile 2026-12-23: cloudzy unit vercel-shim; source box-only /srv/vercel-shim/server.mjs | wave4+reconcile final 2026-12-31 (oz go full migration): retired: cloudzy unit dead since 2026-12-21, tenants on ec2 lazy-node/lazy-python/ssr-host; canonical ssr set dns flipped ec2 wave4, nothing routes cloudzy.",
       "lazy": {
         "mode": "lazy-module",
         "evidence": "shared node tenant host, tenants capped 12 ea; foot 72/25",
         "cap_mb": 70,
         "idle_eviction": "10-15m"
-      }
+      },
+      "hosting": "retired"
     },
     "pentest": {
       "auth": {
@@ -10491,7 +10518,11 @@
     },
     "gmp-spike": {
       "manifest_version": 1,
-      "delegate_expected_inactive": {"host": "ec2", "reason": "cloudzy->ec2 migration: generic preview dir not materialized on ec2 yet; absence expected until preview deploy lands there (spot https ok)", "until": "2027-01-14"},
+      "delegate_expected_inactive": {
+        "host": "ec2",
+        "reason": "cloudzy->ec2 migration: generic preview dir not materialized on ec2 yet; absence expected until preview deploy lands there (spot https ok)",
+        "until": "2027-01-14"
+      },
       "channels": [
         "preview"
       ],
@@ -11152,7 +11183,7 @@
       "manifest_version": 1,
       "label": "delegate-fetch",
       "preview_mode": "manual",
-      "notes": "spec: specs repo delegate-fetch.md (oz 2026-12-28). generic fetch service, kind adapters youtube-transcript/article-text/media, scoped no-approval delegation, transitive routing over tailnet abyssinian-hops. built: casuconsulto/delegate-fetch public, v0.1.0 python released, rewritten javascript/bun v0.2.0 (oz 2026-12-28 17:00); vm instance live 127.0.0.1:47835 v0.2.0 all three kinds, python v0.1.0 rollback target, owed transcripts fetched+filed through it. owed installs: flyusa-32 (lenovo unreachable 2026-12-28, local-agent 502), cloud, ec2 (macbook someday); self-update from releases per spec. surfaces per spec: casu fetch verb + casu-mcp fetch module + casu delegate list owed (slice 5). manual preview_mode, no public surface ever (tailnet/loopback bind only).",
+      "notes": "spec: specs repo delegate-fetch.md (oz 2026-12-28). generic fetch service, kind adapters youtube-transcript/article-text/media, scoped no-approval delegation, transitive routing over tailnet abyssinian-hops. built: casuconsulto/delegate-fetch public, v0.1.0 python released, rewritten javascript/bun v0.2.0 (oz 2026-12-28 17:00); vm instance live 127.0.0.1:47835 v0.2.0 all three kinds, python v0.1.0 rollback target, owed transcripts fetched+filed through it. owed installs: flyusa-32 (lenovo unreachable 2026-12-28, local-agent 502), cloud, ec2 (macbook someday); self-update from releases per spec. surfaces per spec: casu fetch verb + casu-mcp fetch module + casu delegate list owed (slice 5). manual preview_mode, no public surface ever (tailnet/loopback bind only). | wave4+reconcile final 2026-12-31 (oz go full migration): hosting named vm (delegate, heavy fetch off ec2).",
       "instances": [
         {
           "name": "vm",
@@ -11177,19 +11208,21 @@
         "evidence": "vm instance live v0.1.0 loopback 2026-12-28; fleet installs owed flyusa-32/cloud/ec2",
         "cap_mb": 64,
         "reason": "fetch instance must be reachable to receive delegated jobs and hold result subscriptions; sleeping instance is a wall"
-      }
+      },
+      "hosting": "vm"
     },
     "tri-surface": {
       "manifest_version": 1,
       "label": "tri-surface",
       "preview_mode": "manual",
       "source_dir": "~/workspace/tri-surface",
-      "notes": "spec: specs repo tri-surface.md (oz 2026-12-28, pushed 115ca33). library, not a service: declare a service's operations once in code beside its handlers, generate api routes + casu cli verb + casu-mcp tools + deterministic manifest from the one declaration; sensitivity tiers enforced per surface, vendored extensions for what generation cannot express (kb tri-surface). built: casuconsulto/tri-surface public, slice 1 js/bun v0.1.0 pushed 04e152a, 32 tests green; fetch/go hand-built declarations in casu are the conformance candidates. casu stub: casu tri-surface list|doctor enumerates known extensions (fetch, go) + manifest freshness, doctor debt by name. manual preview_mode, no channels/host/process: consumers import or vendor it, nothing deploys. owed: go library slice (parity; timing open call in spec), retrofit queue (15 api+mcp services missing only the casu verb, inventory ~/workspace/response-queue/tri-surface-inventory.md 2026-12-28; fetch/go conform onto the library), discord git-feed registration (#git-misc + #git-projects, public non-registry repo), go proof in flight separately, not done. python retrofit shim only when an existing python service adopts.",
+      "notes": "spec: specs repo tri-surface.md (oz 2026-12-28, pushed 115ca33). library, not a service: declare a service's operations once in code beside its handlers, generate api routes + casu cli verb + casu-mcp tools + deterministic manifest from the one declaration; sensitivity tiers enforced per surface, vendored extensions for what generation cannot express (kb tri-surface). built: casuconsulto/tri-surface public, slice 1 js/bun v0.1.0 pushed 04e152a, 32 tests green; fetch/go hand-built declarations in casu are the conformance candidates. casu stub: casu tri-surface list|doctor enumerates known extensions (fetch, go) + manifest freshness, doctor debt by name. manual preview_mode, no channels/host/process: consumers import or vendor it, nothing deploys. owed: go library slice (parity; timing open call in spec), retrofit queue (15 api+mcp services missing only the casu verb, inventory ~/workspace/response-queue/tri-surface-inventory.md 2026-12-28; fetch/go conform onto the library), discord git-feed registration (#git-misc + #git-projects, public non-registry repo), go proof in flight separately, not done. python retrofit shim only when an existing python service adopts. | wave4+reconcile final 2026-12-31 (oz go full migration): hosting named library (not a service).",
       "lazy": {
         "mode": "static",
         "evidence": "library imported/vendored by consumers (casu, casu-mcp, services); no process, no host, nothing resident",
         "cap_mb": 0
-      }
+      },
+      "hosting": "library"
     },
     "dashboard-grammar": {
       "manifest_version": 1,
