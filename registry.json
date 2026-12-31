@@ -9514,7 +9514,8 @@
            "src/logs-viewer.js",
            "src/log-emit.js",
            "src/log-producer.js",
-           "src/mail.js"
+           "src/mail.js",
+           "src/registry.js"
           ],
           "dst": "src"
          },
@@ -9667,7 +9668,8 @@
            "src/logs-viewer.js",
            "src/log-emit.js",
            "src/log-producer.js",
-           "src/mail.js"
+           "src/mail.js",
+           "src/registry.js"
           ],
           "dst": "src"
          },
