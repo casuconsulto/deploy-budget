@@ -12722,17 +12722,17 @@
   "wanderlust": {
    "label": "wanderlust",
    "source_dir": "~/workspace/wanderlust",
-   "notes": "walking-telemetry template instance 1 (oz named it + go-ahead dec 26 2026). preview only: no canonical caddy snippet, no service channel, canonical flip is a separate oz decision. public preview runs WANDERLUST_DEMO=1 synthetic data and refuses import; real health/location data never on a public surface. python3 stdlib + sqlite, db outside staged app dir. spec: specs/wanderlust.md. private real-data instance is the separate wanderlust-private entry (authenticated, ec2); this preview stays synthetic. | wave2 2026-12-31: wanderlust unit ec2 :8148, synthetic db copied, explicit wanderlust.preview dns ec2.",
+   "notes": "walking-telemetry template instance 1 (oz named it + go-ahead dec 26 2026). preview only: no canonical caddy snippet, no service channel, canonical flip is a separate oz decision. public preview runs WANDERLUST_DEMO=1 synthetic data and refuses import; real health/location data never on a public surface. python3 stdlib + sqlite, db outside staged app dir. spec: specs/wanderlust.md. private real-data instance is the separate wanderlust-private entry (authenticated, ec2); this preview stays synthetic. | wave2 2026-12-31: wanderlust unit ec2 :8148, synthetic db copied, explicit wanderlust.preview dns ec2. | js port 2026-12-31: wanderlust/wanderlust@preview bun server/app.js socket-activated on-demand ec2 :8148 (was resident python); python kept repo+box rollback (unit exec swap + disable socket). canonical wanderlust.casuconsulto.click still declared-only/no dns, flip is oz call. cloudzy wanderlust duplicate retired 2026-12-31 (canonical ec2). | wanderlust-private folded in as wanderlust/private@prod component 2026-12-31 (was peer project with nominal preview host; private is a component of wanderlust, prod environment on wanderlust-private host, on-demand socket-activated :8150). private notes: private real-data instance (oz chose slice dec 26 2026): authenticated passcode+passkey, demo off, real apple health hourly buckets + timeline segments in db outside staged app dir; coordinates never stored. public preview (wanderlust entry) stays synthetic; canonical wanderlust.casuconsulto.click flip is a separate oz decision, this flat private host is not it. socket-activated idle exit 10m on ec2 :8150 (8148 is lazy python host tenant port there). backup route for data/ owed by name. | unified auth slice 2: client wanderlust-private scopes wanderlust:private:read; passcode door removed, oz-session no longer accepted",
    "components": [
     {
      "name": "wanderlust",
      "kind": "frontend",
      "source_dir": "~/workspace/wanderlust",
      "lazy": {
-      "mode": "always-on",
-      "reason": "preview ui/api must answer whenever oz or a stranger opens it; driver unit spec has no socket-activation shape for this service yet, and the sqlite store is opened at boot",
-      "evidence": "python3 stdlib only, synthetic demo store, import refused in demo mode, 64mb import cap on private copies",
-      "cap_mb": 128
+      "mode": "socket-activated",
+      "idle_eviction": "10m",
+      "cap_mb": 64,
+      "evidence": "bun server/app.js, systemd socket fd 3 + idle exit 600s (WANDERLUST_IDLE_EXIT_SECONDS); synthetic demo store opened at boot"
      },
      "environments": {
       "prod": {
@@ -12753,7 +12753,8 @@
         "host": "ec2",
         "unit": "wanderlust",
         "dir": "/srv/projects/wanderlust",
-        "earned": "preview ui/api must answer whenever oz or a stranger opens it; driver unit spec has no socket-activation shape for this service yet, and the sqlite store is opened at boot"
+        "earned": "preview environment is an on-demand socket-activated tenant (oz 2026-12-31 tenancy ruling), idle-evicted after 10m",
+        "socket": "wanderlust"
        },
        "tenancy": "on-demand",
        "label": "wanderlust",
@@ -12775,12 +12776,12 @@
         ],
         "unit": {
          "name": "wanderlust",
-         "description": "wanderlust walking telemetry (synthetic demo preview)",
+         "description": "wanderlust walking telemetry (synthetic demo preview, socket-activated, idle exit 10m)",
          "user": "ubuntu",
          "working_directory": "/srv/projects/wanderlust/app",
          "exec_start": [
-          "/usr/bin/python3",
-          "server/app.py"
+          "/home/ubuntu/.bun/bin/bun",
+          "server/app.js"
          ],
          "restart": "on-failure",
          "restart_sec": 3,
@@ -12789,8 +12790,11 @@
           "HOST": "127.0.0.1",
           "WANDERLUST_DB": "/srv/projects/wanderlust/wanderlust.db",
           "WANDERLUST_DEMO": "1",
-          "WANDERLUST_TOKEN_FILE": "/srv/projects/wanderlust/app/.deploy-token"
-         }
+          "WANDERLUST_TOKEN_FILE": "/srv/projects/wanderlust/app/.deploy-token",
+          "WANDERLUST_IDLE_EXIT_SECONDS": "600"
+         },
+         "memory_high_mb": 64,
+         "memory_max_mb": 128
         },
         "caddy": {
          "snippets": [
@@ -12807,7 +12811,13 @@
         },
         "verify_urls": [
          "https://wanderlust.preview.casuconsulto.click/healthz"
-        ]
+        ],
+        "socket": {
+         "name": "wanderlust",
+         "description": "wanderlust preview socket activation (idle exit 10m)",
+         "listen": "127.0.0.1:8148",
+         "sudo": true
+        }
        },
        "verify_urls": [
         "https://wanderlust.preview.casuconsulto.click/healthz",
@@ -12826,16 +12836,9 @@
        ]
       }
      }
-    }
-   ]
-  },
-  "wanderlust-private": {
-   "label": "wanderlust-private",
-   "source_dir": "~/workspace/wanderlust",
-   "notes": "private real-data instance (oz chose slice dec 26 2026): authenticated passcode+passkey, demo off, real apple health hourly buckets + timeline segments in db outside staged app dir; coordinates never stored. public preview (wanderlust entry) stays synthetic; canonical wanderlust.casuconsulto.click flip is a separate oz decision, this flat private host is not it. socket-activated idle exit 10m on ec2 :8150 (8148 is lazy python host tenant port there). backup route for data/ owed by name. | unified auth slice 2: client wanderlust-private scopes wanderlust:private:read; passcode door removed, oz-session no longer accepted",
-   "components": [
+    },
     {
-     "name": "wanderlust-private",
+     "name": "private",
      "kind": "service",
      "source_dir": "~/workspace/wanderlust",
      "auth": {
@@ -12849,11 +12852,8 @@
      "lazy": {
       "mode": "socket-activated",
       "idle_eviction": "10m",
-      "cap_mb": 32,
-      "evidence": "python3 stdlib service, idle exit 600s, memory caps in unit; rss to confirm post-deploy"
-     },
-     "nominal_hosts": {
-      "preview": "wanderlust-private.casuconsulto.click"
+      "cap_mb": 64,
+      "evidence": "bun server/app.js, systemd socket fd 3 + idle exit 600s default private; memory caps in unit"
      },
      "environments": {
       "prod": {
@@ -12865,7 +12865,7 @@
         "socket": "wanderlust-private",
         "dir": "/home/ubuntu/wanderlust-private"
        },
-       "tenancy": "resident",
+       "tenancy": "on-demand",
        "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -12946,16 +12946,16 @@
          "user": "ubuntu",
          "working_directory": "/home/ubuntu/wanderlust-private/app",
          "exec_start": [
-          "/usr/bin/python3",
-          "/home/ubuntu/wanderlust-private/app/server/app.py"
+          "/home/ubuntu/.bun/bin/bun",
+          "/home/ubuntu/wanderlust-private/app/server/app.js"
          ],
          "restart": "on-failure",
          "restart_sec": 3,
          "enable": false,
          "restart_service": false,
          "sudo": true,
-         "memory_high_mb": 32,
-         "memory_max_mb": 64,
+         "memory_high_mb": 64,
+         "memory_max_mb": 128,
          "memory_swap_max_mb": 32,
          "environment_file": "/home/ubuntu/wanderlust-private/.env",
          "environment": {
@@ -13014,10 +13014,7 @@
         "verify_checks": [
          {
           "url": "https://wanderlust-private.casuconsulto.click/login",
-          "contains": [
-           "wanderlust",
-           "unlock with passkey"
-          ]
+          "expect_status": 303
          },
          {
           "url": "https://wanderlust-private.casuconsulto.click/healthz",
@@ -13045,10 +13042,7 @@
        "verify_checks": [
         {
          "url": "https://wanderlust-private.casuconsulto.click/login",
-         "contains": [
-          "wanderlust",
-          "unlock with passkey"
-         ]
+         "expect_status": 303
         },
         {
          "url": "https://wanderlust-private.casuconsulto.click/healthz",
