@@ -177,7 +177,8 @@ const handler = async (req, ctx) => {
   const done = Promise.resolve()
     .then(() => route(adapted, res))
     .catch((e) => {
-      ctx.log(`player route failed: ${e.name}: ${e.message}`);
+      ctx.log(`player route failed: ${e.name}: ${e.message}`,
+        'error', 'player.route_failed');
       if (!res.headersSent && !res.writableEnded) {
         res.statusCode = 502;
         res.end(JSON.stringify({ ok: false,

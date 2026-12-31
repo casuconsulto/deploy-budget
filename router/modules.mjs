@@ -77,7 +77,10 @@ export const LOG_PROPERTY = {
   ransom: 'ransom', registry: 'registry', rng: 'rng',
   store: 'estate-store', 'switch-writer': 'switch-writer',
   tasks: 'tasks', themes: 'themes',
-  polybius: 'polybius',
+  // producer sweep 2026-12-31: auth property is its registry
+  // slug; secrets maps to secret-registry (the registry slug
+  // for that project), not an invented estate-secrets.
+  auth: 'auth', secrets: 'secret-registry', polybius: 'polybius',
 };
 // host events forwarded central per tenant; unlisted stay local.
 const LOG_LEVEL = {
@@ -214,6 +217,7 @@ export class ModuleHost {
     this.logsUrl = opts.logs_url || undefined;
     this.logsFetch = opts.logs_fetch || undefined;
     this.loggers = new Map();
+    this.tenantErrorWindow = new Map(); // rate bound, see below
     this.queue = Promise.resolve(); // shim process.env partition
     this.instances = new Map();
     for (const m of manifests)
@@ -380,13 +384,84 @@ export class ModuleHost {
     return this.loggers.get(property);
   }
 
+  // secrets kinds-only boundary (oz 2026-12-31): the secrets
+  // module's code lives in the secret-registry repo, so the
+  // scrub seam is here, host-side, where no tenant message can
+  // bypass it. msg never passes through: it is replaced by a
+  // fixed template per kind, and fields are allowlisted to
+  // outcome/actor/count (+env/module). a secret value planted
+  // in msg or fields cannot reach central (canary test in
+  // logs-wiring.test.mjs). estate.* host events keep their
+  // kind but lose the error field the same way.
+  scrubSecrets(level, kind, msg, fields) {
+    const text = String(msg ?? '');
+    let k = kind, lvl = level;
+    if ((!/^secrets\./.test(k) || k === 'secrets.log')
+        && !/^estate\./.test(k)) {
+      if (/scope-denied/.test(text)) { k = 'secrets.denied'; lvl = 'warning'; }
+      else if (/cold start/.test(text)) { k = 'secrets.load'; lvl = 'info'; }
+      else if (/\b(failed|error)\b/i.test(text)) { k = 'secrets.error'; lvl = 'error'; }
+      else { k = 'secrets.event'; lvl = 'info'; }
+    }
+    const out = {};
+    for (const key of ['outcome', 'actor', 'count', 'env'])
+      if (fields[key] !== undefined) out[key] = fields[key];
+    if (out.actor === undefined) {
+      const m = text.match(/principal_id=([A-Za-z0-9_-]+)/);
+      if (m) out.actor = m[1];
+    }
+    if (out.count === undefined) {
+      const m = text.match(/entries=(\d+)/);
+      if (m) out.count = Number(m[1]);
+    }
+    if (out.outcome === undefined && k === 'secrets.denied')
+      out.outcome = 'scope-denied';
+    // msg is the event word only: a msg containing the bare
+    // word 'secrets' is mangled by producer redaction.
+    return { level: lvl, kind: k,
+      msg: k.replace(/^secrets\./, '').replace('.', ' '),
+      fields: out };
+  }
+
   // central forward, fire-and-forget; producer buffers/redacts and
   // never throws at the log site. local line always kept.
   forwardLog(moduleName, level, kind, msg, fields = {}) {
     try {
-      this.loggerFor(moduleName)?.log(level, kind, String(msg),
-        { module: moduleName, ...fields });
+      let lvl = level, k = kind, m = String(msg), f = fields;
+      if (moduleName === 'secrets')
+        ({ level: lvl, kind: k, msg: m, fields: f } =
+          this.scrubSecrets(level, kind, msg, fields));
+      // secrets: no module field — the vendored producer's
+      // redactor mangles the bare word 'secrets' as a
+      // credential value; property+kind already attribute it.
+      this.loggerFor(moduleName)?.log(lvl, k, m,
+        moduleName === 'secrets' ? { ...f }
+          : { module: moduleName, ...f });
     } catch { /* logging must never break dispatch */ }
+  }
+
+  // host-mediated tenant error capture (producer sweep
+  // 2026-12-31): proxied python tenants have no ctx.log; the
+  // router forwards their upstream failure as tenant.error /
+  // tenant.warning under the tenant property, fields.module
+  // naming the tenant. rate-bounded per (module, kind):
+  // 10/min, excess dropped (counted on the next admitted
+  // line), so a failing tenant cannot flood central.
+  tenantError(moduleName, level, msg, fields = {}) {
+    const kind = level === 'warning' ? 'tenant.warning' : 'tenant.error';
+    const key = `${moduleName}/${kind}`;
+    const now = Date.now();
+    let w = this.tenantErrorWindow.get(key);
+    if (!w || now - w.start >= 60000) {
+      w = { start: now, sent: 0, dropped: 0 };
+      this.tenantErrorWindow.set(key, w);
+    }
+    if (w.sent >= 10) { w.dropped += 1; return false; }
+    w.sent += 1;
+    this.forwardLog(moduleName, level, kind, msg,
+      { ...fields, ...(w.dropped ? { dropped: w.dropped } : {}) });
+    w.dropped = 0;
+    return true;
   }
 
   log(event, fields = {}) {
@@ -572,8 +647,15 @@ export class ModuleHost {
       return;
     }
     if (msg.type === 'log') {
+      // worker ctx.log forwards central like in-process
+      // (was local-only: worker tenants were silent central).
       this.log('tenant', { tenant: inst.name, env: inst.env,
         msg: msg.msg });
+      this.forwardLog(inst.name,
+        msg.level || (/\b(failed|error)\b/i.test(String(msg.msg))
+          ? 'error' : 'info'),
+        msg.kind || `${inst.name}.log`, msg.msg,
+        { env: inst.env, ...(msg.fields || {}) });
       return;
     }
     const pend = inst.pending.get(msg.id);
@@ -759,14 +841,18 @@ export class ModuleHost {
       enrich: (pt, fn, fb) => this.enrich(pt, fn, fb),
       loadExtension: (n) => this.loadExtension(n, info.modules_dir),
       dispatchModule: (n, env2, info2) => this.dispatch(n, env2, info2),
-      // ctx.log(msg[, level[, kind]]): local line + central
-      // producer; failure-shaped messages default error, rest info.
-      log: (msg, level, kind) => {
+      // ctx.log(msg[, level[, kind[, fields]]]): local line +
+      // central producer; failure-shaped messages default
+      // error, rest info. unkinded lines default to
+      // <module>.log (tenant.log retired 2026-12-31); call
+      // sites name a real <module>.<event> kind.
+      log: (msg, level, kind, fields = {}) => {
         this.log('tenant', { tenant: inst.name, env: inst.env, msg });
         this.forwardLog(inst.name,
           level || (/\b(failed|error)\b/i.test(String(msg))
             ? 'error' : 'info'),
-          kind || 'tenant.log', msg, { env: inst.env });
+          kind || `${inst.name}.log`, msg,
+          { env: inst.env, ...fields });
       },
       accounting: () => this.accounting() };
   }
@@ -851,6 +937,21 @@ export class ModuleHost {
       } else {
         res = await produce();
       }
+      // secrets read/denied seam (kinds-only): the registry
+      // handler has no read ctx.log and its code is another
+      // repo; host dispatch status is the safe seam. outcome
+      // only — no path, query, name, or value ever leaves.
+      if (name === 'secrets' && info.method === 'GET'
+          && !/\/(healthz|\.deploy-token|robots\.txt|og\.png)$/
+            .test(info.path)) {
+        if (res.status === 200)
+          this.forwardLog('secrets', 'info', 'secrets.read',
+            'secrets read', { env, outcome: 'ok' });
+        else if (res.status === 401 || res.status === 403)
+          this.forwardLog('secrets', 'warning', 'secrets.denied',
+            'secrets denied',
+            { env, outcome: `status-${res.status}` });
+      }
       if (!res.body) { releaseOnce(); return res; }
       // hold the refcount until the body finishes/cancels/errors
       // (streaming generation outlives dispatch), and bound body
@@ -888,6 +989,11 @@ export class ModuleHost {
         { status: res.status, headers: res.headers });
     } catch (e) {
       releaseOnce();
+      // handler-failure seam: a tenant handler throw was a
+      // silent 502 central-side before 2026-12-31.
+      this.forwardLog(name, 'error', `${name}.handler_failed`,
+        `${name} handler failed: ${e.name}: ${e.message}`,
+        { env, error: `${e.name}: ${e.message}` });
       return jsonResponse(502, { ok: false, error:
         `module handler failed: ${e.name}: ${e.message}` });
     }

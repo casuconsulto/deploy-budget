@@ -97,8 +97,14 @@ export function audit(ctx, entry) {
     fs.mkdirSync(ctx.dataDir, { recursive: true });
     fs.appendFileSync(path.join(ctx.dataDir, 'admin-audit.jsonl'),
       JSON.stringify({ at: new Date().toISOString(), ...entry }) + '\n');
-  } catch (e) { ctx.log(`audit failed: ${e.message}`); }
-  ctx.log(`admin audit ${JSON.stringify(entry)}`);
+  } catch (e) {
+    ctx.log(`audit failed: ${e.message}`, 'error',
+      `${ctx.tenant || 'admin'}.audit_failed`);
+  }
+  ctx.log(`admin audit ${JSON.stringify(entry)}`, 'info',
+    `${ctx.tenant || 'admin'}.audit`,
+    { action: entry.action || null,
+      property: entry.property || null });
 }
 
 export function page(title, body, status = 200) {

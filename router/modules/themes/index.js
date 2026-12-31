@@ -30,7 +30,8 @@ const handler = async (req, ctx) => {
   } catch (e) {
     // generation failure must never take a project's page down
     // (parity with tenant handler).
-    ctx.log(`themes generation failed: ${e.name}: ${e.message}`);
+    ctx.log(`themes generation failed: ${e.name}: ${e.message}`,
+      'error', 'themes.generation_failed');
     return Response.json({ error: 'generation failed' },
       { status: 500, headers: { 'cache-control': 'no-store' } });
   }

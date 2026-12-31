@@ -38,7 +38,8 @@ self.onmessage = async (e) => {
       const ctl = new AbortController();
       controllers.set(msg.id, ctl);
       const ctx = { ...ctxBase, clientIp: msg.clientIp || null,
-        log: (m) => self.postMessage({ type: 'log', msg: String(m) }),
+        log: (m, level, kind, fields) => self.postMessage(
+          { type: 'log', msg: String(m), level, kind, fields }),
         accounting: () => msg.accounting || null };
       try {
         const req = new Request(`http://modules.local${msg.path}`, {

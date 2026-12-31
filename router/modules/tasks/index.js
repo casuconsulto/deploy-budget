@@ -532,10 +532,15 @@ export default async function handler(req, ctx) {
 async function dispatch(ctx, vars, db, req, url, route, method,
     session, oidc) {
   const q = url.searchParams;
-  const audit = (action) => ctx.log?.(
-    `tasks ${action} principal_id=`
-    + (session?.principal_id
-      || (bridgeAuthed(vars, req) ? 'bridge' : 'read-token')));
+  const audit = (action) => {
+    const verb = String(action).split(' ')[0].replace(/-/g, '_');
+    ctx.log?.(`tasks ${action} principal_id=`
+      + (session?.principal_id
+        || (bridgeAuthed(vars, req) ? 'bridge' : 'read-token')),
+      verb === 'scope_denied' ? 'warning' : 'info',
+      `tasks.${verb}`,
+      { actor: session?.principal_id || null });
+  };
 
   if (route === '/tasks/.deploy-token' && method === 'GET') {
     const p = vars.TASKS_DEPLOY_TOKEN_FILE;

@@ -277,7 +277,9 @@ export default async function handler(req, ctx) {
       return json(401, { error: 'login required' });
     if (!requireScope(session, scope)) {
       ctx.log?.(`ransom scope-denied scope=${scope} `
-        + `principal_id=${session.principal_id}`);
+        + `principal_id=${session.principal_id}`,
+        'warning', 'ransom.scope_denied',
+        { scope, actor: session.principal_id });
       return json(403, { error: `missing scope ${scope}` });
     }
     return null;
@@ -400,7 +402,9 @@ export default async function handler(req, ctx) {
       if (service && !serviceRateOk())
         return json(429, { error: 'service rate limit' });
       ctx.log?.('ransom say principal_id='
-        + (session?.principal_id || 'service'));
+        + (session?.principal_id || 'service'),
+        'info', 'ransom.say',
+        { actor: session?.principal_id || 'service' });
       const num = (v, dflt) => {
         const n = Number(v);
         return v === null || v === undefined || v === ''
@@ -426,7 +430,7 @@ export default async function handler(req, ctx) {
         if (e.valueError
             || /^(unknown engine|nothing to say)/.test(e.message))
           return json(400, { error: e.message });
-        ctx.log?.(`say failed: ${e.message}`);
+        ctx.log?.(`say failed: ${e.message}`, 'error', 'ransom.say_failed');
         return json(500, { error: 'render failed' });
       }
     }
@@ -436,7 +440,8 @@ export default async function handler(req, ctx) {
       if (!csrfOk(req, session, body))
         return json(403, { error: 'csrf check failed' });
       ctx.log?.('ransom flag principal_id='
-        + session.principal_id);
+        + session.principal_id, 'info', 'ransom.flag',
+        { actor: session.principal_id });
       try {
         return json(200, flagWord(vars,
           String(body.word_id || ''),

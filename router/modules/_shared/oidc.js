@@ -260,7 +260,9 @@ export async function handleCallback(req, ctx, c) {
     introspected_at: nowS(),
   };
   saveSessions(c.sessionFile, sessions);
-  ctx.log?.(`oidc login ${c.clientId} principal=${claims.sub}`);
+  ctx.log?.(`oidc login ${c.clientId} principal=${claims.sub}`,
+    'info', `${ctx.tenant || 'oidc'}.login`,
+    { client: c.clientId, actor: claims.sub });
   const headers = new Headers({ location: pending.returnTo });
   headers.append('set-cookie',
     `${c.cookie}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_S}`);

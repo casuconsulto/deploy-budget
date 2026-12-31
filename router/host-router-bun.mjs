@@ -346,6 +346,20 @@ export function createRouter(cfg, port = 0, moduleHost = cfg._moduleHost || null
       : canFb ? (previewTimeoutS || 30) : tenantTimeout;
     const fbOpts = { ...opts, forceEnv: fallbackEnv, servedFrom: 'prod-fallback',
       canonicalPreview: canonicalPreview != null ? '0' : null };
+    // host-mediated python tenant capture (producer sweep
+    // 2026-12-31): python tenants run in-process in the
+    // separate lazy-python-host (:8146) — host-router cannot
+    // see their stderr/tracebacks, and reading the response
+    // body would break streaming and could carry tenant
+    // data. narrowest safe seam: upstream failure status
+    // forwarded as tenant.error under the tenant property,
+    // fields.module naming it, rate-bounded in ModuleHost.
+    const capturePython = (outcome, status) => {
+      if (moduleHost && tenant && u.port === '8146')
+        moduleHost.tenantError(tenant, 'error',
+          `python tenant ${tenant} upstream ${outcome}`,
+          { env, outcome, ...(status ? { status } : {}) });
+    };
     let res, ctl;
     try {
       ({ res, ctl } = await upstreamFetch(new URL(pathQ, u.origin).href,
@@ -354,8 +368,10 @@ export function createRouter(cfg, port = 0, moduleHost = cfg._moduleHost || null
         await res.body?.cancel();
         return proxyLazy(req, url, route, remainder, query, fbOpts);
       }
+      if (res.status >= 500) capturePython('5xx', res.status);
     } catch {
       if (canFb) return proxyLazy(req, url, route, remainder, query, fbOpts);
+      capturePython('unavailable', null);
       return sendBytes(req, 502, 'host-router: lazy host unavailable\n', 'text/plain',
         { 'x-served-from': env, 'x-router': 'host-router' });
     }

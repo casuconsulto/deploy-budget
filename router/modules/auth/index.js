@@ -274,6 +274,8 @@ async function handleLogin(c, req, url) {
   if (locked) {
     audit(c.db, { kind: 'login', outcome: 'locked',
       detail: `user=${form.username || ''}` });
+    c.log?.('auth login failed: locked', 'warning',
+      'auth.login_failed', { outcome: 'locked' });
     return html(429, loginPage(next,
       'too many attempts; wait and try again'));
   }
@@ -284,6 +286,9 @@ async function handleLogin(c, req, url) {
     recordFailure(c.db, key);
     audit(c.db, { principalId: principal?.id || null, kind: 'login',
       outcome: 'failure', detail: `user=${form.username || ''}` });
+    c.log?.('auth login failed: bad credentials', 'warning',
+      'auth.login_failed', { outcome: 'failure',
+        actor: principal?.id || null });
     return html(401, loginPage(next, 'username or password incorrect'));
   }
   c.db.prepare('delete from login_attempts where key = ?').run(key);
@@ -595,6 +600,9 @@ function handleAuthorize(c, req, url, session) {
     audit(c.db, { principalId: session.principal.id,
       clientId: client.client_id, kind: 'authorize',
       outcome: 'scope-narrowed', detail: dropped.join(' ') });
+    c.log?.('auth scope clamped', 'warning', 'auth.scope_clamped',
+      { outcome: 'scope-narrowed', client: client.client_id,
+        count: dropped.length, actor: session.principal.id });
     if (!granted.some((s) => s !== 'openid' && s !== 'profile')
         && scopes.some((s) => s !== 'openid' && s !== 'profile'))
       return fail('access_denied');
@@ -671,6 +679,7 @@ function accessTokenRow(c, req, formToken) {
 export default async function handler(req, ctx) {
   const { url, path: p } = innerPath(req);
   const c = context(ctx);
+  if (c) c.log = ctx.log; // per-request producer seam
   if (!c) {
     if (p === '/healthz')
       return json(503, { ok: false, service: 'auth',
@@ -817,6 +826,9 @@ all sessions are revoked when it lands.</p>`));
           where token_hash = ?`).run(nowS(), row.token_hash);
         audit(db, { principalId: row.principal_id,
           clientId: row.client_id, kind: 'token', outcome: 'revoked' });
+        c.log?.('auth session revoked: access token', 'info',
+          'auth.session_revoked', { outcome: 'token-revoked',
+            client: row.client_id, actor: row.principal_id });
       }
       return json(200, { ok: true });
     }
@@ -968,6 +980,9 @@ all sessions are revoked when it lands.</p>`));
           and principal_id = ?`).run(form.id_hash, me.id);
         audit(db, { principalId: me.id, kind: 'session',
           outcome: 'revoked' });
+        c.log?.('auth session revoked', 'info',
+          'auth.session_revoked', { outcome: 'revoked',
+            actor: me.id });
         return respond(303, '', 'text/plain', { location: '/account' });
       }
       if (p === '/account/sessions/revoke-all') {
@@ -977,6 +992,9 @@ all sessions are revoked when it lands.</p>`));
           .run(me.id);
         audit(db, { principalId: me.id, kind: 'session',
           outcome: 'revoked-all' });
+        c.log?.('auth session revoked: all', 'info',
+          'auth.session_revoked', { outcome: 'revoked-all',
+            actor: me.id });
         return respond(303, '', 'text/plain', { location: '/login',
           'set-cookie': sessionCookie('', 0) });
       }
@@ -1050,7 +1068,8 @@ expires in 7 days, single use. this link is shown once:</p>
   } catch (e) {
     if (e instanceof WebAuthnError)
       return json(400, { error: e.message });
-    ctx.log?.(`auth error: ${e.stack || e.message}`);
+    ctx.log?.(`auth error: ${e.name}: ${e.message}`, 'error',
+      'auth.error', { error: `${e.name}: ${e.message}` });
     return json(500, { error: 'internal error' });
   }
 }

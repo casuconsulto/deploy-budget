@@ -89,7 +89,8 @@ export default async function handler(req, ctx) {
   let ext = null;
   try { ext = await ctx.loadExtension(property); }
   catch (e) {
-    ctx.log(`admin extension failed ${property}: ${e.message}`);
+    ctx.log(`admin extension failed ${property}: ${e.message}`,
+      'error', 'admin.extension_failed', { property });
     return page('admin', chrome(property, 'admin',
       `<p>✗ admin extension failed to load</p>`), 502);
   }
@@ -125,7 +126,9 @@ export default async function handler(req, ctx) {
           `<form method="post"$1><input type="hidden" name="csrf" value="${session.csrf}">`);
       }
       catch (e) {
-        ctx.log(`admin section failed ${property}/${section.id}: ${e.message}`);
+        ctx.log(`admin section failed ${property}/${section.id}: ${e.message}`,
+          'error', 'admin.section_failed',
+          { property, section: section.id });
         inner += '<p>✗ section failed</p>';
       }
       inner += '</section>';
