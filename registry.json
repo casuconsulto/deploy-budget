@@ -10677,7 +10677,7 @@
     "metapoiesis": {
       "label": "metapoiesis",
       "source_dir": "~/workspace/metapoiesis",
-      "notes": "stage0 slice1 tool-building loop terminal (oz go 2026-12-21); dev only, preview promotion oz-approved, canonical reserved not live; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/metapoiesis/dist, no always-on process; dev retained; switch slug metapoiesis | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; dev static via ec2 caddy file_server, preview label explicit ec2",
+      "notes": "stage0 slice1 tool-building loop terminal (oz go 2026-12-21); dev only, preview promotion oz-approved, canonical reserved not live; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/metapoiesis/dist, no always-on process; dev retained; switch slug metapoiesis | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; dev static via ec2 caddy file_server, preview label explicit ec2 | cloudzy dev duplicate retired 2026-12-31: dev-metapoiesis python static unit stop+disabled on cloudzy, tree kept as rollback; canonical dev environment is ec2 caddy file_server /srv/dev/metapoiesis/dist (byte-identical tree verified), dns ec2",
       "components": [
         {
           "name": "metapoiesis",
@@ -10882,7 +10882,7 @@
     "reaction-prosthesis": {
       "label": "reaction-prosthesis",
       "source_dir": "~/workspace/reaction-prosthesis",
-      "notes": "reactive reaction image prosthesis v1 (oz go dec 21 2026); dev only, preview promotion oz-approved, canonical reserved not live; collection tier (slim catalog + thumbs, gitignored in source) hosted on dev per oz dec 22/23, seed fallback only; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/reaction-prosthesis/dist, no always-on process; dev retained; collection tier hosted canonical+dev per oz dec 22/23; switch slug reaction-prosthesis | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; dev static via ec2 caddy file_server, preview label explicit ec2",
+      "notes": "reactive reaction image prosthesis v1 (oz go dec 21 2026); dev only, preview promotion oz-approved, canonical reserved not live; collection tier (slim catalog + thumbs, gitignored in source) hosted on dev per oz dec 22/23, seed fallback only; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/reaction-prosthesis/dist, no always-on process; dev retained; collection tier hosted canonical+dev per oz dec 22/23; switch slug reaction-prosthesis | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; dev static via ec2 caddy file_server, preview label explicit ec2 | cloudzy dev duplicate retired 2026-12-31: dev-reaction-prosthesis python static unit stop+disabled on cloudzy, tree kept as rollback; canonical dev environment is ec2 caddy file_server /srv/dev/reaction-prosthesis/dist (byte-identical tree verified), dns ec2",
       "components": [
         {
           "name": "reaction-prosthesis",
@@ -11144,7 +11144,7 @@
     "markus-judge": {
       "label": "markus-judge",
       "source_dir": "~/workspace/markus-judge",
-      "notes": "markus mirror blind a/b judge (oz dec 22 2026 build it properly); static-first, dev only, mapping sealed outside repo; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/markus-judge/dist, no always-on process; dev retained; mapping sealed outside repo; switch slug markus-judge | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; dev static via ec2 caddy file_server, preview label explicit ec2",
+      "notes": "markus mirror blind a/b judge (oz dec 22 2026 build it properly); static-first, dev only, mapping sealed outside repo; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/markus-judge/dist, no always-on process; dev retained; mapping sealed outside repo; switch slug markus-judge | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; dev static via ec2 caddy file_server, preview label explicit ec2 | cloudzy dev duplicate retired 2026-12-31: dev-markus-judge python static unit stop+disabled on cloudzy, tree kept as rollback; canonical dev environment is ec2 caddy file_server /srv/dev/markus-judge/dist (byte-identical tree verified), dns ec2",
       "components": [
         {
           "name": "markus-judge",
