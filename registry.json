@@ -259,7 +259,7 @@
         {
           "url": "https://auth.casuconsulto.click/healthz",
           "contains": [
-            "\"ok\":true",
+            "signup_mode",
             "auth"
           ]
         }
@@ -280,7 +280,6 @@
       },
       "lazy": {
         "mode": "lazy-module",
-        "host_unit": "host-router",
         "cap_mb": 16,
         "idle_eviction": "12m",
         "evidence": "estate module in host-router bun process, import on first hit"
