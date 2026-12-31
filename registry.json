@@ -1313,7 +1313,17 @@
         "vercel.json",
         "assets"
       ],
-      "notes": "toggle shell project (dec 13 2026, phase 1 proof): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/wordspace/); index/assets/og/sw live in the prod ingest bundle + preview_set for preview deploys (assets/ added dec 16 2026 fonts-everywhere: vendored fonts.css + fonts, 14 catalogue fonts subset-first). shell prod deploy needs oz approval (daytime rule); switch flips via driver/switch.py. docs/toggle.md, docs/preview-switch-onboarding-checklist.md"
+      "notes": "toggle shell project (dec 13 2026, phase 1 proof): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/wordspace/); index/assets/og/sw live in the prod ingest bundle + preview_set for preview deploys (assets/ added dec 16 2026 fonts-everywhere: vendored fonts.css + fonts, 14 catalogue fonts subset-first). shell prod deploy needs oz approval (daytime rule); switch flips via driver/switch.py. docs/toggle.md, docs/preview-switch-onboarding-checklist.md",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "projects-hub": {
       "channels": [
@@ -1476,7 +1486,17 @@
         "vercel.json",
         "manifest.webmanifest"
       ],
-      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/glitch/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug glitch via driver/switch.py. docs/toggle.md"
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/glitch/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug glitch via driver/switch.py. docs/toggle.md",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "rng": {
       "channels": [
@@ -1928,7 +1948,17 @@
         "vercel.json",
         "manifest.webmanifest"
       ],
-      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/barback/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug barback via driver/switch.py. docs/toggle.md"
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/barback/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug barback via driver/switch.py. docs/toggle.md",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "retention-pond-page": {
       "channels": [
@@ -1950,7 +1980,17 @@
       "canonical_host": null,
       "preview_label": "retention-pond-page",
       "preview_host": "retention-pond-page.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "preview_mode": "generic",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "retention-pond": {
       "label": "add",
@@ -2978,7 +3018,17 @@
       "canonical_host": "343.casuconsulto.click",
       "preview_label": "343",
       "preview_host": "343.preview.casuconsulto.click",
-      "preview_mode": "generic"
+      "preview_mode": "generic",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "suno-explorer": {
       "channels": [
@@ -3007,7 +3057,17 @@
         "vercel.json",
         "manifest.webmanifest"
       ],
-      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/suno/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug suno via driver/switch.py. docs/toggle.md"
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/suno/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug suno via driver/switch.py. docs/toggle.md",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "kinesys": {
       "channels": [
@@ -3077,7 +3137,17 @@
       "preview_verify_urls": [
         "https://explorer.preview.casuconsulto.click/"
       ],
-      "notes": "label disambiguated dec 20 2026: explorer.preview (was wiki, colliding with docs-site wiki face); canonical wiki.casuconsulto.click is the docs-site wiki face service, explorer embed identity still names it canonical. preview-host LABELS explorer + caddy block via preview-host manifest."
+      "notes": "label disambiguated dec 20 2026: explorer.preview (was wiki, colliding with docs-site wiki face); canonical wiki.casuconsulto.click is the docs-site wiki face service, explorer embed identity still names it canonical. preview-host LABELS explorer + caddy block via preview-host manifest.",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "art-plates": {
       "channels": [
@@ -3103,7 +3173,17 @@
         "vercel.json",
         "manifest.webmanifest"
       ],
-      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/plates/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug plates via driver/switch.py. docs/toggle.md"
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/plates/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug plates via driver/switch.py. docs/toggle.md",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "lyrics-database": {
       "channels": [
@@ -3133,7 +3213,17 @@
         "vercel.json",
         "manifest.webmanifest"
       ],
-      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/lyrics/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug lyrics via driver/switch.py. docs/toggle.md"
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/lyrics/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug lyrics via driver/switch.py. docs/toggle.md",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "journal-reader": {
       "channels": [
@@ -3160,7 +3250,17 @@
       "switch_slug": "journal",
       "preview_host": "journal.preview.casuconsulto.click",
       "preview_mode": "generic",
-      "notes": "toggle middleware project (dec 13 2026, phase 4 batch, oz approved ~04:11 cst): middleware.js asks budget service mode; prod pass-through, preview detours page requests to ssr router. switch slug journal via driver/switch.py. docs/toggle.md"
+      "notes": "toggle middleware project (dec 13 2026, phase 4 batch, oz approved ~04:11 cst): middleware.js asks budget service mode; prod pass-through, preview detours page requests to ssr router. switch slug journal via driver/switch.py. docs/toggle.md",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "recomp-launcher": {
       "channels": [
@@ -3186,7 +3286,17 @@
         "vercel.json",
         "manifest.webmanifest"
       ],
-      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/recomp/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug recomp via driver/switch.py. docs/toggle.md"
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/recomp/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug recomp via driver/switch.py. docs/toggle.md",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "essays-reader": {
       "channels": [
@@ -3215,7 +3325,17 @@
       "switch_slug": "essays",
       "preview_host": "essays.preview.casuconsulto.click",
       "preview_mode": "generic",
-      "notes": "toggle middleware project (dec 13 2026, phase 4 batch, oz approved ~04:11 cst): middleware.js asks budget service mode; prod pass-through, preview detours page requests to ssr router. switch slug essays via driver/switch.py. docs/toggle.md"
+      "notes": "toggle middleware project (dec 13 2026, phase 4 batch, oz approved ~04:11 cst): middleware.js asks budget service mode; prod pass-through, preview detours page requests to ssr router. switch slug essays via driver/switch.py. docs/toggle.md",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "ipa-playground": {
       "channels": [
@@ -3243,7 +3363,17 @@
         "vercel.json",
         "manifest.webmanifest"
       ],
-      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/ipa/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug ipa via driver/switch.py. docs/toggle.md"
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/ipa/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug ipa via driver/switch.py. docs/toggle.md",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "orchestration": {
       "channels": [
@@ -3266,7 +3396,17 @@
         "vercel.json",
         "manifest.webmanifest"
       ],
-      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/orchestration/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug orchestration via driver/switch.py. docs/toggle.md"
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/orchestration/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug orchestration via driver/switch.py. docs/toggle.md",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "cybergnosis": {
       "channels": [
@@ -3292,7 +3432,17 @@
         "sw.js",
         "vercel.json"
       ],
-      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/cybergnosis/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug cybergnosis via driver/switch.py. docs/toggle.md"
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/cybergnosis/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug cybergnosis via driver/switch.py. docs/toggle.md",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "deploy-budget": {
       "label": "budget",
@@ -3490,7 +3640,17 @@
         "https://game.preview.casuconsulto.click/",
         "https://game.preview.casuconsulto.click/assets/game.js"
       ],
-      "notes": "canonical onboarding dec 13 2026 (fix-everywhere audit: game.casuconsulto.click NXDOMAIN, no vercel project, no ssr entry; preview only). middleware toggle project: prod pass-through (vercel static), dev detours page/assets to ssr router -> game.preview origin; /assets/fonts/* (16mb) never toggles. switch=prod (oz-set). porkbun CNAME for game -> vercel target still owed by parent/browser. docs/toggle.md"
+      "notes": "canonical onboarding dec 13 2026 (fix-everywhere audit: game.casuconsulto.click NXDOMAIN, no vercel project, no ssr entry; preview only). middleware toggle project: prod pass-through (vercel static), dev detours page/assets to ssr router -> game.preview origin; /assets/fonts/* (16mb) never toggles. switch=prod (oz-set). porkbun CNAME for game -> vercel target still owed by parent/browser. docs/toggle.md",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "digest-api": {
       "label": "digest",
@@ -5036,7 +5196,17 @@
         "https://roland-rack.preview.casuconsulto.click/",
         "https://roland-rack.preview.casuconsulto.click/js/app.js"
       ],
-      "notes": "toggle shell project (dec 13 2026, oz: slice 1 on preview to poke, then slice 2): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/roland-rack/); rack index/js live in the prod ingest bundle + preview_set. switch defaults to preview/development for a new project; flip to prod is oz call. source is rack/ inside roland-in-the-deep repo; data/renders/python never in any set. docs/toggle.md"
+      "notes": "toggle shell project (dec 13 2026, oz: slice 1 on preview to poke, then slice 2): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/roland-rack/); rack index/js live in the prod ingest bundle + preview_set. switch defaults to preview/development for a new project; flip to prod is oz call. source is rack/ inside roland-in-the-deep repo; data/renders/python never in any set. docs/toggle.md",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "blog-api": {
       "label": "blog-api",
@@ -5388,7 +5558,17 @@
         "https://agent.preview.casuconsulto.click/authority.txt",
         "https://agent.preview.casuconsulto.click/audit/summary.json"
       ],
-      "notes": "agent-onboarding phase 1 (oz dec 14 2026): static front door WELCOME.md + manifest + state, generated by tools/generate.py (build argv). shell+ssr toggle shape: prod deploy_set is vercel.json shell rewriting canonical to api.casuconsulto.click/ssr/agent-onboarding/, content in prod ingest bundle + preview_set. born preview, switch flip to prod is oz's. operator tier private repo casuconsulto/agent-onboarding-operator. canonical dns landed 2026-12-14, serving preview by switch. phase 2+3+4 surfaces in preview_set (authority/audit phase 4)."
+      "notes": "agent-onboarding phase 1 (oz dec 14 2026): static front door WELCOME.md + manifest + state, generated by tools/generate.py (build argv). shell+ssr toggle shape: prod deploy_set is vercel.json shell rewriting canonical to api.casuconsulto.click/ssr/agent-onboarding/, content in prod ingest bundle + preview_set. born preview, switch flip to prod is oz's. operator tier private repo casuconsulto/agent-onboarding-operator. canonical dns landed 2026-12-14, serving preview by switch. phase 2+3+4 surfaces in preview_set (authority/audit phase 4).",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "preview-host": {
       "manifest_version": 1,
@@ -5406,8 +5586,8 @@
       "preview_mode": "manual",
       "notes": "preview-host generic preview vhost server (bootstrap owed per its README, encoded dec 14 2026 for agent label). caddy blocks managed separately, not in manifest. token served at preview.casuconsulto.click/.deploy-token from /srv/preview-host/.deploy-token. caddy via snippet with unique anchor: handles-site anchor substring-matched ransom.preview block dec 14 (driver apply_caddy anchor not line-boundaried), misplaced handles repaired with backup. explorer label dec 20 2026 (wiki collision split).",
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none",
@@ -5426,7 +5606,6 @@
             "dst": ""
           }
         ],
-        "unit_file": "preview-host.service",
         "health_urls": [
           "https://rng.preview.casuconsulto.click/"
         ],
@@ -5435,30 +5614,23 @@
           "https://agent.preview.casuconsulto.click/"
         ],
         "token_verify_base": "https://preview.casuconsulto.click",
-        "caddy": {
-          "snippets": [
-            {
-              "marker": "preview-host token+agent handles v2",
-              "anchor": "preview.casuconsulto.click/<project>/, legacy cloud path kept.\npreview.casuconsulto.click {\n",
-              "position": "after",
-              "text": "\t# preview-host token+agent handles v2 (dec 14 2026)\n\thandle /.deploy-token {\n\t\treverse_proxy 127.0.0.1:8013\n\t}\n\thandle /agent {\n\t\treverse_proxy 127.0.0.1:8013\n\t}\n\thandle /agent/* {\n\t\treverse_proxy 127.0.0.1:8013\n\t}\n"
-            },
-            {
-              "marker": "explorer.preview.casuconsulto.click {",
-              "anchor": "343.preview.casuconsulto.click {",
-              "position": "before",
-              "text": "# living-wiki-explorer own label (dec 20 2026)\nexplorer.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8013\n}\n\n"
-            },
-            {
-              "marker": "suno-explorer.preview.casuconsulto.click {",
-              "anchor": "343.preview.casuconsulto.click {",
-              "position": "before",
-              "text": "# suno explorer ssr preview, property name not backend (dec 21 2026 backend-name-leak fix)\nsuno-explorer.preview.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\trewrite * /ssr-host{uri}\n\treverse_proxy https://api.casuconsulto.click {\n\t\theader_up Host api.casuconsulto.click\n\t}\n}\n\n"
-            }
+        "unit": {
+          "name": "preview-host",
+          "description": "generic per-project preview vhost server (ec2, wave1 2026-12-31)",
+          "user": "ubuntu",
+          "working_directory": "/srv/preview-host",
+          "environment": [
+            "PREVIEW_ROOT=/srv/preview",
+            "PREVIEW_HOST_PORT=8013",
+            "PREVIEW_HOST_TOKEN_FILE=/srv/preview-host/.deploy-token"
           ],
-          "sudo": true,
-          "validate_sudo": true,
-          "reload_sudo": true
+          "exec_start": [
+            "/usr/bin/python3",
+            "/srv/preview-host/preview_host.py"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 2,
+          "sudo": true
         }
       },
       "lazy": {
@@ -5535,7 +5707,17 @@
         "https://tacitus.preview.casuconsulto.click/notes/",
         "https://tacitus.preview.casuconsulto.click/feed.xml"
       ],
-      "notes": "tacitus's corner (oz dec 14 2026): shell+ssr toggle shape, prod deploy_set is vercel.json shell rewriting canonical to api.casuconsulto.click/ssr/tacitus/, content in prod ingest bundle + preview_set. born preview; governance exception: content, deploys, and the prod flip for THIS corner are tacitus's call (oz: 'it's your space do with it as you please'). static fallback local only, never deployed. repo casuconsulto/tacitus. split into pages dec 14 2026 (oz suggestion, tacitus call): front door + /lessons/ /wakeups/ (paginated 10/page, /page/N/) /experiments/ /shelf/ /letters/; preview_set carries every section dir \u2014 the set is the contract, a missing dir ships dead doors. dec 16 2026: /notes/ room added (notes to self, oz suggestion) \u2014 preview_set + verify urls extended same change; the set is the contract. dec 18 2026: /feed.xml atom feed added (wakeup #140) \u2014 preview_set + verify urls extended same change; the set is the contract. dec 20 2026: favicon.svg/.ico + apple-touch-icon.png added (wakeup #223, embed identity) \u2014 preview_set extended same change; the set is the contract. dec 20 2026: sitemap.xml + robots.txt added (wakeup #243, both 404d live) \u2014 preview_set extended same change; the set is the contract. dec 29 2026: 404.html added (wakeup #358) + deploy_standing_approval recorded (oz: casu deploy tacitus should not require my approval)."
+      "notes": "tacitus's corner (oz dec 14 2026): shell+ssr toggle shape, prod deploy_set is vercel.json shell rewriting canonical to api.casuconsulto.click/ssr/tacitus/, content in prod ingest bundle + preview_set. born preview; governance exception: content, deploys, and the prod flip for THIS corner are tacitus's call (oz: 'it's your space do with it as you please'). static fallback local only, never deployed. repo casuconsulto/tacitus. split into pages dec 14 2026 (oz suggestion, tacitus call): front door + /lessons/ /wakeups/ (paginated 10/page, /page/N/) /experiments/ /shelf/ /letters/; preview_set carries every section dir \u2014 the set is the contract, a missing dir ships dead doors. dec 16 2026: /notes/ room added (notes to self, oz suggestion) \u2014 preview_set + verify urls extended same change; the set is the contract. dec 18 2026: /feed.xml atom feed added (wakeup #140) \u2014 preview_set + verify urls extended same change; the set is the contract. dec 20 2026: favicon.svg/.ico + apple-touch-icon.png added (wakeup #223, embed identity) \u2014 preview_set extended same change; the set is the contract. dec 20 2026: sitemap.xml + robots.txt added (wakeup #243, both 404d live) \u2014 preview_set extended same change; the set is the contract. dec 29 2026: 404.html added (wakeup #358) + deploy_standing_approval recorded (oz: casu deploy tacitus should not require my approval).",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "cads": {
       "label": "cads",
@@ -5714,7 +5896,17 @@
       "preview_label": "ai-or-nah",
       "preview_host": "ai-or-nah.preview.casuconsulto.click",
       "preview_mode": "generic",
-      "notes": "ai music or nah quiz (oz dec 15 2026): static site. DEC 18 2026 vercel exit: canonical caddy ai-or-nah.casuconsulto.click rewrites to ssr router (api.casuconsulto.click/ssr/ai-or-nah), switch prod=ingest bundle / preview=preview origin + badge; ssr router now sets ai-or-nah-env-mode cookie (pill hid only on env-mode=prod; caddy shell never set it, pill showed on prod). middleware.js/vercel.json retired artifacts, prod channel gone; prod content ships via driver/ingest.py, preview via driver preview. switch prod (dec 17 promote)."
+      "notes": "ai music or nah quiz (oz dec 15 2026): static site. DEC 18 2026 vercel exit: canonical caddy ai-or-nah.casuconsulto.click rewrites to ssr router (api.casuconsulto.click/ssr/ai-or-nah), switch prod=ingest bundle / preview=preview origin + badge; ssr router now sets ai-or-nah-env-mode cookie (pill hid only on env-mode=prod; caddy shell never set it, pill showed on prod). middleware.js/vercel.json retired artifacts, prod channel gone; prod content ships via driver/ingest.py, preview via driver preview. switch prod (dec 17 promote).",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "euthymia": {
       "manifest_version": 1,
@@ -5869,7 +6061,17 @@
       "preview_verify_urls": [
         "https://poop-structures.preview.casuconsulto.click/"
       ],
-      "notes": "preview-only (oz go, 2026-12-17): smallest honest proof, editor+play; no prod channel, canonical host reserved not live, prod flip is oz's call"
+      "notes": "preview-only (oz go, 2026-12-17): smallest honest proof, editor+play; no prod channel, canonical host reserved not live, prod flip is oz's call",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "hardchats-relay": {
       "manifest_version": 1,
@@ -6572,8 +6774,8 @@
         }
       ],
       "preview_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none",
@@ -6588,7 +6790,7 @@
         "unit": {
           "name": "preview-infra",
           "description": "infra admin panel preview live server data read/audit public + gated private/actions (casu stage5 auth)",
-          "user": "tacitus",
+          "user": "ubuntu",
           "working_directory": "/srv/preview/infra",
           "exec_start": [
             "/usr/bin/python3",
@@ -6760,8 +6962,8 @@
         }
       ],
       "dev_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none",
@@ -6776,7 +6978,7 @@
         "unit": {
           "name": "dev-infra",
           "description": "infra admin panel dev live server data read/audit public + gated private/actions (casu stage5 auth)",
-          "user": "tacitus",
+          "user": "ubuntu",
           "working_directory": "/srv/dev/infra",
           "exec_start": [
             "/usr/bin/python3",
@@ -6925,8 +7127,8 @@
         }
       ],
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none",
@@ -7020,7 +7222,7 @@
         "unit": {
           "name": "infra",
           "description": "infra admin panel canonical live server data read/audit public + gated private/actions (casu stage5)",
-          "user": "tacitus",
+          "user": "ubuntu",
           "working_directory": "/srv/projects/infra",
           "environment": [
             "CASU_PANEL_ENV=prod",
@@ -8600,7 +8802,17 @@
       "dev_verify_urls": [
         "https://redline.dev.casuconsulto.click/"
       ],
-      "notes": "redline: continuous weapon-evolution runner (oz riff dec 12 2026, go dec 21 2026). preview only, no canonical/prod flip without oz. spec docs/spec.md in repo + specs history."
+      "notes": "redline: continuous weapon-evolution runner (oz riff dec 12 2026, go dec 21 2026). preview only, no canonical/prod flip without oz. spec docs/spec.md in repo + specs history.",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "markus-judge": {
       "manifest_version": 1,
@@ -10321,7 +10533,17 @@
       "preview_label": "gmp-spike",
       "preview_host": "gmp-spike.preview.casuconsulto.click",
       "preview_mode": "generic",
-      "notes": "gmod media player slice 0 spike (2026-12-26): player page + test renditions (vp9/vp8/h264, gitignored media, rsync only, never git) over https because gmod cef hangs on localhost http; range support in preview-host for seek measurement. preview only, no canonical deploy, no switch. rollback: remove registry entry + caddy block + /srv/preview/gmp-spike + preview-host label."
+      "notes": "gmod media player slice 0 spike (2026-12-26): player page + test renditions (vp9/vp8/h264, gitignored media, rsync only, never git) over https because gmod cef hangs on localhost http; range support in preview-host for seek measurement. preview only, no canonical deploy, no switch. rollback: remove registry entry + caddy block + /srv/preview/gmp-spike + preview-host label.",
+      "preview_service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ]
+      }
     },
     "gmp": {
       "manifest_version": 1,
