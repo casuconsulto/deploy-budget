@@ -110,7 +110,15 @@
           "enable": true,
           "restart_service": true,
           "sudo": true
-        }
+        },
+        "env_files": [
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_ESTATE_ADMIN_SECRET",
+            "env_var": "AUTH_CLIENT_ESTATE_ADMIN_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ]
       }
     },
     "paste": {
@@ -201,6 +209,12 @@
             "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
             "env_var": "PASTE_PASSCODE_HASH",
             "required": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_PASTE_SECRET",
+            "env_var": "AUTH_CLIENT_PASTE_SECRET",
+            "required": true,
+            "generate_if_absent": true
           }
         ],
         "env_header": [
@@ -324,7 +338,213 @@
         "verify_urls": [
           "https://auth.casuconsulto.click/healthz"
         ],
-        "token_verify_base": "https://auth.casuconsulto.click"
+        "token_verify_base": "https://auth.casuconsulto.click",
+        "env_files": [
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_ESTATE_ADMIN_SECRET",
+            "env_var": "AUTH_CLIENT_ESTATE_ADMIN_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_INFRA_SECRET",
+            "env_var": "AUTH_CLIENT_INFRA_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_INFRA_PREVIEW_SECRET",
+            "env_var": "AUTH_CLIENT_INFRA_PREVIEW_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_INFRA_DEV_SECRET",
+            "env_var": "AUTH_CLIENT_INFRA_DEV_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_EGRESS_SECRET",
+            "env_var": "AUTH_CLIENT_EGRESS_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_HARNESS_SECRET",
+            "env_var": "AUTH_CLIENT_HARNESS_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_DASHBOARD_SECRET",
+            "env_var": "AUTH_CLIENT_DASHBOARD_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_DASHBOARD_PREVIEW_SECRET",
+            "env_var": "AUTH_CLIENT_DASHBOARD_PREVIEW_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_DASHBOARD_LEGACY_SECRET",
+            "env_var": "AUTH_CLIENT_DASHBOARD_LEGACY_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_MUSIC_SECRET",
+            "env_var": "AUTH_CLIENT_MUSIC_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_TUNES_SECRET",
+            "env_var": "AUTH_CLIENT_TUNES_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_POND_SECRET",
+            "env_var": "AUTH_CLIENT_POND_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_RANSOM_SECRET",
+            "env_var": "AUTH_CLIENT_RANSOM_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_RANSOM_PREVIEW_SECRET",
+            "env_var": "AUTH_CLIENT_RANSOM_PREVIEW_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_TASKS_SECRET",
+            "env_var": "AUTH_CLIENT_TASKS_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_PASTE_SECRET",
+            "env_var": "AUTH_CLIENT_PASTE_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_GO_SECRET",
+            "env_var": "AUTH_CLIENT_GO_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_GO_PREVIEW_SECRET",
+            "env_var": "AUTH_CLIENT_GO_PREVIEW_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_VAULT_SECRET",
+            "env_var": "AUTH_CLIENT_VAULT_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_TRACKIST_SECRET",
+            "env_var": "AUTH_CLIENT_TRACKIST_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_ELICIT_SECRET",
+            "env_var": "AUTH_CLIENT_ELICIT_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_HARDCHATS_SECRET",
+            "env_var": "AUTH_CLIENT_HARDCHATS_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_APPROVE_SECRET",
+            "env_var": "AUTH_CLIENT_APPROVE_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_PENTEST_PREVIEW_SECRET",
+            "env_var": "AUTH_CLIENT_PENTEST_PREVIEW_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_WANDERLUST_PRIVATE_SECRET",
+            "env_var": "AUTH_CLIENT_WANDERLUST_PRIVATE_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_MCP_CONSENT_SECRET",
+            "env_var": "AUTH_CLIENT_MCP_CONSENT_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_MCP_MINTER_SECRET",
+            "env_var": "AUTH_CLIENT_MCP_MINTER_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_MUSIC_PREVIEW_SECRET",
+            "env_var": "AUTH_CLIENT_MUSIC_PREVIEW_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_TUNES_PREVIEW_SECRET",
+            "env_var": "AUTH_CLIENT_TUNES_PREVIEW_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_ELICIT_PREVIEW_SECRET",
+            "env_var": "AUTH_CLIENT_ELICIT_PREVIEW_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_VAULT_PREVIEW_SECRET",
+            "env_var": "AUTH_CLIENT_VAULT_PREVIEW_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_TRACKIST_PREVIEW_SECRET",
+            "env_var": "AUTH_CLIENT_TRACKIST_PREVIEW_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_HARDCHATS_PREVIEW_SECRET",
+            "env_var": "AUTH_CLIENT_HARDCHATS_PREVIEW_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_TASKS_PREVIEW_SECRET",
+            "env_var": "AUTH_CLIENT_TASKS_PREVIEW_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ]
       }
     },
     "lazy-python-host": {
@@ -1035,6 +1255,14 @@
         "token_verify_base": "https://dashboard.casuconsulto.click/api/dashboard",
         "mkdirs": [
           "data"
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_DASHBOARD_LEGACY_SECRET",
+            "env_var": "AUTH_CLIENT_DASHBOARD_LEGACY_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          }
         ]
       },
       "notes": "toggle shell project (dec 12 2026, third after rng/trackist; oz picked ssr route after preview gate 501): prod deploy_set is vercel shell (rewrites canonical to api.casuconsulto.click/ssr/dashboard/, /view to view.html, api+assets stay vercel); index/view live in prod ingest bundle + preview_set (kanban-board branch). default env preview while under active development (oz dec 12 15:45); flip prod for batched release via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical dns CNAME cloud.casuconsulto.click (cloudzy); caddy vhost /api/* -> vercel-shim :8090, /assets/* /srv/canonical-statics/dashboard, fallback rewrite /ssr/dashboard{uri} -> api host ssr (shell via ingest bundle, switch=prod). service channel syncs api/dashboard/ (incl _passkey) into /srv/vercel-shim/dashboard/api/dashboard + env_files ~/.config/dashboard/<var> -> remote .env (router.js loads it; shim unit has no env), restart-only shared vercel-shim unit (brief restart hits themes/rng/daily/hub/music too), no caddy edit (vhost exists; token at /api/dashboard/.deploy-token). router derives route from pathname (shim passes no ?route=; that was the unknown-route 404 anomaly). prod channel removed dec 18 2026 (oz: not using vercel; driver prod = legacy vercel deploy, fair-use blocked, morning sync rc5). prod shell ships driver/ingest.py ship dashboard bundle; prod api driver --channel service. dashboard_sync.py routes switch-prod to ingest, switch-preview to driver preview. DEC 18 2026 registry gap fix (oz fix it): /assets/* canonical-statics now a service sync_set (absolute dst + sudo rsync), no hand copy. WAVE3B SLICE2 FLIP dec 25 2026 (oz authorized flip all ready): canonical dns -> ec2, caddy vhost -> host-router host dispatch (:8145) -> lazy-node-host tenant (env=prod forced, ?env stripped) + ssr shell/statics; service channel now syncs the ec2 tenant dir + restarts lazy-node-host. rollback: dns back to cloud.casuconsulto.click (apex A 172.86.85.253), cloudzy vhosts + vercel-shim untouched (dashboard store/music kv writes after flip live only on ec2). secrets: tenant env_file secrets/dashboard/prod/.env + data/dashboard/prod/store.json moved cloudzy->ec2 mode600; env_files removed from manifest because driver assembles root/.env, which dashboard router top-level ../../.env load would leak into shared process.env (partition break) \u2014 secret rotation is a tenant env_file edit + lazy-node-host restart. GRAMMAR FLIP dec 29 2026 (oz promote to prod): this entry keeps api/assets/view duties on dashboard.casuconsulto.click \u2014 caddy path-split /api/dashboard/* + /assets/* + exact /view -> host-router :8145; app surface (/, /login, /builder, /view/oz) -> dashboard-grammar :8156 (see dashboard-grammar entry; dual canonical_host claim is this documented split). producer-feed route added for grammar providers. rollback = restore dated Caddyfile backup, validate, reload. LEGACY 2026-12-30: grammar re-flipped canonical; old shell preserved at dashboard.casuconsulto.click/legacy (caddy rewrite to / on host-router :8145, live api), api/assets/exact /view unchanged old-stack. rollback = restore /etc/caddy/Caddyfile.bak-2026-12-30-0847-pre-grammar-reflip, validate, reload.",
@@ -1635,6 +1863,14 @@
             "url": "https://preview.casuconsulto.click/tunes/",
             "expect_status": 302
           }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_TUNES_PREVIEW_SECRET",
+            "env_var": "AUTH_CLIENT_TUNES_PREVIEW_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          }
         ]
       },
       "notes": "toggle middleware project (dec 13 2026): middleware.js asks budget service mode; prod pass-through to functions, preview detours page requests to ssr router. switch slug tunes via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical is tunes-shell switch proxy (prod origin player-prod :8094 cloudzy, preview :8012); switch keeps preview. this entry is preview channel only; prod origin deploys as player-prod service, shell as tunes-shell service. middleware.js/vercel.json retired artifacts (rewrites now in player-prod.js).",
@@ -1775,7 +2011,15 @@
             ]
           }
         ],
-        "token_verify_base": "https://add.casuconsulto.click"
+        "token_verify_base": "https://add.casuconsulto.click",
+        "env_files": [
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_POND_SECRET",
+            "env_var": "AUTH_CLIENT_POND_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ]
       },
       "lazy": {
         "mode": "socket-activated",
@@ -2001,7 +2245,15 @@
         "health_urls": [
           "https://music.casuconsulto.click/"
         ],
-        "token_verify_base": "https://music.casuconsulto.click/api/music"
+        "token_verify_base": "https://music.casuconsulto.click/api/music",
+        "env_files": [
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_MUSIC_SECRET",
+            "env_var": "AUTH_CLIENT_MUSIC_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ]
       },
       "lazy": {
         "mode": "lazy-module",
@@ -3526,6 +3778,12 @@
             "local": "~/.config/ransom/service-token",
             "env_var": "RANSOM_SERVICE_TOKEN",
             "required": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_RANSOM_SECRET",
+            "env_var": "AUTH_CLIENT_RANSOM_SECRET",
+            "required": true,
+            "generate_if_absent": true
           }
         ],
         "env_header": [
@@ -3625,6 +3883,12 @@
             "local": "~/.config/ransom/service-token",
             "env_var": "RANSOM_SERVICE_TOKEN",
             "required": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_RANSOM_PREVIEW_SECRET",
+            "env_var": "AUTH_CLIENT_RANSOM_PREVIEW_SECRET",
+            "required": true,
+            "generate_if_absent": true
           }
         ],
         "env_header": [
@@ -4021,6 +4285,12 @@
             "local": "~/.config/tasks/bridge-token",
             "env_var": "TASKS_BRIDGE_TOKEN",
             "required": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_TASKS_SECRET",
+            "env_var": "AUTH_CLIENT_TASKS_SECRET",
+            "required": true,
+            "generate_if_absent": true
           }
         ],
         "env_from_remote": [
@@ -4118,6 +4388,12 @@
             "local": "~/.config/tasks/bridge-token",
             "env_var": "TASKS_BRIDGE_TOKEN",
             "required": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_TASKS_PREVIEW_SECRET",
+            "env_var": "AUTH_CLIENT_TASKS_PREVIEW_SECRET",
+            "required": true,
+            "generate_if_absent": true
           }
         ],
         "env_from_remote": [
@@ -4488,6 +4764,14 @@
             "a+rX",
             "."
           ]
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_HARDCHATS_SECRET",
+            "env_var": "AUTH_CLIENT_HARDCHATS_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          }
         ]
       },
       "lazy": {
@@ -4555,7 +4839,15 @@
           "sudo": true,
           "validate_sudo": true,
           "reload_sudo": true
-        }
+        },
+        "env_files": [
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_TUNES_SECRET",
+            "env_var": "AUTH_CLIENT_TUNES_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ]
       },
       "preview_service": {
         "ssh_host": "ubuntu@54.204.96.124",
@@ -5578,7 +5870,15 @@
             "expect_status": 401
           }
         ],
-        "token_verify_base": "https://hardchats.casuconsulto.click/api/bouncer"
+        "token_verify_base": "https://hardchats.casuconsulto.click/api/bouncer",
+        "env_files": [
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_HARDCHATS_SECRET",
+            "env_var": "AUTH_CLIENT_HARDCHATS_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ]
       },
       "notes": "bouncer api relay on ec2 api host (dec 16 2026 vercel exit): cloudzy caddy proxies hardchats + hub /api/bouncer* here; relay/server.js dispatches api/bouncer/router.js, kv.json + relay.env on box never in sync set, no env assembly (relay.env untouched). passkey routes dec 17 (129bafc) ship via this entry; token served by relay at /api/bouncer/.deploy-token. relay/deploy.sh legacy harness-topology script, not the deploy path. wave4 slice A cap25 applied 2026-12-25: drop-in MemoryHigh25/Max80/SwapMax48 + NODE_OPTIONS max-old-space16; fresh foot34, capped pss26.5. rollback remove drop-in + daemon-reload + restart.",
       "lazy": {
@@ -6006,7 +6306,15 @@
             ]
           }
         ],
-        "token_verify_base": "https://tunes-prod.preview.casuconsulto.click"
+        "token_verify_base": "https://tunes-prod.preview.casuconsulto.click",
+        "env_files": [
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_TUNES_SECRET",
+            "env_var": "AUTH_CLIENT_TUNES_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ]
       },
       "lazy": {
         "mode": "lazy-module",
@@ -6364,6 +6672,12 @@
             "env_var": "CASU_PROGRESS_TOKEN",
             "required": true,
             "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_INFRA_PREVIEW_SECRET",
+            "env_var": "AUTH_CLIENT_INFRA_PREVIEW_SECRET",
+            "required": true,
+            "generate_if_absent": true
           }
         ],
         "env_header": [
@@ -6514,6 +6828,12 @@
             "local": "~/.config/casu/CASU_GO_URL",
             "env_var": "CASU_GO_URL",
             "required": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_INFRA_DEV_SECRET",
+            "env_var": "AUTH_CLIENT_INFRA_DEV_SECRET",
+            "required": true,
+            "generate_if_absent": true
           }
         ],
         "env_header": [
@@ -6634,6 +6954,12 @@
           {
             "local": "~/.config/casu/CASU_PROGRESS_TOKEN",
             "env_var": "CASU_PROGRESS_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_INFRA_SECRET",
+            "env_var": "AUTH_CLIENT_INFRA_SECRET",
             "required": true,
             "generate_if_absent": true
           }
@@ -6792,6 +7118,12 @@
             "env_var": "CASU_PROGRESS_TOKEN",
             "required": true,
             "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_EGRESS_SECRET",
+            "env_var": "AUTH_CLIENT_EGRESS_SECRET",
+            "required": true,
+            "generate_if_absent": true
           }
         ],
         "sync_sets": [
@@ -6879,6 +7211,12 @@
           {
             "local": "~/.config/casu/CASU_PROGRESS_TOKEN",
             "env_var": "CASU_PROGRESS_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_EGRESS_SECRET",
+            "env_var": "AUTH_CLIENT_EGRESS_SECRET",
             "required": true,
             "generate_if_absent": true
           }
@@ -7011,6 +7349,12 @@
           {
             "local": "~/.config/casu/CASU_EGRESS_TOKEN",
             "env_var": "CASU_EGRESS_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_EGRESS_SECRET",
+            "env_var": "AUTH_CLIENT_EGRESS_SECRET",
             "required": true,
             "generate_if_absent": true
           }
@@ -7466,6 +7810,12 @@
             "local": "~/.config/casu/HARNESS_OPERATOR_TOKEN",
             "env_var": "HARNESS_OPERATOR_TOKEN",
             "required": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_HARNESS_SECRET",
+            "env_var": "AUTH_CLIENT_HARNESS_SECRET",
+            "required": true,
+            "generate_if_absent": true
           }
         ],
         "env_header": [
@@ -8573,6 +8923,12 @@
             "env_var": "ELICIT_AGENT_TOKEN",
             "required": true,
             "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_ELICIT_SECRET",
+            "env_var": "AUTH_CLIENT_ELICIT_SECRET",
+            "required": true,
+            "generate_if_absent": true
           }
         ],
         "env_header": [
@@ -8697,6 +9053,18 @@
           {
             "local": "~/.config/trackist-projects/agent-token",
             "env_var": "TRACKIST_PROJECTS_AGENT_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_TRACKIST_SECRET",
+            "env_var": "AUTH_CLIENT_TRACKIST_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_TRACKIST_PREVIEW_SECRET",
+            "env_var": "AUTH_CLIENT_TRACKIST_PREVIEW_SECRET",
             "required": true,
             "generate_if_absent": true
           }
@@ -8875,6 +9243,12 @@
           {
             "local": "~/.config/vault/agent-token",
             "env_var": "VAULT_AGENT_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_VAULT_SECRET",
+            "env_var": "AUTH_CLIENT_VAULT_SECRET",
             "required": true,
             "generate_if_absent": true
           }
@@ -9297,6 +9671,12 @@
             "local": "~/.config/phone-pentest/agent-token-hash",
             "env_var": "PP_AGENT_TOKEN_HASH",
             "required": false
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_PENTEST_PREVIEW_SECRET",
+            "env_var": "AUTH_CLIENT_PENTEST_PREVIEW_SECRET",
+            "required": true,
+            "generate_if_absent": true
           }
         ],
         "env_header": [
@@ -9718,6 +10098,12 @@
           {
             "local": "~/.config/wanderlust/secret",
             "env_var": "WANDERLUST_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_WANDERLUST_PRIVATE_SECRET",
+            "env_var": "AUTH_CLIENT_WANDERLUST_PRIVATE_SECRET",
             "required": true,
             "generate_if_absent": true
           }
@@ -10279,6 +10665,12 @@
             "env_var": "GO_AGENT_TOKEN",
             "required": true,
             "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_GO_PREVIEW_SECRET",
+            "env_var": "AUTH_CLIENT_GO_PREVIEW_SECRET",
+            "required": true,
+            "generate_if_absent": true
           }
         ],
         "env_header": [
@@ -10396,6 +10788,12 @@
           {
             "local": "~/.config/go/agent-token",
             "env_var": "GO_AGENT_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_GO_SECRET",
+            "env_var": "AUTH_CLIENT_GO_SECRET",
             "required": true,
             "generate_if_absent": true
           }
@@ -10650,6 +11048,12 @@
             "local": "~/.config/dashboard-grammar/producer-token",
             "required": true,
             "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_DASHBOARD_PREVIEW_SECRET",
+            "env_var": "AUTH_CLIENT_DASHBOARD_PREVIEW_SECRET",
+            "required": true,
+            "generate_if_absent": true
           }
         ],
         "env_from_remote": [
@@ -10798,6 +11202,12 @@
           {
             "env_var": "DASHBOARD_PRODUCER_TOKEN",
             "local": "~/.config/dashboard-grammar/producer-token",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_DASHBOARD_SECRET",
+            "env_var": "AUTH_CLIENT_DASHBOARD_SECRET",
             "required": true,
             "generate_if_absent": true
           }

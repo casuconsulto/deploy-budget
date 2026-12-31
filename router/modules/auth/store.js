@@ -70,6 +70,18 @@ create table if not exists audit (
   id integer primary key autoincrement, at integer not null,
   principal_id text, client_id text, kind text not null,
   outcome text not null, detail text);
+create table if not exists password_resets (
+  token_hash text primary key, principal_id text not null,
+  channel text not null, created_by text, created_at integer not null,
+  expires_at integer not null, used_at integer);
+create table if not exists email_verifications (
+  token_hash text primary key, principal_id text not null,
+  email text not null, created_at integer not null,
+  expires_at integer not null, used_at integer);
+create table if not exists reset_requests (
+  id text primary key, username text not null, channel text not null,
+  note text, status text not null default 'pending',
+  created_at integer not null, decided_by text, decided_at integer);
 create table if not exists config (
   key text primary key, value text not null);
 `;
@@ -79,6 +91,7 @@ export function openStore(dbPath) {
   const db = new Database(dbPath, { create: true });
   db.exec('pragma journal_mode=wal; pragma foreign_keys=on;');
   db.exec(SCHEMA);
+  try { db.exec('alter table principals add column email_verified_at integer'); } catch {}
   try { fs.chmodSync(dbPath, 0o600); } catch {}
   const seedRole = db.prepare(
     'insert or ignore into roles (name, scopes) values (?, ?)');

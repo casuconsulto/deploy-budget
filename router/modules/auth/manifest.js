@@ -22,7 +22,8 @@ export default {
   hosts: ['auth.casuconsulto.click'],
   paths: ['/', '/login', '/setup', '/account', '/authorize',
     '/token', '/userinfo', '/introspect', '/revoke', '/logout',
-    '/invite', '/healthz', '/jwks.json', '/og.png',
+    '/invite', '/forgot', '/reset', '/verify-email',
+    '/healthz', '/jwks.json', '/og.png',
     '/.well-known/openid-configuration'],
   operations: [
     {
@@ -54,6 +55,12 @@ export default {
     { name: 'DEPLOY_TOKEN_FILE', secret: false, required: true,
       source: 'vars' },
     { name: 'AUTH_READ_TOKEN', secret: true, required: false,
+      source: 'env_file' },
+    { name: 'SES_ACCESS_KEY_ID', secret: true, required: false,
+      source: 'env_file' },
+    { name: 'SES_SECRET_ACCESS_KEY', secret: true, required: false,
+      source: 'env_file' },
+    { name: 'SES_FROM', secret: false, required: false,
       source: 'env_file' },
   ],
   store: { db: '{data_dir}/auth.db', tables: [

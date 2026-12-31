@@ -16,6 +16,9 @@ import {
   scopesFor, sessionForToken, sha256hex,
 } from './store.js';
 import { CLIENT_DEFS } from './clients.js';
+import { consumeReset, decideResetRequest, issueReset,
+  mailerState, recordResetRequest, requestEmailReset,
+  setEmail, verifyEmail } from './recovery.js';
 import {
   PASSKEY_JS, WebAuthnError, creationOptions, credentialIdOf,
   finishAssertion, finishEnrollment, requestOptions,
@@ -70,7 +73,7 @@ function context(ctx) {
   const signing = loadSigning(secretDir);
   seedTestClient(db);
   seedDeclaredClients(db, vars);
-  cached = { key, db, signing, dataDir, secretDir,
+  cached = { key, db, signing, dataDir, secretDir, vars,
     rpId: vars.AUTH_RP_ID || HOST,
     origin: vars.AUTH_ORIGIN || ISSUER,
     readTokenHash: vars.AUTH_READ_TOKEN
@@ -239,6 +242,7 @@ ${error ? `<p class="err">${esc(error)}</p>` : ''}
 <label>username <input name="username" autocomplete="username" required></label>
 <label>password <input type="password" name="password" autocomplete="current-password" required></label>
 <button>log in</button></form>
+<p><a href="/forgot">forgot password</a></p>
 <button id="pk" type="button">log in with passkey</button>
 <p class="muted" id="pkmsg" aria-live="polite"></p>
 <script>${PASSKEY_JS}
@@ -449,7 +453,30 @@ revoke-all and passkey register/remove need it.</p>
 <label>password <input type="password" name="password" autocomplete="current-password"></label>
 <button>confirm with password</button></form>
 <button id="pkstep" type="button">confirm with passkey</button></details>
-${isAdmin ? `<details><summary>invite</summary>
+<details><summary>recovery email</summary>
+<p class="muted">${me.email
+    ? `${esc(me.email)} ${me.email_verified_at ? '(verified)' : '(unverified)'}`
+    : 'none set'} · mailer: ${esc(mailerState(c.vars))}</p>
+<form method="post" action="/account/email">
+<input type="hidden" name="csrf" value="${csrf}">
+<label>email <input type="email" name="email" autocomplete="email" required></label>
+<button>send verification link</button></form></details>
+${isAdmin ? `<details><summary>password resets</summary>
+<form method="post" action="/account/admin-reset">
+<input type="hidden" name="csrf" value="${csrf}">
+<label>username <input name="username" autocomplete="off" required></label>
+<button>issue one-time reset link (step-up required)</button></form>
+${c.db.prepare("select * from reset_requests where status = 'pending' order by created_at").all()
+  .map((r) => `<p>${esc(r.username)} via ${esc(r.channel)}
+  ${esc(r.note || '')}
+  <form method="post" action="/account/reset-requests/decide" style="display:inline">
+  <input type="hidden" name="csrf" value="${csrf}">
+  <input type="hidden" name="id" value="${esc(r.id)}">
+  <button name="decision" value="approve">approve</button>
+  <button name="decision" value="deny">deny</button></form></p>`).join('')
+  || '<p class="muted">no pending reset requests</p>'}
+</details>
+<details><summary>invite</summary>
 <form method="post" action="/account/invites">
 <input type="hidden" name="csrf" value="${csrf}">
 <label>role <select name="role"><option>member</option>
@@ -680,6 +707,67 @@ export default async function handler(req, ctx) {
       return html(200, page('test callback',
         `<h1>test callback</h1><p>code received: ${
           url.searchParams.get('code') ? 'yes' : 'no'}</p>`));
+    if (p === '/forgot') {
+      if (req.method === 'GET')
+        return html(200, page('forgot password', `<h1>forgot password</h1>
+<p>if your account has a verified email, a reset link goes
+there. passkey login also works if you enrolled one.
+no email on the account: ask oz through a channel he knows
+you on (muse network / bidipoqo) and he can approve a reset.</p>
+<form method="post" action="/forgot">
+<label>username <input name="username" autocomplete="username" required></label>
+<button>email me a reset link</button></form>
+<form method="post" action="/forgot/request">
+<label>username <input name="username" autocomplete="username" required></label>
+<label>channel <select name="channel">
+<option value="muse-network">muse network</option>
+<option value="bidipoqo">bidipoqo</option></select></label>
+<label>note (who you are on that channel)
+<input name="note"></label>
+<button>request reset via oz approval</button></form>`));
+      const form = await readForm(req);
+      const mail = await requestEmailReset(c, form.username);
+      return html(200, page('forgot password',
+        `<p>if that account has a verified email and mail is
+configured, a reset link is on its way. mailer state:
+${esc(mailerState(c.vars))}.</p>`));
+    }
+    if (p === '/forgot/request' && req.method === 'POST') {
+      const form = await readForm(req);
+      const channel = form.channel === 'bidipoqo'
+        ? 'bidipoqo' : 'muse-network';
+      recordResetRequest(db, { username: form.username,
+        channel, note: form.note });
+      return html(200, page('reset requested',
+        `<p>request recorded. oz approves or denies it; if
+approved, the one-time link comes back through the channel
+you named. nothing is automatic.</p>`));
+    }
+    if (p === '/reset') {
+      const token = url.searchParams.get('token') || '';
+      if (req.method === 'GET')
+        return html(200, page('reset password', `<h1>reset password</h1>
+<form method="post" action="/reset">
+<input type="hidden" name="token" value="${esc(token)}">
+<label>new password <input type="password" name="password"
+autocomplete="new-password" required minlength="10"></label>
+<button>set password</button></form>
+<p class="muted">single use, expires in 1 hour from issue.
+all sessions are revoked when it lands.</p>`));
+      const form = await readForm(req);
+      if ((form.password || '').length < 10)
+        return errPage(400, 'password at least 10 chars');
+      const ok = await consumeReset(db, form.token,
+        await hashPassword(form.password));
+      if (!ok) return errPage(403, 'reset link invalid, used, or expired');
+      return respond(303, '', 'text/plain', { location: '/login' });
+    }
+    if (p === '/verify-email') {
+      const ok = verifyEmail(db, url.searchParams.get('token'));
+      return html(ok ? 200 : 403, page('verify email',
+        ok ? '<p>email verified for password recovery.</p>'
+          : '<p>verification link invalid, used, or expired.</p>'));
+    }
     if (p === '/login') return handleLogin(c, req, url);
     if (p === '/setup') return handleSetup(c, req, url);
     if (p === '/invite' || p === '/invite/accept')
@@ -890,6 +978,43 @@ export default async function handler(req, ctx) {
         audit(db, { principalId: me.id, kind: 'passkey',
           outcome: 'removed' });
         return respond(303, '', 'text/plain', { location: '/account' });
+      }
+      if (p === '/account/email') {
+        const email = String(form.email || '').trim();
+        if (!/^[^@\s]+@[^@\s]+$/.test(email))
+          return errPage(400, 'email looks wrong');
+        const mail = await setEmail(c, me, email);
+        return html(200, page('recovery email',
+          mail.sent ? '<p>verification link sent.</p>'
+            : `<p>email saved unverified. ${esc(mail.error || '')}</p>
+<p><a href="/account">back</a></p>`));
+      }
+      if (p === '/account/admin-reset') {
+        if (!rolesFor(db, me.id).includes('admin'))
+          return errPage(403, 'admin only');
+        if (!stepupFresh(session))
+          return errPage(403, 'step-up required: confirm below first');
+        const target = principalByUsername(db, form.username);
+        if (!target) return errPage(404, 'no such user');
+        const link = issueReset(db, target, 'admin', me.id);
+        return html(200, page('reset link issued',
+          `<p>one-time link for ${esc(target.username)},
+expires in 1 hour, shown once:</p><p><code>${esc(link)}</code></p>
+<p><a href="/account">back</a></p>`));
+      }
+      if (p === '/account/reset-requests/decide') {
+        if (!rolesFor(db, me.id).includes('admin'))
+          return errPage(403, 'admin only');
+        if (!stepupFresh(session))
+          return errPage(403, 'step-up required: confirm below first');
+        const out = decideResetRequest(db, form.id,
+          form.decision === 'approve', me.id);
+        if (!out) return errPage(404, 'request not pending');
+        return html(200, page('reset request',
+          out.link ? `<p>approved. deliver this one-time link
+through the channel they named, shown once:</p>
+<p><code>${esc(out.link)}</code></p>`
+            : '<p>denied.</p>'));
       }
       if (p === '/account/invites') {
         if (!rolesFor(db, me.id).includes('admin'))

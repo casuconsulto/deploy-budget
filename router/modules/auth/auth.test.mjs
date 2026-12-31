@@ -12,7 +12,8 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'auth-test-'));
 const ctx = {
   vars: { AUTH_RP_ID: 'auth.casuconsulto.click',
     AUTH_ORIGIN: 'https://auth.casuconsulto.click',
-    AUTH_CLIENT_ESTATE_ADMIN_SECRET: 'test-estate-admin-secret' },
+    AUTH_CLIENT_ESTATE_ADMIN_SECRET: 'test-estate-admin-secret',
+    AUTH_MAIL_CAPTURE_FILE: path.join(dir, 'mail.jsonl') },
   dataDir: path.join(dir, 'data'),
   secretDir: path.join(dir, 'secrets'),
   env: 'prod', log: () => {},
@@ -390,6 +391,79 @@ describe('unified auth slice 1', () => {
       redirect_uri: 'https://auth.casuconsulto.click/test/callback',
       code_verifier: verifier })), ctx);
     expect(r.status).toBe(400);
+  });
+  test('password recovery: email verify, reset, admin, network', async () => {
+    const mailLines = () => fs.existsSync(path.join(dir, 'mail.jsonl'))
+      ? fs.readFileSync(path.join(dir, 'mail.jsonl'), 'utf8')
+        .trim().split('\n').filter(Boolean).map((l) => JSON.parse(l))
+      : [];
+    const acct = await handler(req('/account',
+      { headers: { cookie } }), ctx);
+    csrf = (await acct.text())
+      .match(/name="csrf" value="([a-f0-9]+)"/)[1];
+    // set email -> verification mail captured -> verify
+    let r = await handler(req('/account/email',
+      { ...form({ csrf, email: 'oz@example.com' }),
+        headers: { cookie,
+          'content-type': 'application/x-www-form-urlencoded' } }), ctx);
+    expect(r.status).toBe(200);
+    const verifyLink = mailLines().at(-1).text
+      .match(/verify-email\?token=([A-Za-z0-9_-]+)/)[1];
+    r = await handler(req(`/verify-email?token=${verifyLink}`), ctx);
+    expect(r.status).toBe(200);
+    // forgot -> reset mail -> consume -> sessions revoked
+    r = await handler(req('/forgot', form({ username: 'oz' })), ctx);
+    expect(r.status).toBe(200);
+    const resetToken = mailLines().at(-1).text
+      .match(/reset\?token=([A-Za-z0-9_-]+)/)[1];
+    r = await handler(req('/reset', form({ token: resetToken,
+      password: 'brand new password' })), ctx);
+    expect(r.status).toBe(303);
+    r = await handler(req('/account', { headers: { cookie } }), ctx);
+    expect(r.status).toBe(303); // session revoked on reset
+    // reset token single use
+    r = await handler(req('/reset', form({ token: resetToken,
+      password: 'another password ok' })), ctx);
+    expect(r.status).toBe(403);
+    // login with new password
+    r = await handler(req('/login', form({ username: 'oz',
+      password: 'brand new password', next: '/account' })), ctx);
+    expect(r.status).toBe(303);
+    cookie = r.headers.get('set-cookie').split(';')[0];
+    // network request -> pending -> admin approve needs step-up
+    r = await handler(req('/forgot/request', form({
+      username: 'friend', channel: 'muse-network',
+      note: 'joe on muse network' })), ctx);
+    expect(r.status).toBe(200);
+    const acct2 = await handler(req('/account',
+      { headers: { cookie } }), ctx);
+    const body2 = await acct2.text();
+    expect(body2).toContain('joe on muse network');
+    csrf = body2.match(/name="csrf" value="([a-f0-9]+)"/)[1];
+    const reqId = body2.match(/name="id" value="(rr_[^"]+)"/)[1];
+    r = await handler(req('/account/reset-requests/decide',
+      { ...form({ csrf, id: reqId, decision: 'approve' }),
+        headers: { cookie,
+          'content-type': 'application/x-www-form-urlencoded' } }), ctx);
+    expect(r.status).toBe(403); // step-up required
+    r = await handler(req('/account/stepup',
+      { ...form({ csrf, password: 'brand new password' }),
+        headers: { cookie,
+          'content-type': 'application/x-www-form-urlencoded' } }), ctx);
+    expect(r.status).toBe(303);
+    r = await handler(req('/account/reset-requests/decide',
+      { ...form({ csrf, id: reqId, decision: 'approve' }),
+        headers: { cookie,
+          'content-type': 'application/x-www-form-urlencoded' } }), ctx);
+    expect(r.status).toBe(200);
+    expect(await r.text()).toContain('/reset?token=');
+    // admin reset direct
+    r = await handler(req('/account/admin-reset',
+      { ...form({ csrf, username: 'friend' }),
+        headers: { cookie,
+          'content-type': 'application/x-www-form-urlencoded' } }), ctx);
+    expect(r.status).toBe(200);
+    expect(await r.text()).toContain('/reset?token=');
   });
   test('fail closed unconfigured', async () => {
     const r = await handler(req('/login'),
