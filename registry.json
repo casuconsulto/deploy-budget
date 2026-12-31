@@ -9182,6 +9182,9 @@
               "\"auth_configured\": true"
             ]
           }
+        ],
+        "server_files": [
+          "server/oidc_auth.py"
         ]
       },
       "dev_verify_urls": [
