@@ -20,7 +20,7 @@
       "canonical_host": "preview.casuconsulto.click",
       "preview_label": "host-router",
       "preview_mode": "manual",
-      "notes": "one-box wave 1 host-router ec2 :8145 folding canonical-shell x3 + preview-host statics + ssr proxy; no dns flip in proof, old units rollback. lazy static cap 35. wave2: lazy tenant dispatch /lazy-py + /lazy-node with router-asserted env (client x-casu-* stripped); unit exec corrected node->python to match live unit. wave3b slice2: canonical host_tenants dispatch (rng/dashboard/apex+www+iop/themes/music/daily) -> lazy-node tenants prod-forced + ssr shell/statics; dns flipped ec2 dec 25 2026. wave3b player flip: lazy streaming_paths /player/radio.mp3 chunked passthrough, no post-header timeout. [wave3b blog shell flip 2026-12-25: blog canonical + preview/prod origin hosts are lazy_shell host_tenants -> blog-web tenant; blog shell tenant removed from router tenants.] [wave3b aohell flip 2026-12-25: proxy_lazy/proxy_raw stream chunked (header/body timeout split, per-tenant timeouts, strip_env_query, header-time fallback); aohell canonical+origin hosts lazy_shell with badge cookie.] [bun estate flip 2026-12-28: unit exec bun router/host-router-bun.mjs ROUTER_MODULES=1, hot cap 122 (python 75 + node 47), MemoryMax 192M, watchdog recycle rss>160mb/uptime>24h idle-only; modules enumerated from router/modules manifests, paste host_dispatch. rollback: unit exec back to /usr/bin/python3 router/host_router.py (kept synced) + lazy-python-host enable/start; router.json/modules stay harmless.]",
+      "notes": "one-box wave 1 host-router ec2 :8145 folding canonical-shell x3 + preview-host statics + ssr proxy; no dns flip in proof, old units rollback. lazy static cap 35. wave2: lazy tenant dispatch /lazy-py + /lazy-node with router-asserted env (client x-casu-* stripped); unit exec corrected node->python to match live unit. wave3b slice2: canonical host_tenants dispatch (rng/dashboard/apex+www+iop/themes/music/daily) -> lazy-node tenants prod-forced + ssr shell/statics; dns flipped ec2 dec 25 2026. wave3b player flip: lazy streaming_paths /player/radio.mp3 chunked passthrough, no post-header timeout. [wave3b blog shell flip 2026-12-25: blog canonical + preview/prod origin hosts are lazy_shell host_tenants -> blog-web tenant; blog shell tenant removed from router tenants.] [wave3b aohell flip 2026-12-25: proxy_lazy/proxy_raw stream chunked (header/body timeout split, per-tenant timeouts, strip_env_query, header-time fallback); aohell canonical+origin hosts lazy_shell with badge cookie.] [bun estate flip 2026-12-28: unit exec bun router/host-router-bun.mjs ROUTER_MODULES=1, hot cap 122 (python 75 + node 47), MemoryMax 192M, watchdog recycle rss>160mb/uptime>24h idle-only; modules enumerated from router/modules manifests, paste host_dispatch. rollback: unit exec back to /usr/bin/python3 router/host_router.py (kept synced) + lazy-python-host enable/start; router.json/modules stay harmless.] | unified auth slice 2: client estate-admin scopes estate:admin:read estate:admin:write estate:store:read estate:store:write; passcode door removed, oz-session no longer accepted",
       "lazy": {
         "mode": "lazy-module",
         "cap_mb": 192,
@@ -122,9 +122,11 @@
       },
       "auth": {
         "mode": "unified-auth",
-        "client_id": "estate-admin",
-        "scopes": "estate:admin:read estate:admin:write estate:store:read estate:store:write",
-        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
+        "surfaces": [
+          {
+            "host": "infra.casuconsulto.click"
+          }
+        ]
       }
     },
     "paste": {
@@ -158,12 +160,14 @@
       "canonical_host": "paste.casuconsulto.click",
       "preview_label": "paste",
       "preview_mode": "manual",
-      "notes": "promoted 2026-12-28 (oz go): pastebin module in the one-process bun estate, host_dispatch manifest in deploy-budget router/modules/paste, code tree /home/ubuntu/paste synced from casu-paste, sqlite data/paste.db, no own unit (host-router process serves it; rollback = remove manifest/revert router unit, store stays). dpaste dialect native + hastebin/ix shims, burn, slugs, scoped tokens hashed at rest: tcpbot create-only, tacitus create+manage, minted on box into mode-600 env files. og identity /og.png 1200x630 generic, paste views never unfurl title/content. passcode login shares CASU_UI passcode hash; per-host passkey owed (spec casu-paste slice 2 residual). api face api.casuconsulto.click/paste/* rewrites to lazy tenant segment.",
+      "notes": "promoted 2026-12-28 (oz go): pastebin module in the one-process bun estate, host_dispatch manifest in deploy-budget router/modules/paste, code tree /home/ubuntu/paste synced from casu-paste, sqlite data/paste.db, no own unit (host-router process serves it; rollback = remove manifest/revert router unit, store stays). dpaste dialect native + hastebin/ix shims, burn, slugs, scoped tokens hashed at rest: tcpbot create-only, tacitus create+manage, minted on box into mode-600 env files. og identity /og.png 1200x630 generic, paste views never unfurl title/content. passcode login shares CASU_UI passcode hash; per-host passkey owed (spec casu-paste slice 2 residual). api face api.casuconsulto.click/paste/* rewrites to lazy tenant segment. | unified auth slice 2: client paste scopes paste:pastes:create paste:pastes:manage; passcode door removed, oz-session no longer accepted",
       "auth": {
         "mode": "unified-auth",
-        "client_id": "paste",
-        "scopes": "paste:pastes:create paste:pastes:manage",
-        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
+        "surfaces": [
+          {
+            "host": "paste.casuconsulto.click"
+          }
+        ]
       },
       "lazy": {
         "mode": "lazy-module",
@@ -1267,7 +1271,7 @@
           }
         ]
       },
-      "notes": "toggle shell project (dec 12 2026, third after rng/trackist; oz picked ssr route after preview gate 501): prod deploy_set is vercel shell (rewrites canonical to api.casuconsulto.click/ssr/dashboard/, /view to view.html, api+assets stay vercel); index/view live in prod ingest bundle + preview_set (kanban-board branch). default env preview while under active development (oz dec 12 15:45); flip prod for batched release via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical dns CNAME cloud.casuconsulto.click (cloudzy); caddy vhost /api/* -> vercel-shim :8090, /assets/* /srv/canonical-statics/dashboard, fallback rewrite /ssr/dashboard{uri} -> api host ssr (shell via ingest bundle, switch=prod). service channel syncs api/dashboard/ (incl _passkey) into /srv/vercel-shim/dashboard/api/dashboard + env_files ~/.config/dashboard/<var> -> remote .env (router.js loads it; shim unit has no env), restart-only shared vercel-shim unit (brief restart hits themes/rng/daily/hub/music too), no caddy edit (vhost exists; token at /api/dashboard/.deploy-token). router derives route from pathname (shim passes no ?route=; that was the unknown-route 404 anomaly). prod channel removed dec 18 2026 (oz: not using vercel; driver prod = legacy vercel deploy, fair-use blocked, morning sync rc5). prod shell ships driver/ingest.py ship dashboard bundle; prod api driver --channel service. dashboard_sync.py routes switch-prod to ingest, switch-preview to driver preview. DEC 18 2026 registry gap fix (oz fix it): /assets/* canonical-statics now a service sync_set (absolute dst + sudo rsync), no hand copy. WAVE3B SLICE2 FLIP dec 25 2026 (oz authorized flip all ready): canonical dns -> ec2, caddy vhost -> host-router host dispatch (:8145) -> lazy-node-host tenant (env=prod forced, ?env stripped) + ssr shell/statics; service channel now syncs the ec2 tenant dir + restarts lazy-node-host. rollback: dns back to cloud.casuconsulto.click (apex A 172.86.85.253), cloudzy vhosts + vercel-shim untouched (dashboard store/music kv writes after flip live only on ec2). secrets: tenant env_file secrets/dashboard/prod/.env + data/dashboard/prod/store.json moved cloudzy->ec2 mode600; env_files removed from manifest because driver assembles root/.env, which dashboard router top-level ../../.env load would leak into shared process.env (partition break) \u2014 secret rotation is a tenant env_file edit + lazy-node-host restart. GRAMMAR FLIP dec 29 2026 (oz promote to prod): this entry keeps api/assets/view duties on dashboard.casuconsulto.click \u2014 caddy path-split /api/dashboard/* + /assets/* + exact /view -> host-router :8145; app surface (/, /login, /builder, /view/oz) -> dashboard-grammar :8156 (see dashboard-grammar entry; dual canonical_host claim is this documented split). producer-feed route added for grammar providers. rollback = restore dated Caddyfile backup, validate, reload. LEGACY 2026-12-30: grammar re-flipped canonical; old shell preserved at dashboard.casuconsulto.click/legacy (caddy rewrite to / on host-router :8145, live api), api/assets/exact /view unchanged old-stack. rollback = restore /etc/caddy/Caddyfile.bak-2026-12-30-0847-pre-grammar-reflip, validate, reload.",
+      "notes": "toggle shell project (dec 12 2026, third after rng/trackist; oz picked ssr route after preview gate 501): prod deploy_set is vercel shell (rewrites canonical to api.casuconsulto.click/ssr/dashboard/, /view to view.html, api+assets stay vercel); index/view live in prod ingest bundle + preview_set (kanban-board branch). default env preview while under active development (oz dec 12 15:45); flip prod for batched release via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical dns CNAME cloud.casuconsulto.click (cloudzy); caddy vhost /api/* -> vercel-shim :8090, /assets/* /srv/canonical-statics/dashboard, fallback rewrite /ssr/dashboard{uri} -> api host ssr (shell via ingest bundle, switch=prod). service channel syncs api/dashboard/ (incl _passkey) into /srv/vercel-shim/dashboard/api/dashboard + env_files ~/.config/dashboard/<var> -> remote .env (router.js loads it; shim unit has no env), restart-only shared vercel-shim unit (brief restart hits themes/rng/daily/hub/music too), no caddy edit (vhost exists; token at /api/dashboard/.deploy-token). router derives route from pathname (shim passes no ?route=; that was the unknown-route 404 anomaly). prod channel removed dec 18 2026 (oz: not using vercel; driver prod = legacy vercel deploy, fair-use blocked, morning sync rc5). prod shell ships driver/ingest.py ship dashboard bundle; prod api driver --channel service. dashboard_sync.py routes switch-prod to ingest, switch-preview to driver preview. DEC 18 2026 registry gap fix (oz fix it): /assets/* canonical-statics now a service sync_set (absolute dst + sudo rsync), no hand copy. WAVE3B SLICE2 FLIP dec 25 2026 (oz authorized flip all ready): canonical dns -> ec2, caddy vhost -> host-router host dispatch (:8145) -> lazy-node-host tenant (env=prod forced, ?env stripped) + ssr shell/statics; service channel now syncs the ec2 tenant dir + restarts lazy-node-host. rollback: dns back to cloud.casuconsulto.click (apex A 172.86.85.253), cloudzy vhosts + vercel-shim untouched (dashboard store/music kv writes after flip live only on ec2). secrets: tenant env_file secrets/dashboard/prod/.env + data/dashboard/prod/store.json moved cloudzy->ec2 mode600; env_files removed from manifest because driver assembles root/.env, which dashboard router top-level ../../.env load would leak into shared process.env (partition break) \u2014 secret rotation is a tenant env_file edit + lazy-node-host restart. GRAMMAR FLIP dec 29 2026 (oz promote to prod): this entry keeps api/assets/view duties on dashboard.casuconsulto.click \u2014 caddy path-split /api/dashboard/* + /assets/* + exact /view -> host-router :8145; app surface (/, /login, /builder, /view/oz) -> dashboard-grammar :8156 (see dashboard-grammar entry; dual canonical_host claim is this documented split). producer-feed route added for grammar providers. rollback = restore dated Caddyfile backup, validate, reload. LEGACY 2026-12-30: grammar re-flipped canonical; old shell preserved at dashboard.casuconsulto.click/legacy (caddy rewrite to / on host-router :8145, live api), api/assets/exact /view unchanged old-stack. rollback = restore /etc/caddy/Caddyfile.bak-2026-12-30-0847-pre-grammar-reflip, validate, reload. | unified auth slice 2: client dashboard-legacy scopes dashboard:legacy:read dashboard:legacy:write; passcode door removed, oz-session no longer accepted",
       "lazy": {
         "mode": "lazy-module",
         "evidence": "vercel-shim node tenant, shared runtime",
@@ -1276,9 +1280,11 @@
       },
       "auth": {
         "mode": "unified-auth",
-        "client_id": "dashboard-legacy",
-        "scopes": "dashboard:legacy:read dashboard:legacy:write",
-        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
+        "surfaces": [
+          {
+            "host": "dashboard.casuconsulto.click"
+          }
+        ]
       }
     },
     "wordspace": {
@@ -1958,7 +1964,7 @@
       "canonical_host": "add.casuconsulto.click",
       "preview_label": "add",
       "preview_mode": "manual",
-      "notes": "retention pond / tunes-add master (bootstrapped dec 17 2026, oz tapped bootstrap): ec2 :8471 behind add.casuconsulto.click. state jsons (queue/library/history/ledger/delegates/tag-cache), cookies.txt and .env are box data, never in sync sets; no env_files/env_from_remote on purpose so driver leaves live .env untouched. retention-pond-page slug above is a different vercel page.",
+      "notes": "retention pond / tunes-add master (bootstrapped dec 17 2026, oz tapped bootstrap): ec2 :8471 behind add.casuconsulto.click. state jsons (queue/library/history/ledger/delegates/tag-cache), cookies.txt and .env are box data, never in sync sets; no env_files/env_from_remote on purpose so driver leaves live .env untouched. retention-pond-page slug above is a different vercel page. | unified auth slice 2: client pond scopes pond:queue:read pond:queue:write pond:library:write; passcode door removed, oz-session no longer accepted",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -2038,9 +2044,11 @@
       },
       "auth": {
         "mode": "unified-auth",
-        "client_id": "pond",
-        "scopes": "pond:queue:read pond:queue:write pond:library:write",
-        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
+        "surfaces": [
+          {
+            "host": "pond.casuconsulto.click"
+          }
+        ]
       }
     },
     "themes": {
@@ -2233,7 +2241,7 @@
         "vercel.json",
         "manifest.webmanifest"
       ],
-      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/music/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug music via driver/switch.py. docs/toggle.md DEC 18 2026 registry gap fix: service channel = canonical music api -> /srv/vercel-shim/music (incl _passkey, was missing live). no env_files: shim unit carries no env, handlers read process.env (pre-existing). token /api/music/.deploy-token. WAVE3B SLICE2 FLIP dec 25 2026 (oz authorized flip all ready): canonical dns -> ec2, caddy vhost -> host-router host dispatch (:8145) -> lazy-node-host tenant (env=prod forced, ?env stripped) + ssr shell/statics; service channel now syncs the ec2 tenant dir + restarts lazy-node-host. rollback: dns back to cloud.casuconsulto.click (apex A 172.86.85.253), cloudzy vhosts + vercel-shim untouched (dashboard store/music kv writes after flip live only on ec2). music kv file store moved cloudzy /tmp/music-explorer-kv.json -> data/music/prod/music-kv.json mode600 (MUSIC_KV_FILE tenant var); no kv env, as on shim.",
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/music/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug music via driver/switch.py. docs/toggle.md DEC 18 2026 registry gap fix: service channel = canonical music api -> /srv/vercel-shim/music (incl _passkey, was missing live). no env_files: shim unit carries no env, handlers read process.env (pre-existing). token /api/music/.deploy-token. WAVE3B SLICE2 FLIP dec 25 2026 (oz authorized flip all ready): canonical dns -> ec2, caddy vhost -> host-router host dispatch (:8145) -> lazy-node-host tenant (env=prod forced, ?env stripped) + ssr shell/statics; service channel now syncs the ec2 tenant dir + restarts lazy-node-host. rollback: dns back to cloud.casuconsulto.click (apex A 172.86.85.253), cloudzy vhosts + vercel-shim untouched (dashboard store/music kv writes after flip live only on ec2). music kv file store moved cloudzy /tmp/music-explorer-kv.json -> data/music/prod/music-kv.json mode600 (MUSIC_KV_FILE tenant var); no kv env, as on shim. | unified auth slice 2: client music scopes music:notes:read music:notes:write; passcode door removed, oz-session no longer accepted",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -2278,9 +2286,11 @@
       },
       "auth": {
         "mode": "unified-auth",
-        "client_id": "music",
-        "scopes": "music:notes:read music:notes:write",
-        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
+        "surfaces": [
+          {
+            "host": "music.casuconsulto.click"
+          }
+        ]
       }
     },
     "markus-mirror": {
@@ -3740,7 +3750,7 @@
       "preview_label": "ransom",
       "preview_host": "ransom.preview.casuconsulto.click",
       "preview_mode": "service-instance",
-      "notes": "audio ransom note say-driver (oz dec 12-13 2026): prod service on cloudzy :8077, preview is separate ransom-preview instance :8086 sharing corpus via symlinks (blobs 5.7g, no second copy). content served via api.casuconsulto.click/ransom (+/ransom-preview); canonical page is a shell calling the api host. ?env=preview|prod|clear override per toggle contract. passcode+guest gated, private_only corpus. db/blobs/renders data never in sync sets. [dec 21 2026: ransom-preview merged in \u2014 preview is an environment (preview_service), not a separate property.] [wave3 2026-12-25: api L tenant cap40 in lazy-python-host ec2 preview-only via api /lazy-py/ransom?env=preview (secretless/corpusless, prod refuses); say render K subprocess + chunked dsp; preview unit MemoryMax 192M + arena; canonical prod unit untouched, no flip.] [wave3b slice3 2026-12-25 HELD then unblocked same night: tenant preview-only secretless/corpusless (prod assertion 403), canonical corpus cloudzy db 339MB mode600 + blobs 5.7G + renders 46M + flags.db + .env mode600; ec2 disk free 40G fits, numpy absent on ec2 (render worker needs it, worker peak ~58MB maxrss vs cap40 tenant accounting), passcode/guest auth parity unprovable without oz passcode. corpus/secrets move authorized; sequence = snapshot-consistent db copy + blob delta sync + numpy install + prod env declaration + auth/say proof, then api/dns flip.] [wave3b ransom flip 2026-12-25 DONE: canonical+preview+api ec2 lazy tenant cap20/env, corpus db339.3mb+blobs603/6.07gb+flags+renders migrated hash-verified, numpy 1.26.4, secrets mode600 byte-identical, auth parity via hash identity+service token+session (no passcode), coverage sql+cached, dns ransom+ransom.preview A ec2 ttl600, certs obtained, driver tokens preview+service verified, cloudzy units stopped+disabled, stale-dns caddy bridge cloudzy. rollback: dns back 172.86.85.253 + delete ransom.preview A + restore cloudzy caddy bak-wave3b-ransom-20261226034416 + enable --now ransom ransom-preview, copy ec2 db/flags/renders back first.] [wave4 add-on 2026-12-25 blob alignment: corpus audited vs la.playa media (ec2 ~/music-audio 14.1gb) \u2014 only 12/603 blobs (43.7mb, mix stems) byte-identical, those symlinked blobs/<sha>.mp3 -> music-audio/youtube/* and duplicate copies deleted after seeded say seed343 + 12 host-mix renders + coverage hashed byte-identical before/after; blobs du 6065491288 -> 6021820237b, snapshot deleted post-proof, manifest+proof in ec2 ~/backups/ransom-wave4-align-rollback + ransom repo docs/blob-alignment-manifest.json (1d3162f). blocker for dropping rest: 112 songs in la.playa with different mix bytes (1.14gb), 185 absent (3.68gb mixes, mostly spoken vocal=mix), demucs stems 294 blobs/1.20gb derived \u2014 remaining corpus is not duplication; dropping it = ingest into la.playa library or re-derive offsets/stems, oz call. tunes shell/player-prod/preview still cloudzy, switch=preview.]",
+      "notes": "audio ransom note say-driver (oz dec 12-13 2026): prod service on cloudzy :8077, preview is separate ransom-preview instance :8086 sharing corpus via symlinks (blobs 5.7g, no second copy). content served via api.casuconsulto.click/ransom (+/ransom-preview); canonical page is a shell calling the api host. ?env=preview|prod|clear override per toggle contract. passcode+guest gated, private_only corpus. db/blobs/renders data never in sync sets. [dec 21 2026: ransom-preview merged in \u2014 preview is an environment (preview_service), not a separate property.] [wave3 2026-12-25: api L tenant cap40 in lazy-python-host ec2 preview-only via api /lazy-py/ransom?env=preview (secretless/corpusless, prod refuses); say render K subprocess + chunked dsp; preview unit MemoryMax 192M + arena; canonical prod unit untouched, no flip.] [wave3b slice3 2026-12-25 HELD then unblocked same night: tenant preview-only secretless/corpusless (prod assertion 403), canonical corpus cloudzy db 339MB mode600 + blobs 5.7G + renders 46M + flags.db + .env mode600; ec2 disk free 40G fits, numpy absent on ec2 (render worker needs it, worker peak ~58MB maxrss vs cap40 tenant accounting), passcode/guest auth parity unprovable without oz passcode. corpus/secrets move authorized; sequence = snapshot-consistent db copy + blob delta sync + numpy install + prod env declaration + auth/say proof, then api/dns flip.] [wave3b ransom flip 2026-12-25 DONE: canonical+preview+api ec2 lazy tenant cap20/env, corpus db339.3mb+blobs603/6.07gb+flags+renders migrated hash-verified, numpy 1.26.4, secrets mode600 byte-identical, auth parity via hash identity+service token+session (no passcode), coverage sql+cached, dns ransom+ransom.preview A ec2 ttl600, certs obtained, driver tokens preview+service verified, cloudzy units stopped+disabled, stale-dns caddy bridge cloudzy. rollback: dns back 172.86.85.253 + delete ransom.preview A + restore cloudzy caddy bak-wave3b-ransom-20261226034416 + enable --now ransom ransom-preview, copy ec2 db/flags/renders back first.] [wave4 add-on 2026-12-25 blob alignment: corpus audited vs la.playa media (ec2 ~/music-audio 14.1gb) \u2014 only 12/603 blobs (43.7mb, mix stems) byte-identical, those symlinked blobs/<sha>.mp3 -> music-audio/youtube/* and duplicate copies deleted after seeded say seed343 + 12 host-mix renders + coverage hashed byte-identical before/after; blobs du 6065491288 -> 6021820237b, snapshot deleted post-proof, manifest+proof in ec2 ~/backups/ransom-wave4-align-rollback + ransom repo docs/blob-alignment-manifest.json (1d3162f). blocker for dropping rest: 112 songs in la.playa with different mix bytes (1.14gb), 185 absent (3.68gb mixes, mostly spoken vocal=mix), demucs stems 294 blobs/1.20gb derived \u2014 remaining corpus is not duplication; dropping it = ingest into la.playa library or re-derive offsets/stems, oz call. tunes shell/player-prod/preview still cloudzy, switch=preview.] | unified auth slice 2: client ransom scopes ransom:corpus:read ransom:say:use ransom:flag:write; passcode door removed, oz-session no longer accepted",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -3963,9 +3973,11 @@
       },
       "auth": {
         "mode": "unified-auth",
-        "client_id": "ransom",
-        "scopes": "ransom:corpus:read ransom:say:use ransom:flag:write",
-        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
+        "surfaces": [
+          {
+            "host": "ransom.casuconsulto.click"
+          }
+        ]
       }
     },
     "aohell": {
@@ -4279,7 +4291,7 @@
       "preview_label": "tasks",
       "preview_host": "tasks.preview.casuconsulto.click",
       "preview_mode": "service-instance",
-      "notes": "durable task store for the muse dash (dec 9, 2026): fastapi+sqlite ec2 :8005, /tasks on api router, never-delete lifecycle, dispatch via bidipoqo. onboarded to the driver dec 13, 2026 after env_from_remote/remote_steps/cron extensions; preview instance is the separate tasks-preview entry (ec2 :8016, tasks.preview host, empty store, no seed sync). box data/ + exports/ never in a sync set. deploy.sh in repo is retired by this manifest. passkey sign-in+enrollment dec 17, 2026: passkey.py in sync set; PASSKEY_STATE=/home/ubuntu/passkeys/passkeys.json set via Environment= in tasks.service (driver has no plain-env field for unit_file services), shared with tasks-preview so a passkey enrolled on either signs in on both. [dec 21 2026: tasks-preview merged in \u2014 preview is an environment (preview_service), not a separate property.]",
+      "notes": "durable task store for the muse dash (dec 9, 2026): fastapi+sqlite ec2 :8005, /tasks on api router, never-delete lifecycle, dispatch via bidipoqo. onboarded to the driver dec 13, 2026 after env_from_remote/remote_steps/cron extensions; preview instance is the separate tasks-preview entry (ec2 :8016, tasks.preview host, empty store, no seed sync). box data/ + exports/ never in a sync set. deploy.sh in repo is retired by this manifest. passkey sign-in+enrollment dec 17, 2026: passkey.py in sync set; PASSKEY_STATE=/home/ubuntu/passkeys/passkeys.json set via Environment= in tasks.service (driver has no plain-env field for unit_file services), shared with tasks-preview so a passkey enrolled on either signs in on both. [dec 21 2026: tasks-preview merged in \u2014 preview is an environment (preview_service), not a separate property.] | unified auth slice 2: client tasks scopes tasks:tasks:read tasks:tasks:write tasks:dispatch:send; passcode door removed, oz-session no longer accepted",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -4513,9 +4525,11 @@
       },
       "auth": {
         "mode": "unified-auth",
-        "client_id": "tasks",
-        "scopes": "tasks:tasks:read tasks:tasks:write tasks:dispatch:send",
-        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
+        "surfaces": [
+          {
+            "host": "api.casuconsulto.click"
+          }
+        ]
       }
     },
     "registry": {
@@ -4739,7 +4753,7 @@
         "https://hardchats.preview.casuconsulto.click/",
         "https://hardchats.preview.casuconsulto.click/app.js"
       ],
-      "notes": "extracted from projects-hub dec 13 2026 (oz: own subdomain so it can have a preview sub). middleware toggle project: prod pass-through (static ui + /api/bouncer functions), dev detours page/assets to ssr router -> hardchats.preview origin; /api/* and /fonts/* (35mb) never toggle (fonts/ added to preview_set dec 16 2026 fonts-everywhere so preview is self-contained with subsets). switch defaults dev. daemon (cloudzy bownser) + kv unchanged. docs/toggle.md DEC 18 2026 vercel exit: canonical statics service channel -> cloudzy /srv/hardchats-prod/www (caddy file_server, token at /.deploy-token); api is separate hardchats-relay entry (ec2). prod vercel channel legacy, do not use. passkey login+enroll ui in statics, api routes in relay. switch still reads preview (middleware toggle legacy); canonical caddy serves www unconditionally, service deploys need --force-target until switch reconciled. rsync preserves vm 660 modes caddy cannot read (403 dec 18); remote_steps chmod a+rX after sync.",
+      "notes": "extracted from projects-hub dec 13 2026 (oz: own subdomain so it can have a preview sub). middleware toggle project: prod pass-through (static ui + /api/bouncer functions), dev detours page/assets to ssr router -> hardchats.preview origin; /api/* and /fonts/* (35mb) never toggle (fonts/ added to preview_set dec 16 2026 fonts-everywhere so preview is self-contained with subsets). switch defaults dev. daemon (cloudzy bownser) + kv unchanged. docs/toggle.md DEC 18 2026 vercel exit: canonical statics service channel -> cloudzy /srv/hardchats-prod/www (caddy file_server, token at /.deploy-token); api is separate hardchats-relay entry (ec2). prod vercel channel legacy, do not use. passkey login+enroll ui in statics, api routes in relay. switch still reads preview (middleware toggle legacy); canonical caddy serves www unconditionally, service deploys need --force-target until switch reconciled. rsync preserves vm 660 modes caddy cannot read (403 dec 18); remote_steps chmod a+rX after sync. | unified auth slice 2: client hardchats scopes hardchats:irc:read hardchats:irc:write hardchats:accounts:admin; passcode door removed, oz-session no longer accepted",
       "service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -4814,9 +4828,11 @@
       },
       "auth": {
         "mode": "unified-auth",
-        "client_id": "hardchats",
-        "scopes": "hardchats:irc:read hardchats:irc:write hardchats:accounts:admin",
-        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
+        "surfaces": [
+          {
+            "host": "hardchats.casuconsulto.click"
+          }
+        ]
       }
     },
     "player-api": {
@@ -6235,7 +6251,7 @@
       "preview_label": "tunes-prod",
       "preview_host": "tunes-prod.preview.casuconsulto.click",
       "preview_mode": "manual",
-      "notes": "player canonical prod origin on cloudzy (dec 18 2026 vercel exit): service/player-prod.js :8094 serves ssr library pages (api/player/_ssr.js, live pond merge) + static surface; /api/player/* proxies to player-api on the api box (single store, no fork). canonical routing is tunes-shell (switch keeps preview; ?env=prod reaches this origin). prod origin vhost tunes-prod.preview.casuconsulto.click for token/health, blog-prod pattern. seed stays baked (_tracks/_meta/_ids parity test tests/seed-parity.test.js; no live seed source exists).",
+      "notes": "player canonical prod origin on cloudzy (dec 18 2026 vercel exit): service/player-prod.js :8094 serves ssr library pages (api/player/_ssr.js, live pond merge) + static surface; /api/player/* proxies to player-api on the api box (single store, no fork). canonical routing is tunes-shell (switch keeps preview; ?env=prod reaches this origin). prod origin vhost tunes-prod.preview.casuconsulto.click for token/health, blog-prod pattern. seed stays baked (_tracks/_meta/_ids parity test tests/seed-parity.test.js; no live seed source exists). | unified auth slice 2: client tunes scopes tunes:player:read tunes:player:write tunes:command:send; passcode door removed, oz-session no longer accepted",
       "service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -6363,9 +6379,11 @@
       },
       "auth": {
         "mode": "unified-auth",
-        "client_id": "tunes",
-        "scopes": "tunes:player:read tunes:player:write tunes:command:send",
-        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
+        "surfaces": [
+          {
+            "host": "tunes.casuconsulto.click"
+          }
+        ]
       }
     },
     "ssr-host": {
@@ -6486,9 +6504,11 @@
     "infra": {
       "auth": {
         "mode": "unified-auth",
-        "client_id": "infra",
-        "scopes": "infra:panel:read infra:panel:write infra:actions:run",
-        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
+        "surfaces": [
+          {
+            "host": "infra.casuconsulto.click"
+          }
+        ]
       },
       "manifest_version": 1,
       "label": "infra",
@@ -6711,7 +6731,7 @@
           "# assembled by driver from ~/.config/casu/<var>; passcode hash copied from dashboard hash file (same oz passcode), secret generated if absent."
         ]
       },
-      "notes": "infra panel property (casu system), oz renamed panel property infra dec 19 2026. preview infra.preview + dev infra.dev (dns *.dev owed porkbun, box-local proof) + canonical infra.casuconsulto.click service spec ready stage5 (unit infra:8098, /srv/projects/infra, caddy canonical snippet) \u2014 flip ONLY when casu canonical criterion flip_ready (oz: fully functional working as supposed); dns infra + *.dev porkbun browser task owed at stage5 proof. auth passcode/passkey (dashboard pattern, rp casuconsulto.click) gates private/actions, public read/audit open; env_files ~/.config/casu/CASU_UI_PASSCODE_HASH (copied dashboard hash, same oz passcode) + CASU_UI_SECRET generate-if-absent. bun-built shell/snapshot registry/doctor labeled + dynamic server fetching ec2 api.casuconsulto.click/casu/*.json + cloudzy casu-host.preview live at request time. casu.preview redirect alias transition. discord #git-misc + #git-projects.",
+      "notes": "infra panel property (casu system), oz renamed panel property infra dec 19 2026. preview infra.preview + dev infra.dev (dns *.dev owed porkbun, box-local proof) + canonical infra.casuconsulto.click service spec ready stage5 (unit infra:8098, /srv/projects/infra, caddy canonical snippet) \u2014 flip ONLY when casu canonical criterion flip_ready (oz: fully functional working as supposed); dns infra + *.dev porkbun browser task owed at stage5 proof. auth passcode/passkey (dashboard pattern, rp casuconsulto.click) gates private/actions, public read/audit open; env_files ~/.config/casu/CASU_UI_PASSCODE_HASH (copied dashboard hash, same oz passcode) + CASU_UI_SECRET generate-if-absent. bun-built shell/snapshot registry/doctor labeled + dynamic server fetching ec2 api.casuconsulto.click/casu/*.json + cloudzy casu-host.preview live at request time. casu.preview redirect alias transition. discord #git-misc + #git-projects. | unified auth slice 2: client infra scopes infra:panel:read infra:panel:write infra:actions:run; passcode door removed, oz-session no longer accepted",
       "dev_host": "infra.dev.casuconsulto.click",
       "dev_mode": "service",
       "dev_verify_urls": [
@@ -7329,12 +7349,14 @@
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "egress-proxy",
       "preview_mode": "manual",
-      "notes": "deny-default egress proxy slice1 2026-12-30 (spec egress-proxy): casu server module surface api.casuconsulto.click/casu/egress/, shared casu tree/unit with casu-api (token at /casu/.deploy-token), store /home/ubuntu/casu/egress.json mode600, no seed grants, grant creation oz web tap only, cli never grants. rollback revert+redeploy casu-api/host-router, store survives.",
+      "notes": "deny-default egress proxy slice1 2026-12-30 (spec egress-proxy): casu server module surface api.casuconsulto.click/casu/egress/, shared casu tree/unit with casu-api (token at /casu/.deploy-token), store /home/ubuntu/casu/egress.json mode600, no seed grants, grant creation oz web tap only, cli never grants. rollback revert+redeploy casu-api/host-router, store survives. | unified auth slice 2: client egress scopes egress:grants:read egress:grants:write; passcode door removed, oz-session no longer accepted",
       "auth": {
         "mode": "unified-auth",
-        "client_id": "egress",
-        "scopes": "egress:grants:read egress:grants:write",
-        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
+        "surfaces": [
+          {
+            "host": "api.casuconsulto.click"
+          }
+        ]
       },
       "lazy": {
         "mode": "lazy-module",
@@ -7754,9 +7776,11 @@
     "harness-gate": {
       "auth": {
         "mode": "unified-auth",
-        "client_id": "harness",
-        "scopes": "harness:shell:use harness:approvals:write",
-        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
+        "surfaces": [
+          {
+            "host": "harness.casuconsulto.click"
+          }
+        ]
       },
       "manifest_version": 1,
       "label": "harness-gate",
@@ -7765,7 +7789,7 @@
       ],
       "source_dir": "~/workspace/casu",
       "canonical_host": "harness.casuconsulto.click",
-      "notes": "wave4 slice A (2026-12-25): moved cloudzy -> ec2 as socket-activated K tenant (cap8, idle exit 10m, sse counts active) \u2014 demotion finds the 8mb, A cap sum 213-8=205. upstream 127.0.0.1:18085 = 343-harness on ec2 (wave4 heavy slice flipped it direct; tunnel retired). passkey store copied cloudzy /srv/projects/casu-auth/passkeys.json -> ec2 /home/ubuntu/harness-gate/passkeys.json (rp harness.casuconsulto.click unchanged, enrolled count verified before flip). auth: passcode hash + gate secret + operator token via driver env_files from ~/.config/casu (mode600, never printed); operator token injected server-side on authenticated allowlisted paths only, allowlist fail-closed (see casu scripts/harness-gate.py). rollback in caddy snippet comment. [wave4 heavy/misc same night: harness itself moved ec2 direct loopback 18085 (cap22), ec2 harness-tunnel stopped+disabled, gate upstream 18085 now local harness not tunnel; dns harness A -> ec2, cloudzy harness+gate stopped+disabled, cloudzy caddy stale-dns bridge, cloudzy infra leg harness-ec2-tunnel 8085->ec2:18085 until infra moves.]",
+      "notes": "wave4 slice A (2026-12-25): moved cloudzy -> ec2 as socket-activated K tenant (cap8, idle exit 10m, sse counts active) \u2014 demotion finds the 8mb, A cap sum 213-8=205. upstream 127.0.0.1:18085 = 343-harness on ec2 (wave4 heavy slice flipped it direct; tunnel retired). passkey store copied cloudzy /srv/projects/casu-auth/passkeys.json -> ec2 /home/ubuntu/harness-gate/passkeys.json (rp harness.casuconsulto.click unchanged, enrolled count verified before flip). auth: passcode hash + gate secret + operator token via driver env_files from ~/.config/casu (mode600, never printed); operator token injected server-side on authenticated allowlisted paths only, allowlist fail-closed (see casu scripts/harness-gate.py). rollback in caddy snippet comment. [wave4 heavy/misc same night: harness itself moved ec2 direct loopback 18085 (cap22), ec2 harness-tunnel stopped+disabled, gate upstream 18085 now local harness not tunnel; dns harness A -> ec2, cloudzy harness+gate stopped+disabled, cloudzy caddy stale-dns bridge, cloudzy infra leg harness-ec2-tunnel 8085->ec2:18085 until infra moves.] | unified auth slice 2: client harness scopes harness:shell:use harness:approvals:write; passcode door removed, oz-session no longer accepted",
       "verify_urls": [
         "https://harness.casuconsulto.click/login",
         "https://harness.casuconsulto.click/healthz"
@@ -7953,8 +7977,11 @@
     "approve": {
       "auth": {
         "mode": "unified-auth-pending",
-        "client_id": "approve",
-        "notes": "cutover implemented in working tree, blocked on execution-risk go-ahead; signing separate trust domain stays"
+        "surfaces": [
+          {
+            "host": "approve.casuconsulto.click"
+          }
+        ]
       },
       "manifest_version": 1,
       "label": "approve",
@@ -7991,7 +8018,7 @@
       "canonical_host": "approve.casuconsulto.click",
       "preview_label": "approve",
       "preview_mode": "manual",
-      "notes": "approve passkey approval page (local-agent phone approval + deck cards). static only: index.html + assets/ + icons/ + manifest.webmanifest + sw.js to cloudzy caddy root /srv/approve-prod/www (vhost + sw.js no-store managed on box, not in manifest; no unit, no env). manifest encoded dec 20 2026 from the README rsync precedent so deploys go through the driver service channel; tests/tools/.vercel never sync. token at approve.casuconsulto.click/.deploy-token from www root. verify checks pin live passkey shape (residentKey required, transports internal+hybrid).",
+      "notes": "approve passkey approval page (local-agent phone approval + deck cards). static only: index.html + assets/ + icons/ + manifest.webmanifest + sw.js to cloudzy caddy root /srv/approve-prod/www (vhost + sw.js no-store managed on box, not in manifest; no unit, no env). manifest encoded dec 20 2026 from the README rsync precedent so deploys go through the driver service channel; tests/tools/.vercel never sync. token at approve.casuconsulto.click/.deploy-token from www root. verify checks pin live passkey shape (residentKey required, transports internal+hybrid). | unified auth slice 2: client approve scopes None; passcode door removed, oz-session no longer accepted",
       "service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -8805,7 +8832,7 @@
           "expect_status": 401
         }
       ],
-      "notes": "structured elicitation for oz (ratification one session type); renamed from ratify oz dec 22 2026 23:04 cst 'call it elicit', prod flip same night oz go; canonical service unit elicit :8131 /srv/projects/elicit db seeded from pre-rename dev db so live sessions survived; dev unit dev-elicit :8127 /srv/dev/elicit own db; ratify.dev redirects canonical (snippet in service spec; dns A elicit landed dec 22 night, DoH verified); sqlite on box outside dist; env ELICIT_* from ~/.config/elicit (values carried blind from ~/.config/ratify, token unchanged for casu-mcp upstream)",
+      "notes": "structured elicitation for oz (ratification one session type); renamed from ratify oz dec 22 2026 23:04 cst 'call it elicit', prod flip same night oz go; canonical service unit elicit :8131 /srv/projects/elicit db seeded from pre-rename dev db so live sessions survived; dev unit dev-elicit :8127 /srv/dev/elicit own db; ratify.dev redirects canonical (snippet in service spec; dns A elicit landed dec 22 night, DoH verified); sqlite on box outside dist; env ELICIT_* from ~/.config/elicit (values carried blind from ~/.config/ratify, token unchanged for casu-mcp upstream) | unified auth slice 2: client elicit scopes elicit:sessions:read elicit:sessions:answer; passcode door removed, oz-session no longer accepted",
       "dev_service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -9022,9 +9049,11 @@
       },
       "auth": {
         "mode": "unified-auth",
-        "client_id": "elicit",
-        "scopes": "elicit:sessions:read elicit:sessions:answer",
-        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
+        "surfaces": [
+          {
+            "host": "elicit.casuconsulto.click"
+          }
+        ]
       }
     },
     "trackist-projects": {
@@ -9172,7 +9201,7 @@
           ]
         }
       ],
-      "notes": "trackist p-<id> project backend, part of trackist (oz ruling dec 23 2026: no own canonical/preview subdomain; public api under trackist host /api/projects/*, preview trackist.preview.../api/projects/*, canonical caddy live since dec 23 2026 flip). this entry is the dev backend only: trackist-projects.dev.casuconsulto.click :8141 stays as dev backend/direct host. sqlite on box outside dist; agent proposals versioned, accept oz-session only",
+      "notes": "trackist p-<id> project backend, part of trackist (oz ruling dec 23 2026: no own canonical/preview subdomain; public api under trackist host /api/projects/*, preview trackist.preview.../api/projects/*, canonical caddy live since dec 23 2026 flip). this entry is the dev backend only: trackist-projects.dev.casuconsulto.click :8141 stays as dev backend/direct host. sqlite on box outside dist; agent proposals versioned, accept oz-session only | unified auth slice 2: client trackist scopes trackist:projects:read trackist:projects:write trackist:proposals:accept; passcode door removed, oz-session no longer accepted",
       "lazy": {
         "mode": "lazy-module",
         "evidence": "projects api tenant under trackist host; dev backend foot 13",
@@ -9181,9 +9210,11 @@
       },
       "auth": {
         "mode": "unified-auth",
-        "client_id": "trackist",
-        "scopes": "trackist:projects:read trackist:projects:write trackist:proposals:accept",
-        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
+        "surfaces": [
+          {
+            "host": "trackist.casuconsulto.click"
+          }
+        ]
       }
     },
     "vault": {
@@ -9203,7 +9234,7 @@
       "preview_set": [
         "assets"
       ],
-      "notes": "vault ciphertext-only secret store (oz yes dec 23 2026); preview/dev first, canonical flip oz call; sqlite on box outside dist; agent proposals versioned, accept oz-session only; frontend p-<id> load named gap; canonical flip oz authorized dec 23 2026: service unit vault :8143 /srv/projects/vault, db+identity seeded from dev so requests/pins survive, same agent token/secret env files as dev; dns A vault landed same night via casu dns ensure-host; casu client default + infra tenant CASU_VAULT_URL point canonical; dev channel retired dec 23 2026: unit dev-vault stopped+disabled on box, dev manifest fields removed, clients (casu default, casu-mcp module default+env migration, infra tenant CASU_VAULT_URL, vault server public-base default) all canonical; /srv/dev/vault left on box as cold history, caddy dev block left routing to dead :8142 (502) pending dns/caddy cleanup [wave4 2026-12-25: ec2 own unit cap12 (MemoryHigh12/Max24), partition proof failed as-is -> plan fallback; db+identity migrated mode600 hash-verified, dns vault A -> ec2, cloudzy unit stopped+disabled rollback.]",
+      "notes": "vault ciphertext-only secret store (oz yes dec 23 2026); preview/dev first, canonical flip oz call; sqlite on box outside dist; agent proposals versioned, accept oz-session only; frontend p-<id> load named gap; canonical flip oz authorized dec 23 2026: service unit vault :8143 /srv/projects/vault, db+identity seeded from dev so requests/pins survive, same agent token/secret env files as dev; dns A vault landed same night via casu dns ensure-host; casu client default + infra tenant CASU_VAULT_URL point canonical; dev channel retired dec 23 2026: unit dev-vault stopped+disabled on box, dev manifest fields removed, clients (casu default, casu-mcp module default+env migration, infra tenant CASU_VAULT_URL, vault server public-base default) all canonical; /srv/dev/vault left on box as cold history, caddy dev block left routing to dead :8142 (502) pending dns/caddy cleanup [wave4 2026-12-25: ec2 own unit cap12 (MemoryHigh12/Max24), partition proof failed as-is -> plan fallback; db+identity migrated mode600 hash-verified, dns vault A -> ec2, cloudzy unit stopped+disabled rollback.] | unified auth slice 2: client vault scopes vault:requests:read vault:requests:accept vault:audit:read; passcode door removed, oz-session no longer accepted",
       "verify_urls": [
         "https://vault.casuconsulto.click/",
         "https://vault.casuconsulto.click/healthz",
@@ -9364,16 +9395,18 @@
       },
       "auth": {
         "mode": "unified-auth",
-        "client_id": "vault",
-        "scopes": "vault:requests:read vault:requests:accept vault:audit:read",
-        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
+        "surfaces": [
+          {
+            "host": "vault.casuconsulto.click"
+          }
+        ]
       }
     },
     "bidipoqo": {
       "manifest_version": 1,
       "label": "bidipoqo",
       "preview_mode": "manual",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit bidipoqo; source box-only /home/ubuntu/bidipoqo, enroll or accept source-missing wave4 slice A cap15 applied 2026-12-25: drop-in MemoryHigh15/Max80/SwapMax48 + arena2; fresh foot38, capped pss15.1. socket demotion evaluated: bridge SSE stream held long-lived + wake spool, stays A. rollback remove drop-in + daemon-reload + restart. [placement verified 2026-12-28: placed \u2014 ec2 unit bidipoqo active; manual preview_mode retained, no driver service spec.]",
+      "notes": "wave0 reconcile 2026-12-23: ec2 unit bidipoqo; source box-only /home/ubuntu/bidipoqo, enroll or accept source-missing wave4 slice A cap15 applied 2026-12-25: drop-in MemoryHigh15/Max80/SwapMax48 + arena2; fresh foot38, capped pss15.1. socket demotion evaluated: bridge SSE stream held long-lived + wake spool, stays A. rollback remove drop-in + daemon-reload + restart. [placement verified 2026-12-28: placed \u2014 ec2 unit bidipoqo active; manual preview_mode retained, no driver service spec.] | exception: server source box-only, enroll/recover before cutover",
       "lazy": {
         "mode": "always-on",
         "evidence": "wake spool held; foot 33/pss 8; timer+socket eval wave 4",
@@ -9382,7 +9415,11 @@
       },
       "auth": {
         "mode": "passcode+passkey",
-        "notes": "exception: server source box-only, enroll/recover source before cutover"
+        "surfaces": [
+          {
+            "host": "bidipoqo.casuconsulto.click"
+          }
+        ]
       }
     },
     "tcpbot": {
@@ -9627,9 +9664,11 @@
     "pentest": {
       "auth": {
         "mode": "unified-auth",
-        "client_id": "pentest-preview",
-        "scopes": "pentest:lab:use pentest:findings:write",
-        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
+        "surfaces": [
+          {
+            "host": "pentest.preview.casuconsulto.click"
+          }
+        ]
       },
       "manifest_version": 1,
       "label": "pentest",
@@ -9666,7 +9705,7 @@
           ]
         }
       ],
-      "notes": "phone-pentest slice 1 relay preview (oz 2026-12-24 stage preview deploy). preview only, canonical not flipped, no canonical dns. relay holds lenovo agent websocket; agent token hash provisioned via casu vault request qX3yzqC2Cs6wNUSw2_uyMDGT, redeploy after fill. passcode hash shared casu ui passcode. passkeys/audit in data/ outside app sync.",
+      "notes": "phone-pentest slice 1 relay preview (oz 2026-12-24 stage preview deploy). preview only, canonical not flipped, no canonical dns. relay holds lenovo agent websocket; agent token hash provisioned via casu vault request qX3yzqC2Cs6wNUSw2_uyMDGT, redeploy after fill. passcode hash shared casu ui passcode. passkeys/audit in data/ outside app sync. | unified auth slice 2: client pentest-preview scopes pentest:lab:use pentest:findings:write; passcode door removed, oz-session no longer accepted",
       "preview_service": {
         "ssh_host": "tacitus@cloud.casuconsulto.click",
         "ssh_key": "/home/hatch/.ssh/id_ed25519",
@@ -10037,11 +10076,13 @@
       "preview_mode": "manual",
       "auth": {
         "mode": "unified-auth",
-        "client_id": "wanderlust-private",
-        "scopes": "wanderlust:private:read",
-        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
+        "surfaces": [
+          {
+            "host": "wanderlust.casuconsulto.click"
+          }
+        ]
       },
-      "notes": "private real-data instance (oz chose slice dec 26 2026): authenticated passcode+passkey, demo off, real apple health hourly buckets + timeline segments in db outside staged app dir; coordinates never stored. public preview (wanderlust entry) stays synthetic; canonical wanderlust.casuconsulto.click flip is a separate oz decision, this flat private host is not it. socket-activated idle exit 10m on ec2 :8150 (8148 is lazy python host tenant port there). backup route for data/ owed by name.",
+      "notes": "private real-data instance (oz chose slice dec 26 2026): authenticated passcode+passkey, demo off, real apple health hourly buckets + timeline segments in db outside staged app dir; coordinates never stored. public preview (wanderlust entry) stays synthetic; canonical wanderlust.casuconsulto.click flip is a separate oz decision, this flat private host is not it. socket-activated idle exit 10m on ec2 :8150 (8148 is lazy python host tenant port there). backup route for data/ owed by name. | unified auth slice 2: client wanderlust-private scopes wanderlust:private:read; passcode door removed, oz-session no longer accepted",
       "verify_urls": [
         "https://wanderlust-private.casuconsulto.click/login",
         "https://wanderlust-private.casuconsulto.click/healthz"
@@ -10634,9 +10675,11 @@
       ],
       "auth": {
         "mode": "unified-auth",
-        "client_id": "go",
-        "scopes": "go:links:create go:links:read go:links:manage",
-        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
+        "surfaces": [
+          {
+            "host": "go.casuconsulto.click"
+          }
+        ]
       },
       "preview_service": {
         "ssh_host": "ubuntu@54.204.96.124",
@@ -10894,7 +10937,7 @@
         "evidence": "go single binary (modernc sqlite), embedded static, rss ~13mb measured locally; resolve wakes on demand, no resident clock needed",
         "cap_mb": 32
       },
-      "notes": "prod live (oz flip dec 28 2026: 'flip go to prod, then create the muse link'). canonical go.casuconsulto.click service instance ec2 :8154 (/home/ubuntu/go, own db/passkeys/agent token/secret, rp go.casuconsulto.click); preview go.preview.casuconsulto.click stays its own instance :8153 (/home/ubuntu/go-preview, own db/passkeys/agent-token-preview/secret-preview, disposable example.com proof links only). preview was a deliberate opt-in at birth (public-facing redirect surface); prod-direct is estate default. oz-only creation, public resolve, never open redirector. link db + passkeys at data/ per instance on box, outside synced binary; backup route owed by name if links accumulate. static fallback snapshot must not regenerate from prod db into git (targets would publish); private/redacted snapshot route owed. api surface api.casuconsulto.click/go/... (preview /go-preview/...) same handlers, agent token create + list-redacted (targets never serialized to it; inspect/edit/disable/delete oz-session only), resolve only on go host. surfaces dec 28: casu go create|list|doctor + casu-mcp go module (go_create/go_list/go_doctor at mcp.casuconsulto.click/go, full grant only, GO_AGENT_TOKEN copied blind from go service env by casu-mcp deploy). rollback: remove canonical dns record, caddy snippet, go units, /home/ubuntu/go (created links die with it); preview unaffected."
+      "notes": "prod live (oz flip dec 28 2026: 'flip go to prod, then create the muse link'). canonical go.casuconsulto.click service instance ec2 :8154 (/home/ubuntu/go, own db/passkeys/agent token/secret, rp go.casuconsulto.click); preview go.preview.casuconsulto.click stays its own instance :8153 (/home/ubuntu/go-preview, own db/passkeys/agent-token-preview/secret-preview, disposable example.com proof links only). preview was a deliberate opt-in at birth (public-facing redirect surface); prod-direct is estate default. oz-only creation, public resolve, never open redirector. link db + passkeys at data/ per instance on box, outside synced binary; backup route owed by name if links accumulate. static fallback snapshot must not regenerate from prod db into git (targets would publish); private/redacted snapshot route owed. api surface api.casuconsulto.click/go/... (preview /go-preview/...) same handlers, agent token create + list-redacted (targets never serialized to it; inspect/edit/disable/delete oz-session only), resolve only on go host. surfaces dec 28: casu go create|list|doctor + casu-mcp go module (go_create/go_list/go_doctor at mcp.casuconsulto.click/go, full grant only, GO_AGENT_TOKEN copied blind from go service env by casu-mcp deploy). rollback: remove canonical dns record, caddy snippet, go units, /home/ubuntu/go (created links die with it); preview unaffected. | unified auth slice 2: client go scopes go:links:create go:links:read go:links:manage; passcode door removed, oz-session no longer accepted"
     },
     "delegate-fetch": {
       "manifest_version": 1,
@@ -10985,9 +11028,11 @@
       ],
       "auth": {
         "mode": "unified-auth",
-        "client_id": "dashboard",
-        "scopes": "dashboard:tenant:*:read dashboard:tenant:*:write dashboard:builder:use dashboard:tenants:admin",
-        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
+        "surfaces": [
+          {
+            "host": "dashboard.casuconsulto.click"
+          }
+        ]
       },
       "preview_service": {
         "ssh_host": "ubuntu@54.204.96.124",
@@ -11139,7 +11184,7 @@
         "reason": "canonical dashboard app surface must answer; bun service, memory-capped unit",
         "evidence": "bun 1.4 service, no deps; preview instance rss measured live dec 28 2026"
       },
-      "notes": "canonical app surface for dashboard.casuconsulto.click (oz promote-to-prod 2026-12-29, rolled back same day, re-flipped 2026-12-30 02:47 cst oz ruling; old dash legacy at /legacy path-split to host-router, live data): grammar unit dashboard-grammar 127.0.0.1:8156 owns /, /login, /builder, /view/oz, /healthz, /.deploy-token; caddy path-split sends /api/dashboard/* + /assets/* + exact /view to host-router :8145 (dashboard entry keeps api/assets/view duties \u2014 dual canonical_host claim is this documented split, grammar claims the host for the app surface). preview demo unit :8155 unchanged. fresh canonical store, oz tenant only (unencrypted, public view on), demo excluded, Joe not provisioned. producer feed: GET /api/dashboard/producer-feed scope=public|authed bearer DASHBOARD_PRODUCER_TOKEN. rollback: restore dated Caddyfile backup + caddy validate + reload + verify x-served-from prod (exact commands in dashboard-grammar README). pre-flip service deploy cannot observe canonical token/health (old shell still owns host); flip, then redeploy service for driver token proof.",
+      "notes": "canonical app surface for dashboard.casuconsulto.click (oz promote-to-prod 2026-12-29, rolled back same day, re-flipped 2026-12-30 02:47 cst oz ruling; old dash legacy at /legacy path-split to host-router, live data): grammar unit dashboard-grammar 127.0.0.1:8156 owns /, /login, /builder, /view/oz, /healthz, /.deploy-token; caddy path-split sends /api/dashboard/* + /assets/* + exact /view to host-router :8145 (dashboard entry keeps api/assets/view duties \u2014 dual canonical_host claim is this documented split, grammar claims the host for the app surface). preview demo unit :8155 unchanged. fresh canonical store, oz tenant only (unencrypted, public view on), demo excluded, Joe not provisioned. producer feed: GET /api/dashboard/producer-feed scope=public|authed bearer DASHBOARD_PRODUCER_TOKEN. rollback: restore dated Caddyfile backup + caddy validate + reload + verify x-served-from prod (exact commands in dashboard-grammar README). pre-flip service deploy cannot observe canonical token/health (old shell still owns host); flip, then redeploy service for driver token proof. | unified auth slice 2: client dashboard scopes dashboard:tenant:*:read dashboard:tenant:*:write dashboard:builder:use dashboard:tenants:admin; passcode door removed, oz-session no longer accepted",
       "canonical_host": "dashboard.casuconsulto.click",
       "verify_urls": [
         "https://dashboard.casuconsulto.click/healthz",
