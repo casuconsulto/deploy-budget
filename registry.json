@@ -549,6 +549,12 @@
             "env_var": "AUTH_CLIENT_TASKS_PREVIEW_SECRET",
             "required": true,
             "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_SECRETS_SECRET",
+            "env_var": "AUTH_CLIENT_SECRETS_SECRET",
+            "required": true,
+            "generate_if_absent": true
           }
         ]
       }
@@ -11780,6 +11786,119 @@
           "https://output.casuconsulto.click/healthz"
         ],
         "token_verify_base": "https://output.casuconsulto.click"
+      }
+    },
+    "secret-registry": {
+      "manifest_version": 1,
+      "label": "secret-registry",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/secret-registry",
+      "verify_urls": [
+        "https://secrets.casuconsulto.click/healthz"
+      ],
+      "verify_checks": [
+        {
+          "url": "https://secrets.casuconsulto.click/healthz",
+          "contains": [
+            "secret-registry",
+            "\"entries\": 248",
+            "\"auth_configured\": true"
+          ]
+        },
+        {
+          "url": "https://secrets.casuconsulto.click/api/entries",
+          "expect_status": 401
+        }
+      ],
+      "canonical_host": "secrets.casuconsulto.click",
+      "preview_label": "secrets",
+      "preview_mode": "manual",
+      "notes": "secret registry slice 1 (2026-12-31): names+locations only, no values anywhere; estate module in host-router bun, host_dispatch manifest router/modules/secrets, code+seed tree /home/ubuntu/secret-registry synced from secret-registry repo, no own unit. unified auth oidc client secrets scope secrets:registry:read; unauth ui redirects to IdP, api 401. rollback: remove enumeration manifest + caddy vhost, redeploy host-router, tree stays.",
+      "auth": {
+        "mode": "unified-auth",
+        "surfaces": [
+          {
+            "host": "secrets.casuconsulto.click"
+          }
+        ]
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "host_unit": "host-router",
+        "cap_mb": 12,
+        "idle_eviction": "12m",
+        "evidence": "estate module in host-router bun process, import on first hit"
+      },
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/home/ubuntu/secret-registry",
+        "mkdirs": [
+          "data",
+          "secrets"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "modules/secrets/"
+            ],
+            "dst": "modules/secrets",
+            "delete": true
+          },
+          {
+            "src": [
+              "seed.json",
+              "standalone.js",
+              "package.json",
+              "README.md"
+            ],
+            "dst": ""
+          },
+          {
+            "src": [
+              "static/"
+            ],
+            "dst": "static",
+            "delete": true
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_SECRETS_SECRET",
+            "env_var": "AUTH_CLIENT_SECRETS_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "env_header": [
+          "# secret-registry secrets - mode 600, never in git. oidc client secret only; registry holds no values."
+        ],
+        "caddy": {
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true,
+          "snippets": [
+            {
+              "marker": "secrets.casuconsulto.click {",
+              "anchor": "api.casuconsulto.click {\n",
+              "position": "before",
+              "text": "# secret registry canonical (slice 1, 2026-12-31): estate module in host-router bun :8145, host_dispatch manifest\nsecrets.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8145 {\n\t\tflush_interval -1\n\t}\n}\n\n"
+            }
+          ]
+        },
+        "health_urls": [
+          "https://secrets.casuconsulto.click/healthz"
+        ],
+        "verify_urls": [
+          "https://secrets.casuconsulto.click/healthz"
+        ],
+        "token_verify_base": "https://secrets.casuconsulto.click"
       }
     }
   }

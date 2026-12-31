@@ -245,4 +245,11 @@ export const CLIENT_DEFS = [
     allowed_scopes: ['profile', 'tasks:tasks:read', 'tasks:tasks:write', 'tasks:dispatch:send'],
     environment: 'preview',
   },
+  {
+    client_id: 'secrets', name: 'secret registry',
+    secret_var: 'AUTH_CLIENT_SECRETS_SECRET',
+    redirect_uris: ['https://secrets.casuconsulto.click/auth/callback'],
+    allowed_scopes: ['profile', 'secrets:registry:read'],
+    environment: 'prod',
+  },
 ];
