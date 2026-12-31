@@ -11,7 +11,7 @@
     "host-router": {
       "label": "host-router",
       "source_dir": "~/workspace/deploy-budget",
-      "notes": "one-box wave 1 host-router ec2 :8145 folding canonical-shell x3 + preview-host statics + ssr proxy; no dns flip in proof, old units rollback. lazy static cap 35. wave2: lazy tenant dispatch /lazy-py + /lazy-node with router-asserted env (client x-casu-* stripped); unit exec corrected node->python to match live unit. wave3b slice2: canonical host_tenants dispatch (rng/dashboard/apex+www+iop/themes/music/daily) -> lazy-node tenants prod-forced + ssr shell/statics; dns flipped ec2 dec 25 2026. wave3b player flip: lazy streaming_paths /player/radio.mp3 chunked passthrough, no post-header timeout. [wave3b blog shell flip 2026-12-25: blog canonical + preview/prod origin hosts are lazy_shell host_tenants -> blog-web tenant; blog shell tenant removed from router tenants.] [wave3b aohell flip 2026-12-25: proxy_lazy/proxy_raw stream chunked (header/body timeout split, per-tenant timeouts, strip_env_query, header-time fallback); aohell canonical+origin hosts lazy_shell with badge cookie.] [bun estate flip 2026-12-28: unit exec bun router/host-router-bun.mjs ROUTER_MODULES=1, hot cap 122 (python 75 + node 47), MemoryMax 192M, watchdog recycle rss>160mb/uptime>24h idle-only; modules enumerated from router/modules manifests, paste host_dispatch. rollback: unit exec back to /usr/bin/python3 router/host_router.py (kept synced) + lazy-python-host enable/start; router.json/modules stay harmless.] | unified auth slice 2: client estate-admin scopes estate:admin:read estate:admin:write estate:store:read estate:store:write; passcode door removed, oz-session no longer accepted",
+      "notes": "one-box wave 1 host-router ec2 :8145 folding canonical-shell x3 + preview-host statics + ssr proxy; no dns flip in proof, old units rollback. lazy static cap 35. wave2: lazy tenant dispatch /lazy-py + /lazy-node with router-asserted env (client x-casu-* stripped); unit exec corrected node->python to match live unit. wave3b slice2: canonical host_tenants dispatch (rng/dashboard/apex+www+iop/themes/music/daily) -> lazy-node tenants prod-forced + ssr shell/statics; dns flipped ec2 dec 25 2026. wave3b player flip: lazy streaming_paths /player/radio.mp3 chunked passthrough, no post-header timeout. [wave3b blog shell flip 2026-12-25: blog canonical + preview/prod origin hosts are lazy_shell host_tenants -> blog-web tenant; blog shell tenant removed from router tenants.] [wave3b aohell flip 2026-12-25: proxy_lazy/proxy_raw stream chunked (header/body timeout split, per-tenant timeouts, strip_env_query, header-time fallback); aohell canonical+origin hosts lazy_shell with badge cookie.] [bun estate flip 2026-12-28: unit exec bun router/host-router-bun.mjs ROUTER_MODULES=1, hot cap 122 (python 75 + node 47), MemoryMax 192M, watchdog recycle rss>160mb/uptime>24h idle-only; modules enumerated from router/modules manifests, paste host_dispatch. rollback: unit exec back to /usr/bin/python3 router/host_router.py (kept synced) + lazy-python-host enable/start; router.json/modules stay harmless.] | unified auth slice 2: client estate-admin scopes estate:admin:read estate:admin:write estate:store:read estate:store:write; passcode door removed, oz-session no longer accepted [lazy-python-host retirement 2026-12-31: /lazy-py route module_health+token_file — router answers __lazy/health + host deploy token from bun module host; python shared-services host stopped, :8146 upstream in router.json is rollback only.]",
       "components": [
         {
           "name": "host-router",
@@ -614,7 +614,7 @@
     "lazy-python-host": {
       "label": "lazy-python-host",
       "source_dir": "~/workspace/deploy-budget",
-      "notes": "one-box wave 2a lazy python tenant host ec2 :8146, import-on-hit + idle evict 12m + hot cap 75 + env partition (router-asserted, mismatch refusal). pilots agenda/digest/affect + wave2c registry/discourse/cads importing canonical app.py; prod instances read canonical data/secrets, preview instances read the existing *-preview data/secrets (env-collapse parity). canonical + preview units untouched = rollback, no canonical flip. verification via api /lazy-py handle through host-router. wave3 casu tenant cap30 (module from casu-preview tree, prod/preview data+token+audit partitioned by env vars, request-time config, byte-capped payload cache); canonical casu/casu-preview units untouched rollback, no flip. wave3 ransom: preview-only tenant cap40 (api stdlib, render K subprocess), secretless + corpusless on ec2 until data/secrets migration (oz authority); prod assertion refuses 403, canonical+preview cloudzy units untouched rollback, no flip. wave3 player/blog/aohell lane: blog tenant cap25 (canonical app.py+redact sibling, prod/preview db+env partitioned, BASE=/blog both envs) + aohell tenant cap8 (package tenant, strip_prefix, app_factory, generation off — canonical db/groq secret stay cloudzy, no copy); frontend shells stay router S, canonical web origins untouched rollback, no flip. [wave3b slice1 2026-12-25: canonical flips agenda/digest/affect/registry/discourse/cads/casu/switch-writer via host-router lazy dispatch, env forced in caddy; old units stopped+disabled except casu/casu-preview (audit scheduler) and budget (ssr/backup).] [wave3b blog shell flip 2026-12-25: blog-web tenant cap8, per-env module/siblings code trees, strip_prefix /blog-web, secretless (no write token; draft key links only), both envs read prod api.] [wave3b aohell flip 2026-12-25: streaming dispatch (tenant wfile writer, headers+chunks progressive, disconnect drains to canonize, post-header failure aborts); aohell generation on with migrated groq secret + canon db mode 600, canonical/preview/prod-origin hosts flipped ec2.] RETIRED 2026-12-29 post bun-estate flip proof: unit stopped+disabled on ec2, tree/data/secrets kept for rollback (enable+start lazy-python-host + swap host-router unit back to python). node host stays for player/themes.",
+      "notes": "one-box wave 2a lazy python tenant host ec2 :8146, import-on-hit + idle evict 12m + hot cap 75 + env partition (router-asserted, mismatch refusal). pilots agenda/digest/affect + wave2c registry/discourse/cads importing canonical app.py; prod instances read canonical data/secrets, preview instances read the existing *-preview data/secrets (env-collapse parity). canonical + preview units untouched = rollback, no canonical flip. verification via api /lazy-py handle through host-router. wave3 casu tenant cap30 (module from casu-preview tree, prod/preview data+token+audit partitioned by env vars, request-time config, byte-capped payload cache); canonical casu/casu-preview units untouched rollback, no flip. wave3 ransom: preview-only tenant cap40 (api stdlib, render K subprocess), secretless + corpusless on ec2 until data/secrets migration (oz authority); prod assertion refuses 403, canonical+preview cloudzy units untouched rollback, no flip. wave3 player/blog/aohell lane: blog tenant cap25 (canonical app.py+redact sibling, prod/preview db+env partitioned, BASE=/blog both envs) + aohell tenant cap8 (package tenant, strip_prefix, app_factory, generation off — canonical db/groq secret stay cloudzy, no copy); frontend shells stay router S, canonical web origins untouched rollback, no flip. [wave3b slice1 2026-12-25: canonical flips agenda/digest/affect/registry/discourse/cads/casu/switch-writer via host-router lazy dispatch, env forced in caddy; old units stopped+disabled except casu/casu-preview (audit scheduler) and budget (ssr/backup).] [wave3b blog shell flip 2026-12-25: blog-web tenant cap8, per-env module/siblings code trees, strip_prefix /blog-web, secretless (no write token; draft key links only), both envs read prod api.] [wave3b aohell flip 2026-12-25: streaming dispatch (tenant wfile writer, headers+chunks progressive, disconnect drains to canonize, post-header failure aborts); aohell generation on with migrated groq secret + canon db mode 600, canonical/preview/prod-origin hosts flipped ec2.] RETIRED 2026-12-29 post bun-estate flip proof: unit stopped+disabled on ec2, tree/data/secrets kept for rollback (enable+start lazy-python-host + swap host-router unit back to python). node host stays for player/themes. [re-retired 2026-12-31 (oz port everything python): unit was running again (disabled) despite dec29 retirement; verified zero python tenants remain — all 13 /lazy-py route tenants (agenda/digest/affect/registry/discourse/casu/switch-writer/ransom/blog/blog-web/aohell/tasks/paste) are bun modules in host-router (x-module-host live, prod+preview health 200, preview on-demand idle-evicted), python resident [] after hits, live caddy has no :8146, no unit/cron references. last python surfaces ported to bun router: /lazy-py/__lazy/health (module_health route, tenants+resident from module host) + /lazy-py/.deploy-token (route token_file). unit stopped+disabled on ec2, :8146 closed; tree/data/secrets/unit file + lazy-python-host.service.pre-js-port-20261231 kept = rollback (systemctl start lazy-python-host + drop module_health/token_file from router.json lazy-py route + restart host-router). ~/lazy-python-host/{data,secrets,tenants} remain live module roots for preview envs + ransom/aohell/blog-web — do not delete.]",
       "retired": true,
       "components": [
         {
@@ -5654,7 +5654,7 @@
     "ransom": {
       "label": "ransom",
       "source_dir": "~/workspace/audio-ransom-note",
-      "notes": "audio ransom note say-driver (oz dec 12-13 2026): prod service on cloudzy :8077, preview is separate ransom-preview instance :8086 sharing corpus via symlinks (blobs 5.7g, no second copy). content served via api.casuconsulto.click/ransom (+/ransom-preview); canonical page is a shell calling the api host. ?env=preview|prod|clear override per toggle contract. passcode+guest gated, private_only corpus. db/blobs/renders data never in sync sets. [dec 21 2026: ransom-preview merged in — preview is an environment (preview_service), not a separate property.] [wave3 2026-12-25: api L tenant cap40 in lazy-python-host ec2 preview-only via api /lazy-py/ransom?env=preview (secretless/corpusless, prod refuses); say render K subprocess + chunked dsp; preview unit MemoryMax 192M + arena; canonical prod unit untouched, no flip.] [wave3b slice3 2026-12-25 HELD then unblocked same night: tenant preview-only secretless/corpusless (prod assertion 403), canonical corpus cloudzy db 339MB mode600 + blobs 5.7G + renders 46M + flags.db + .env mode600; ec2 disk free 40G fits, numpy absent on ec2 (render worker needs it, worker peak ~58MB maxrss vs cap40 tenant accounting), passcode/guest auth parity unprovable without oz passcode. corpus/secrets move authorized; sequence = snapshot-consistent db copy + blob delta sync + numpy install + prod env declaration + auth/say proof, then api/dns flip.] [wave3b ransom flip 2026-12-25 DONE: canonical+preview+api ec2 lazy tenant cap20/env, corpus db339.3mb+blobs603/6.07gb+flags+renders migrated hash-verified, numpy 1.26.4, secrets mode600 byte-identical, auth parity via hash identity+service token+session (no passcode), coverage sql+cached, dns ransom+ransom.preview A ec2 ttl600, certs obtained, driver tokens preview+service verified, cloudzy units stopped+disabled, stale-dns caddy bridge cloudzy. rollback: dns back 172.86.85.253 + delete ransom.preview A + restore cloudzy caddy bak-wave3b-ransom-20261226034416 + enable --now ransom ransom-preview, copy ec2 db/flags/renders back first.] [wave4 add-on 2026-12-25 blob alignment: corpus audited vs la.playa media (ec2 ~/music-audio 14.1gb) — only 12/603 blobs (43.7mb, mix stems) byte-identical, those symlinked blobs/<sha>.mp3 -> music-audio/youtube/* and duplicate copies deleted after seeded say seed343 + 12 host-mix renders + coverage hashed byte-identical before/after; blobs du 6065491288 -> 6021820237b, snapshot deleted post-proof, manifest+proof in ec2 ~/backups/ransom-wave4-align-rollback + ransom repo docs/blob-alignment-manifest.json (1d3162f). blocker for dropping rest: 112 songs in la.playa with different mix bytes (1.14gb), 185 absent (3.68gb mixes, mostly spoken vocal=mix), demucs stems 294 blobs/1.20gb derived — remaining corpus is not duplication; dropping it = ingest into la.playa library or re-derive offsets/stems, oz call. tunes shell/player-prod/preview still cloudzy, switch=preview.] | unified auth slice 2: client ransom scopes ransom:corpus:read ransom:say:use ransom:flag:write; passcode door removed, oz-session no longer accepted",
+      "notes": "audio ransom note say-driver (oz dec 12-13 2026): prod service on cloudzy :8077, preview is separate ransom-preview instance :8086 sharing corpus via symlinks (blobs 5.7g, no second copy). content served via api.casuconsulto.click/ransom (+/ransom-preview); canonical page is a shell calling the api host. ?env=preview|prod|clear override per toggle contract. passcode+guest gated, private_only corpus. db/blobs/renders data never in sync sets. [dec 21 2026: ransom-preview merged in — preview is an environment (preview_service), not a separate property.] [wave3 2026-12-25: api L tenant cap40 in lazy-python-host ec2 preview-only via api /lazy-py/ransom?env=preview (secretless/corpusless, prod refuses); say render K subprocess + chunked dsp; preview unit MemoryMax 192M + arena; canonical prod unit untouched, no flip.] [wave3b slice3 2026-12-25 HELD then unblocked same night: tenant preview-only secretless/corpusless (prod assertion 403), canonical corpus cloudzy db 339MB mode600 + blobs 5.7G + renders 46M + flags.db + .env mode600; ec2 disk free 40G fits, numpy absent on ec2 (render worker needs it, worker peak ~58MB maxrss vs cap40 tenant accounting), passcode/guest auth parity unprovable without oz passcode. corpus/secrets move authorized; sequence = snapshot-consistent db copy + blob delta sync + numpy install + prod env declaration + auth/say proof, then api/dns flip.] [wave3b ransom flip 2026-12-25 DONE: canonical+preview+api ec2 lazy tenant cap20/env, corpus db339.3mb+blobs603/6.07gb+flags+renders migrated hash-verified, numpy 1.26.4, secrets mode600 byte-identical, auth parity via hash identity+service token+session (no passcode), coverage sql+cached, dns ransom+ransom.preview A ec2 ttl600, certs obtained, driver tokens preview+service verified, cloudzy units stopped+disabled, stale-dns caddy bridge cloudzy. rollback: dns back 172.86.85.253 + delete ransom.preview A + restore cloudzy caddy bak-wave3b-ransom-20261226034416 + enable --now ransom ransom-preview, copy ec2 db/flags/renders back first.] [wave4 add-on 2026-12-25 blob alignment: corpus audited vs la.playa media (ec2 ~/music-audio 14.1gb) — only 12/603 blobs (43.7mb, mix stems) byte-identical, those symlinked blobs/<sha>.mp3 -> music-audio/youtube/* and duplicate copies deleted after seeded say seed343 + 12 host-mix renders + coverage hashed byte-identical before/after; blobs du 6065491288 -> 6021820237b, snapshot deleted post-proof, manifest+proof in ec2 ~/backups/ransom-wave4-align-rollback + ransom repo docs/blob-alignment-manifest.json (1d3162f). blocker for dropping rest: 112 songs in la.playa with different mix bytes (1.14gb), 185 absent (3.68gb mixes, mostly spoken vocal=mix), demucs stems 294 blobs/1.20gb derived — remaining corpus is not duplication; dropping it = ingest into la.playa library or re-derive offsets/stems, oz call. tunes shell/player-prod/preview still cloudzy, switch=preview.] | unified auth slice 2: client ransom scopes ransom:corpus:read ransom:say:use ransom:flag:write; passcode door removed, oz-session no longer accepted [lazy-python-host retired 2026-12-31 (oz python->js): ransom served by bun module in host-router shared-services pool (in-process, preview on-demand idle-evicted); placement/service unit lazy-python-host->host-router so driver deploys restart host-router, not the retired python host; ~/lazy-python-host data/secrets/tenant trees stay as module roots + rollback.]",
       "components": [
         {
           "name": "ransom",
@@ -5682,7 +5682,7 @@
                 "pool": "shared-services",
                 "host": "ec2",
                 "host_unit": "host-router",
-                "unit": "lazy-python-host",
+                "unit": "host-router",
                 "dir": "/home/ubuntu/lazy-python-host/secrets/ransom/prod"
               },
               "tenancy": "resident",
@@ -5757,7 +5757,7 @@
                   "# written by the deployment driver from the manifest."
                 ],
                 "unit": {
-                  "name": "lazy-python-host",
+                  "name": "host-router",
                   "install": false,
                   "restart_service": true,
                   "sudo": true
@@ -5801,7 +5801,7 @@
                 "pool": "shared-services",
                 "host": "ec2",
                 "host_unit": "host-router",
-                "unit": "lazy-python-host",
+                "unit": "host-router",
                 "dir": "/home/ubuntu/lazy-python-host/secrets/ransom/preview"
               },
               "tenancy": "on-demand",
@@ -5878,7 +5878,7 @@
                   "# written by the deployment driver from the manifest."
                 ],
                 "unit": {
-                  "name": "lazy-python-host",
+                  "name": "host-router",
                   "install": false,
                   "restart_service": true,
                   "sudo": true
@@ -5923,7 +5923,7 @@
     "aohell": {
       "label": "aohell",
       "source_dir": "~/workspace/aohell",
-      "notes": "aohell (oz dec 13 2026): dial-up hallucinated web; seed real, generation canonizes in sqlite per env. [wave3b aohell flip 2026-12-25: canonical + preview/prod origin hosts are the aohell lazy-python-host tenant (cap15, package tenant, strip_prefix, app_factory) via host-router lazy_shell; streamed generation end to end (host streaming writer + router chunked dispatch, 240s inactivity / 30s preview header fallback budget, ?env= router-consumed). groq .env + canon db migrated cloudzy -> ec2 secrets/data aohell/{prod,preview} mode 600 (values never printed); generation on. service channel = prod tenant tree, token at aohell-prod.preview; preview channel = service-instance preview tree, token at aohell.preview; both restart lazy-python-host. canonical shell is host-router lazy_shell (aohell-shell entry), switch keeps preview. rollback: canonical CNAME back to cloud.casuconsulto.click + delete explicit aohell.preview/aohell-prod.preview A records (wildcard cloudzy resumes) + systemctl enable --now aohell aohell-preview canonical-shell-aohell on cloudzy; canon writes after flip live only on ec2, copy db back before rollback. caveat: lazy-python-host deploy also syncs both aohell trees from ../aohell/aohell (same source).]",
+      "notes": "aohell (oz dec 13 2026): dial-up hallucinated web; seed real, generation canonizes in sqlite per env. [wave3b aohell flip 2026-12-25: canonical + preview/prod origin hosts are the aohell lazy-python-host tenant (cap15, package tenant, strip_prefix, app_factory) via host-router lazy_shell; streamed generation end to end (host streaming writer + router chunked dispatch, 240s inactivity / 30s preview header fallback budget, ?env= router-consumed). groq .env + canon db migrated cloudzy -> ec2 secrets/data aohell/{prod,preview} mode 600 (values never printed); generation on. service channel = prod tenant tree, token at aohell-prod.preview; preview channel = service-instance preview tree, token at aohell.preview; both restart lazy-python-host. canonical shell is host-router lazy_shell (aohell-shell entry), switch keeps preview. rollback: canonical CNAME back to cloud.casuconsulto.click + delete explicit aohell.preview/aohell-prod.preview A records (wildcard cloudzy resumes) + systemctl enable --now aohell aohell-preview canonical-shell-aohell on cloudzy; canon writes after flip live only on ec2, copy db back before rollback. caveat: lazy-python-host deploy also syncs both aohell trees from ../aohell/aohell (same source).] [lazy-python-host retired 2026-12-31 (oz python->js): aohell served by bun module in host-router shared-services pool (worker, preview on-demand idle-evicted); placement/service unit lazy-python-host->host-router so driver deploys restart host-router, not the retired python host; ~/lazy-python-host data/secrets/tenant trees stay as module roots + rollback.]",
       "components": [
         {
           "name": "aohell",
@@ -5936,7 +5936,7 @@
           "lazy": {
             "mode": "lazy-module",
             "host_unit": "host-router",
-            "evidence": "static frontend + python api; aohell group foot 76, prod cold",
+            "evidence": "static frontend + bun worker module api; aohell group foot 76, prod cold",
             "idle_eviction": "10-15m",
             "cap_mb": 15
           },
@@ -5947,7 +5947,7 @@
                 "pool": "shared-services",
                 "host": "ec2",
                 "host_unit": "host-router",
-                "unit": "lazy-python-host",
+                "unit": "host-router",
                 "dir": "/home/ubuntu/lazy-python-host/tenants/aohell/prod"
               },
               "tenancy": "resident",
@@ -5979,7 +5979,7 @@
                 ],
                 "token_path": "/home/ubuntu/lazy-python-host/secrets/aohell/prod/.deploy-token",
                 "unit": {
-                  "name": "lazy-python-host",
+                  "name": "host-router",
                   "install": false,
                   "restart_service": true,
                   "sudo": true
@@ -6016,7 +6016,7 @@
                 "pool": "shared-services",
                 "host": "ec2",
                 "host_unit": "host-router",
-                "unit": "lazy-python-host",
+                "unit": "host-router",
                 "dir": "/home/ubuntu/lazy-python-host/tenants/aohell/preview"
               },
               "tenancy": "on-demand",
@@ -6050,7 +6050,7 @@
                 ],
                 "token_path": "/home/ubuntu/lazy-python-host/secrets/aohell/preview/.deploy-token",
                 "unit": {
-                  "name": "lazy-python-host",
+                  "name": "host-router",
                   "install": false,
                   "restart_service": true,
                   "sudo": true

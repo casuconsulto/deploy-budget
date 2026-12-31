@@ -271,6 +271,31 @@ export function createRouter(cfg, port = 0, moduleHost = cfg._moduleHost || null
     if (segment && !tenant && segment !== '.deploy-token' && segment !== '__lazy')
       return sendBytes(req, 404, 'host-router: unknown lazy tenant\n', 'text/plain',
         { 'x-router': 'host-router' });
+    // lazy-python-host retirement (2026-12-31): every tenant on
+    // the /lazy-py route is a bun module now (canServe), so the
+    // python shared-services host (:8146) has no tenants left.
+    // its last two surfaces — __lazy/health and the host deploy
+    // token — are answered here when the route declares
+    // module_health/token_file. tenant paths dispatch to
+    // modules below; the proxy fallthrough to :8146 stays as
+    // rollback (start lazy-python-host, drop module_health).
+    if (remainder === '/__lazy/health' && route.module_health && moduleHost) {
+      const tenants = (route.tenants || [])
+        .filter(t => moduleHost.canServe(t)).sort();
+      const resident = moduleHost.accounting().tenants
+        .filter(i => i.resident && tenants.includes(i.tenant))
+        .map(i => `${i.tenant}/${i.env}`).sort();
+      return sendBytes(req, 200, JSON.stringify({ ok: true,
+        service: 'host-router', host: 'bun-module-host',
+        tenants, resident }, null, 1) + '\n', 'application/json',
+        { 'x-router': 'host-router', 'x-module-host': 'in-process',
+          'cache-control': 'no-store' });
+    }
+    if (remainder === '/.deploy-token' && route.token_file
+        && fs.existsSync(route.token_file))
+      return sendBytes(req, 200, fs.readFileSync(route.token_file),
+        'text/plain', { 'x-router': 'host-router',
+          'cache-control': 'no-store' });
     // slice 2+5: module dispatch (in-process, or worker+native).
     // isolation process / worker+shim (or no manifest) falls
     // through to proxy below — never downgraded.
@@ -347,9 +372,10 @@ export function createRouter(cfg, port = 0, moduleHost = cfg._moduleHost || null
     const fbOpts = { ...opts, forceEnv: fallbackEnv, servedFrom: 'prod-fallback',
       canonicalPreview: canonicalPreview != null ? '0' : null };
     // host-mediated python tenant capture (producer sweep
-    // 2026-12-31): python tenants run in-process in the
-    // separate lazy-python-host (:8146) — host-router cannot
-    // see their stderr/tracebacks, and reading the response
+    // 2026-12-31): on the rollback fallthrough, python tenants
+    // run in-process in the separate lazy-python-host (:8146)
+    // — host-router cannot see their stderr/tracebacks, and
+    // reading the response
     // body would break streaming and could carry tenant
     // data. narrowest safe seam: upstream failure status
     // forwarded as tenant.error under the tenant property,

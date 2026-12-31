@@ -103,7 +103,7 @@ test('real manifests enumerate with named isolation', async () => {
     daily: 'in-process', dashboard: 'in-process', hub: 'in-process',
     music: 'in-process', player: 'in-process', rng: 'in-process',
     themes: 'in-process', // pin/lease + content injection 2026-12-28
-    blog: 'in-process', 'blog-web': 'in-process', cads: 'in-process',
+    blog: 'in-process', 'blog-web': 'in-process', // cads module removed 2026-12-31 (own bun units)
     discourse: 'in-process', ransom: 'in-process',
     'switch-writer': 'in-process', tasks: 'in-process', // slice 4
   })) expect(byName[name]?.isolation).toBe(isolation);

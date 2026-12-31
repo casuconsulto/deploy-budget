@@ -27,8 +27,15 @@ const cfg = { preview_root: process.env.ROUTER_PREVIEW_ROOT || '/srv/preview',
   // wave 2 lazy tenant hosts (tenant-hosts/): router asserts
   // x-casu-tenant/x-casu-env, client copies stripped.
   lazy_routes: [
+    // lazy-python-host retired 2026-12-31: every tenant below
+    // is a bun module in this process (preview/dev on-demand,
+    // idle-evicted); upstream :8146 is rollback only (start
+    // the python unit, drop module_health). __lazy/health +
+    // host deploy token are answered by the router itself.
     { prefix:'/lazy-py', upstream:'http://127.0.0.1:8146',
-      tenants:['agenda','digest','affect','registry','discourse','cads','casu','switch-writer','ransom','blog','blog-web','aohell','tasks','paste'],
+      module_health:true,
+      token_file:'/home/ubuntu/lazy-python-host/.deploy-token',
+      tenants:['agenda','digest','affect','registry','discourse','casu','switch-writer','ransom','blog','blog-web','aohell','tasks','paste'],
       // wave 3b aohell unblock: streamed generation (groq
       // retries + baud throttle + incomplete-retry) needs a
       // 240s inactivity bound, not the 30s default; ?env= is

@@ -369,3 +369,39 @@ test('aohell badge cookie, no-store, 503 fallback, header-timeout fallback', asy
   expect(r.status).toBe(200);
   expect(r.headers['x-served-from']).toBe('prod-fallback');
 });
+
+test('module_health route answers __lazy/health + token, no upstream', async () => {
+  // lazy-python-host retirement: bun module host is the tenant
+  // host; health/token must not fall through to :8146.
+  const tokenFile = path.join(statics, 'lazy-host-token');
+  fs.writeFileSync(tokenFile, 'token=lazy-host-test\n');
+  const fakeModules = {
+    canServe: t => ['agenda', 'aohell'].includes(t),
+    accounting: () => ({ tenants: [
+      { tenant: 'agenda', env: 'prod', resident: true },
+      { tenant: 'agenda', env: 'preview', resident: false },
+      { tenant: 'other', env: 'prod', resident: true } ] }),
+  };
+  const r2 = createRouter({
+    preview_root: previewRoot, token_file: '', preview_labels: {},
+    tenants: [], host_tenants: [],
+    lazy_routes: [{ prefix: '/lazy-py',
+      upstream: 'http://127.0.0.1:9', // dead: proves no proxy
+      module_health: true, token_file: tokenFile,
+      tenants: ['agenda', 'aohell', 'ghost'] }],
+  }, 0, fakeModules);
+  try {
+    const get = p => fetch(`http://127.0.0.1:${r2.port}${p}`);
+    let res = await get('/lazy-py/__lazy/health');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('x-module-host')).toBe('in-process');
+    const health = await res.json();
+    expect(health).toEqual({ ok: true, service: 'host-router',
+      host: 'bun-module-host', tenants: ['agenda', 'aohell'],
+      resident: ['agenda/prod'] });
+    res = await get('/lazy-py/.deploy-token');
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('token=lazy-host-test\n');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  } finally { r2.stop(true); }
+});

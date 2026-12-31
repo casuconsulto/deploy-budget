@@ -280,10 +280,18 @@ recycles the process idle-only (nothing in flight), systemd
 Restart=always supervises, caddy serves statics during restart;
 bounds env-tunable, 0 disables.
 
-python host retirement: after the bun flip proves live, the
-lazy-python-host unit stops+disables (tree, data, secrets, unit
-file all kept — rollback is enable+start it and swap the router
-unit back to python, host_router.py stays in tree and synced).
+python host retirement: done 2026-12-31 (oz port everything
+python). every /lazy-py tenant is a bun module in this process
+(preview/dev on-demand tenants, idle-evicted; prod resident on
+hit), so lazy-python-host has no tenants left: unit
+stopped+disabled on ec2, :8146 closed. its last surfaces,
+`/lazy-py/__lazy/health` and `/lazy-py/.deploy-token`, are
+answered by the router (`module_health` + `token_file` on the
+lazy-py route in router.json). tree, data, secrets, unit file
+all kept — `~/lazy-python-host/{data,secrets,tenants}` are live
+module roots, do not delete. rollback: start lazy-python-host,
+drop `module_health`/`token_file` from the route, restart
+host-router (host_router.py stays in tree and synced).
 node host stays: player (process) and themes (worker+shim) still
 proxy there, never downgraded.
 

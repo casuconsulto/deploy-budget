@@ -90,7 +90,9 @@
    },
    "strip_env_query": [
     "aohell"
-   ]
+   ],
+   "module_health": true,
+   "token_file": "/home/ubuntu/lazy-python-host/.deploy-token"
   },
   {
    "prefix": "/lazy-node",
