@@ -18,14 +18,14 @@
    "envs": {
     "prod": {
      "data_dir": "/home/ubuntu/host-router/data/admin",
-     "secret_dir": "/home/ubuntu/paste/secrets",
-     "env_file": "/home/ubuntu/paste/.env",
+     "secret_dir": "/home/ubuntu/host-router/secrets",
+     "env_file": "/home/ubuntu/host-router/.env",
      "vars": []
     }
    },
    "env_needs": [
     {
-     "name": "PASTE_PASSCODE_HASH",
+     "name": "AUTH_CLIENT_ESTATE_ADMIN_SECRET",
      "secret": true,
      "required": true,
      "source": "env_file"
@@ -494,6 +494,9 @@
     "/revoke",
     "/logout",
     "/invite",
+    "/forgot",
+    "/reset",
+    "/verify-email",
     "/healthz",
     "/jwks.json",
     "/og.png",
@@ -519,6 +522,24 @@
     {
      "name": "AUTH_READ_TOKEN",
      "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "SES_ACCESS_KEY_ID",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "SES_SECRET_ACCESS_KEY",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    },
+    {
+     "name": "SES_FROM",
+     "secret": false,
      "required": false,
      "source": "env_file"
     }
@@ -2138,7 +2159,8 @@
     "/api/pastes",
     "/documents",
     "/raw",
-    "/healthz"
+    "/healthz",
+    "/auth/"
    ],
    "envs": {
     "prod": {
@@ -2154,7 +2176,7 @@
    },
    "env_needs": [
     {
-     "name": "PASTE_PASSCODE_HASH",
+     "name": "AUTH_CLIENT_PASTE_SECRET",
      "secret": true,
      "required": true,
      "source": "env_file"
@@ -2467,7 +2489,7 @@
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
-   "notes": "casu-paste module (dpaste dialect native, hastebin/ix shims, burn, scoped tokens); code tree /home/ubuntu/paste synced from casu-paste repo, entry there like casu/aohell. prod env only; preview refusal is honest (no preview paste store)."
+   "notes": "casu-paste module (dpaste dialect native, hastebin/ix shims, burn, scoped tokens; unified-auth oidc web login, paste:pastes:create/manage); code tree /home/ubuntu/paste synced from casu-paste repo, entry there like casu/aohell. prod env only; preview refusal is honest (no preview paste store)."
   },
   {
    "name": "player",
@@ -2610,19 +2632,13 @@
    },
    "env_needs": [
     {
-     "name": "RANSOM_PASSCODE_HASH",
+     "name": "AUTH_CLIENT_RANSOM_SECRET",
      "secret": true,
      "required": false,
      "source": "env_file"
     },
     {
-     "name": "RANSOM_GUEST_PASSCODE_HASH",
-     "secret": true,
-     "required": false,
-     "source": "env_file"
-    },
-    {
-     "name": "RANSOM_GUEST2_PASSCODE_HASH",
+     "name": "AUTH_CLIENT_RANSOM_PREVIEW_SECRET",
      "secret": true,
      "required": false,
      "source": "env_file"
@@ -2672,11 +2688,23 @@
      "tier": "read"
     },
     {
-     "name": "ransom.api-auth",
-     "description": "POST /api/auth",
+     "name": "ransom.auth-login",
+     "description": "GET /auth/login",
      "api": {
-      "method": "POST",
-      "path": "/api/auth"
+      "method": "GET",
+      "path": "/auth/login"
+     },
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read"
+    },
+    {
+     "name": "ransom.auth-callback",
+     "description": "GET /auth/callback",
+     "api": {
+      "method": "GET",
+      "path": "/auth/callback"
      },
      "surfaces": [
       "api"
@@ -2787,7 +2815,7 @@
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
-   "notes": "native port of web/server.py tenant mode; say spawns the existing python render_worker.py (numpy stays out of this process), coverage aggregation runs in a worker thread on cache miss. same corpus db/blobs/renders/flags.db."
+   "notes": "native port of web/server.py tenant mode; say spawns the existing python render_worker.py (numpy stays out of this process), coverage aggregation runs in a worker thread on cache miss. same corpus db/blobs/renders/flags.db. auth: unified-auth oidc (ransom/ransom-preview clients), scopes corpus:read/say:use/flag:write — guest passcodes retired, guests need member grants of read+say; service token stays read+say."
   },
   {
    "name": "registry",
@@ -3175,14 +3203,14 @@
    "envs": {
     "prod": {
      "data_dir": "/home/ubuntu/host-router/data/store",
-     "secret_dir": "/home/ubuntu/paste/secrets",
-     "env_file": "/home/ubuntu/paste/.env",
+     "secret_dir": "/home/ubuntu/host-router/secrets",
+     "env_file": "/home/ubuntu/host-router/.env",
      "vars": []
     }
    },
    "env_needs": [
     {
-     "name": "PASTE_PASSCODE_HASH",
+     "name": "AUTH_CLIENT_ESTATE_ADMIN_SECRET",
      "secret": true,
      "required": true,
      "source": "env_file"
@@ -3372,7 +3400,6 @@
      "secret_dir": "/home/ubuntu/tasks-preview",
      "env_file": "/home/ubuntu/tasks-preview/.env",
      "vars": [
-      "PASSKEY_STATE",
       "TASKS_DATA_DIR",
       "TASKS_DEPLOY_TOKEN_FILE",
       "TASKS_SEED_FILE"
@@ -3383,7 +3410,6 @@
      "secret_dir": "/home/ubuntu/tasks",
      "env_file": "/home/ubuntu/tasks/.env",
      "vars": [
-      "PASSKEY_STATE",
       "TASKS_DATA_DIR",
       "TASKS_DEPLOY_TOKEN_FILE",
       "TASKS_SEED_FILE"
@@ -3404,13 +3430,13 @@
      "source": "env_file"
     },
     {
-     "name": "TASKS_UI_PASSCODE_HASH",
+     "name": "AUTH_CLIENT_TASKS_SECRET",
      "secret": true,
      "required": false,
      "source": "env_file"
     },
     {
-     "name": "TASKS_UI_SECRET",
+     "name": "AUTH_CLIENT_TASKS_PREVIEW_SECRET",
      "secret": true,
      "required": false,
      "source": "env_file"
@@ -3527,9 +3553,9 @@
     },
     {
      "name": "tasks.tasks-auth",
-     "description": "POST /tasks/auth",
+     "description": "GET /tasks/auth",
      "api": {
-      "method": "POST",
+      "method": "GET",
       "path": "/tasks/auth"
      },
      "surfaces": [
@@ -3538,11 +3564,11 @@
      "tier": "read"
     },
     {
-     "name": "tasks.tasks-auth-passkey-login-options",
-     "description": "POST /tasks/auth/passkey/login/options",
+     "name": "tasks.tasks-auth-callback",
+     "description": "GET /tasks/auth/callback",
      "api": {
-      "method": "POST",
-      "path": "/tasks/auth/passkey/login/options"
+      "method": "GET",
+      "path": "/tasks/auth/callback"
      },
      "surfaces": [
       "api"
@@ -3550,35 +3576,11 @@
      "tier": "read"
     },
     {
-     "name": "tasks.tasks-auth-passkey-login-finish",
-     "description": "POST /tasks/auth/passkey/login/finish",
+     "name": "tasks.tasks-auth-logout",
+     "description": "POST /tasks/auth/logout",
      "api": {
       "method": "POST",
-      "path": "/tasks/auth/passkey/login/finish"
-     },
-     "surfaces": [
-      "api"
-     ],
-     "tier": "read"
-    },
-    {
-     "name": "tasks.tasks-auth-passkey-register-options",
-     "description": "POST /tasks/auth/passkey/register/options",
-     "api": {
-      "method": "POST",
-      "path": "/tasks/auth/passkey/register/options"
-     },
-     "surfaces": [
-      "api"
-     ],
-     "tier": "read"
-    },
-    {
-     "name": "tasks.tasks-auth-passkey-register-finish",
-     "description": "POST /tasks/auth/passkey/register/finish",
-     "api": {
-      "method": "POST",
-      "path": "/tasks/auth/passkey/register/finish"
+      "path": "/tasks/auth/logout"
      },
      "surfaces": [
       "api"
@@ -3629,7 +3631,7 @@
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
-   "notes": "passkey registry shared prod/preview via PASSKEY_STATE, as today. TASKS_SEED_FILE is slice-4-only (seed.json lives in the tenant code tree; preview tree has none). dispatch submits to bidipoqo loopback as today."
+   "notes": "auth: unified-auth oidc (tasks/tasks-preview clients), scopes tasks:tasks:read/write + tasks:dispatch:send; read/bridge bearer tokens stay (agent lane). TASKS_SEED_FILE is slice-4-only (seed.json lives in the tenant code tree; preview tree has none). dispatch submits to bidipoqo loopback as today."
   },
   {
    "name": "themes",
@@ -3707,6 +3709,6 @@
   "modules": 24,
   "cap_mb": 323,
   "serveable_cap_mb": 323,
-  "operations": 137
+  "operations": 136
  }
 }

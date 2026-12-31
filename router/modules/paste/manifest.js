@@ -32,7 +32,8 @@ export default {
   "/api/pastes",
   "/documents",
   "/raw",
-  "/healthz"
+  "/healthz",
+  "/auth/"
  ],
  "operations": [
   {
@@ -303,7 +304,7 @@ export default {
  ],
  "env_needs": [
   {
-   "name": "PASTE_PASSCODE_HASH",
+   "name": "AUTH_CLIENT_PASTE_SECRET",
    "secret": true,
    "required": true,
    "source": "env_file"
@@ -333,5 +334,5 @@ export default {
  "admin": { "extension": "paste/admin.js" },
  "pinned_envs": [],
  "streaming_paths": [],
- "notes": "casu-paste module (dpaste dialect native, hastebin/ix shims, burn, scoped tokens); code tree /home/ubuntu/paste synced from casu-paste repo, entry there like casu/aohell. prod env only; preview refusal is honest (no preview paste store)."
+ "notes": "casu-paste module (dpaste dialect native, hastebin/ix shims, burn, scoped tokens; unified-auth oidc web login, paste:pastes:create/manage); code tree /home/ubuntu/paste synced from casu-paste repo, entry there like casu/aohell. prod env only; preview refusal is honest (no preview paste store)."
 };

@@ -7,57 +7,48 @@
 // coverage aggregation runs in a worker thread on cache
 // miss so it cannot stall the router event loop.
 // config from ctx.vars only.
+//
+// auth is unified-auth oidc-lite (slice 2): redirect to
+// auth.casuconsulto.click, property session 24h, scope tiers
+// ransom:corpus:read / ransom:say:use / ransom:flag:write.
+// the owner holds all three (admin role); the old guest
+// passcodes become member grants of read+say (flag stays
+// owner-tier). passcode doors are gone; the old
+// ransom-session cookie is never accepted. the service
+// bearer token (agent lane) stays, rate-limited, read+say
+// only — flag was session-only before and stays scope-only.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { pyJson, sha256hex, timingEq, openDb, parseCookies }
-  from '../_shared/http.js';
+import { pyJson, timingEq, openDb } from '../_shared/http.js';
+import { beginLogin, csrfOk, endSession, handleCallback,
+  liveSession, oidcConfig, requireScope }
+  from '../_shared/oidc.js';
 
-const SESSION_TTL = 30 * 24 * 3600;
 const SERVICE_RATE_LIMIT = 30;
 const serviceHits = [];
-const loginFails = new Map();
 let coverageCache = { key: null, stats: null };
 let sayChain = Promise.resolve();
 
 const root = (vars) => vars.RANSOM_ROOT || '.';
 const codeRoot = (vars) => vars.RANSOM_CODE_ROOT || root(vars);
 const webDir = (vars) => path.join(codeRoot(vars), 'web');
-const hashOf = (vars, name) =>
-  (vars[name] || '').trim().toLowerCase();
-const sessionSecret = (vars) =>
-  vars.RANSOM_SESSION_SECRET
-  || hashOf(vars, 'RANSOM_PASSCODE_HASH') || 'unset';
 
-function makeSession(vars) {
-  const exp = Math.floor(Date.now() / 1000) + SESSION_TTL;
-  const sig = crypto.createHmac('sha256', sessionSecret(vars))
-    .update(String(exp)).digest('hex');
-  return `${exp}.${sig}`;
-}
-
-function validSession(vars, token) {
-  if (!token || !token.includes('.')) return false;
-  const i = token.indexOf('.');
-  const expS = token.slice(0, i), sig = token.slice(i + 1);
-  if (!/^-?\d+$/.test(expS)) return false;
-  if (Number(expS) < Math.floor(Date.now() / 1000)) return false;
-  const want = crypto.createHmac('sha256', sessionSecret(vars))
-    .update(expS).digest('hex');
-  return timingEq(sig, want);
-}
-
-function passcodeOk(vars, passcode) {
-  if (typeof passcode !== 'string' || !passcode.trim())
-    return false;
-  const got = sha256hex(passcode.trim());
-  let ok = false;
-  for (const want of [hashOf(vars, 'RANSOM_PASSCODE_HASH'),
-      hashOf(vars, 'RANSOM_GUEST_PASSCODE_HASH'),
-      hashOf(vars, 'RANSOM_GUEST2_PASSCODE_HASH')])
-    if (want) ok = timingEq(got, want) || ok;
-  return ok;
+function ransomOidc(ctx) {
+  const preview = ctx.env === 'preview';
+  return oidcConfig(ctx, {
+    clientId: preview ? 'ransom-preview' : 'ransom',
+    secretVar: preview
+      ? 'AUTH_CLIENT_RANSOM_PREVIEW_SECRET'
+      : 'AUTH_CLIENT_RANSOM_SECRET',
+    redirectUri: preview
+      ? 'https://ransom.preview.casuconsulto.click/auth/callback'
+      : 'https://ransom.casuconsulto.click/auth/callback',
+    scopes: ['ransom:corpus:read', 'ransom:say:use',
+      'ransom:flag:write'],
+    cookie: '__Host-ransom_session',
+  });
 }
 
 function serviceAuthed(vars, req) {
@@ -73,13 +64,6 @@ function serviceAuthed(vars, req) {
   return timingEq(presented.trim(), token);
 }
 
-function sessionAuthed(vars, req) {
-  const cookies = parseCookies(req.headers.get('cookie'));
-  return validSession(vars, cookies['ransom-session']);
-}
-const authed = (vars, req) =>
-  serviceAuthed(vars, req) || sessionAuthed(vars, req);
-
 function serviceRateOk() {
   const now = Date.now() / 1000;
   while (serviceHits.length && now - serviceHits[0] >= 60)
@@ -87,12 +71,6 @@ function serviceRateOk() {
   if (serviceHits.length >= SERVICE_RATE_LIMIT) return false;
   serviceHits.push(now);
   return true;
-}
-
-function clientIp(req) {
-  const xff = req.headers.get('x-forwarded-for') || '';
-  if (xff) return xff.split(',')[0].trim();
-  return 'unknown';
 }
 
 async function coveragePayload(vars) {
@@ -157,7 +135,7 @@ create table if not exists verdict (
 create index if not exists idx_verdict_word on verdict(word_id, created_at);
 `;
 
-function flagWord(vars, wordId, verdict) {
+function flagWord(vars, wordId, verdict, source) {
   const db = openDb(path.join(root(vars), 'ransom.db'));
   let row;
   try {
@@ -184,7 +162,7 @@ function flagWord(vars, wordId, verdict) {
     const now = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
     flags.query('insert into verdict (id, word_id, verdict,'
       + ' note, created_at, source) values (?,?,?,?,?,?)')
-      .run(id, wordId, verdict, null, now, 'web');
+      .run(id, wordId, verdict, null, now, source);
     return { ok: true, word_id: wordId, verdict,
       lemma: row.lemma, artist: row.name, flag_id: id };
   } finally { flags.close(); }
@@ -251,6 +229,7 @@ export default async function handler(req, ctx) {
   const route = url.pathname;
   const mode = ctx.env === 'preview' ? 'preview' : 'prod';
   const method = req.method === 'HEAD' ? 'GET' : req.method;
+  const oidc = ransomOidc(ctx);
 
   const cors = {};
   const origin = req.headers.get('origin') || '';
@@ -276,11 +255,39 @@ export default async function handler(req, ctx) {
   if (method === 'OPTIONS')
     return send(204, '', 'text/plain', {
       'access-control-allow-methods': 'GET, POST, OPTIONS',
-      'access-control-allow-headers': 'Content-Type',
+      'access-control-allow-headers': 'Content-Type, X-CSRF-Token',
       'access-control-max-age': '86400' });
+
+  // oidc doors: callback mints the property session, login
+  // starts the redirect. old ransom-session cookie is dead
+  // weight — never read, cleared on logout/callback sight.
+  if (route === '/auth/callback' && method === 'GET')
+    return handleCallback(req, ctx, oidc);
+  if (route === '/auth/login' && method === 'GET')
+    return beginLogin(oidc, { returnTo: '/' });
+
+  const session = await liveSession(req, ctx, oidc);
+  const service = serviceAuthed(vars, req);
+  // scope guard: session scope, or service token where the
+  // old shape allowed it (read+say, never flag). denial is
+  // audited with principal_id.
+  const guard = (scope, { serviceOk = false } = {}) => {
+    if (serviceOk && service) return null;
+    if (!session)
+      return json(401, { error: 'login required' });
+    if (!requireScope(session, scope)) {
+      ctx.log?.(`ransom scope-denied scope=${scope} `
+        + `principal_id=${session.principal_id}`);
+      return json(403, { error: `missing scope ${scope}` });
+    }
+    return null;
+  };
 
   if (method === 'GET') {
     if (route === '/' || route === '/index.html') {
+      if (!session) return beginLogin(oidc, { returnTo: '/' });
+      const denied = guard('ransom:corpus:read');
+      if (denied) return denied;
       const body = fs.readFileSync(
         path.join(webDir(vars), 'index.html'));
       const text = body.toString('utf8')
@@ -315,22 +322,31 @@ export default async function handler(req, ctx) {
         return send(200, fs.readFileSync(f), 'text/plain');
       return send(404, 'no token\n', 'text/plain');
     }
-    if (route === '/api/me')
-      return json(200, { authed: authed(vars, req) });
+    if (route === '/api/me') {
+      if (session)
+        return json(200, { authed: true,
+          principal_id: session.principal_id,
+          username: session.username || null,
+          scopes: session.scopes, csrf: session.csrf });
+      return json(200, { authed: service });
+    }
     if (route === '/api/coverage') {
-      if (!authed(vars, req))
-        return json(401, { error: 'passcode required' });
+      const denied = guard('ransom:corpus:read',
+        { serviceOk: true });
+      if (denied) return denied;
       return json(200, await coveragePayload(vars));
     }
     if (route === '/api/corpus') {
-      if (!authed(vars, req))
-        return json(401, { error: 'passcode required' });
+      const denied = guard('ransom:corpus:read',
+        { serviceOk: true });
+      if (denied) return denied;
       return json(200, corpusPayload(vars));
     }
     const m = route.match(/^\/renders\/([0-9a-f]{16})\.wav$/);
     if (m) {
-      if (!authed(vars, req))
-        return json(401, { error: 'passcode required' });
+      const denied = guard('ransom:corpus:read',
+        { serviceOk: true });
+      if (denied) return denied;
       const f = path.join(root(vars), 'renders', `${m[1]}.wav`);
       if (!fs.existsSync(f))
         return json(404, { error: 'no such render' });
@@ -358,36 +374,33 @@ export default async function handler(req, ctx) {
     try { body = JSON.parse(raw.toString('utf8') || '{}'); }
     catch { return json(400, { error: 'invalid json' }); }
     if (!body || typeof body !== 'object') body = {};
-    if (route === '/api/auth') {
-      const ip = clientIp(req);
-      const now = Date.now() / 1000;
-      if (loginFails.size > 1024) loginFails.clear();
-      const fails = (loginFails.get(ip) || [])
-        .filter((t) => now - t < 600);
-      if (fails.length >= 10)
-        return json(429, { error: 'too many tries, wait' });
-      if (!hashOf(vars, 'RANSOM_PASSCODE_HASH')
-          && !hashOf(vars, 'RANSOM_GUEST_PASSCODE_HASH'))
-        return json(503, { error: 'auth not configured' });
-      if (!passcodeOk(vars, String(body.passcode || ''))) {
-        fails.push(now);
-        loginFails.set(ip, fails);
-        return json(401, { error: 'wrong passcode' });
-      }
-      return json(200, { ok: true }, { 'set-cookie':
-        `ransom-session=${makeSession(vars)}; Path=/; `
-        + `Max-Age=${SESSION_TTL}; HttpOnly; Secure; `
-        + 'SameSite=Lax' });
-    }
-    if (route === '/api/logout')
-      return json(200, { ok: true }, { 'set-cookie':
+    if (route === '/api/auth')
+      return json(410, { error: 'passcode login retired; '
+        + 'sign in at /auth/login' });
+    if (route === '/api/logout') {
+      if (session && !csrfOk(req, session, body))
+        return json(403, { error: 'csrf check failed' });
+      const res = endSession(req, oidc, '/');
+      const headers = new Headers({
+        'content-type': 'application/json',
+        'x-robots-tag': 'noindex', ...cors });
+      for (const c of res.headers.getSetCookie())
+        headers.append('set-cookie', c);
+      headers.append('set-cookie',
         'ransom-session=; Path=/; Max-Age=0; HttpOnly; '
-        + 'Secure; SameSite=Lax' });
+        + 'Secure; SameSite=Lax');
+      return new Response(pyJson({ ok: true },
+        { ensureAscii: true }), { status: 200, headers });
+    }
     if (route === '/api/say') {
-      if (!authed(vars, req))
-        return json(401, { error: 'passcode required' });
-      if (serviceAuthed(vars, req) && !serviceRateOk())
+      const denied = guard('ransom:say:use', { serviceOk: true });
+      if (denied) return denied;
+      if (session && !service && !csrfOk(req, session, body))
+        return json(403, { error: 'csrf check failed' });
+      if (service && !serviceRateOk())
         return json(429, { error: 'service rate limit' });
+      ctx.log?.('ransom say principal_id='
+        + (session?.principal_id || 'service'));
       const num = (v, dflt) => {
         const n = Number(v);
         return v === null || v === undefined || v === ''
@@ -418,12 +431,17 @@ export default async function handler(req, ctx) {
       }
     }
     if (route === '/api/flag') {
-      if (!sessionAuthed(vars, req))
-        return json(401, { error: 'passcode required' });
+      const denied = guard('ransom:flag:write');
+      if (denied) return denied;
+      if (!csrfOk(req, session, body))
+        return json(403, { error: 'csrf check failed' });
+      ctx.log?.('ransom flag principal_id='
+        + session.principal_id);
       try {
         return json(200, flagWord(vars,
           String(body.word_id || ''),
-          String(body.verdict || 'wrong')));
+          String(body.verdict || 'wrong'),
+          session.principal_id));
       } catch (e) {
         return json(400, { error: e.message });
       }

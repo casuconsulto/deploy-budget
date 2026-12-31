@@ -1,7 +1,10 @@
 // slice 4 parity: tasks bun module vs tasks-api app.py
 // (fastapi, run from a /tmp venv — test tooling only) with
-// separate fixture stores. includes a real ES256 passkey
-// enroll + login ceremony against both surfaces.
+// separate fixture stores.
+// unified-auth slice 2: the js module cut over to oidc
+// (passcode + per-host passkey retired), the python tenant
+// still speaks passcode/passkey — auth surfaces are js-only
+// assertions now, parity holds for the bearer-token api.
 import { test, expect, beforeAll, afterAll } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,6 +18,11 @@ const PASS_HASH = crypto.createHash('sha256').update(PASS)
   .digest('hex');
 const READ = { authorization: 'Bearer fixture-read' };
 const BRIDGE = { authorization: 'Bearer fixture-bridge' };
+const OWNER = { cookie: '__Host-tasks_session=owner-token' };
+const READER = { cookie: '__Host-tasks_session=reader-token' };
+const CSRF = { 'x-csrf-token': 'fixture-csrf' };
+const sha = (x) => crypto.createHash('sha256').update(x)
+  .digest('hex');
 let py, ctx, pyDir, jsDir;
 
 beforeAll(async () => {
@@ -31,7 +39,6 @@ beforeAll(async () => {
     fs.writeFileSync(path.join(d, '.deploy-token'),
       'fixture-deploy\n');
   const shared = {
-    TASKS_UI_PASSCODE_HASH: PASS_HASH,
     TASKS_READ_TOKEN: 'fixture-read',
     TASKS_BRIDGE_TOKEN: 'fixture-bridge',
   };
@@ -39,13 +46,31 @@ beforeAll(async () => {
     dir: tree,
     python: '/tmp/slice4-venv/bin/python',
     env: { ...shared,
+      TASKS_UI_PASSCODE_HASH: PASS_HASH,
       TASKS_DATA_DIR: path.join(pyDir, 'data'),
       TASKS_DEPLOY_TOKEN_FILE: path.join(pyDir, '.deploy-token'),
       PASSKEY_STATE: path.join(pyDir, 'passkeys.json') } });
   ctx = ctxFor({ ...shared,
+    AUTH_CLIENT_TASKS_SECRET: 'fixture-client-secret',
     TASKS_DATA_DIR: path.join(jsDir, 'data'),
-    TASKS_DEPLOY_TOKEN_FILE: path.join(jsDir, '.deploy-token'),
-    PASSKEY_STATE: path.join(jsDir, 'passkeys.json') });
+    TASKS_DEPLOY_TOKEN_FILE: path.join(jsDir, '.deploy-token') });
+  ctx.dataDir = jsDir;
+  // seed property sessions as the oidc callback would:
+  // owner = read+write+dispatch, reader = read-only.
+  const now = Math.floor(Date.now() / 1000);
+  const sess = (principal_id, scopes) => ({ principal_id,
+    username: 'oz', scopes, csrf: 'fixture-csrf',
+    created_at: now, expires_at: now + 86400,
+    introspected_at: now });
+  fs.writeFileSync(path.join(jsDir, 'oidc-sessions.json'),
+    JSON.stringify({
+      [sha('owner-token')]: sess('pr_owner',
+        ['tasks:tasks:read', 'tasks:tasks:write',
+         'tasks:dispatch:send']),
+      [sha('reader-token')]: sess('pr_reader',
+        ['tasks:tasks:read']),
+      [sha('logout-token')]: sess('pr_owner',
+        ['tasks:tasks:read']) }));
 });
 afterAll(() => py.stop());
 
@@ -69,57 +94,91 @@ test('public + unauthenticated surface', async () => {
   await parity({ jsPath: '/.deploy-token' });
   await parity({ jsPath: '/' });
   await parity({ jsPath: '/export' });
-  await parity({ jsPath: '/view' });
-  await parity({ jsPath: '/auth' });
-  await parity({ jsPath: '/auth?next=/tasks/view' });
   await parity({ jsPath: '/nope/deep' });
   await parity({ jsPath: '/health', method: 'POST', body: {} });
+  // unauthed page GETs redirect to the IdP (js-only)
+  for (const p of ['/view', '/auth', '/auth?next=/tasks/view']) {
+    const r = await handler(
+      new Request('http://modules.local' + p), ctx);
+    expect(r.status).toBe(303);
+    expect(r.headers.get('location'))
+      .toContain('https://auth.casuconsulto.click/authorize?');
+    expect(r.headers.get('location')).toContain('client_id=tasks');
+  }
 });
 
-test('auth flows', async () => {
-  await parity({ jsPath: '/auth', method: 'POST',
-    headers: { accept: 'application/json' },
-    body: { passcode: 'wrong' } });
-  const { j } = await parity({ jsPath: '/auth', method: 'POST',
-    headers: { accept: 'application/json' },
-    body: { passcode: PASS } });
-  const token = j.json().token;
-  expect(token).toBeTruthy();
-  // session bearer reads
-  await parity({ jsPath: '/',
-    headers: { authorization: `Bearer ${token}` } });
-  // form mode wrong + right (cookie shape compared, not value)
-  await parity({ jsPath: '/auth', method: 'POST',
+test('auth: oidc session, old doors refused, tiers', async () => {
+  const js = (pathSuffix, opts = {}) => handler(new Request(
+    'http://modules.local' + pathSuffix, opts), ctx);
+  const post = (pathSuffix, body, headers = {}) => js(pathSuffix, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body) });
+  // passcode + per-host passkey doors retired
+  expect((await post('/auth', { passcode: PASS },
+    { accept: 'application/json' })).status).toBe(410);
+  expect((await post('/auth/passkey/login/options', {},
+    { origin: 'https://api.casuconsulto.click' })).status)
+    .toBe(410);
+  expect((await post('/auth/passkey/register/options', {},
+    { origin: 'https://api.casuconsulto.click', ...OWNER }))
+    .status).toBe(410);
+  // old tasks_session cookie never accepted (valid shape
+  // under the python tenant's secret derivation)
+  const payload = Buffer.from(JSON.stringify(
+    { v: 1, exp: Date.now() + 3600_000 })).toString('base64url');
+  const sig = crypto.createHmac('sha256', PASS_HASH)
+    .update(payload).digest().toString('base64url');
+  const old = { cookie: `tasks_session=${payload}.${sig}` };
+  expect((await js('/', { headers: old })).status).toBe(401);
+  const oldView = await js('/view', { headers: old });
+  expect(oldView.status).toBe(303);
+  expect(oldView.headers.get('location'))
+    .toContain('auth.casuconsulto.click');
+  // owner session reads api + view (csrf fields rendered)
+  expect((await js('/', { headers: OWNER })).status).toBe(200);
+  const view = await js('/view', { headers: OWNER });
+  expect(view.status).toBe(200);
+  expect(await view.text()).toContain("name='csrf'");
+  // read-only session cannot write or dispatch
+  expect((await js('/', { headers: READER })).status).toBe(200);
+  expect((await post('/', { headline: 'x', area: 'systems' },
+    { ...READER, ...CSRF })).status).toBe(401);
+  const readerDispatch = await post('/whatever/dispatch',
+    { instruction: 'x' }, { ...READER, ...CSRF });
+  expect(readerDispatch.status).toBe(403);
+  expect((await readerDispatch.json()).error)
+    .toContain('tasks:dispatch:send');
+  // csrf binds session writes
+  expect((await post('/', { headline: 'csrf probe',
+    area: 'systems' }, OWNER)).status).toBe(403);
+  const created = await post('/', { id: 'csrf-probe',
+    headline: 'csrf probe', area: 'systems' },
+    { ...OWNER, ...CSRF });
+  expect(created.status).toBe(201);
+  // mirror on the python side so later parity lists agree
+  const mirrored = await fetch(py.base + '/tasks', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json',
+      connection: 'close', ...BRIDGE },
+    body: JSON.stringify({ id: 'csrf-probe',
+      headline: 'csrf probe', area: 'systems' }) });
+  expect(mirrored.status).toBe(201);
+  // logout needs csrf, clears new + old cookies
+  const outSess = { cookie: '__Host-tasks_session=logout-token' };
+  const noCsrf = await js('/auth/logout', { method: 'POST',
     headers: { 'content-type':
-      'application/x-www-form-urlencoded' },
-    body: 'passcode=wrong&next=/tasks/view' });
-  const form = await both(py.base, handler, ctx, {
-    method: 'POST', pyPath: '/tasks/auth', jsPath: '/auth',
-    headers: { 'content-type':
-      'application/x-www-form-urlencoded',
-      'x-forwarded-proto': 'https' },
-    body: `passcode=${PASS}&next=/tasks/view` });
-  expect(form.js.status).toBe(303);
-  expect(form.py.status).toBe(303);
-  expect(form.js.headers.get('location')).toBe('/tasks/view');
-  const cookie = form.js.headers.get('set-cookie');
-  expect(cookie).toContain('tasks_session=');
-  expect(cookie).toContain('HttpOnly; SameSite=Strict;'
-    + ' Path=/tasks; Max-Age=2592000; Secure');
-  const pyCookie = form.py.headers.get('set-cookie');
-  expect(pyCookie).toContain('Max-Age=2592000; Secure');
-  // cookie session reads the view (enroll button present)
-  const view = await both(py.base, handler, ctx, {
-    pyPath: '/tasks/view', jsPath: '/view',
-    headers: { cookie: cookie.split(';')[0] } });
-  expect(view.js.status).toBe(200);
-  // py cookie differs; drive py with its own for body parity
-  const pyView = await fetch(py.base + '/tasks/view',
-    { headers: { cookie: pyCookie.split(';')[0],
-      connection: 'close' } });
-  expect(norm(view.js.text)).toBe(norm(await pyView.text()));
-  await parity({ jsPath: '/auth/logout', method: 'POST',
+      'application/x-www-form-urlencoded', ...outSess },
     body: '' });
+  expect(noCsrf.status).toBe(403);
+  const out2 = await js('/auth/logout', { method: 'POST',
+    headers: { 'content-type':
+      'application/x-www-form-urlencoded', ...outSess },
+    body: 'csrf=fixture-csrf' });
+  expect(out2.status).toBe(303);
+  const cookies = out2.headers.getSetCookie().join(' ');
+  expect(cookies).toContain('__Host-tasks_session=;');
+  expect(cookies).toContain('tasks_session=;');
 });
 
 test('crud + filters + history', async () => {
@@ -152,7 +211,10 @@ test('crud + filters + history', async () => {
   await parity({ jsPath: '/missing', headers: READ });
   await parity({ jsPath: '/fixture-one',
     headers: { ...READ, accept: 'text/html' } });
-  await parity({ jsPath: '/view', headers: READ });
+  const readView = await handler(new Request(
+    'http://modules.local/view', { headers: READ }), ctx);
+  expect(readView.status).toBe(200);
+  expect(await readView.text()).toContain('fixture one');
   await parity({ jsPath: '/export', headers: READ });
   await parity({ jsPath: '/fixture-one', method: 'PATCH',
     headers: BRIDGE,
@@ -204,190 +266,4 @@ test('check + form update', async () => {
     headers: { 'content-type':
       'application/x-www-form-urlencoded' },
     body: 'note=x' });
-});
-
-// --- passkey ceremony helpers (es256, attestation none) ---
-function cborHead(major, arg) {
-  if (arg < 24) return Buffer.from([(major << 5) | arg]);
-  if (arg < 256) return Buffer.from([(major << 5) | 24, arg]);
-  return Buffer.from([(major << 5) | 25, arg >> 8, arg & 0xff]);
-}
-const cborInt = (n) => n >= 0 ? cborHead(0, n)
-  : cborHead(1, -1 - n);
-const cborBytes = (b) => Buffer.concat([cborHead(2, b.length), b]);
-const cborText = (s) => Buffer.concat(
-  [cborHead(3, Buffer.byteLength(s)), Buffer.from(s)]);
-const cborMap = (pairs) => Buffer.concat(
-  [cborHead(5, pairs.length),
-   ...pairs.flatMap(([k, v]) => [k, v])]);
-
-const ORIGIN = 'https://api.casuconsulto.click';
-const RP = 'api.casuconsulto.click';
-
-function makeCredential() {
-  const { publicKey, privateKey } = crypto.generateKeyPairSync(
-    'ec', { namedCurve: 'P-256' });
-  const jwk = publicKey.export({ format: 'jwk' });
-  const credId = crypto.randomBytes(16);
-  const cose = cborMap([
-    [cborInt(1), cborInt(2)],
-    [cborInt(3), cborInt(-7)],
-    [cborInt(-1), cborInt(1)],
-    [cborInt(-2), cborBytes(Buffer.from(jwk.x, 'base64url'))],
-    [cborInt(-3), cborBytes(Buffer.from(jwk.y, 'base64url'))],
-  ]);
-  return { privateKey, credId, cose };
-}
-
-function clientData(type, challenge) {
-  return Buffer.from(JSON.stringify(
-    { type, challenge, origin: ORIGIN, crossOrigin: false }));
-}
-
-function attestation(cred, challenge) {
-  const authData = Buffer.concat([
-    crypto.createHash('sha256').update(RP).digest(),
-    Buffer.from([0x45]), Buffer.from([0, 0, 0, 1]),
-    Buffer.alloc(16),
-    Buffer.from([cred.credId.length >> 8, cred.credId.length & 0xff]),
-    cred.credId, cred.cose ]);
-  const obj = cborMap([
-    [cborText('fmt'), cborText('none')],
-    [cborText('attStmt'), cborMap([])],
-    [cborText('authData'), cborBytes(authData)],
-  ]);
-  return { id: cred.credId.toString('base64url'),
-    rawId: cred.credId.toString('base64url'),
-    type: 'public-key',
-    response: {
-      clientDataJSON: clientData('webauthn.create', challenge)
-        .toString('base64url'),
-      attestationObject: obj.toString('base64url'),
-      transports: ['internal'] } };
-}
-
-function assertion(cred, challenge, signCount) {
-  const cd = clientData('webauthn.get', challenge);
-  const authData = Buffer.concat([
-    crypto.createHash('sha256').update(RP).digest(),
-    Buffer.from([0x05]),
-    Buffer.from([0, 0, 0, signCount]) ]);
-  const signed = Buffer.concat([authData,
-    crypto.createHash('sha256').update(cd).digest()]);
-  const sig = crypto.sign('sha256', signed,
-    { key: cred.privateKey, dsaEncoding: 'der' });
-  return { id: cred.credId.toString('base64url'),
-    rawId: cred.credId.toString('base64url'),
-    type: 'public-key',
-    response: {
-      clientDataJSON: cd.toString('base64url'),
-      authenticatorData: authData.toString('base64url'),
-      signature: sig.toString('base64url') } };
-}
-
-async function callSide(side, pathSuffix, body, headers = {}) {
-  const hdrs = { 'content-type': 'application/json',
-    origin: ORIGIN, connection: 'close', ...headers };
-  if (side === 'py') {
-    const r = await fetch(py.base + '/tasks' + pathSuffix,
-      { method: 'POST', headers: hdrs,
-        body: JSON.stringify(body) });
-    return { status: r.status, headers: r.headers,
-      json: JSON.parse(await r.text()) };
-  }
-  const r = await handler(new Request(
-    'http://modules.local' + pathSuffix,
-    { method: 'POST', headers: hdrs,
-      body: JSON.stringify(body) }), ctx);
-  return { status: r.status, headers: r.headers,
-    json: JSON.parse(await r.text()) };
-}
-
-test('passkey options gating + generic failures', async () => {
-  await parity({ jsPath: '/auth/passkey/login/options',
-    method: 'POST', body: {} });
-  await parity({ jsPath: '/auth/passkey/login/options',
-    method: 'POST', headers: { origin: ORIGIN }, body: {} });
-  await parity({ jsPath: '/auth/passkey/login/finish',
-    method: 'POST', body: { credential: null } });
-  await parity({ jsPath: '/auth/passkey/login/finish',
-    method: 'POST', headers: { origin: ORIGIN },
-    body: { credential: null } });
-  await parity({ jsPath: '/auth/passkey/register/options',
-    method: 'POST', headers: { origin: ORIGIN }, body: {} });
-  await parity({ jsPath: '/auth/passkey/register/options',
-    method: 'POST', headers: { ...BRIDGE, origin: ORIGIN },
-    body: {} });
-});
-
-test('passkey enroll + login ceremony both surfaces', async () => {
-  for (const side of ['py', 'js']) {
-    const cred = makeCredential();
-    const auth = await callSide(side, '/auth',
-      { passcode: PASS }, { accept: 'application/json' });
-    expect(auth.status).toBe(200);
-    const session = { authorization: `Bearer ${auth.json.token}` };
-    const regOpts = await callSide(side,
-      '/auth/passkey/register/options', {}, session);
-    expect(regOpts.status).toBe(200);
-    expect(regOpts.json.publicKey.rp.id).toBe(RP);
-    expect(regOpts.json.publicKey.authenticatorSelection
-      .residentKey).toBe('required');
-    const reg = await callSide(side,
-      '/auth/passkey/register/finish',
-      { credential: attestation(cred,
-          regOpts.json.publicKey.challenge) }, session);
-    expect(reg.status).toBe(200);
-    expect(reg.json.enrolled).toBe(true);
-    // duplicate enrollment refused with reason
-    const regOpts2 = await callSide(side,
-      '/auth/passkey/register/options', {}, session);
-    const dupe = await callSide(side,
-      '/auth/passkey/register/finish',
-      { credential: attestation(cred,
-          regOpts2.json.publicKey.challenge) }, session);
-    expect(dupe.status).toBe(400);
-    expect(dupe.json.error).toBe('this passkey is already enrolled');
-    // login
-    const loginOpts = await callSide(side,
-      '/auth/passkey/login/options', {});
-    expect(loginOpts.json.available).toBe(true);
-    expect(loginOpts.json.publicKey.allowCredentials[0].transports)
-      .toEqual(['internal', 'hybrid']);
-    const login = await callSide(side,
-      '/auth/passkey/login/finish',
-      { credential: assertion(cred,
-          loginOpts.json.publicKey.challenge, 2) },
-      { accept: 'application/json' });
-    expect(login.status).toBe(200);
-    expect(login.json.token).toBeTruthy();
-    // replayed challenge refused
-    const replay = await callSide(side,
-      '/auth/passkey/login/finish',
-      { credential: assertion(cred,
-          loginOpts.json.publicKey.challenge, 3) },
-      { accept: 'application/json' });
-    expect(replay.status).toBe(401);
-    // signCount not advancing refused
-    const loginOpts2 = await callSide(side,
-      '/auth/passkey/login/options', {});
-    const clone = await callSide(side,
-      '/auth/passkey/login/finish',
-      { credential: assertion(cred,
-          loginOpts2.json.publicKey.challenge, 2) },
-      { accept: 'application/json' });
-    expect(clone.status).toBe(401);
-  }
-  // registry files: same shape, mode 600
-  for (const d of [pyDir, jsDir]) {
-    const p = path.join(d, 'passkeys.json');
-    const reg = JSON.parse(fs.readFileSync(p, 'utf8'));
-    expect(reg.version).toBe(1);
-    const records = reg.credentials[RP];
-    expect(records.length).toBe(1);
-    expect(records[0].alg).toBe(-7);
-    expect(records[0].sign_count).toBe(2);
-    expect(records[0].transports).toEqual(['internal', 'hybrid']);
-    expect(fs.statSync(p).mode & 0o777).toBe(0o600);
-  }
 });

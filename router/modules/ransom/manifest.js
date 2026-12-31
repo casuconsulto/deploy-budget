@@ -43,7 +43,8 @@ export default {
   "GET /",
   "GET /health",
   "GET /api/me",
-  "POST /api/auth",
+  "GET /auth/login",
+  "GET /auth/callback",
   "POST /api/logout",
   "GET /api/coverage",
   "GET /api/corpus",
@@ -53,8 +54,8 @@ export default {
   "GET /assets/*",
   "GET /og-image.png"
  ],
- "env_needs": [{"name": "RANSOM_PASSCODE_HASH", "secret": true, "required": false, "source": "env_file"}, {"name": "RANSOM_GUEST_PASSCODE_HASH", "secret": true, "required": false, "source": "env_file"}, {"name": "RANSOM_GUEST2_PASSCODE_HASH", "secret": true, "required": false, "source": "env_file"}, {"name": "RANSOM_SERVICE_TOKEN", "secret": true, "required": false, "source": "env_file"}],
+ "env_needs": [{"name": "AUTH_CLIENT_RANSOM_SECRET", "secret": true, "required": false, "source": "env_file"}, {"name": "AUTH_CLIENT_RANSOM_PREVIEW_SECRET", "secret": true, "required": false, "source": "env_file"}, {"name": "RANSOM_SERVICE_TOKEN", "secret": true, "required": false, "source": "env_file"}],
  "pinned_envs": [],
  "streaming_paths": [],
- "notes": "native port of web/server.py tenant mode; say spawns the existing python render_worker.py (numpy stays out of this process), coverage aggregation runs in a worker thread on cache miss. same corpus db/blobs/renders/flags.db."
+ "notes": "native port of web/server.py tenant mode; say spawns the existing python render_worker.py (numpy stays out of this process), coverage aggregation runs in a worker thread on cache miss. same corpus db/blobs/renders/flags.db. auth: unified-auth oidc (ransom/ransom-preview clients), scopes corpus:read/say:use/flag:write — guest passcodes retired, guests need member grants of read+say; service token stays read+say."
 };

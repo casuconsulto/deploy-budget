@@ -1,16 +1,22 @@
 // tasks native module, ported from tasks-api app.py.
-// durable task store: passcode session + passkey sign-in,
-// read/bridge bearer tokens, dispatch to bidipoqo, no
-// delete endpoint, no unauthenticated public read beyond
-// health + deploy-token. config from ctx.vars only.
+// durable task store: unified-auth oidc session (slice 2,
+// scopes tasks:tasks:read/write + tasks:dispatch:send),
+// read/bridge bearer tokens (agent lane, unchanged),
+// dispatch to bidipoqo, no delete endpoint, no
+// unauthenticated public read beyond health +
+// deploy-token. the passcode form, per-host passkey
+// ceremony, and tasks_session cookie are gone — never
+// accepted. config from ctx.vars only.
 // json shape matches fastapi/starlette: compact separators,
 // content-type application/json.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { pyJson, esc, isoNow, sha256hex, timingEq, bearer,
-  openDb, tableCols, parseCookies } from '../_shared/http.js';
-import * as passkey from './passkey.js';
+import { pyJson, esc, isoNow, timingEq, bearer,
+  openDb, tableCols } from '../_shared/http.js';
+import { beginLogin, csrfOk, endSession, handleCallback,
+  liveSession, oidcConfig, requireScope }
+  from '../_shared/oidc.js';
 
 const AREAS = new Set(['health', 'recovery', 'music', 'money',
   'systems', 'making', 'messages']);
@@ -23,13 +29,23 @@ const DISPATCH_STATES = new Set(['queued', 'working', 'ready',
 const BIDIPOQO_SUBMIT_URL =
   'http://127.0.0.1:8004/api/bidipoqo/submit-machine';
 const MAX_INSTRUCTION = 2000;
-const SESSION_COOKIE_NAME = 'tasks_session';
-const SESSION_COOKIE_PATH = '/tasks';
-const SESSION_MAX_AGE = 30 * 24 * 3600;
 const MAX_TEXT = 20000;
-const PASSKEY_ORIGINS = ['https://api.casuconsulto.click',
-  'https://tasks.preview.casuconsulto.click'];
-const PASSKEY_SURFACE = 'tasks';
+
+function tasksOidc(ctx) {
+  const preview = ctx.env === 'preview';
+  return oidcConfig(ctx, {
+    clientId: preview ? 'tasks-preview' : 'tasks',
+    secretVar: preview
+      ? 'AUTH_CLIENT_TASKS_PREVIEW_SECRET'
+      : 'AUTH_CLIENT_TASKS_SECRET',
+    redirectUri: preview
+      ? 'https://tasks.preview.casuconsulto.click/tasks/auth/callback'
+      : 'https://api.casuconsulto.click/tasks/auth/callback',
+    scopes: ['tasks:tasks:read', 'tasks:tasks:write',
+      'tasks:dispatch:send'],
+    cookie: '__Host-tasks_session',
+  });
+}
 
 function jsonRes(status, obj, extra = {}) {
   return new Response(JSON.stringify(obj), { status,
@@ -135,78 +151,32 @@ function taskRow(row) {
   return d;
 }
 
-function sessionSecret(vars) {
-  return vars.TASKS_UI_SECRET || vars.TASKS_UI_PASSCODE_HASH
-    || vars.TASKS_UI_PASSCODE || '';
+// scope guards: oidc session scopes, or the agent-lane
+// bearer tokens (read = read-only, bridge = read+write+
+// dispatch, as before). a read-only session cannot write
+// or dispatch; bearer tokens are not ambient, so csrf
+// binds session mutations only.
+const bearerIs = (vars, req, name) =>
+  Boolean(vars[name]) && timingEq(bearer(req).trim(), vars[name]);
+const bridgeAuthed = (vars, req) =>
+  bearerIs(vars, req, 'TASKS_BRIDGE_TOKEN');
+const canRead = (vars, req, session) =>
+  requireScope(session, 'tasks:tasks:read')
+  || bearerIs(vars, req, 'TASKS_READ_TOKEN')
+  || bridgeAuthed(vars, req);
+const canWrite = (vars, req, session) =>
+  requireScope(session, 'tasks:tasks:write')
+  || bridgeAuthed(vars, req);
+const canDispatch = (vars, req, session) =>
+  requireScope(session, 'tasks:dispatch:send')
+  || bridgeAuthed(vars, req);
+// null = ok; csrf binds only when the session is the
+// credential (no bridge bearer riding along).
+function csrfGate(vars, req, session, fields = {}) {
+  if (!session || bridgeAuthed(vars, req)) return null;
+  return csrfOk(req, session, fields)
+    ? null : err(403, 'csrf check failed');
 }
-
-function signSession(vars, expMs) {
-  const payload = Buffer.from(
-    JSON.stringify({ v: 1, exp: expMs })).toString('base64url');
-  const sig = crypto.createHmac('sha256', sessionSecret(vars))
-    .update(payload).digest();
-  return `${payload}.${sig.toString('base64url')}`;
-}
-
-function verifySession(vars, token) {
-  const secret = sessionSecret(vars);
-  if (!token || !secret) return false;
-  const i = String(token).indexOf('.');
-  if (i < 0) return false;
-  const payload = String(token).slice(0, i);
-  const sig = String(token).slice(i + 1);
-  const want = crypto.createHmac('sha256', secret)
-    .update(payload).digest().toString('base64url');
-  if (!timingEq(sig, want)) return false;
-  try {
-    const data = JSON.parse(
-      Buffer.from(payload, 'base64url').toString('utf8'));
-    return data.v === 1 && Number.isInteger(data.exp)
-      && data.exp > Date.now();
-  } catch { return false; }
-}
-
-function authedUi(vars, req) {
-  const cookies = parseCookies(req.headers.get('cookie'));
-  if (verifySession(vars, cookies[SESSION_COOKIE_NAME] || ''))
-    return true;
-  const auth = req.headers.get('authorization') || '';
-  return auth.startsWith('Bearer ')
-    && verifySession(vars, auth.slice(7).trim());
-}
-
-function authedRead(vars, req) {
-  if (authedUi(vars, req)) return true;
-  for (const name of ['TASKS_READ_TOKEN', 'TASKS_BRIDGE_TOKEN']) {
-    const token = vars[name];
-    if (token && timingEq(bearer(req).trim(), token)) return true;
-  }
-  return false;
-}
-
-function authedWrite(vars, req) {
-  if (authedUi(vars, req)) return true;
-  const token = vars.TASKS_BRIDGE_TOKEN;
-  return Boolean(token) && timingEq(bearer(req).trim(), token);
-}
-
-function passcodeMatches(vars, passcode) {
-  if (typeof passcode !== 'string' || !passcode) return false;
-  const h = vars.TASKS_UI_PASSCODE_HASH;
-  if (h) return timingEq(sha256hex(passcode), h.toLowerCase());
-  const plain = vars.TASKS_UI_PASSCODE;
-  if (!plain) return false;
-  return timingEq(passcode, plain);
-}
-
-function sessionCookie(req, token, maxAge) {
-  const secure = (req.headers.get('x-forwarded-proto') === 'https')
-    ? '; Secure' : '';
-  return `${SESSION_COOKIE_NAME}=${token}; HttpOnly;`
-    + ` SameSite=Strict; Path=${SESSION_COOKIE_PATH};`
-    + ` Max-Age=${maxAge}${secure}`;
-}
-
 function cleanText(text, required = false) {
   if (text === null || text === undefined)
     return required ? '' : null;
@@ -447,94 +417,10 @@ function page(title, body) {
     + `.low{color:#666}</style></head><body>${body}</body></html>`;
 }
 
-const PASSKEY_LOGIN_JS = `
-(function(){
-var btn=document.getElementById("passkey-login");
-var status=document.getElementById("passkey-status");
-if(!btn||!pkSupported())return;
-btn.hidden=false;
-btn.addEventListener("click",async function(){
-  status.textContent="waiting for your passkey…";
-  try{
-    var r=await pkPost("/tasks/auth/passkey/login/options",{});
-    if(r.status!==200||!r.data||!r.data.ok)throw new Error("options");
-    if(!r.data.available){
-      status.textContent="no passkey enrolled yet — sign in with the "+
-        "passcode, then enroll one from the tasks page.";
-      return;
-    }
-    var cred=await pkGet(r.data.publicKey);
-    // pkPost sends no accept: application/json on purpose: that
-    // header is the json token mode trigger, and this flow wants
-    // the session cookie set on the response.
-    var f=await pkPost("/tasks/auth/passkey/login/finish",
-      {credential:cred});
-    if(f.status!==200||!f.data||!f.data.ok)throw new Error("finish");
-    var nxt=document.querySelector("input[name=next]").value;
-    location.href=(nxt&&nxt.charAt(0)==="/"&&nxt.charAt(1)!=="/")
-      ?nxt:"/tasks/view";
-  }catch(e){
-    status.textContent="passkey sign-in failed — the passcode still "+
-        "works. if your passkey was enrolled on desktop and never "+
-        "synced, it will not appear on your phone: sign in with the "+
-        "passcode there and enroll once from the phone (synced), "+
-        "then that one passkey works everywhere.";
-  }
-});
-})();
-`;
+const csrfField = (csrf) => csrf
+  ? `<input type='hidden' name='csrf' value='${esc(csrf)}'>` : '';
 
-const PASSKEY_ENROLL_JS = `
-(function(){
-var btn=document.getElementById("passkey-enroll");
-var status=document.getElementById("passkey-enroll-status");
-if(!btn||!pkSupported())return;
-btn.hidden=false;
-btn.addEventListener("click",async function(){
-  status.textContent="waiting for your passkey…";
-  try{
-    var r=await pkPost("/tasks/auth/passkey/register/options",{});
-    if(r.status!==200||!r.data||!r.data.ok)
-      throw new Error((r.data&&r.data.error)||"options failed");
-    var cred=await pkCreate(r.data.publicKey);
-    var f=await pkPost("/tasks/auth/passkey/register/finish",
-      {credential:cred});
-    if(f.status!==200||!f.data||!f.data.ok)
-      throw new Error((f.data&&f.data.error)||"enrollment failed");
-    status.textContent="passkey enrolled — one synced passkey signs "+
-      "in here, on the preview, and on your other devices; no "+
-      "per-device enrollment. (a desktop passkey that never synced "+
-      "is the exception: enroll once from the phone instead.)";
-  }catch(e){
-    status.textContent="enrollment failed: "+e.message;
-  }
-});
-})();
-`;
-
-function authHtml(nxt, error) {
-  const errHtml = error ? `<p><strong>${esc(error)}</strong></p>` : '';
-  return page('tasks — sign in',
-    `<h1>tasks</h1>${errHtml}`
-    + '<p><button type=\'button\' id="passkey-login" hidden>'
-    + 'sign in with a passkey</button></p>'
-    + '<p class=\'low\' id="passkey-status"></p>'
-    + '<p class=\'low\'>one synced passkey works across '
-    + 'devices — on desktop, choose the phone / qr option '
-    + 'if this device has none. a platform-bound passkey '
-    + 'that never synced will not appear on your phone; '
-    + 'enroll once from the phone and that synced one '
-    + 'covers everywhere.</p>'
-    + "<form method='post' action='/tasks/auth'>"
-    + `<input type='hidden' name='next' value='${esc(nxt)}'>`
-    + "<label>passcode<br><input type='password' name='passcode' "
-    + "autocomplete='current-password'></label><br><br>"
-    + "<button type='submit'>sign in</button></form>"
-    + "<p class='low'>same passcode as the dashboard.</p>"
-    + `<script>${passkey.PASSKEY_JS}${PASSKEY_LOGIN_JS}</script>`);
-}
-
-function viewHtml(vars, req, url, tasks) {
+function viewHtml(url, tasks, csrf) {
   const q = url.searchParams;
   const area = q.get('area') || '';
   const state = q.get('state') ?? 'active';
@@ -553,6 +439,7 @@ function viewHtml(vars, req, url, tasks) {
     let check = '';
     if (t.state === 'active')
       check = `<form method='post' action='/tasks/${esc(t.id)}/check'>`
+        + csrfField(csrf)
         + `<input type='hidden' name='next' value='/tasks/view?${esc(url.search.slice(1))}'>`
         + "<input name='note' placeholder='note (optional)' size='18'> "
         + "<button type='submit'>done</button></form>";
@@ -566,19 +453,14 @@ function viewHtml(vars, req, url, tasks) {
       + '<th>priority</th><th>state</th><th>summary</th></tr>'
       + rows.join('') + '</table>'
     : '<p>no tasks match.</p>';
-  let enroll = '';
-  if (authedUi(vars, req))
-    enroll = '<p><button type=\'button\' id="passkey-enroll" hidden>'
-      + 'enroll a passkey</button> '
-      + '<span class=\'low\' id="passkey-enroll-status"></span></p>'
-      + `<script>${passkey.PASSKEY_JS}${PASSKEY_ENROLL_JS}</script>`;
   return page('tasks',
-    `<h1>tasks (${tasks.length})</h1>${filters}${table}${enroll}`
+    `<h1>tasks (${tasks.length})</h1>${filters}${table}`
     + "<form method='post' action='/tasks/auth/logout'>"
+    + csrfField(csrf)
     + "<button type='submit'>sign out</button></form>");
 }
 
-function taskHtml(task, history) {
+function taskHtml(task, history, csrf) {
   const opt = (value, current) =>
     `<option value='${value}'${current === value ? ' selected' : ''}>${value}</option>`;
   const hist = history.map((h) =>
@@ -591,10 +473,12 @@ function taskHtml(task, history) {
     + `<p>${esc(task.summary)}</p><pre>${esc(task.details || '')}</pre>`
     + '<h2>check off</h2>'
     + `<form method='post' action='/tasks/${esc(task.id)}/check'>`
+    + csrfField(csrf)
     + "<input name='note' placeholder='note (optional)' size='30'> "
     + "<button type='submit'>mark done</button></form>"
     + '<h2>edit</h2>'
     + `<form method='post' action='/tasks/${esc(task.id)}/update'>`
+    + csrfField(csrf)
     + `<label>summary<br><textarea name='summary' rows='3' cols='60'>${esc(task.summary)}</textarea></label><br>`
     + `status <select name='status'>${[...STATUSES].sort()
         .map((v) => opt(v, task.status)).join('')}</select> `
@@ -607,18 +491,6 @@ function taskHtml(task, history) {
     + `<h2>history</h2><ul>${hist || '<li>no history yet</li>'}</ul>`);
 }
 
-function clientIp(req) {
-  const xff = req.headers.get('x-forwarded-for') || '';
-  if (xff) return xff.split(',').at(-1).trim();
-  return 'unknown';
-}
-
-function passkeyOrigin(req) {
-  const origin = req.headers.get('origin') || '';
-  return PASSKEY_ORIGINS.includes(origin) ? origin : null;
-}
-const rpIdOf = (origin) => origin.replace(/^https:\/\//, '');
-
 export default async function handler(req, ctx) {
   const vars = ctx.vars || {};
   const url = new URL(req.url);
@@ -626,14 +498,16 @@ export default async function handler(req, ctx) {
   const route = '/tasks' + inner;
   const method = req.method === 'HEAD' ? 'GET' : req.method;
 
-  if (!vars.TASKS_UI_PASSCODE_HASH && !vars.TASKS_UI_PASSCODE)
-    return err(503, 'TASKS_UI_PASSCODE_HASH (or TASKS_UI_PASSCODE)'
-      + ' is required');
+  const oidc = tasksOidc(ctx);
+  if (route === '/tasks/auth/callback' && method === 'GET')
+    return handleCallback(req, ctx, oidc);
+  const session = await liveSession(req, ctx, oidc);
 
   const db = openStore(vars);
   try {
     seedIfEmpty(db, vars);
-    const res = await dispatch(vars, db, req, url, route, method);
+    const res = await dispatch(ctx, vars, db, req, url, route,
+      method, session, oidc);
     // cors parity: starlette adds allow-origin when an origin
     // header rides the request (preflight never reaches the
     // module; the router answers options itself).
@@ -655,10 +529,13 @@ export default async function handler(req, ctx) {
   }
 }
 
-async function dispatch(vars, db, req, url, route, method) {
+async function dispatch(ctx, vars, db, req, url, route, method,
+    session, oidc) {
   const q = url.searchParams;
-  const jsonMode = (req.headers.get('accept') || '')
-      .includes('application/json') || q.get('format') === 'json';
+  const audit = (action) => ctx.log?.(
+    `tasks ${action} principal_id=`
+    + (session?.principal_id
+      || (bridgeAuthed(vars, req) ? 'bridge' : 'read-token')));
 
   if (route === '/tasks/.deploy-token' && method === 'GET') {
     const p = vars.TASKS_DEPLOY_TOKEN_FILE;
@@ -674,18 +551,20 @@ async function dispatch(vars, db, req, url, route, method) {
     return jsonRes(200, { ok: true, tasks: n, service: 'tasks' });
   }
   if (route === '/tasks' && method === 'GET') {
-    if (!authedRead(vars, req)) return err(401, 'unauthorized');
+    if (!canRead(vars, req, session)) return err(401, 'unauthorized');
     const [tasks, error] = listTasks(db, q);
     if (error) return error;
     return jsonRes(200, { ok: true, tasks, count: tasks.length });
   }
   if (route === '/tasks' && method === 'POST') {
-    if (!authedWrite(vars, req)) return err(401, 'unauthorized');
+    if (!canWrite(vars, req, session)) return err(401, 'unauthorized');
     let body;
     try { body = JSON.parse(await bodyText(req)); }
     catch { return err(400, 'bad json'); }
     if (!body || typeof body !== 'object' || Array.isArray(body))
       return err(400, 'bad json');
+    const denied = csrfGate(vars, req, session, body);
+    if (denied) return denied;
     let taskId = cleanText(body.id) || '';
     if (!taskId) {
       const base = String(body.headline || '').toLowerCase()
@@ -719,10 +598,11 @@ async function dispatch(vars, db, req, url, route, method) {
         fields.starts_at ?? null, fields.due_at ?? null);
     logHistory(db, taskId, 'created',
       cleanText(body.note) || '', {});
+    audit(`create ${taskId}`);
     return jsonRes(201, { ok: true, task: getTask(db, taskId) });
   }
   if (route === '/tasks/export' && method === 'GET') {
-    if (!authedRead(vars, req)) return err(401, 'unauthorized');
+    if (!canRead(vars, req, session)) return err(401, 'unauthorized');
     const tasks = db.query(
       'SELECT * FROM tasks ORDER BY area, id').all().map(taskRow);
     const history = db.query(
@@ -731,124 +611,42 @@ async function dispatch(vars, db, req, url, route, method) {
       tasks, history });
   }
   if (route === '/tasks/view' && method === 'GET') {
-    if (!authedRead(vars, req))
-      return redirect('/tasks/auth?next=/tasks/view');
+    if (!canRead(vars, req, session)) {
+      if (session) {
+        audit('scope-denied tasks:tasks:read');
+        return err(403, 'missing scope tasks:tasks:read');
+      }
+      return beginLogin(oidc,
+        { returnTo: '/tasks/view' + url.search });
+    }
     const [tasks, error] = listTasks(db, q);
     if (error) return error;
-    return htmlRes(200, viewHtml(vars, req, url, tasks));
+    return htmlRes(200, viewHtml(url, tasks, session?.csrf));
   }
-  if (route === '/tasks/auth' && method === 'GET')
-    return htmlRes(200, authHtml(q.get('next') ?? '/tasks/view', ''));
-  if (route === '/tasks/auth' && method === 'POST') {
-    if (jsonMode) {
-      const raw = await bodyText(req);
-      let passcode = '';
-      try {
-        const body = JSON.parse(raw);
-        if (body && typeof body === 'object')
-          passcode = body.passcode || '';
-      } catch {}
-      if (!passcode) {
-        const form = new URLSearchParams(raw);
-        passcode = form.get('passcode') || '';
-      }
-      if (!passcodeMatches(vars, passcode))
-        return jsonRes(401, { ok: false, error: 'wrong passcode' });
-      return jsonRes(200, { ok: true, token: signSession(vars,
-        Date.now() + SESSION_MAX_AGE * 1000) });
-    }
-    const form = await formBody(req);
-    let nxt = form.next || '/tasks/view';
-    if (!nxt.startsWith('/')) nxt = '/tasks/view';
-    if (!passcodeMatches(vars, form.passcode || ''))
-      return htmlRes(401, authHtml(nxt, 'wrong passcode'));
-    return redirect(nxt, { 'set-cookie': sessionCookie(req,
-      signSession(vars, Date.now() + SESSION_MAX_AGE * 1000),
-      SESSION_MAX_AGE) });
+  if (route === '/tasks/auth' && method === 'GET') {
+    let nxt = q.get('next') || '/tasks/view';
+    if (!nxt.startsWith('/tasks')
+        || nxt.startsWith('//')) nxt = '/tasks/view';
+    if (session && canRead(vars, req, session))
+      return redirect(nxt);
+    return beginLogin(oidc, { returnTo: nxt });
   }
-  if (route === '/tasks/auth/logout' && method === 'POST')
-    return redirect('/tasks/auth',
-      { 'set-cookie': sessionCookie(req, '', 0) });
-
-  if (route === '/tasks/auth/passkey/login/options'
-      && method === 'POST') {
-    const origin = passkeyOrigin(req);
-    if (!origin) return err(403, 'origin not allowed');
-    if (passkey.optionsRateLimited(clientIp(req)))
-      return err(429, 'rate limited');
-    try {
-      const rpId = rpIdOf(origin);
-      const options = passkey.requestOptions(vars, rpId,
-        PASSKEY_SURFACE);
-      const available = passkey.enrolledCount(vars, rpId) > 0;
-      return jsonRes(200, { ok: true, available,
-        enrolled: available, publicKey: options });
-    } catch (e) {
-      if (e instanceof passkey.RegistryError)
-        return err(503, 'passkey registry unavailable');
-      if (e instanceof passkey.WebAuthnError)
-        return err(503, 'passkey unavailable');
-      throw e;
-    }
-  }
-  if (route === '/tasks/auth/passkey/login/finish'
-      && method === 'POST') {
-    const origin = passkeyOrigin(req);
-    if (!origin) return err(401, 'passkey login failed');
-    const body = await jsonBody(req);
-    try {
-      passkey.finishLogin(vars, rpIdOf(origin), origin,
-        PASSKEY_SURFACE, body.credential);
-    } catch (e) {
-      if (e instanceof passkey.RegistryError)
-        return err(503, 'passkey registry unavailable');
-      if (e instanceof passkey.WebAuthnError)
-        return err(401, 'passkey login failed');
-      throw e;
-    }
-    const token = signSession(vars,
-      Date.now() + SESSION_MAX_AGE * 1000);
-    if (jsonMode) return jsonRes(200, { ok: true, token });
-    return jsonRes(200, { ok: true }, { 'set-cookie':
-      sessionCookie(req, token, SESSION_MAX_AGE) });
-  }
-  if (route === '/tasks/auth/passkey/register/options'
-      && method === 'POST') {
-    if (!authedUi(vars, req)) return err(401, 'unauthorized');
-    const origin = passkeyOrigin(req);
-    if (!origin) return err(403, 'origin not allowed');
-    if (passkey.optionsRateLimited(clientIp(req)))
-      return err(429, 'rate limited');
-    try {
-      const options = passkey.creationOptions(vars, rpIdOf(origin),
-        'casuconsulto tasks', PASSKEY_SURFACE);
-      return jsonRes(200, { ok: true, publicKey: options });
-    } catch (e) {
-      if (e instanceof passkey.RegistryError)
-        return err(503, 'passkey registry unavailable');
-      if (e instanceof passkey.WebAuthnError)
-        return err(503, 'passkey unavailable');
-      throw e;
-    }
-  }
-  if (route === '/tasks/auth/passkey/register/finish'
-      && method === 'POST') {
-    if (!authedUi(vars, req)) return err(401, 'unauthorized');
-    const origin = passkeyOrigin(req);
-    if (!origin) return err(403, 'origin not allowed');
-    const body = await jsonBody(req);
-    try {
-      const record = passkey.finishEnrollment(vars, rpIdOf(origin),
-        origin, PASSKEY_SURFACE, body.credential);
-      return jsonRes(200, { ok: true, enrolled: true,
-        credential_id: record.credential_id });
-    } catch (e) {
-      if (e instanceof passkey.RegistryError)
-        return err(503, 'passkey registry unavailable');
-      if (e instanceof passkey.WebAuthnError)
-        return err(400, e.message);
-      throw e;
-    }
+  if (route === '/tasks/auth' && method === 'POST')
+    return err(410, 'passcode login retired; '
+      + 'sign in at /tasks/auth');
+  if (route.startsWith('/tasks/auth/passkey/'))
+    return err(410, 'per-host passkey login retired; '
+      + 'sign in at /tasks/auth');
+  if (route === '/tasks/auth/logout' && method === 'POST') {
+    const form = await formBody(req).catch(() => ({}));
+    const denied = csrfGate(vars, req, session, form);
+    if (denied) return denied;
+    const res = endSession(req, oidc, '/tasks/view');
+    const headers = new Headers(res.headers);
+    headers.append('set-cookie',
+      'tasks_session=; HttpOnly; SameSite=Strict; '
+      + 'Path=/tasks; Max-Age=0');
+    return new Response(null, { status: 303, headers });
   }
 
   const m = route.match(/^\/tasks\/([^/]+)(\/.*)?$/);
@@ -856,17 +654,17 @@ async function dispatch(vars, db, req, url, route, method) {
     const taskId = decodeURIComponent(m[1]);
     const sub = m[2] || '';
     if (sub === '' && method === 'GET') {
-      if (!authedRead(vars, req)) return err(401, 'unauthorized');
+      if (!canRead(vars, req, session)) return err(401, 'unauthorized');
       const task = getTask(db, taskId);
       if (!task) return err(404, `no such task: ${taskId}`);
       const history = db.query('SELECT * FROM history'
         + ' WHERE task_id = ? ORDER BY id').all(taskId);
       if ((req.headers.get('accept') || '').includes('text/html'))
-        return htmlRes(200, taskHtml(task, history));
+        return htmlRes(200, taskHtml(task, history, session?.csrf));
       return jsonRes(200, { ok: true, task, history });
     }
     if (sub === '/history' && method === 'GET') {
-      if (!authedRead(vars, req)) return err(401, 'unauthorized');
+      if (!canRead(vars, req, session)) return err(401, 'unauthorized');
       if (!getTask(db, taskId))
         return err(404, `no such task: ${taskId}`);
       const history = db.query('SELECT * FROM history'
@@ -874,12 +672,14 @@ async function dispatch(vars, db, req, url, route, method) {
       return jsonRes(200, { ok: true, task_id: taskId, history });
     }
     if (sub === '' && method === 'PATCH') {
-      if (!authedWrite(vars, req)) return err(401, 'unauthorized');
+      if (!canWrite(vars, req, session)) return err(401, 'unauthorized');
       let body;
       try { body = JSON.parse(await bodyText(req)); }
       catch { return err(400, 'bad json'); }
       if (!body || typeof body !== 'object' || Array.isArray(body))
         return err(400, 'bad json');
+      const denied = csrfGate(vars, req, session, body);
+      if (denied) return denied;
       const [fields, error] = validateFields(body);
       if (error) return err(400, error);
       const task = getTask(db, taskId);
@@ -891,15 +691,24 @@ async function dispatch(vars, db, req, url, route, method) {
         fields.done_at = null;
       const updated = applyUpdate(db, taskId, fields,
         cleanText(body.note) || '', 'updated');
+      audit(`update ${taskId}`);
       return jsonRes(200, { ok: true, task: updated });
     }
     if (sub === '/dispatch' && method === 'POST') {
-      if (!authedWrite(vars, req)) return err(401, 'unauthorized');
+      if (!canDispatch(vars, req, session)) {
+        if (session) audit('scope-denied tasks:dispatch:send');
+        return err(session ? 403 : 401,
+          session ? 'missing scope tasks:dispatch:send'
+            : 'unauthorized');
+      }
       let body;
       try { body = JSON.parse(await bodyText(req)); }
       catch { return err(400, 'bad json'); }
       if (!body || typeof body !== 'object' || Array.isArray(body))
         return err(400, 'bad json');
+      const denied = csrfGate(vars, req, session, body);
+      if (denied) return denied;
+      audit(`dispatch ${taskId}`);
       const instruction = cleanText(body.instruction) || '';
       if (!instruction) return err(400, 'instruction is required');
       if (instruction.length > MAX_INSTRUCTION)
@@ -956,21 +765,24 @@ async function dispatch(vars, db, req, url, route, method) {
       const ctype = req.headers.get('content-type') || '';
       const isForm = ctype.includes('application/x-www-form-urlencoded')
         || ctype.includes('multipart/form-data');
-      if (!authedWrite(vars, req)) {
+      if (!canWrite(vars, req, session)) {
         if ((req.headers.get('accept') || '').includes('text/html')
             || ctype.includes('application/x-www-form-urlencoded'))
           return redirect('/tasks/auth?next=/tasks/view');
         return err(401, 'unauthorized');
       }
-      let note = '', nextUrl = '/tasks/view';
+      let note = '', nextUrl = '/tasks/view', fields = {};
       if (isForm) {
-        const form = await formBody(req);
-        note = cleanText(form.note) || '';
-        nextUrl = form.next || '/tasks/view';
+        fields = await formBody(req);
+        note = cleanText(fields.note) || '';
+        nextUrl = fields.next || '/tasks/view';
       } else {
-        const body = await jsonBody(req);
-        note = cleanText(body.note) || '';
+        fields = await jsonBody(req);
+        note = cleanText(fields.note) || '';
       }
+      const denied = csrfGate(vars, req, session, fields);
+      if (denied) return denied;
+      audit(`check ${taskId}`);
       const task = getTask(db, taskId);
       if (!task) return err(404, `no such task: ${taskId}`);
       if (task.state === 'done')
@@ -983,9 +795,11 @@ async function dispatch(vars, db, req, url, route, method) {
       return jsonRes(200, { ok: true, task: updated });
     }
     if (sub === '/update' && method === 'POST') {
-      if (!authedWrite(vars, req))
+      if (!canWrite(vars, req, session))
         return redirect('/tasks/auth?next=/tasks/view');
       const form = await formBody(req);
+      const denied = csrfGate(vars, req, session, form);
+      if (denied) return denied;
       const body = {};
       for (const k of ['headline', 'summary', 'details', 'request',
           'area', 'status', 'priority', 'state', 'source_date'])
@@ -1005,6 +819,7 @@ async function dispatch(vars, db, req, url, route, method) {
         fields.done_at = null;
       applyUpdate(db, taskId, fields,
         cleanText(form.note) || '', 'updated');
+      audit(`update ${taskId}`);
       return redirect(`/tasks/${taskId}`);
     }
     if (!['', '/history', '/dispatch', '/check', '/update']
