@@ -8,7 +8,7 @@
 // ctx for extension: {property, manifest, audit, esc, db()}
 // db() opens the property's declared store db (or null).
 import { Database } from 'bun:sqlite';
-import { authed, login, loginForm, page, chrome, esc, audit }
+import { page, chrome, esc, audit, guard }
   from '../_shared/admin.js';
 
 function extCtx(ctx, property) {
@@ -28,12 +28,10 @@ function extCtx(ctx, property) {
 export default async function handler(req, ctx) {
   const url = new URL(req.url);
   const property = ctx.property || url.searchParams.get('property');
-  const back = url.pathname + url.search;
-  if (!authed(req, ctx)) {
-    if (req.method === 'POST') return login(req, ctx, back);
-    return page('admin', chrome(property, 'admin',
-      `<p>oz session required</p>${loginForm(back)}`), 401);
-  }
+  const g = await guard(req, ctx, 'admin',
+    'estate:admin:read', 'estate:admin:write');
+  if (g.response) return g.response;
+  const session = g.session;
   if (!property) {
     const props = ctx.manifests().filter((m) => m.admin)
       .map((m) => `<li><a href="/admin?property=${esc(m.name)}">${esc(m.name)}</a></li>`)
@@ -53,6 +51,8 @@ export default async function handler(req, ctx) {
       `<p>✗ admin extension failed to load</p>`), 502);
   }
   const ectx = extCtx(ctx, property);
+  ectx.principal_id = session.principal_id;
+  ectx.csrf = session.csrf;
   if (req.method === 'POST') {
     const form = await req.formData();
     const section = (ext?.sections || [])
@@ -61,6 +61,9 @@ export default async function handler(req, ctx) {
     if (!action)
       return page('admin', chrome(property, 'admin',
         '<p>✗ unknown action</p>'), 400);
+    audit(ctx, { surface: 'admin', property,
+      action: form.get('action'), section: form.get('section'),
+      principal_id: session.principal_id });
     const result = await action(ectx, form);
     return new Response(null, { status: 303, headers: {
       location: `/admin?property=${encodeURIComponent(property)}`
@@ -75,7 +78,12 @@ export default async function handler(req, ctx) {
   } else {
     for (const section of ext.sections || []) {
       inner += `<section><h2>${esc(section.label)}</h2>`;
-      try { inner += await section.render(ectx); }
+      try {
+        // csrf: inject into extension POST forms server-side
+        inner += String(await section.render(ectx)).replace(
+          /<form method="post"([^>]*)>/gi,
+          `<form method="post"$1><input type="hidden" name="csrf" value="${session.csrf}">`);
+      }
       catch (e) {
         ctx.log(`admin section failed ${property}/${section.id}: ${e.message}`);
         inner += '<p>✗ section failed</p>';

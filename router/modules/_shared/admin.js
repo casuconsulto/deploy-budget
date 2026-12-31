@@ -1,48 +1,73 @@
 // shared admin chrome/auth/audit (enricher-modules spec):
 // core supplies chrome, auth, audit; admin + store modules
-// render inside it. oz-session: passcode hash from ctx.vars
-// (PASTE_PASSCODE_HASH / CASU_UI_PASSCODE_HASH shape, sha256
-// hex), session cookie derives from hash, plain passcode never
-// stored. secrets never displayed or logged.
+// render inside it. auth is unified-auth oidc-lite (slice 2):
+// redirect to auth.casuconsulto.click, property session 24h,
+// scope guards estate:admin:*/estate:store:*. the oz-session
+// passcode door is gone; old cookies are never accepted.
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { beginLogin, csrfOk, endSession, handleCallback,
+  liveSession, oidcConfig, requireScope } from './oidc.js';
 
-export const sha = (s) => createHash('sha256').update(s).digest('hex');
-export const esc = (s) => String(s ?? '').replace(/[&<>\"']/g,
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
     "'": '&#39;' }[c]));
 
-export function passcodeHash(ctx) {
-  return ctx.vars?.PASTE_PASSCODE_HASH
-    || ctx.vars?.CASU_UI_PASSCODE_HASH || null;
+export function estateOidc(ctx, kind) {
+  // kind: 'admin' | 'store'; one client, per-surface callback
+  return oidcConfig(ctx, {
+    clientId: 'estate-admin',
+    secretVar: 'AUTH_CLIENT_ESTATE_ADMIN_SECRET',
+    redirectUri: kind === 'store'
+      ? 'https://infra.casuconsulto.click/admin/store/auth/callback'
+      : 'https://infra.casuconsulto.click/admin/auth/callback',
+    scopes: ['estate:admin:read', 'estate:admin:write',
+      'estate:store:read', 'estate:store:write'],
+    cookie: '__Host-estate_admin_session',
+  });
 }
-export function authed(req, ctx) {
-  const hash = passcodeHash(ctx);
-  if (!hash) return false;
-  const cookie = req.headers.get('cookie') || '';
-  const want = sha('session:' + hash);
-  for (const name of ['admin_session', 'paste_session']) {
-    const m = cookie.match(new RegExp(name + '=([0-9a-f]+)'));
-    if (m && m[1].length === want.length
-        && timingSafeEqual(Buffer.from(m[1]), Buffer.from(want)))
-      return true;
+
+// handler path carries the tenant segment the router prepends
+// (/admin/admin, /store/admin/store); public path is the rest.
+export function publicPath(pathname) {
+  return pathname.replace(/^\/(admin|store)(?=\/admin)/, '');
+}
+
+// returns {session} or {response} (redirect/callback/logout/403)
+export async function guard(req, ctx, kind, readScope, writeScope) {
+  const c = estateOidc(ctx, kind);
+  const url = new URL(req.url);
+  const pub = publicPath(url.pathname);
+  if (pub.endsWith('/auth/callback'))
+    return { response: await handleCallback(req, ctx, c) };
+  if (pub.endsWith('/auth/logout'))
+    return { response: endSession(req, c,
+      kind === 'store' ? '/admin/store' : '/admin') };
+  const session = await liveSession(req, ctx, c);
+  if (!session) {
+    if (req.method !== 'GET')
+      return { response: page('admin',
+        '<p>✗ session required</p>', 401) };
+    return { response: beginLogin(c,
+      { returnTo: pub + url.search }) };
   }
-  return false;
+  const scope = req.method === 'GET' ? readScope : writeScope;
+  if (!requireScope(session, scope)) {
+    audit(ctx, { surface: kind, action: 'scope-denied', scope,
+      principal_id: session.principal_id });
+    return { response: page('admin',
+      `<p>✗ missing scope ${esc(scope)}</p>`, 403) };
+  }
+  if (req.method === 'POST') {
+    const form = await req.clone().formData().catch(() => null);
+    const fields = {};
+    if (form) for (const [k, v] of form.entries()) fields[k] = v;
+    if (!csrfOk(req, session, fields))
+      return { response: page('admin',
+        '<p>✗ csrf check failed</p>', 403) };
+  }
+  return { session };
 }
-export async function login(req, ctx, back) {
-  const hash = passcodeHash(ctx);
-  const form = await req.formData().catch(() => null);
-  const given = form?.get('passcode');
-  if (hash && typeof given === 'string'
-      && timingSafeEqual(Buffer.from(sha(given)), Buffer.from(hash)))
-    return new Response(null, { status: 303, headers: {
-      location: back,
-      'set-cookie': `admin_session=${sha('session:' + hash)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000` } });
-  return page('admin', `<p>✗ wrong passcode</p>${loginForm(back)}`, 401);
-}
-export const loginForm = (back) =>
-  `<form method="post" action="${esc(back)}"><p><label>passcode <input type="password" name="passcode" autocomplete="current-password"></label> <button>enter</button></p></form>`;
 
 export function audit(ctx, entry) {
   // append-only jsonl in admin/store data dir; entry carries

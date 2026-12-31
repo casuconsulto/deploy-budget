@@ -15,6 +15,7 @@ import {
   principalByUsername, randToken, rolesFor, scopeAllowed,
   scopesFor, sessionForToken, sha256hex,
 } from './store.js';
+import { CLIENT_DEFS } from './clients.js';
 import {
   PASSKEY_JS, WebAuthnError, creationOptions, credentialIdOf,
   finishAssertion, finishEnrollment, requestOptions,
@@ -68,6 +69,7 @@ function context(ctx) {
   const db = openStore(path.join(dataDir, 'auth.db'));
   const signing = loadSigning(secretDir);
   seedTestClient(db);
+  seedDeclaredClients(db, vars);
   cached = { key, db, signing, dataDir, secretDir,
     rpId: vars.AUTH_RP_ID || HOST,
     origin: vars.AUTH_ORIGIN || ISSUER,
@@ -75,6 +77,24 @@ function context(ctx) {
       ? sha256hex(vars.AUTH_READ_TOKEN) : null };
   ensureBootstrap(cached);
   return cached;
+}
+function seedDeclaredClients(db, vars) {
+  for (const def of CLIENT_DEFS) {
+    const secret = vars[def.secret_var];
+    db.prepare(`insert into clients (client_id, name,
+      redirect_uris, allowed_scopes, environment, secret_hash,
+      created_at) values (?, ?, ?, ?, ?, ?, ?)
+      on conflict(client_id) do update set name = excluded.name,
+      redirect_uris = excluded.redirect_uris,
+      allowed_scopes = excluded.allowed_scopes,
+      environment = excluded.environment,
+      secret_hash = coalesce(excluded.secret_hash,
+        clients.secret_hash)`)
+      .run(def.client_id, def.name,
+        JSON.stringify(def.redirect_uris),
+        JSON.stringify(def.allowed_scopes), def.environment,
+        secret ? sha256hex(secret) : null, nowS());
+  }
 }
 function seedTestClient(db) {
   db.prepare(`insert or ignore into clients (client_id, name,
@@ -231,7 +251,7 @@ document.getElementById('pk').onclick=async()=>{
   const cred=await pkGet(o.data.options);
   const f=await pkPost('/api/passkey/login/finish',{credential:cred});
   if(f.status!==200)throw new Error(f.data?.error||'login failed');
-  location.href=${JSON.stringify('/account')};
+  location.href=${JSON.stringify(next || '/account')};
  }catch(e){msg.textContent=String(e.message||e);}
 };</script>`);
 }
@@ -483,6 +503,25 @@ function discovery() {
 function clientById(db, id) {
   return db.prepare('select * from clients where client_id = ?').get(id);
 }
+// confidential-client auth: client_secret via form or Basic.
+// public clients (no secret_hash, test client only) cannot
+// introspect/revoke; token exchange for them stays PKCE-only.
+function clientAuth(c, req, form) {
+  let id = form?.client_id || '';
+  let secret = form?.client_secret || '';
+  const auth = req.headers.get('authorization') || '';
+  if (auth.startsWith('Basic ')) {
+    const decoded = Buffer.from(auth.slice(6), 'base64').toString();
+    const i = decoded.indexOf(':');
+    if (i > 0) { id = decoded.slice(0, i); secret = decoded.slice(i + 1); }
+  }
+  const client = id ? clientById(c.db, id) : null;
+  if (!client || !client.secret_hash || !secret) return null;
+  const given = sha256hex(secret);
+  return given.length === client.secret_hash.length
+    && crypto.timingSafeEqual(Buffer.from(given),
+      Buffer.from(client.secret_hash)) ? client : null;
+}
 function handleAuthorize(c, req, url, session) {
   const q = url.searchParams;
   const client = clientById(c.db, q.get('client_id') || '');
@@ -502,21 +541,29 @@ function handleAuthorize(c, req, url, session) {
   const scopes = (q.get('scope') || 'openid').split(/\s+/).filter(Boolean);
   const allowed = JSON.parse(client.allowed_scopes);
   for (const s of scopes)
-    if (s !== 'openid' && !allowed.includes(s)) return fail('invalid_scope');
+    if (s !== 'openid' && !scopeAllowed(allowed, s)) return fail('invalid_scope');
   if (!session) {
     if (q.get('prompt') === 'none') return fail('login_required');
     const next = `/authorize?${q.toString()}`;
     return respond(303, '', 'text/plain',
       { location: `/login?next=${encodeURIComponent(next)}` });
   }
-  for (const s of scopes)
-    if (s !== 'openid' && s !== 'profile'
-        && !hasScope(c.db, session.principal.id, s)) {
-      audit(c.db, { principalId: session.principal.id,
-        clientId: client.client_id, kind: 'authorize',
-        outcome: 'scope-denied', detail: s });
+  // grant the intersection: a read-only principal logs in
+  // read-only; the property guard denies writes. deny only
+  // when nothing requested is held.
+  const granted = scopes.filter((s) => s === 'openid'
+    || s === 'profile' || hasScope(c.db, session.principal.id, s));
+  const dropped = scopes.filter((s) => !granted.includes(s));
+  if (dropped.length) {
+    audit(c.db, { principalId: session.principal.id,
+      clientId: client.client_id, kind: 'authorize',
+      outcome: 'scope-narrowed', detail: dropped.join(' ') });
+    if (!granted.some((s) => s !== 'openid' && s !== 'profile')
+        && scopes.some((s) => s !== 'openid' && s !== 'profile'))
       return fail('access_denied');
-    }
+  }
+  scopes.length = 0;
+  scopes.push(...granted);
   const code = randToken(32);
   c.db.prepare(`insert into auth_codes (code_hash, client_id,
     principal_id, redirect_uri, scope, nonce, code_challenge,
@@ -545,6 +592,9 @@ async function handleToken(c, req) {
     .run(nowS(), row.code_hash);
   if (form.client_id !== row.client_id
       || form.redirect_uri !== row.redirect_uri) return bad();
+  const client = clientById(c.db, row.client_id);
+  if (client?.secret_hash && !clientAuth(c, req, form))
+    return json(401, { error: 'invalid_client' });
   const verifier = form.code_verifier || '';
   const challenge = crypto.createHash('sha256').update(verifier)
     .digest('base64url');
@@ -570,7 +620,7 @@ async function handleToken(c, req) {
     expires_in: ACCESS_TTL_S, scope: row.scope, id_token: idToken });
 }
 function accessTokenRow(c, req, formToken) {
-  const auth = req.headers.get('authorization') || '';
+  const auth = req?.headers.get('authorization') || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : formToken;
   if (!token) return null;
   const row = c.db.prepare(
@@ -649,8 +699,11 @@ export default async function handler(req, ctx) {
     }
     if (p === '/introspect' && req.method === 'POST') {
       const form = await readForm(req);
-      const row = accessTokenRow(c, req, form.token);
-      if (!row) return json(200, { active: false });
+      const client = clientAuth(c, req, form);
+      if (!client) return json(401, { error: 'invalid_client' });
+      const row = accessTokenRow(c, null, form.token);
+      if (!row || row.client_id !== client.client_id)
+        return json(200, { active: false });
       return json(200, { active: true, sub: row.principal_id,
         client_id: row.client_id, scope: row.scope,
         exp: row.expires_at, iat: row.created_at,
@@ -658,8 +711,10 @@ export default async function handler(req, ctx) {
     }
     if (p === '/revoke' && req.method === 'POST') {
       const form = await readForm(req);
-      const row = accessTokenRow(c, req, form.token);
-      if (row) {
+      const client = clientAuth(c, req, form);
+      if (!client) return json(401, { error: 'invalid_client' });
+      const row = accessTokenRow(c, null, form.token);
+      if (row && row.client_id === client.client_id) {
         db.prepare(`update access_tokens set revoked_at = ?
           where token_hash = ?`).run(nowS(), row.token_hash);
         audit(db, { principalId: row.principal_id,

@@ -10,7 +10,7 @@
 // mutations audited, values never logged.
 import { Database } from 'bun:sqlite';
 import path from 'node:path';
-import { authed, login, loginForm, page, chrome, esc, audit }
+import { page, chrome, esc, audit, guard }
   from '../_shared/admin.js';
 
 const ident = (s) => '"' + String(s).replace(/"/g, '""') + '"';
@@ -29,12 +29,10 @@ function openStore(ctx, property) {
 export default async function handler(req, ctx) {
   const url = new URL(req.url);
   const property = ctx.property || url.searchParams.get('property');
-  const back = url.pathname + url.search;
-  if (!authed(req, ctx)) {
-    if (req.method === 'POST') return login(req, ctx, back);
-    return page('datastore', chrome(property, 'store',
-      `<p>oz session required</p>${loginForm(back)}`), 401);
-  }
+  const g = await guard(req, ctx, 'store',
+    'estate:store:read', 'estate:store:write');
+  if (g.response) return g.response;
+  const session = g.session;
   if (!property) {
     const props = ctx.manifests().filter((m) => m.store)
       .map((m) => `<li><a href="/admin/store?property=${esc(m.name)}">${esc(m.name)}</a></li>`)
@@ -76,12 +74,14 @@ export default async function handler(req, ctx) {
         db.query(`DELETE FROM ${ident(t.name)} WHERE ${ident(pk)}=?`)
           .run(pkVal);
         audit(ctx, { surface: 'store', property, action,
+          principal_id: session.principal_id,
           table: t.name, pk: String(pkVal) });
       } else if (action === 'update-cell') {
         const col = form.get('column');
         db.query(`UPDATE ${ident(t.name)} SET ${ident(col)}=? WHERE ${ident(pk)}=?`)
           .run(form.get('value'), pkVal);
         audit(ctx, { surface: 'store', property, action,
+          principal_id: session.principal_id,
           table: t.name, column: col, pk: String(pkVal) });
       }
       return new Response(null, { status: 303, headers: {
@@ -128,6 +128,7 @@ export default async function handler(req, ctx) {
         + `<input type="hidden" name="table" value="${esc(t.name)}">`
         + `<input type="hidden" name="pk" value="${esc(pk)}">`
         + `<input type="hidden" name="pk_value" value="${esc(r[pk])}">`
+        + `<input type="hidden" name="csrf" value="${esc(session.csrf)}">`
         + `<button>delete row</button></form></td>` : '') + '</tr>').join('');
     const pager = `<p>${pageN > 0
       ? `<a href="/admin/store?property=${esc(property)}&table=${esc(t.name)}&page=${pageN - 1}">← prev</a> ` : ''}`

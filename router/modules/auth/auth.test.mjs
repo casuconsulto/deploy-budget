@@ -11,7 +11,8 @@ import { scopeAllowed } from './store.js';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'auth-test-'));
 const ctx = {
   vars: { AUTH_RP_ID: 'auth.casuconsulto.click',
-    AUTH_ORIGIN: 'https://auth.casuconsulto.click' },
+    AUTH_ORIGIN: 'https://auth.casuconsulto.click',
+    AUTH_CLIENT_ESTATE_ADMIN_SECRET: 'test-estate-admin-secret' },
   dataDir: path.join(dir, 'data'),
   secretDir: path.join(dir, 'secrets'),
   env: 'prod', log: () => {},
@@ -288,12 +289,52 @@ describe('unified auth slice 1', () => {
     r = await handler(req('/userinfo', { headers: {
       authorization: `Bearer ${tok.access_token}` } }), ctx);
     expect((await r.json()).preferred_username).toBe('oz');
+    // introspect/revoke need confidential-client auth now;
+    // token-as-bearer and public test client both refused
     r = await handler(req('/introspect',
       form({ token: tok.access_token })), ctx);
+    expect(r.status).toBe(401);
+    r = await handler(req('/revoke',
+      form({ token: tok.access_token })), ctx);
+    expect(r.status).toBe(401);
+  });
+  test('confidential client: secret required at token/introspect/revoke', async () => {
+    const verifier = 'admin-verifier-' + 'a'.repeat(40);
+    const challenge = crypto.createHash('sha256').update(verifier)
+      .digest('base64url');
+    const redirect = 'https://infra.casuconsulto.click/admin/auth/callback';
+    const authorize = async () => {
+      const r = await handler(req('/authorize?client_id=estate-admin'
+        + '&response_type=code&scope=openid%20estate:admin:read'
+        + `&code_challenge=${challenge}&code_challenge_method=S256`
+        + '&state=s&nonce=n&redirect_uri='
+        + encodeURIComponent(redirect), { headers: { cookie } }), ctx);
+      expect(r.status).toBe(303);
+      return new URL(r.headers.get('location')).searchParams.get('code');
+    };
+    // wrong secret refused at token
+    let r = await handler(req('/token', form({
+      grant_type: 'authorization_code', code: await authorize(),
+      client_id: 'estate-admin', client_secret: 'wrong',
+      redirect_uri: redirect, code_verifier: verifier })), ctx);
+    expect(r.status).toBe(401);
+    // correct secret exchanges
+    r = await handler(req('/token', form({
+      grant_type: 'authorization_code', code: await authorize(),
+      client_id: 'estate-admin',
+      client_secret: 'test-estate-admin-secret',
+      redirect_uri: redirect, code_verifier: verifier })), ctx);
+    expect(r.status).toBe(200);
+    const tok = await r.json();
+    // introspect with client auth, then revoke, then inactive
+    const clientForm = { token: tok.access_token,
+      client_id: 'estate-admin',
+      client_secret: 'test-estate-admin-secret' };
+    r = await handler(req('/introspect', form(clientForm)), ctx);
     expect((await r.json()).active).toBe(true);
-    await handler(req('/revoke', form({ token: tok.access_token })), ctx);
-    r = await handler(req('/introspect',
-      form({ token: tok.access_token })), ctx);
+    r = await handler(req('/revoke', form(clientForm)), ctx);
+    expect(r.status).toBe(200);
+    r = await handler(req('/introspect', form(clientForm)), ctx);
     expect((await r.json()).active).toBe(false);
   });
   test('scope matrix', () => {

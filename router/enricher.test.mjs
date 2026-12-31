@@ -12,8 +12,10 @@ import { doctorEstate, estateEnumeration } from './estate.mjs';
 const here = path.dirname(new URL(import.meta.url).pathname);
 const modulesDir = path.join(here, 'modules');
 const sha = (s) => createHash('sha256').update(s).digest('hex');
-const PASS_HASH = sha('test-passcode');
-const cookie = `admin_session=${sha('session:' + PASS_HASH)}`;
+const SESSION_TOKEN = 'test-property-session-token';
+const CSRF = 'test-csrf-token';
+const cookie = `__Host-estate_admin_session=${SESSION_TOKEN}`;
+const oldCookie = `admin_session=${sha('session:' + sha('test-passcode'))}`;
 
 function fixture() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'enricher-'));
@@ -45,9 +47,19 @@ async function hostWith(fx) {
     if (m.name === 'admin' || m.name === 'store') {
       m.envs.prod.data_dir = fx.dir;
       m.envs.prod.env_file = null;
-      m.envs.prod.vars = { PASTE_PASSCODE_HASH: PASS_HASH };
+      m.envs.prod.vars = {
+        AUTH_CLIENT_ESTATE_ADMIN_SECRET: 'test-secret' };
     }
   }
+  // seed a property session as the oidc callback would
+  const now = Math.floor(Date.now() / 1000);
+  fs.writeFileSync(path.join(fx.dir, 'oidc-sessions.json'),
+    JSON.stringify({ [sha(SESSION_TOKEN)]: {
+      principal_id: 'pr_test', username: 'oz',
+      scopes: ['estate:admin:read', 'estate:admin:write',
+        'estate:store:read', 'estate:store:write'],
+      csrf: CSRF, created_at: now, expires_at: now + 86400,
+      introspected_at: now } }));
   return new ModuleHost(manifests, { log: () => {} });
 }
 const info = (p, extra = {}) => ({ method: 'GET', path: p, search: '',
@@ -110,7 +122,13 @@ test('store: auth, browse all columns/rows as stored, writable audit', async () 
   const host = await hostWith(fx);
   let res = await host.dispatch('store', 'prod',
     info('/admin/store', { headers: {} }));
-  expect(res.status).toBe(401);
+  expect(res.status).toBe(303); // redirect to IdP authorize
+  expect(res.headers.get('location'))
+    .toContain('auth.casuconsulto.click/authorize');
+  // old oz-session cookie refused (never accepted again)
+  res = await host.dispatch('store', 'prod',
+    info('/admin/store', { headers: { cookie: oldCookie } }));
+  expect(res.status).toBe(303);
   res = await host.dispatch('store', 'prod', info('/admin/store'));
   expect(res.status).toBe(200);
   expect(await res.text()).toContain('pastes');
@@ -133,7 +151,7 @@ test('store: auth, browse all columns/rows as stored, writable audit', async () 
     { search: '?property=paste&table=undeclared_notes' }));
   expect(res.status).toBe(200);
   expect(await res.text()).toContain('discovered-row');
-  const formU = new URLSearchParams({ action: 'delete-row',
+  const formU = new URLSearchParams({ csrf: CSRF, action: 'delete-row',
     table: 'undeclared_notes', pk: 'id', pk_value: '1' });
   res = await host.dispatch('store', 'prod', info('/admin/store',
     { method: 'POST', headers: { cookie,
@@ -141,7 +159,7 @@ test('store: auth, browse all columns/rows as stored, writable audit', async () 
       body: Buffer.from(formU.toString()) }));
   expect(res.status).toBe(403);
   // read-only table mutation refused
-  const form = new URLSearchParams({ action: 'delete-row',
+  const form = new URLSearchParams({ csrf: CSRF, action: 'delete-row',
     table: 'api_tokens', pk: 'name', pk_value: 'tcpbot' });
   res = await host.dispatch('store', 'prod', info('/admin/store',
     { method: 'POST', headers: { cookie,
@@ -149,7 +167,7 @@ test('store: auth, browse all columns/rows as stored, writable audit', async () 
       body: Buffer.from(form.toString()) }));
   expect(res.status).toBe(403);
   // writable delete + audit, no values in audit
-  const form2 = new URLSearchParams({ action: 'delete-row',
+  const form2 = new URLSearchParams({ csrf: CSRF, action: 'delete-row',
     table: 'pastes', pk: 'id', pk_value: 'abc12345' });
   res = await host.dispatch('store', 'prod', info('/admin/store',
     { method: 'POST', headers: { cookie,
@@ -159,6 +177,7 @@ test('store: auth, browse all columns/rows as stored, writable audit', async () 
   const audit = fs.readFileSync(
     path.join(fx.dir, 'admin-audit.jsonl'), 'utf8');
   expect(audit).toContain('delete-row');
+  expect(audit).toContain('pr_test');
   expect(audit).not.toContain('SECRET-BODY');
   host.close();
 });
@@ -177,9 +196,9 @@ test('admin: paste extension list/disable/retitle, audited', async () => {
       headers: { cookie,
         'content-type': 'application/x-www-form-urlencoded' },
       body: Buffer.from(new URLSearchParams(fields).toString()) }));
-  res = await post({ section: 'pastes', action: 'disable', id: 'abc12345' });
+  res = await post({ csrf: CSRF, section: 'pastes', action: 'disable', id: 'abc12345' });
   expect(res.status).toBe(303);
-  res = await post({ section: 'pastes', action: 'retitle',
+  res = await post({ csrf: CSRF, section: 'pastes', action: 'retitle',
     id: 'abc12345', title: 'renamed' });
   expect(res.status).toBe(303);
   const db = new Database(fx.dbPath, { readonly: true });
