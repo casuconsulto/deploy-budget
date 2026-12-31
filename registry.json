@@ -235,6 +235,99 @@
         "token_verify_base": "https://api.casuconsulto.click/paste"
       }
     },
+    "auth": {
+      "manifest_version": 1,
+      "label": "auth",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/deploy-budget",
+      "verify_urls": [
+        "https://auth.casuconsulto.click/healthz",
+        "https://auth.casuconsulto.click/og.png",
+        "https://auth.casuconsulto.click/.well-known/openid-configuration"
+      ],
+      "verify_checks": [
+        {
+          "url": "https://auth.casuconsulto.click/login",
+          "contains": [
+            "log in",
+            "og:image",
+            "og:title"
+          ]
+        },
+        {
+          "url": "https://auth.casuconsulto.click/healthz",
+          "contains": [
+            "\"ok\":true",
+            "auth"
+          ]
+        }
+      ],
+      "canonical_host": "auth.casuconsulto.click",
+      "preview_label": "auth",
+      "preview_mode": "manual",
+      "notes": "unified auth slice 1 (oz go 2026-12-30, spec unified-auth): oidc-lite IdP estate module router/modules/auth host_dispatch, bun sqlite /home/ubuntu/auth/data/auth.db, signing key + bootstrap token in /home/ubuntu/auth/secrets mode600, invite-only signup. code ships with host-router sync (router/modules); this entry owns caddy vhost + dirs + token. rollback: remove caddy vhost + auth manifest, redeploy host-router, store stays.",
+      "auth": {
+        "mode": "unified-auth-idp",
+        "surfaces": [
+          {
+            "host": "auth.casuconsulto.click",
+            "store": "/home/ubuntu/auth/data/auth.db",
+            "status_url": "https://auth.casuconsulto.click/healthz"
+          }
+        ]
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "host_unit": "host-router",
+        "cap_mb": 16,
+        "idle_eviction": "12m",
+        "evidence": "estate module in host-router bun process, import on first hit"
+      },
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/home/ubuntu/auth",
+        "mkdirs": [
+          "data",
+          "secrets"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "router/modules/auth/"
+            ],
+            "dst": "modules/auth",
+            "delete": true
+          }
+        ],
+        "caddy": {
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true,
+          "snippets": [
+            {
+              "marker": "auth.casuconsulto.click {",
+              "anchor": "api.casuconsulto.click {\n",
+              "position": "before",
+              "text": "# auth canonical (unified auth slice 1, 2026-12-30): estate module in host-router bun :8145, host_dispatch manifest\nauth.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8145 {\n\t\tflush_interval -1\n\t}\n}\n\n"
+            }
+          ]
+        },
+        "health_urls": [
+          "https://auth.casuconsulto.click/healthz"
+        ],
+        "verify_urls": [
+          "https://auth.casuconsulto.click/healthz"
+        ],
+        "token_verify_base": "https://auth.casuconsulto.click"
+      }
+    },
     "lazy-python-host": {
       "manifest_version": 1,
       "label": "lazy-python-host",
@@ -6645,7 +6738,7 @@
       "verify_urls": [
         "https://api.casuconsulto.click/casu/health",
         "https://api.casuconsulto.click/casu/manifest.json",
-          "https://api.casuconsulto.click/casu/egress/health"
+        "https://api.casuconsulto.click/casu/egress/health"
       ],
       "canonical_host": "api.casuconsulto.click",
       "preview_label": "casu-api",
@@ -6657,11 +6750,32 @@
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "remote_dir": "/home/ubuntu/casu",
         "env_files": [
-          {"local": "~/.config/casu/CASU_QUEUE_TOKEN", "env_var": "CASU_QUEUE_TOKEN", "required": true},
-          {"local": "~/.config/casu/CASU_ERRORS_TOKEN", "env_var": "CASU_ERRORS_TOKEN", "required": true},
-          {"local": "~/.config/casu/CASU_UI_PASSCODE_HASH", "env_var": "CASU_UI_PASSCODE_HASH", "required": true},
-          {"local": "~/.config/casu/CASU_UI_SECRET", "env_var": "CASU_UI_SECRET", "required": true},
-          {"local": "~/.config/casu/CASU_EGRESS_TOKEN", "env_var": "CASU_EGRESS_TOKEN", "required": true, "generate_if_absent": true}
+          {
+            "local": "~/.config/casu/CASU_QUEUE_TOKEN",
+            "env_var": "CASU_QUEUE_TOKEN",
+            "required": true
+          },
+          {
+            "local": "~/.config/casu/CASU_ERRORS_TOKEN",
+            "env_var": "CASU_ERRORS_TOKEN",
+            "required": true
+          },
+          {
+            "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
+            "env_var": "CASU_UI_PASSCODE_HASH",
+            "required": true
+          },
+          {
+            "local": "~/.config/casu/CASU_UI_SECRET",
+            "env_var": "CASU_UI_SECRET",
+            "required": true
+          },
+          {
+            "local": "~/.config/casu/CASU_EGRESS_TOKEN",
+            "env_var": "CASU_EGRESS_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          }
         ],
         "sync_sets": [
           {
@@ -6718,11 +6832,32 @@
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "remote_dir": "/home/ubuntu/casu-preview",
         "env_files": [
-          {"local": "~/.config/casu/CASU_QUEUE_TOKEN", "env_var": "CASU_QUEUE_TOKEN", "required": true},
-          {"local": "~/.config/casu/CASU_ERRORS_TOKEN", "env_var": "CASU_ERRORS_TOKEN", "required": true},
-          {"local": "~/.config/casu/CASU_UI_PASSCODE_HASH", "env_var": "CASU_UI_PASSCODE_HASH", "required": true},
-          {"local": "~/.config/casu/CASU_UI_SECRET", "env_var": "CASU_UI_SECRET", "required": true},
-          {"local": "~/.config/casu/CASU_EGRESS_TOKEN", "env_var": "CASU_EGRESS_TOKEN", "required": true, "generate_if_absent": true}
+          {
+            "local": "~/.config/casu/CASU_QUEUE_TOKEN",
+            "env_var": "CASU_QUEUE_TOKEN",
+            "required": true
+          },
+          {
+            "local": "~/.config/casu/CASU_ERRORS_TOKEN",
+            "env_var": "CASU_ERRORS_TOKEN",
+            "required": true
+          },
+          {
+            "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
+            "env_var": "CASU_UI_PASSCODE_HASH",
+            "required": true
+          },
+          {
+            "local": "~/.config/casu/CASU_UI_SECRET",
+            "env_var": "CASU_UI_SECRET",
+            "required": true
+          },
+          {
+            "local": "~/.config/casu/CASU_EGRESS_TOKEN",
+            "env_var": "CASU_EGRESS_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          }
         ],
         "sync_sets": [
           {

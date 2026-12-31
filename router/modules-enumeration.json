@@ -473,6 +473,145 @@
    "notes": "worker: long generation streams + baud + per-env state off router loop, own heap, crash restarts worker only; process base would blow cap 15. timeouts parity: 240s tenant inactivity, 30s canonical-preview header budget before prod fallback. streaming catch-all under /f/ (prefix declaration). python tenant = rollback until flip."
   },
   {
+   "name": "auth",
+   "isolation": "in-process",
+   "handler_style": "native",
+   "cap_mb": 16,
+   "strip_prefix": "/auth",
+   "hosts": [
+    "auth.casuconsulto.click"
+   ],
+   "host_dispatch": true,
+   "paths": [
+    "/",
+    "/login",
+    "/setup",
+    "/account",
+    "/authorize",
+    "/token",
+    "/userinfo",
+    "/introspect",
+    "/revoke",
+    "/logout",
+    "/invite",
+    "/healthz",
+    "/jwks.json",
+    "/og.png",
+    "/.well-known/openid-configuration"
+   ],
+   "envs": {
+    "prod": {
+     "data_dir": "/home/ubuntu/auth/data",
+     "secret_dir": "/home/ubuntu/auth/secrets",
+     "env_file": "/home/ubuntu/auth/.env",
+     "vars": [
+      "DEPLOY_TOKEN_FILE"
+     ]
+    }
+   },
+   "env_needs": [
+    {
+     "name": "DEPLOY_TOKEN_FILE",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "AUTH_READ_TOKEN",
+     "secret": true,
+     "required": false,
+     "source": "env_file"
+    }
+   ],
+   "operations": [
+    {
+     "surfaces": [
+      "api",
+      "cli"
+     ],
+     "tier": "read",
+     "name": "auth.status",
+     "description": "unified auth IdP status: health, discovery issuer, jwks keys, signup mode. read-only.",
+     "cli": {
+      "verb": [
+       "auth",
+       "status"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/healthz"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli"
+     ],
+     "tier": "operator",
+     "name": "auth.sessions",
+     "description": "list IdP sessions (admin session or read token). read-only.",
+     "cli": {
+      "verb": [
+       "auth",
+       "sessions"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/api/admin/sessions"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli"
+     ],
+     "tier": "operator",
+     "name": "auth.grants",
+     "description": "list role/scope grants (admin session or read token). read-only.",
+     "cli": {
+      "verb": [
+       "auth",
+       "grants"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/api/admin/grants"
+     }
+    }
+   ],
+   "enriches": [],
+   "injection_points": [],
+   "store": {
+    "db": "{data_dir}/auth.db",
+    "tables": [
+     {
+      "name": "principals",
+      "writable": false
+     },
+     {
+      "name": "sessions",
+      "writable": false
+     },
+     {
+      "name": "grants",
+      "writable": false
+     },
+     {
+      "name": "audit",
+      "writable": false
+     }
+    ]
+   },
+   "admin": null,
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "unified auth slice 1: oidc-lite code+pkce, username/password + passkey, invite-only. rollback: remove manifest + caddy vhost, store stays."
+  },
+  {
    "name": "blog",
    "isolation": "in-process",
    "handler_style": "native",
@@ -3561,9 +3700,9 @@
   }
  ],
  "totals": {
-  "modules": 23,
-  "cap_mb": 307,
-  "serveable_cap_mb": 307,
-  "operations": 134
+  "modules": 24,
+  "cap_mb": 323,
+  "serveable_cap_mb": 323,
+  "operations": 137
  }
 }
