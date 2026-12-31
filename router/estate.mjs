@@ -79,8 +79,7 @@ export function normalizeManifest(m) {
     injection_points: m.injection_points || [],
     store: m.store ? { db: m.store.db || null,
       tables: (m.store.tables || []).map((t) => ({
-        name: t.name, writable: Boolean(t.writable),
-        hide_columns: t.hide_columns || [] })) } : null,
+        name: t.name, writable: Boolean(t.writable) })) } : null,
     admin: m.admin ? { extension: m.admin.extension,
       sections: m.admin.sections || [] } : null,
     pinned_envs: m.pinned_envs || [],

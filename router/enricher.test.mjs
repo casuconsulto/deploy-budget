@@ -105,7 +105,7 @@ test('real tree: doctor clean, themes enricher, enumeration', async () => {
   expect(en.modules.some((m) => m.name === 'store')).toBe(true);
 });
 
-test('store: auth, browse, hidden columns, writable audit', async () => {
+test('store: auth, browse all columns/rows as stored, writable audit', async () => {
   const fx = fixture();
   const host = await hostWith(fx);
   let res = await host.dispatch('store', 'prod',
@@ -118,10 +118,11 @@ test('store: auth, browse, hidden columns, writable audit', async () => {
     { search: '?property=paste&table=pastes' }));
   const html = await res.text();
   expect(html).toContain('hello');
-  expect(html).not.toContain('SECRET-BODY');
+  // authed admin sees all rows/columns as stored (oz, 2026-12-30)
+  expect(html).toContain('SECRET-BODY');
   res = await host.dispatch('store', 'prod', info('/admin/store',
     { search: '?property=paste&table=api_tokens' }));
-  expect(await res.text()).not.toContain('TOKEN-HASH-VALUE');
+  expect(await res.text()).toContain('TOKEN-HASH-VALUE');
   // schema discovery (phpmyadmin prior art): undeclared table and
   // view are listed and browsable, read-only by default
   res = await host.dispatch('store', 'prod', info('/admin/store'));

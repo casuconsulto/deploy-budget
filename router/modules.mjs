@@ -154,7 +154,8 @@ export function validateManifest(m, dirName) {
   if (m.store !== undefined) {
     // store.db names the sqlite file; tables are discovered live
     // from its schema (phpmyadmin prior art, oz 2026-12-30).
-    // store.tables[] is only the writable/hide_columns overlay.
+    // store.tables[] is only the writable opt-in overlay; authed
+    // admin sees all tables/columns/rows as stored, nothing hidden.
     if (!m.store || typeof m.store !== 'object')
       bad('store must be an object');
     if (m.store.tables !== undefined

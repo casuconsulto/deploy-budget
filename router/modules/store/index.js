@@ -2,11 +2,12 @@
 // own module, separate from admin. phpmyadmin is the prior art
 // (oz, 2026-12-30): tables/columns are discovered live from the
 // sqlite schema (sqlite_master + pragma table_info), never gated
-// by declaration. manifest store:{db,tables:[{name,writable,
-// hide_columns}]} survives only as a safety overlay: writable
-// opt-in per table, hide_columns never displayed (token hashes,
-// paste bodies). read-only default; mutations audited, values
-// never logged.
+// by declaration. manifest store:{db,tables:[{name,writable}]}
+// writable}]} survives only as a writable opt-in overlay.
+// authenticated admin sees all tables, all columns, all rows as
+// stored — hashes/ciphertext visible as stored values, no
+// decrypt/reveal machinery (oz, 2026-12-30). read-only default;
+// mutations audited, values never logged.
 import { Database } from 'bun:sqlite';
 import path from 'node:path';
 import { authed, login, loginForm, page, chrome, esc, audit }
@@ -53,7 +54,7 @@ export default async function handler(req, ctx) {
   const { manifest, db } = opened;
   try {
     // discovered schema is the source of tables; declared entries
-    // are only the writable/hide_columns safety overlay.
+    // are only the writable opt-in overlay; nothing is hidden.
     const overlay = new Map((manifest.store.tables || [])
       .map((t) => [t.name, t]));
     const discovered = db.query(
@@ -61,8 +62,7 @@ export default async function handler(req, ctx) {
        WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%'
        ORDER BY type, name`).all()
       .map((r) => ({ name: r.name, kind: r.type,
-        writable: Boolean(overlay.get(r.name)?.writable),
-        hide_columns: overlay.get(r.name)?.hide_columns || [] }));
+        writable: Boolean(overlay.get(r.name)?.writable) }));
     const tableName = url.searchParams.get('table');
     if (req.method === 'POST') {
       const form = await req.formData();
@@ -79,9 +79,6 @@ export default async function handler(req, ctx) {
           table: t.name, pk: String(pkVal) });
       } else if (action === 'update-cell') {
         const col = form.get('column');
-        if ((t.hide_columns || []).includes(col))
-          return page('datastore', chrome(property, 'store',
-            '<p>✗ column hidden</p>'), 403);
         db.query(`UPDATE ${ident(t.name)} SET ${ident(col)}=? WHERE ${ident(pk)}=?`)
           .run(form.get('value'), pkVal);
         audit(ctx, { surface: 'store', property, action,
@@ -110,11 +107,10 @@ export default async function handler(req, ctx) {
     if (!t) return page('datastore', chrome(property, 'store',
       '<p>✗ no such table in discovered schema</p>'), 404);
     const cols = db.query(`PRAGMA table_info(${ident(t.name)})`).all();
-    const hide = new Set(t.hide_columns || []);
-    const visible = cols.filter((c) => !hide.has(c.name));
+    const visible = cols; // all columns, as stored (oz, 2026-12-30)
     const pk = cols.find((c) => c.pk)?.name || visible[0]?.name;
     const schema = cols.map((c) =>
-      `<tr><td><code>${esc(c.name)}</code>${hide.has(c.name) ? ' (hidden)' : ''}</td>`
+      `<tr><td><code>${esc(c.name)}</code></td>`
       + `<td>${esc(c.type)}</td><td>${c.pk ? 'pk' : ''}${c.notnull ? ' not-null' : ''}</td></tr>`).join('');
     const pageN = Math.max(0, Number(url.searchParams.get('page') || 0));
     const sel = visible.map((c) => ident(c.name)).join(',');

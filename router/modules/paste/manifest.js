@@ -328,8 +328,8 @@ export default {
   }
  ],
  "store": { "db": "{data_dir}/paste.db", "tables": [
-   { "name": "pastes", "writable": true, "hide_columns": ["body"] },
-   { "name": "api_tokens", "writable": false, "hide_columns": ["hash"] } ] },
+   { "name": "pastes", "writable": true },
+   { "name": "api_tokens", "writable": false } ] },
  "admin": { "extension": "paste/admin.js" },
  "pinned_envs": [],
  "streaming_paths": [],

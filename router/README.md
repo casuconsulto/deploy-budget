@@ -330,9 +330,15 @@ per-property extensions (`admin.extension` in property
 manifest, host-mediated load), /admin/store sqlite explorer
 over schema discovered live from sqlite_master + pragma
 table_info — phpmyadmin is the prior art (oz, 2026-12-30);
-declared `store.tables` is only the writable/hide_columns
-safety overlay, never the source of tables (read-only
-default, hide_columns never displayed). oz-session auth,
+declared `store.tables` is only the writable opt-in overlay,
+never the source of tables and never hides anything:
+authenticated admin sees all tables, all columns, all rows
+as stored — hashes/ciphertext as stored values, no decrypt
+machinery (oz, 2026-12-30). read-only default. auth today is
+oz-session; direction (oz, 2026-12-30, design discussion, not
+built here): standard session token from a unified ec2 auth
+system, login once everywhere, multi-user-ready
+acl/permissions/scopes, oz = admin/everything.
 mutations audited to data-dir admin-audit.jsonl, values never
 logged. router intercepts /admin* before tenant dispatch;
 property from ?property= or host declaration. mounts:

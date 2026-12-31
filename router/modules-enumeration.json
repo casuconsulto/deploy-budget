@@ -1114,7 +1114,23 @@
     "/casu/audit.json",
     "/casu/audit/run.json",
     "/casu/audit/history.json",
-    "/casu/registry-doctor.json"
+    "/casu/registry-doctor.json",
+    "/casu/logs/ingest",
+    "/casu/logs/events.json",
+    "/casu/logs/problems.json",
+    "/casu/errors/report",
+    "/casu/queue/add",
+    "/casu/queue/event",
+    "/casu/queue/state",
+    "/casu/queue.json",
+    "/casu/queue/aging.json",
+    "/casu/egress/",
+    "/casu/egress/health",
+    "/casu/egress/fetch",
+    "/casu/egress/check",
+    "/casu/egress/request",
+    "/casu/egress/status.json",
+    "/casu/egress/pending.json"
    ],
    "envs": {
     "preview": {
@@ -1125,7 +1141,10 @@
       "CASU_AUDIT_STORE",
       "CASU_BASE",
       "CASU_DEPLOY_TOKEN_FILE",
+      "CASU_EGRESS_STORE",
       "CASU_HOST_LABEL",
+      "CASU_LOGS_STORE",
+      "CASU_LOGS_TOKENS_FILE",
       "CASU_REGISTRY_DOCTOR_FILE",
       "CASU_SCAN_ROOT"
      ]
@@ -1138,7 +1157,10 @@
       "CASU_AUDIT_STORE",
       "CASU_BASE",
       "CASU_DEPLOY_TOKEN_FILE",
+      "CASU_EGRESS_STORE",
       "CASU_HOST_LABEL",
+      "CASU_LOGS_STORE",
+      "CASU_LOGS_TOKENS_FILE",
       "CASU_REGISTRY_DOCTOR_FILE",
       "CASU_SCAN_ROOT"
      ]
@@ -1240,6 +1262,25 @@
      "api": {
       "method": "GET",
       "path": "/casu/audit/run.json"
+     }
+    },
+    {
+     "surfaces": [
+      "api",
+      "cli"
+     ],
+     "tier": "publish",
+     "name": "casu.egress",
+     "description": "deny-default egress proxy queue/whitelist (oz web tap grants only)",
+     "cli": {
+      "verb": [
+       "casu",
+       "egress"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/casu/egress/health"
      }
     },
     {
@@ -2268,17 +2309,11 @@
     "tables": [
      {
       "name": "pastes",
-      "writable": true,
-      "hide_columns": [
-       "body"
-      ]
+      "writable": true
      },
      {
       "name": "api_tokens",
-      "writable": false,
-      "hide_columns": [
-       "hash"
-      ]
+      "writable": false
      }
     ]
    },
@@ -3048,7 +3083,7 @@
    "pinned_envs": [],
    "streaming_paths": [],
    "timeouts": null,
-   "notes": "sqlite explorer over manifest-declared store tables; read-only default, writable declared, hidden columns never displayed, mutations audited. rollback: remove manifest, /admin/store 404s, properties unaffected."
+   "notes": "sqlite explorer over schema discovered live (phpmyadmin prior art); manifest tables are only writable opt-in overlay; authed admin sees all tables/columns/rows as stored; read-only default, mutations audited. rollback: remove manifest, /admin/store 404s, properties unaffected."
   },
   {
    "name": "switch-writer",
@@ -3529,6 +3564,6 @@
   "modules": 23,
   "cap_mb": 307,
   "serveable_cap_mb": 307,
-  "operations": 133
+  "operations": 134
  }
 }
