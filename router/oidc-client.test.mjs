@@ -29,7 +29,7 @@ const cfg = () => oidcConfig(ctx, {
   clientId: 'estate-admin',
   secretVar: 'AUTH_CLIENT_ESTATE_ADMIN_SECRET',
   redirectUri:
-    'https://infra.casuconsulto.click/admin/auth/callback',
+    'https://api.casuconsulto.click/host-router/admin/auth/callback',
   scopes: ['estate:admin:read', 'estate:admin:write'],
   cookie: '__Host-estate_admin_session',
 });
@@ -79,7 +79,7 @@ async function loginThrough(returnTo = '/admin') {
 
 test('code flow mints property session with scopes + csrf', async () => {
   await loginThrough();
-  const req = new Request('https://infra.casuconsulto.click/admin',
+  const req = new Request('https://api.casuconsulto.click/host-router/admin',
     { headers: { cookie: sessionCookie } });
   const session = await liveSession(req, ctx, cfg());
   expect(session.username).toBe('oz');
@@ -94,7 +94,7 @@ test('state mismatch refused', async () => {
   const begin = beginLogin(c, { returnTo: '/admin' });
   const pending = begin.headers.get('set-cookie').split(';')[0];
   const r = await handleCallback(new Request(
-    'https://infra.casuconsulto.click/admin/auth/callback'
+    'https://api.casuconsulto.click/host-router/admin/auth/callback'
     + '?code=x&state=wrong', { headers: { cookie: pending } }),
     ctx, c);
   expect(r.status).toBe(400);
@@ -108,14 +108,14 @@ test('idp down: existing session stands, new login fails closed',
     for (const s of Object.values(sessions)) s.introspected_at = 0;
     fs.writeFileSync(file, JSON.stringify(sessions));
     idpDown = true;
-    const req = new Request('https://infra.casuconsulto.click/admin',
+    const req = new Request('https://api.casuconsulto.click/host-router/admin',
       { headers: { cookie: sessionCookie } });
     expect(await liveSession(req, ctx, cfg())).not.toBeNull();
     const c = cfg();
     const begin = beginLogin(c, { returnTo: '/admin' });
     const pending = begin.headers.get('set-cookie').split(';')[0];
     const r = await handleCallback(new Request(
-      'https://infra.casuconsulto.click/admin/auth/callback'
+      'https://api.casuconsulto.click/host-router/admin/auth/callback'
       + `?code=x&state=${new URL(begin.headers.get('location'))
         .searchParams.get('state')}`,
       { headers: { cookie: pending } }), ctx, c);
@@ -129,7 +129,7 @@ test('expired property session: no session, silent re-authorize',
     const sessions = JSON.parse(fs.readFileSync(file, 'utf8'));
     for (const s of Object.values(sessions)) s.expires_at = 1;
     fs.writeFileSync(file, JSON.stringify(sessions));
-    const req = new Request('https://infra.casuconsulto.click/admin',
+    const req = new Request('https://api.casuconsulto.click/host-router/admin',
       { headers: { cookie: sessionCookie } });
     expect(await liveSession(req, ctx, cfg())).toBeNull();
     // IdP session still live -> authorize redirects straight back
@@ -162,7 +162,7 @@ test('read-only member cannot write scope', async () => {
   // authorize asks read+write; member holds read only ->
   // code issued narrowed, property session cannot write
   await loginThrough();
-  const req = new Request('https://infra.casuconsulto.click/admin',
+  const req = new Request('https://api.casuconsulto.click/host-router/admin',
     { headers: { cookie: sessionCookie } });
   const session = await liveSession(req, ctx, cfg());
   expect(session.username).toBe('reader');

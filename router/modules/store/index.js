@@ -10,7 +10,7 @@
 // mutations audited, values never logged.
 import { Database } from 'bun:sqlite';
 import path from 'node:path';
-import { page, chrome, esc, audit, guard }
+import { page, chrome, esc, audit, guard, mountUrl }
   from '../_shared/admin.js';
 
 const ident = (s) => '"' + String(s).replace(/"/g, '""') + '"';
@@ -35,7 +35,7 @@ export default async function handler(req, ctx) {
   const session = g.session;
   if (!property) {
     const props = ctx.manifests().filter((m) => m.store)
-      .map((m) => `<li><a href="/admin/store?property=${esc(m.name)}">${esc(m.name)}</a></li>`)
+      .map((m) => `<li><a href="${mountUrl('store', m.name)}">${esc(m.name)}</a></li>`)
       .join('');
     return page('datastore', chrome(null, 'store',
       `<p>select property</p><ul>${props || '<li>none with a store db</li>'}</ul>`));
@@ -85,7 +85,7 @@ export default async function handler(req, ctx) {
           table: t.name, column: col, pk: String(pkVal) });
       }
       return new Response(null, { status: 303, headers: {
-        location: `/admin/store?property=${encodeURIComponent(property)}&table=${encodeURIComponent(t.name)}` } });
+        location: mountUrl('store', property, { table: t.name }) } });
     }
     if (!tableName) {
       const rows = discovered.map((t) => {
@@ -96,7 +96,7 @@ export default async function handler(req, ctx) {
         } catch { count = 'missing'; }
         const ncols = db.query(`PRAGMA table_info(${ident(t.name)})`)
           .all().length;
-        return `<tr><td><a href="/admin/store?property=${esc(property)}&table=${esc(t.name)}">${esc(t.name)}</a></td>`
+        return `<tr><td><a href="${mountUrl('store', property, { table: t.name })}">${esc(t.name)}</a></td>`
           + `<td>${esc(t.kind)}</td><td>${ncols}</td><td>${count}</td>`
           + `<td>${t.writable ? '✎ writable' : '🔒 read-only'}</td></tr>`;
       }).join('');
@@ -131,9 +131,9 @@ export default async function handler(req, ctx) {
         + `<input type="hidden" name="csrf" value="${esc(session.csrf)}">`
         + `<button>delete row</button></form></td>` : '') + '</tr>').join('');
     const pager = `<p>${pageN > 0
-      ? `<a href="/admin/store?property=${esc(property)}&table=${esc(t.name)}&page=${pageN - 1}">← prev</a> ` : ''}`
+      ? `<a href="${mountUrl('store', property, { table: t.name, page: pageN - 1 })}">← prev</a> ` : ''}`
       + `page ${pageN + 1} ${rows.length === 50
-        ? `<a href="/admin/store?property=${esc(property)}&table=${esc(t.name)}&page=${pageN + 1}">next →</a>` : ''}</p>`;
+        ? `<a href="${mountUrl('store', property, { table: t.name, page: pageN + 1 })}">next →</a>` : ''}</p>`;
     return page(`datastore ${t.name}`, chrome(property, 'store',
       `<h2>${esc(t.name)} <span class="muted">${t.writable ? '✎ writable' : '🔒 read-only'}</span></h2>`
       + `<h3>schema</h3><table><tr><th>column</th><th>type</th><th></th></tr>${schema}</table>`

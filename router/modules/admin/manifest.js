@@ -12,7 +12,7 @@ export default {
    "secret_dir": "/home/ubuntu/host-router/secrets",
    "env_file": "/home/ubuntu/host-router/.env",
    "vars": {} } },
- "hosts": ["infra.casuconsulto.click"],
+ "hosts": ["api.casuconsulto.click"],
  "paths": ["/admin"],
  "operations": ["GET /admin", "POST /admin"],
  "enriches": [{ "point": "admin", "precedence": 0 }],

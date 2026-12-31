@@ -13,14 +13,31 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
     "'": '&#39;' }[c]));
 
+// one canonical host owns the whole flow: the aggregated
+// mount on the api face. callback, pending cookie, and
+// session cookie all live on api.casuconsulto.click — the
+// infra host serves the panel (caddy-direct, not host-router),
+// so an infra callback 404s and a host-only cookie minted
+// there never reaches the mount. property-local /admin entry
+// redirects here (host-router), preserving property.
+export const ADMIN_HOST = 'api.casuconsulto.click';
+export const ADMIN_MOUNT = '/host-router';
+export function mountUrl(kind, property, params = {}) {
+  const base = ADMIN_MOUNT + (kind === 'store' ? '/admin/store' : '/admin');
+  const q = new URLSearchParams();
+  if (property) q.set('property', property);
+  for (const [k, v] of Object.entries(params))
+    if (v !== undefined && v !== null) q.set(k, v);
+  const qs = q.toString();
+  return qs ? `${base}?${qs}` : base;
+}
+
 export function estateOidc(ctx, kind) {
   // kind: 'admin' | 'store'; one client, per-surface callback
   return oidcConfig(ctx, {
     clientId: 'estate-admin',
     secretVar: 'AUTH_CLIENT_ESTATE_ADMIN_SECRET',
-    redirectUri: kind === 'store'
-      ? 'https://infra.casuconsulto.click/admin/store/auth/callback'
-      : 'https://infra.casuconsulto.click/admin/auth/callback',
+    redirectUri: `https://${ADMIN_HOST}${mountUrl(kind)}/auth/callback`,
     scopes: ['estate:admin:read', 'estate:admin:write',
       'estate:store:read', 'estate:store:write'],
     cookie: '__Host-estate_admin_session',
@@ -42,14 +59,18 @@ export async function guard(req, ctx, kind, readScope, writeScope) {
     return { response: await handleCallback(req, ctx, c) };
   if (pub.endsWith('/auth/logout'))
     return { response: endSession(req, c,
-      kind === 'store' ? '/admin/store' : '/admin') };
+      mountUrl(kind, url.searchParams.get('property'))) };
   const session = await liveSession(req, ctx, c);
   if (!session) {
     if (req.method !== 'GET')
       return { response: page('admin',
         '<p>✗ session required</p>', 401) };
+    // return to the mount, not the bare path: caddy strips
+    // /host-router before the router, so pub alone lands on
+    // api /admin (casu tenant, not found) and loses the mount.
+    // url.search carries ?property= through the login round trip.
     return { response: beginLogin(c,
-      { returnTo: pub + url.search }) };
+      { returnTo: ADMIN_MOUNT + pub + url.search }) };
   }
   const scope = req.method === 'GET' ? readScope : writeScope;
   if (!requireScope(session, scope)) {
@@ -94,11 +115,10 @@ button,input,select{font:inherit;padding:.3rem .5rem}
       'referrer-policy': 'no-referrer' } });
 }
 export function chrome(property, active, inner) {
-  const q = property ? `?property=${encodeURIComponent(property)}` : '';
   const mark = (id, label, href) =>
     `<a href="${href}"${active === id ? ' aria-current="page"' : ''}>${active === id ? '▸ ' : ''}${label}</a>`;
   return `<nav><strong>${esc(property || 'estate')} admin</strong>`
-    + mark('admin', 'admin', `/admin${q}`)
-    + mark('store', 'datastore', `/admin/store${q}`)
+    + mark('admin', 'admin', mountUrl('admin', property))
+    + mark('store', 'datastore', mountUrl('store', property))
     + `</nav>${inner}`;
 }

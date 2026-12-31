@@ -584,6 +584,24 @@ export function createRouter(cfg, port = 0, moduleHost = cfg._moduleHost || null
       const isStore = url.pathname === '/admin/store'
         || url.pathname.startsWith('/admin/store/');
       const tenant = isStore ? 'store' : 'admin';
+      // one canonical host owns callback + cookies: the api
+      // face mount. property-local /admin entry (paste host,
+      // infra tab links) redirects there preserving the path
+      // and property, instead of minting a pending cookie on
+      // a host the callback never lands on.
+      if (host !== 'api.casuconsulto.click') {
+        const ht0 = (cfg.host_tenants || []).find((h) => h.host === host);
+        const prop = query.get('property')
+          || moduleHost.moduleForHost(host) || ht0?.tenant || null;
+        const q = new URLSearchParams(url.search);
+        if (prop && !q.get('property')) q.set('property', prop);
+        const qs = q.toString();
+        return new Response(null, {
+          status: req.method === 'GET' || req.method === 'HEAD' ? 303 : 308,
+          headers: { location: 'https://api.casuconsulto.click/host-router'
+            + url.pathname + (qs ? '?' + qs : ''),
+            'cache-control': 'no-store', 'x-router': 'host-router' } });
+      }
       if (moduleHost.canServe(tenant)) {
         const ht = (cfg.host_tenants || []).find((h) => h.host === host);
         const property = query.get('property')

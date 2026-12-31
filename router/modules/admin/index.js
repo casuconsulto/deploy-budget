@@ -8,7 +8,7 @@
 // ctx for extension: {property, manifest, audit, esc, db()}
 // db() opens the property's declared store db (or null).
 import { Database } from 'bun:sqlite';
-import { page, chrome, esc, audit, guard }
+import { page, chrome, esc, audit, guard, mountUrl }
   from '../_shared/admin.js';
 
 function extCtx(ctx, property) {
@@ -34,7 +34,7 @@ export default async function handler(req, ctx) {
   const session = g.session;
   if (!property) {
     const props = ctx.manifests().filter((m) => m.admin)
-      .map((m) => `<li><a href="/admin?property=${esc(m.name)}">${esc(m.name)}</a></li>`)
+      .map((m) => `<li><a href="${mountUrl('admin', m.name)}">${esc(m.name)}</a></li>`)
       .join('');
     return page('admin', chrome(null, 'admin',
       `<p>select property</p><ul>${props || '<li>none declared</li>'}</ul>`));
@@ -66,15 +66,15 @@ export default async function handler(req, ctx) {
       principal_id: session.principal_id });
     const result = await action(ectx, form);
     return new Response(null, { status: 303, headers: {
-      location: `/admin?property=${encodeURIComponent(property)}`
-        + `&done=${encodeURIComponent(String(result || 'done'))}` } });
+      location: mountUrl('admin', property,
+        { done: String(result || 'done') }) } });
   }
   const done = url.searchParams.get('done');
   let inner = done ? `<p>✓ ${esc(done)}</p>` : '';
   if (!ext) {
     inner += `<p>${esc(property)} declares no admin extension.</p>`
       + (manifest.store
-        ? `<p><a href="/admin/store?property=${esc(property)}">datastore →</a></p>` : '');
+        ? `<p><a href="${mountUrl('store', property)}">datastore →</a></p>` : '');
   } else {
     for (const section of ext.sections || []) {
       inner += `<section><h2>${esc(section.label)}</h2>`;

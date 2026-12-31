@@ -10,7 +10,7 @@ export const CLIENT_DEFS = [
   {
     client_id: 'estate-admin', name: 'estate admin + datastore',
     secret_var: 'AUTH_CLIENT_ESTATE_ADMIN_SECRET',
-    redirect_uris: ['https://infra.casuconsulto.click/admin/auth/callback', 'https://infra.casuconsulto.click/admin/store/auth/callback'],
+    redirect_uris: ['https://api.casuconsulto.click/host-router/admin/auth/callback', 'https://api.casuconsulto.click/host-router/admin/store/auth/callback'],
     allowed_scopes: ['profile', 'estate:admin:read', 'estate:admin:write', 'estate:store:read', 'estate:store:write'],
     environment: 'prod',
   },
