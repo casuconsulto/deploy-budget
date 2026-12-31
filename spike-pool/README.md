@@ -17,10 +17,10 @@ shape per tenant, no resident gate daemon (steady cost = socket units
   behind it). backend crash/OOM stops the proxy and re-arms the socket.
 - `<tenant>.service` — original unit + `20-spike-pool.conf` drop-in:
   `Slice=spike-pool.slice` (pool wall `MemoryMax=96M`), admission
-  wrapper `spike_pool.py admit` as ExecStart, backend port env,
+  wrapper `spike-pool.mjs admit` (bun; `spike_pool.py` kept as rollback) as ExecStart, backend port env,
   `MemoryHigh` 75% / `MemoryMax` = plan cap, `PartOf` proxy,
   `MALLOC_ARENA_MAX=2`. backend disabled at boot; socket enabled.
-- admission gate (`spike_pool.py`, state files in `/run/spike-pool`,
+- admission gate (`spike-pool.mjs`, state files in `/run/spike-pool`,
   flock decisions, dead-pid pruning): heavy admits only with no other
   heavy resident; any tenant admits only if measured pool pss + its
   cap ≤ 96; lights may pass a queued heavy unless it has aged >60s
@@ -31,13 +31,13 @@ shape per tenant, no resident gate daemon (steady cost = socket units
   queue), cgroup cpu delta >2s/min, or resident <10m. idle ≥10m →
   stop proxy (backend follows via `PartOf`). writes
   `/run/spike-pool/pool.json` (pool pss, admitted, queue, stopped)
-  for doctor. status: `python3 /usr/local/lib/spike-pool/spike_pool.py status`.
+  for doctor. status: `/home/ubuntu/.bun/bin/bun /usr/local/lib/spike-pool/spike-pool.mjs status`.
 
-units are generated: `python3 spike-pool/generate_units.py` from
+units are generated: `bun spike-pool/generate-units.mjs` from
 `tenants.json`. install/flip on ec2: sync this directory to
 `~/spike-pool` on the box, `sudo bash ~/spike-pool/install.sh`
 (flips `flipped=true` tenants only; named tenants flip explicitly).
-tests: `python3 spike-pool/test_spike_pool.py` (12 tests).
+tests: `bun test spike-pool/spike-pool.test.mjs` (13 tests; python suite kept for rollback parity).
 
 ## flipped: gigglebitch-renderer (cap 64, heavy) — 2026-12-25
 

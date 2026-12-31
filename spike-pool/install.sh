@@ -13,7 +13,8 @@ STAMP=$(date +%Y%m%d%H%M%S)
 
 install_common() {
   install -d "$LIB"
-  install -m 755 spike_pool.py "$LIB/spike_pool.py"
+  install -m 755 spike-pool.mjs "$LIB/spike-pool.mjs"
+  # spike_pool.py kept on box from before = rollback (units point at .mjs)
   install -m 644 tenants.json "$LIB/tenants.json"
   install -m 644 units/spike-pool.slice "$SYS/spike-pool.slice"
   install -m 644 units/spike-reaper.service "$SYS/spike-reaper.service"
@@ -67,9 +68,8 @@ fi
 install_common
 tenants=("$@")
 if [ ${#tenants[@]} -eq 0 ]; then
-  mapfile -t tenants < <(python3 -c "
-import json
-print('\n'.join(t['name'] for t in json.load(open('tenants.json'))['tenants']
-                if t.get('flipped')))")
+  mapfile -t tenants < <(/home/ubuntu/.bun/bin/bun -e "
+const c = JSON.parse(require('fs').readFileSync('tenants.json','utf8'));
+console.log(c.tenants.filter(t => t.flipped).map(t => t.name).join('\n'))")
 fi
 for name in "${tenants[@]}"; do flip "$name"; done
