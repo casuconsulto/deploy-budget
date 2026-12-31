@@ -2729,6 +2729,34 @@ def main(argv=None):
               "exit_code": EXIT_OK if remaining == 0
               else EXIT_API})
         return EXIT_OK if remaining == 0 else EXIT_API
+    if argv and argv[0] == "ledger-latest":
+        # read-only deploy-artifact surface for casu built-but-
+        # undeployed scan: latest deployed ledger entry per
+        # project, names/timestamps only, token stays here.
+        api = Api(os.environ.get("BUDGET_API_URL",
+                                 DEFAULT_API_URL), load_token(),
+                  float(os.environ.get("BUDGET_API_TIMEOUT",
+                                       "10")))
+        try:
+            _, body = api.call("GET", "/ledger?limit=1000")
+        except Exception as exc:
+            emit({"ok": False, "error": type(exc).__name__,
+                  "latest": {}})
+            return EXIT_API
+        latest = {}
+        for row in body.get("entries") or []:
+            if row.get("status") not in ("deployed", "ready") and \
+                    row.get("outcome") not in ("deployed", "ready"):
+                continue
+            ts = row.get("updated_at") or row.get("requested_at")
+            cur = latest.get(row.get("project"))
+            if ts and (not cur or ts > cur["ts"]):
+                latest[row["project"]] = {
+                    "ts": ts, "status": row.get("status"),
+                    "outcome": row.get("outcome"),
+                    "verified_live": row.get("verified_live")}
+        emit({"ok": True, "latest": latest})
+        return EXIT_OK
     if argv and argv[0] == "deploy":
         argv = argv[1:]
     args = build_parser().parse_args(argv)
