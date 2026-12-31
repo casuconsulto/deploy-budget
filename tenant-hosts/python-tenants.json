@@ -151,35 +151,6 @@
    "handler": "Handler",
    "strip_prefix": "/blog-web"
   },
-  "cads": {
-   "cap_mb": 10,
-   "envs": {
-    "preview": {
-     "data_dir": "/home/ubuntu/cads-preview/data",
-     "env_file": "/home/ubuntu/cads-preview/.env",
-     "secret_dir": "/home/ubuntu/cads-preview",
-     "vars": {
-      "CADS_DB": "/home/ubuntu/cads-preview/data/cads.db",
-      "CADS_DEPLOY_TOKEN_FILE": "/home/ubuntu/cads-preview/.deploy-token"
-     }
-    },
-    "prod": {
-     "data_dir": "/home/ubuntu/cads/data",
-     "env_file": "/home/ubuntu/cads/.env",
-     "secret_dir": "/home/ubuntu/cads",
-     "vars": {
-      "CADS_DB": "/home/ubuntu/cads/data/cads.db",
-      "CADS_DEPLOY_TOKEN_FILE": "/home/ubuntu/cads/.deploy-token"
-     }
-    }
-   },
-   "handler": "Handler",
-   "module": "/home/ubuntu/cads/app.py",
-   "siblings": [
-    "/home/ubuntu/cads/capture.py",
-    "/home/ubuntu/cads/redact.py"
-   ]
-  },
   "casu": {
    "cap_mb": 30,
    "envs": {

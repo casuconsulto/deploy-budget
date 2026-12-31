@@ -823,7 +823,7 @@
         ],
         "unit": {
          "name": "lazy-python-host",
-         "description": "one-box lazy python tenant host :8146 (agenda/digest/affect/registry/discourse/cads/casu/switch-writer/ransom/blog/blog-web/aohell)",
+         "description": "one-box lazy python tenant host :8146 (agenda/digest/affect/registry/discourse/casu/switch-writer/ransom/blog/blog-web/aohell)",
          "user": "ubuntu",
          "working_directory": "/home/ubuntu/lazy-python-host",
          "exec_start": [
@@ -7941,18 +7941,17 @@
   "cads": {
    "label": "cads",
    "source_dir": "~/workspace/cads-api",
-   "notes": "the battery (dec 14, 2026): stdlib python + sqlite ec2 :8006, /cads on api router. onboarded to the driver dec 14 for the battery build (spec named registry bootstrap as prerequisite); preview instance is the separate cads-preview entry (ec2 :8026, empty store). box data/ never in a sync set; db migration additive in app connect(). deploy.sh in repo retired by this manifest. [dec 21 2026: cads-preview merged in — preview is an environment (preview_service), not a separate property.] [wave3b 2026-12-25: canonical /cads + cads.preview host flipped to lazy-python-host tenant via host-router (env forced prod/preview resp., preview root manifest + unknown-path 404 preserved in caddy); cads+cads-preview units stopped+disabled, rollback caddy backup wave3b-cads + enable units.]",
+   "notes": "the battery (dec 14, 2026): stdlib python + sqlite ec2 :8006, /cads on api router. onboarded to the driver dec 14 for the battery build (spec named registry bootstrap as prerequisite); preview instance is the separate cads-preview entry (ec2 :8026, empty store). box data/ never in a sync set; db migration additive in app connect(). deploy.sh in repo retired by this manifest. [dec 21 2026: cads-preview merged in — preview is an environment (preview_service), not a separate property.] [wave3b 2026-12-25: canonical /cads + cads.preview host flipped to lazy-python-host tenant via host-router (env forced prod/preview resp., preview root manifest + unknown-path 404 preserved in caddy); cads+cads-preview units stopped+disabled, rollback caddy backup wave3b-cads + enable units.] [js port 2026-12-31: cads/cads@prod resident bun unit :8006, cads/cads@preview on-demand socket-activated bun tenant :8026 idle-exit 10m, same ec2 host/dirs/dbs/env; caddy direct to bun units, lazy-python-host cads tenant removed; rollback caddy/unit/python-tenant backups on box + python in git history.]",
    "components": [
     {
      "name": "cads",
      "kind": "service",
      "source_dir": "~/workspace/cads-api",
      "lazy": {
-      "mode": "lazy-module",
-      "host_unit": "host-router",
-      "evidence": "python api tenant; cads foot 27 env pair",
-      "idle_eviction": "10-15m",
-      "cap_mb": 10
+      "mode": "socket-activated",
+      "evidence": "preview environment on-demand tenant (oz 2026-12-31), prod resident bun unit; idle-exit 600s in app.js; bun rss ~34mb class",
+      "idle_eviction": "10m",
+      "cap_mb": 64
      },
      "environments": {
       "prod": {
@@ -7960,7 +7959,6 @@
        "placement": {
         "pool": "shared-services",
         "host": "ec2",
-        "host_unit": "host-router",
         "unit": "cads",
         "dir": "/home/ubuntu/cads"
        },
@@ -7975,12 +7973,12 @@
         "sync_sets": [
          {
           "src": [
-           "app.py",
-           "capture.py",
-           "redact.py",
-           "record.py",
-           "migrate.py",
-           "snapshot.py",
+           "app.js",
+           "capture.js",
+           "redact.js",
+           "record.js",
+           "migrate.js",
+           "snapshot.js",
            "README.md",
            "cads.service"
           ],
@@ -8005,19 +8003,38 @@
          "https://api.casuconsulto.click/cads/health"
         ],
         "token_verify_base": "https://api.casuconsulto.click/cads",
-        "unit_file": "cads.service",
         "caddy": {
          "sudo": true,
          "validate_sudo": true,
          "reload_sudo": true,
          "snippets": [
           {
-           "marker": "handle /cads*",
+           "marker": "# cads/cads@prod bun",
            "anchor": "\thandle /ssr-host* {",
            "position": "before",
-           "text": "\t# cads/pems api wave3b flip (dec 25, 2026) - lazy-python-host tenant via host-router :8145, env forced prod; rollback cads.service :8006.\n\thandle /cads* {\n\t\turi query -env\n\t\turi replace /cads /lazy-py/cads 1\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\n"
+           "text": "\t# cads/cads@prod bun :8006 (js port 2026-12-31; rollback: caddy backup + python tenant/unit backups on box)\n\thandle /cads* {\n\t\treverse_proxy 127.0.0.1:8006\n\t}\n\n"
           }
          ]
+        },
+        "unit": {
+         "name": "cads",
+         "description": "CADS/PEMS api (oz's recovery measurements) - cads/cads@prod, bun",
+         "user": "ubuntu",
+         "working_directory": "/home/ubuntu/cads",
+         "exec_start": [
+          "/home/ubuntu/.bun/bin/bun",
+          "/home/ubuntu/cads/app.js"
+         ],
+         "restart": "always",
+         "restart_sec": 5,
+         "environment": {
+          "CADS_PORT": "8006",
+          "CADS_DB": "/home/ubuntu/cads/data/cads.db"
+         },
+         "environment_file": "/home/ubuntu/cads/.env",
+         "memory_high_mb": 64,
+         "memory_max_mb": 128,
+         "sudo": true
         }
        },
        "verify_urls": [
@@ -8030,8 +8047,8 @@
        "placement": {
         "pool": "shared-services",
         "host": "ec2",
-        "host_unit": "host-router",
         "unit": "cads-preview",
+        "socket": "cads-preview",
         "dir": "/home/ubuntu/cads-preview"
        },
        "tenancy": "on-demand",
@@ -8047,13 +8064,15 @@
         "sync_sets": [
          {
           "src": [
-           "app.py",
-           "capture.py",
-           "redact.py",
-           "record.py",
-           "migrate.py",
-           "snapshot.py",
-           "README.md"
+           "app.js",
+           "capture.js",
+           "redact.js",
+           "record.js",
+           "migrate.js",
+           "snapshot.js",
+           "README.md",
+           "cads-preview.service",
+           "cads-preview.socket"
           ],
           "dst": ""
          }
@@ -8078,21 +8097,26 @@
         "token_verify_base": "https://cads.preview.casuconsulto.click/cads",
         "unit": {
          "name": "cads-preview",
-         "description": "the battery api preview - empty store, :8026",
+         "description": "the battery api preview - empty store, :8026 (cads/cads@preview, socket-activated, idle exit 10m)",
          "user": "ubuntu",
          "working_directory": "/home/ubuntu/cads-preview",
+         "exec_start": [
+          "/home/ubuntu/.bun/bin/bun",
+          "/home/ubuntu/cads-preview/app.js"
+         ],
+         "restart": "on-failure",
+         "restart_sec": 5,
          "environment": {
           "CADS_PORT": "8026",
           "CADS_DB": "/home/ubuntu/cads-preview/data/cads.db",
-          "PYTHONUNBUFFERED": "1"
+          "CADS_IDLE_EXIT_SECONDS": "600"
          },
          "environment_file": "-/home/ubuntu/cads-preview/.env",
-         "exec_start": [
-          "/usr/bin/python3",
-          "/home/ubuntu/cads-preview/app.py"
-         ],
-         "restart": "on-failure",
-         "restart_sec": 5
+         "enable": false,
+         "restart_service": false,
+         "memory_high_mb": 64,
+         "memory_max_mb": 128,
+         "sudo": true
         },
         "caddy": {
          "sudo": true,
@@ -8104,9 +8128,15 @@
            "marker": "cads.preview.casuconsulto.click",
            "anchor": "api.casuconsulto.click {\n",
            "position": "before",
-           "text": "# the battery api preview wave3b flip (dec 25, 2026) - lazy-python-host cads tenant env=preview via host-router :8145; rollback cads-preview.service :8026.\ncads.preview.casuconsulto.click {\n\t# reflectionbot-binary 2026-12-22: oz policy — training crawler welcome on text, blocked on binary media (egress)\n\t@reflectionbot_binary {\n\t\theader_regexp User-Agent (?i)Reflectionbot\n\t\tpath_regexp (?i)\\.(mp3|wav|flac|ogg|oga|m4a|aac|opus|aiff|wma|mid|midi|mp4|webm|mov|mkv|avi|m4v|zip|tar|gz|tgz|bz2|xz|7z|rar|zst|pdf|wasm|png|jpg|jpeg|gif|webp|avif|ico|bmp|tif|tiff|woff|woff2|ttf|otf|eot|exe|dmg|iso|bin|deb|rpm|apk|msi|dll|so|dylib)$\n\t}\n\trespond @reflectionbot_binary 403\n\t@cads_root {\n\t\tmethod GET\n\t\tpath /\n\t}\n\thandle @cads_root {\n\t\turi replace / /lazy-py/cads 1\n\t\turi query env preview\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\thandle /cads* {\n\t\turi replace /cads /lazy-py/cads 1\n\t\turi query env preview\n\t\treverse_proxy 127.0.0.1:8145\n\t}\n\thandle {\n\t\theader Content-Type \"application/json; charset=utf-8\"\n\t\trespond \"{\\\"error\\\": \\\"no such route\\\", \\\"manifest\\\": \\\"/cads/manifest.json\\\"}\" 404\n\t}\n}\n\n"
+           "text": "# cads/cads@preview bun :8026 socket-activated tenant (js port 2026-12-31; rollback: caddy backup + python tenant/unit backups on box)\ncads.preview.casuconsulto.click {\n\t# reflectionbot-binary 2026-12-22: oz policy — training crawler welcome on text, blocked on binary media (egress)\n\t@reflectionbot_binary {\n\t\theader_regexp User-Agent (?i)Reflectionbot\n\t\tpath_regexp (?i)\\.(mp3|wav|flac|ogg|oga|m4a|aac|opus|aiff|wma|mid|midi|mp4|webm|mov|mkv|avi|m4v|zip|tar|gz|tgz|bz2|xz|7z|rar|zst|pdf|wasm|png|jpg|jpeg|gif|webp|avif|ico|bmp|tif|tiff|woff|woff2|ttf|otf|eot|exe|dmg|iso|bin|deb|rpm|apk|msi|dll|so|dylib)$\n\t}\n\trespond @reflectionbot_binary 403\n\t@cads_root {\n\t\tmethod GET\n\t\tpath /\n\t}\n\thandle @cads_root {\n\t\turi replace / /cads 1\n\t\treverse_proxy 127.0.0.1:8026\n\t}\n\thandle /cads* {\n\t\treverse_proxy 127.0.0.1:8026\n\t}\n\thandle {\n\t\theader Content-Type \"application/json; charset=utf-8\"\n\t\trespond \"{\\\"error\\\": \\\"no such route\\\", \\\"manifest\\\": \\\"/cads/manifest.json\\\"}\" 404\n\t}\n}\n\n"
           }
          ]
+        },
+        "socket": {
+         "name": "cads-preview",
+         "description": "cads preview socket activation (idle exit 10m)",
+         "listen": "127.0.0.1:8026",
+         "sudo": true
         }
        },
        "verify_urls": [

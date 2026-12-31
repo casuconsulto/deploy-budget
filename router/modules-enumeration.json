@@ -1032,226 +1032,6 @@
    "notes": "ssr tier, stateless; both envs read the prod api. BLOG_WEB_ROOT is slice-4-only: assets + boot-snippet.html stay in the per-env tenant code tree, the module reads them from there."
   },
   {
-   "name": "cads",
-   "isolation": "in-process",
-   "handler_style": "native",
-   "cap_mb": 10,
-   "strip_prefix": "/cads",
-   "hosts": [
-    "cads.preview.casuconsulto.click"
-   ],
-   "host_dispatch": false,
-   "paths": [
-    "/cads"
-   ],
-   "envs": {
-    "preview": {
-     "data_dir": "/home/ubuntu/cads-preview/data",
-     "secret_dir": "/home/ubuntu/cads-preview",
-     "env_file": "/home/ubuntu/cads-preview/.env",
-     "vars": [
-      "CADS_DB",
-      "CADS_DEPLOY_TOKEN_FILE"
-     ]
-    },
-    "prod": {
-     "data_dir": "/home/ubuntu/cads/data",
-     "secret_dir": "/home/ubuntu/cads",
-     "env_file": "/home/ubuntu/cads/.env",
-     "vars": [
-      "CADS_DB",
-      "CADS_DEPLOY_TOKEN_FILE"
-     ]
-    }
-   },
-   "env_needs": [
-    {
-     "name": "CADS_WRITE_TOKEN",
-     "secret": true,
-     "required": false,
-     "source": "env_file"
-    }
-   ],
-   "operations": [
-    {
-     "name": "cads.cads-health",
-     "description": "GET /cads/health",
-     "api": {
-      "method": "GET",
-      "path": "/cads/health"
-     },
-     "surfaces": [
-      "api"
-     ],
-     "tier": "read"
-    },
-    {
-     "name": "cads.cads-manifest-json",
-     "description": "GET /cads/manifest.json",
-     "api": {
-      "method": "GET",
-      "path": "/cads/manifest.json"
-     },
-     "surfaces": [
-      "api"
-     ],
-     "tier": "read"
-    },
-    {
-     "name": "cads.cads-entries-json",
-     "description": "GET /cads/entries.json",
-     "api": {
-      "method": "GET",
-      "path": "/cads/entries.json"
-     },
-     "surfaces": [
-      "api"
-     ],
-     "tier": "read"
-    },
-    {
-     "name": "cads.cads-entries-csv",
-     "description": "GET /cads/entries.csv",
-     "api": {
-      "method": "GET",
-      "path": "/cads/entries.csv"
-     },
-     "surfaces": [
-      "api"
-     ],
-     "tier": "read"
-    },
-    {
-     "name": "cads.cads-entries-txt",
-     "description": "GET /cads/entries.txt",
-     "api": {
-      "method": "GET",
-      "path": "/cads/entries.txt"
-     },
-     "surfaces": [
-      "api"
-     ],
-     "tier": "read"
-    },
-    {
-     "name": "cads.cads-latest-json",
-     "description": "GET /cads/latest.json",
-     "api": {
-      "method": "GET",
-      "path": "/cads/latest.json"
-     },
-     "surfaces": [
-      "api"
-     ],
-     "tier": "read"
-    },
-    {
-     "name": "cads.cads-measures-json",
-     "description": "GET /cads/measures.json",
-     "api": {
-      "method": "GET",
-      "path": "/cads/measures.json"
-     },
-     "surfaces": [
-      "api"
-     ],
-     "tier": "read"
-    },
-    {
-     "name": "cads.cads-lifelog-json",
-     "description": "GET /cads/lifelog.json",
-     "api": {
-      "method": "GET",
-      "path": "/cads/lifelog.json"
-     },
-     "surfaces": [
-      "api"
-     ],
-     "tier": "read"
-    },
-    {
-     "name": "cads.cads-entries",
-     "description": "POST /cads/entries",
-     "api": {
-      "method": "POST",
-      "path": "/cads/entries"
-     },
-     "surfaces": [
-      "api"
-     ],
-     "tier": "read"
-    },
-    {
-     "name": "cads.cads-lifelog",
-     "description": "POST /cads/lifelog",
-     "api": {
-      "method": "POST",
-      "path": "/cads/lifelog"
-     },
-     "surfaces": [
-      "api"
-     ],
-     "tier": "read"
-    },
-    {
-     "name": "cads.cads-followups",
-     "description": "POST /cads/followups",
-     "api": {
-      "method": "POST",
-      "path": "/cads/followups"
-     },
-     "surfaces": [
-      "api"
-     ],
-     "tier": "read"
-    },
-    {
-     "name": "cads.cads-journal",
-     "description": "PUT /cads/journal",
-     "api": {
-      "method": "PUT",
-      "path": "/cads/journal"
-     },
-     "surfaces": [
-      "api"
-     ],
-     "tier": "read"
-    },
-    {
-     "name": "cads.cads-journal-merge",
-     "description": "POST /cads/journal/merge",
-     "api": {
-      "method": "POST",
-      "path": "/cads/journal/merge"
-     },
-     "surfaces": [
-      "api"
-     ],
-     "tier": "read"
-    },
-    {
-     "name": "cads.cads-revisions-json",
-     "description": "GET /cads/revisions.json",
-     "api": {
-      "method": "GET",
-      "path": "/cads/revisions.json"
-     },
-     "surfaces": [
-      "api"
-     ],
-     "tier": "read"
-    }
-   ],
-   "enriches": [],
-   "injection_points": [],
-   "store": null,
-   "admin": null,
-   "pinned_envs": [],
-   "streaming_paths": [],
-   "timeouts": null,
-   "notes": "native port of cads-api app.py; same sqlite db/schema, redaction on public reads. capture.py chat parsing stays python-side (not http surface)."
-  },
-  {
    "name": "casu",
    "isolation": "in-process",
    "handler_style": "native",
@@ -2605,6 +2385,7 @@
     "/",
     "/healthz",
     "/og.png",
+    "/auth/login",
     "/auth/callback",
     "/auth/logout",
     "/api/logs/query"
@@ -3928,9 +3709,9 @@
   }
  ],
  "totals": {
-  "modules": 26,
-  "cap_mb": 347,
-  "serveable_cap_mb": 347,
-  "operations": 141
+  "modules": 25,
+  "cap_mb": 337,
+  "serveable_cap_mb": 337,
+  "operations": 127
  }
 }

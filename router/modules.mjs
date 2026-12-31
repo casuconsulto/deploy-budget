@@ -70,7 +70,7 @@ import { createLogger } from './log-producer.mjs';
 export const LOG_PROPERTY = {
   admin: 'estate-admin',
   affect: 'affect-api', agenda: 'agenda', aohell: 'aohell',
-  blog: 'blog', 'blog-web': 'blog-shell', cads: 'cads',
+  blog: 'blog', 'blog-web': 'blog-shell',
   casu: 'casu', daily: 'daily', dashboard: 'dashboard',
   digest: 'digest-api', discourse: 'discourse', hub: 'projects-hub',
   music: 'music', paste: 'paste', player: 'player-prod',
