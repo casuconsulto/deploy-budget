@@ -5583,6 +5583,7 @@
     },
     "preview-host": {
       "manifest_version": 1,
+      "delegate_expected_inactive": {"host": "ec2", "reason": "cloudzy->ec2 migration: preview-host unit inactive on ec2, preview vhosts served by host-router/caddy; expected inactive until unit retired-or-restarted call", "until": "2027-01-14"},
       "label": "preview",
       "channels": [
         "service"
@@ -6732,6 +6733,7 @@
         ]
       },
       "manifest_version": 1,
+      "delegate_expected_inactive": {"host": "ec2", "reason": "cloudzy->ec2 migration: panel served caddy-direct on ec2; /srv/projects/infra tree+unit not materialized, absence expected until reconciled", "until": "2027-01-14"},
       "label": "infra",
       "channels": [
         "dev",
@@ -8756,6 +8758,7 @@
     },
     "redline": {
       "manifest_version": 1,
+      "delegate_expected_inactive": {"host": "ec2", "reason": "cloudzy->ec2 migration: generic preview dir not materialized on ec2 yet; absence expected until preview deploy lands there (spot https ok)", "until": "2027-01-14"},
       "channels": [
         "dev",
         "preview"
@@ -10488,6 +10491,7 @@
     },
     "gmp-spike": {
       "manifest_version": 1,
+      "delegate_expected_inactive": {"host": "ec2", "reason": "cloudzy->ec2 migration: generic preview dir not materialized on ec2 yet; absence expected until preview deploy lands there (spot https ok)", "until": "2027-01-14"},
       "channels": [
         "preview"
       ],
