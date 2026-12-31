@@ -9513,7 +9513,8 @@
            "src/oidc.js",
            "src/logs-viewer.js",
            "src/log-emit.js",
-           "src/log-producer.js"
+           "src/log-producer.js",
+           "src/mail.js"
           ],
           "dst": "src"
          },
@@ -9665,7 +9666,8 @@
            "src/oidc.js",
            "src/logs-viewer.js",
            "src/log-emit.js",
-           "src/log-producer.js"
+           "src/log-producer.js",
+           "src/mail.js"
           ],
           "dst": "src"
          },
