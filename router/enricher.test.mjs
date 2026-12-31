@@ -24,7 +24,11 @@ function fixture() {
     burn INTEGER, disabled_at INTEGER, deleted_at INTEGER, creator TEXT,
     view_count INTEGER, last_viewed_at INTEGER, secret_flag TEXT);
     CREATE TABLE api_tokens(name TEXT PRIMARY KEY, hash TEXT, scopes TEXT,
-    created_at INTEGER, expires_at INTEGER, revoked_at INTEGER);`);
+    created_at INTEGER, expires_at INTEGER, revoked_at INTEGER);
+    CREATE TABLE undeclared_notes(id INTEGER PRIMARY KEY, note TEXT);
+    CREATE VIEW paste_titles AS SELECT id, title FROM pastes;`);
+  db.query('INSERT INTO undeclared_notes VALUES (?,?)')
+    .run(1, 'discovered-row');
   db.query('INSERT INTO pastes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
     .run('abc12345', null, 'hello', 'text', 'SECRET-BODY', 1, null, 0,
       null, null, 'test', 3, null, null);
@@ -118,6 +122,23 @@ test('store: auth, browse, hidden columns, writable audit', async () => {
   res = await host.dispatch('store', 'prod', info('/admin/store',
     { search: '?property=paste&table=api_tokens' }));
   expect(await res.text()).not.toContain('TOKEN-HASH-VALUE');
+  // schema discovery (phpmyadmin prior art): undeclared table and
+  // view are listed and browsable, read-only by default
+  res = await host.dispatch('store', 'prod', info('/admin/store'));
+  const listHtml = await res.text();
+  expect(listHtml).toContain('undeclared_notes');
+  expect(listHtml).toContain('paste_titles');
+  res = await host.dispatch('store', 'prod', info('/admin/store',
+    { search: '?property=paste&table=undeclared_notes' }));
+  expect(res.status).toBe(200);
+  expect(await res.text()).toContain('discovered-row');
+  const formU = new URLSearchParams({ action: 'delete-row',
+    table: 'undeclared_notes', pk: 'id', pk_value: '1' });
+  res = await host.dispatch('store', 'prod', info('/admin/store',
+    { method: 'POST', headers: { cookie,
+        'content-type': 'application/x-www-form-urlencoded' },
+      body: Buffer.from(formU.toString()) }));
+  expect(res.status).toBe(403);
   // read-only table mutation refused
   const form = new URLSearchParams({ action: 'delete-row',
     table: 'api_tokens', pk: 'name', pk_value: 'tcpbot' });

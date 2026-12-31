@@ -54,10 +54,27 @@ test('ctx.log forwards, failure-shaped defaults error', async () => {
   expect(events[1].kind).toBe('admin.audit');
 });
 
-test('unenrolled module and missing tokens stay local, never throw', () => {
+test('estate modules map to enrolled properties', async () => {
+  expect(LOG_PROPERTY.admin).toBe('estate-admin');
+  expect(LOG_PROPERTY.store).toBe('estate-store');
+  expect(LOG_PROPERTY['switch-writer']).toBe('switch-writer');
+  const { sent, fetchFn } = capture();
+  const host = new ModuleHost(
+    [manifest('admin'), manifest('store'), manifest('switch-writer')],
+    { log: () => {}, logs_fetch: fetchFn,
+      logs_tokens: { 'estate-admin': 'tok-a', 'estate-store': 'tok-s',
+        'switch-writer': 'tok-w' } });
+  for (const m of ['admin', 'store', 'switch-writer'])
+    host.log('load', { tenant: m, env: 'prod' });
+  for (const m of ['admin', 'store', 'switch-writer'])
+    await host.loggerFor(m).flush();
+  expect(sent.map(s => s.body.events[0].property).sort())
+    .toEqual(['estate-admin', 'estate-store', 'switch-writer']);
+});
+
+test('missing tokens stay local, never throw', () => {
   const host = new ModuleHost([manifest('admin'), manifest('rng')],
     { log: () => {}, logs_tokens: {} });
-  expect(LOG_PROPERTY.admin).toBeUndefined();
   expect(host.loggerFor('admin')).toBeNull();
   expect(host.loggerFor('rng')).toBeNull();
   host.log('load_failed', { tenant: 'rng', env: 'prod' });

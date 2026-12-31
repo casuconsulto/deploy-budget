@@ -19,5 +19,5 @@ export default {
  "env_needs": [{ "name": "PASTE_PASSCODE_HASH", "secret": true,
    "required": true, "source": "env_file" }],
  "pinned_envs": [], "streaming_paths": [],
- "notes": "sqlite explorer over manifest-declared store tables; read-only default, writable declared, hidden columns never displayed, mutations audited. rollback: remove manifest, /admin/store 404s, properties unaffected."
+ "notes": "sqlite explorer over schema discovered live (phpmyadmin prior art); manifest tables are only writable/hide_columns safety overlay; read-only default, hidden columns never displayed, mutations audited. rollback: remove manifest, /admin/store 404s, properties unaffected."
 };

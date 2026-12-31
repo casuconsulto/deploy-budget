@@ -1,10 +1,12 @@
 // store module: /admin/store sqlite explorer (enricher spec).
-// own module, separate from admin. tables declared per
-// property in its manifest store:{db,tables:[{name,writable,
-// hide_columns}]}; schema introspected live; read-only default;
-// writable declared per table; mutations audited, values never
-// logged; hidden columns (token hashes, paste bodies) never
-// displayed.
+// own module, separate from admin. phpmyadmin is the prior art
+// (oz, 2026-12-30): tables/columns are discovered live from the
+// sqlite schema (sqlite_master + pragma table_info), never gated
+// by declaration. manifest store:{db,tables:[{name,writable,
+// hide_columns}]} survives only as a safety overlay: writable
+// opt-in per table, hide_columns never displayed (token hashes,
+// paste bodies). read-only default; mutations audited, values
+// never logged.
 import { Database } from 'bun:sqlite';
 import path from 'node:path';
 import { authed, login, loginForm, page, chrome, esc, audit }
@@ -37,7 +39,7 @@ export default async function handler(req, ctx) {
       .map((m) => `<li><a href="/admin/store?property=${esc(m.name)}">${esc(m.name)}</a></li>`)
       .join('');
     return page('datastore', chrome(null, 'store',
-      `<p>select property</p><ul>${props || '<li>none declared</li>'}</ul>`));
+      `<p>select property</p><ul>${props || '<li>none with a store db</li>'}</ul>`));
   }
   let opened;
   try { opened = openStore(ctx, property); }
@@ -47,15 +49,25 @@ export default async function handler(req, ctx) {
   }
   if (!opened)
     return page('datastore', chrome(property, 'store',
-      `<p>✗ ${esc(property)} declares no store</p>`), 404);
+      `<p>✗ ${esc(property)} has no store db</p>`), 404);
   const { manifest, db } = opened;
   try {
-    const declared = manifest.store.tables;
+    // discovered schema is the source of tables; declared entries
+    // are only the writable/hide_columns safety overlay.
+    const overlay = new Map((manifest.store.tables || [])
+      .map((t) => [t.name, t]));
+    const discovered = db.query(
+      `SELECT name, type FROM sqlite_master
+       WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%'
+       ORDER BY type, name`).all()
+      .map((r) => ({ name: r.name, kind: r.type,
+        writable: Boolean(overlay.get(r.name)?.writable),
+        hide_columns: overlay.get(r.name)?.hide_columns || [] }));
     const tableName = url.searchParams.get('table');
     if (req.method === 'POST') {
       const form = await req.formData();
       const action = form.get('action');
-      const t = declared.find((x) => x.name === form.get('table'));
+      const t = discovered.find((x) => x.name === form.get('table'));
       if (!t?.writable)
         return page('datastore', chrome(property, 'store',
           '<p>✗ table is read-only</p>'), 403);
@@ -79,21 +91,24 @@ export default async function handler(req, ctx) {
         location: `/admin/store?property=${encodeURIComponent(property)}&table=${encodeURIComponent(t.name)}` } });
     }
     if (!tableName) {
-      const rows = declared.map((t) => {
+      const rows = discovered.map((t) => {
         let count = '?';
         try {
           count = db.query(`SELECT COUNT(*) c FROM ${ident(t.name)}`)
             .get().c;
         } catch { count = 'missing'; }
+        const ncols = db.query(`PRAGMA table_info(${ident(t.name)})`)
+          .all().length;
         return `<tr><td><a href="/admin/store?property=${esc(property)}&table=${esc(t.name)}">${esc(t.name)}</a></td>`
-          + `<td>${count}</td><td>${t.writable ? '✎ writable' : '🔒 read-only'}</td></tr>`;
+          + `<td>${esc(t.kind)}</td><td>${ncols}</td><td>${count}</td>`
+          + `<td>${t.writable ? '✎ writable' : '🔒 read-only'}</td></tr>`;
       }).join('');
       return page('datastore', chrome(property, 'store',
-        `<table><tr><th>table</th><th>rows</th><th>access</th></tr>${rows}</table>`));
+        `<table><tr><th>table</th><th>kind</th><th>columns</th><th>rows</th><th>access</th></tr>${rows}</table>`));
     }
-    const t = declared.find((x) => x.name === tableName);
+    const t = discovered.find((x) => x.name === tableName);
     if (!t) return page('datastore', chrome(property, 'store',
-      '<p>✗ table not declared</p>'), 404);
+      '<p>✗ no such table in discovered schema</p>'), 404);
     const cols = db.query(`PRAGMA table_info(${ident(t.name)})`).all();
     const hide = new Set(t.hide_columns || []);
     const visible = cols.filter((c) => !hide.has(c.name));

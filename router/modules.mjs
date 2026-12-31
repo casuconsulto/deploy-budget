@@ -68,12 +68,14 @@ import { createLogger } from './log-producer.mjs';
 // name -> enrolled property name (casu logs enroll). modules not
 // listed log local only until enrolled; never invent a token.
 export const LOG_PROPERTY = {
+  admin: 'estate-admin',
   affect: 'affect-api', agenda: 'agenda', aohell: 'aohell',
   blog: 'blog', 'blog-web': 'blog-shell', cads: 'cads',
   casu: 'casu', daily: 'daily', dashboard: 'dashboard',
   digest: 'digest-api', discourse: 'discourse', hub: 'projects-hub',
   music: 'music', paste: 'paste', player: 'player-prod',
   ransom: 'ransom', registry: 'registry', rng: 'rng',
+  store: 'estate-store', 'switch-writer': 'switch-writer',
   tasks: 'tasks', themes: 'themes',
 };
 // host events forwarded central per tenant; unlisted stay local.
@@ -150,9 +152,15 @@ export function validateManifest(m, dirName) {
     if (!pt || typeof pt.name !== 'string' || !pt.name)
       bad('injection_points[] needs name');
   if (m.store !== undefined) {
-    if (!m.store || !Array.isArray(m.store.tables))
-      bad('store.tables required');
-    for (const t of m.store.tables)
+    // store.db names the sqlite file; tables are discovered live
+    // from its schema (phpmyadmin prior art, oz 2026-12-30).
+    // store.tables[] is only the writable/hide_columns overlay.
+    if (!m.store || typeof m.store !== 'object')
+      bad('store must be an object');
+    if (m.store.tables !== undefined
+        && !Array.isArray(m.store.tables))
+      bad('store.tables overlay must be an array');
+    for (const t of m.store.tables || [])
       if (!t || typeof t.name !== 'string') bad('store.tables[] needs name');
   }
   if (m.admin !== undefined && (!m.admin

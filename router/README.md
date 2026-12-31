@@ -328,8 +328,11 @@ admin (`modules/admin`) and store (`modules/store`) are
 separate modules: /admin generic admin from vendored
 per-property extensions (`admin.extension` in property
 manifest, host-mediated load), /admin/store sqlite explorer
-over declared `store.tables` (read-only default, writable
-declared, hide_columns never displayed). oz-session auth,
+over schema discovered live from sqlite_master + pragma
+table_info — phpmyadmin is the prior art (oz, 2026-12-30);
+declared `store.tables` is only the writable/hide_columns
+safety overlay, never the source of tables (read-only
+default, hide_columns never displayed). oz-session auth,
 mutations audited to data-dir admin-audit.jsonl, values never
 logged. router intercepts /admin* before tenant dispatch;
 property from ?property= or host declaration. mounts:
