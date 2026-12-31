@@ -14348,6 +14348,45 @@
      }
     }
    ]
+  },
+  "delegate": {
+   "label": "delegate",
+   "source_dir": "~/workspace/delegate",
+   "notes": "delegate communication+discovery infra (spec delegate-system.md). master vs delegate is role (oz 2026-12-31); canonical OG master = ec2 instance, tailnet-only 100.108.3.61:47834, no public surface, no preview/dev environment (enrolled agents poll it; discovery scan 60s). js port 2026-12-31 (oz python->js, prod-direct): bun js/core+discovery+server + deploy/run_master.mjs (delegate 13c7b2e), delegate/master@prod resident dedicated ec2; parity routes/auth scopes/state.json (differential 29 cases 0 diffs vs python, cross-runtime state resume both ways, flyusa-32 enrollment preserved live); python package + deploy/*.py + delegate-master.service.pre-js-port kept on box rollback (same env/state); jobs pattern layer python-only, not mounted by standalone unit; operator tools approve/health/smoke .mjs. cloudzy: no copy ever (ec2 only); scan probes tailnet peers generically, cloud peer vanishing needs no code change here \u2014 casu delegate cloudzy host checks are the removal points (STATUS.md).",
+   "components": [
+    {
+     "name": "master",
+     "kind": "service",
+     "source_dir": "~/workspace/delegate",
+     "auth": {
+      "mode": "bearer-scoped",
+      "surfaces": [
+       {
+        "host": "100.108.3.61:47834"
+       }
+      ]
+     },
+     "lazy": {
+      "mode": "always-on",
+      "evidence": "enrolled agents poll inbox + 60s tailscale discovery scan; tailnet-only control plane, bun rss ~11mb at deploy",
+      "cap_mb": 48,
+      "reason": "agent inbox polling + discovery scan; resident prod"
+     },
+     "environments": {
+      "prod": {
+       "host": null,
+       "placement": {
+        "pool": "dedicated",
+        "host": "ec2",
+        "unit": "delegate-master",
+        "dir": "/home/ubuntu/delegate-master",
+        "earned": "agent inbox polling + discovery scan; resident prod"
+       },
+       "tenancy": "resident"
+      }
+     }
+    }
+   ]
   }
  }
 }
