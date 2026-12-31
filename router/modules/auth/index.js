@@ -569,6 +569,16 @@ function handleAuthorize(c, req, url, session) {
   const allowed = JSON.parse(client.allowed_scopes);
   for (const s of scopes)
     if (s !== 'openid' && !scopeAllowed(allowed, s)) return fail('invalid_scope');
+  if (session && q.get('prompt') === 'login'
+      && nowS() - session.created_at > 60) {
+    // fresh ceremony required (minter/consent step-up seam):
+    // bounce through login, which mints a new session; the
+    // return authorize drops prompt to avoid a loop.
+    const next = new URLSearchParams(q);
+    next.delete('prompt');
+    return respond(303, '', 'text/plain', { location:
+      `/login?next=${encodeURIComponent('/authorize?' + next)}` });
+  }
   if (!session) {
     if (q.get('prompt') === 'none') return fail('login_required');
     const next = `/authorize?${q.toString()}`;

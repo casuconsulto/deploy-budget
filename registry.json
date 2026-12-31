@@ -119,6 +119,12 @@
             "generate_if_absent": true
           }
         ]
+      },
+      "auth": {
+        "mode": "unified-auth",
+        "client_id": "estate-admin",
+        "scopes": "estate:admin:read estate:admin:write estate:store:read estate:store:write",
+        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
       }
     },
     "paste": {
@@ -154,14 +160,10 @@
       "preview_mode": "manual",
       "notes": "promoted 2026-12-28 (oz go): pastebin module in the one-process bun estate, host_dispatch manifest in deploy-budget router/modules/paste, code tree /home/ubuntu/paste synced from casu-paste, sqlite data/paste.db, no own unit (host-router process serves it; rollback = remove manifest/revert router unit, store stays). dpaste dialect native + hastebin/ix shims, burn, slugs, scoped tokens hashed at rest: tcpbot create-only, tacitus create+manage, minted on box into mode-600 env files. og identity /og.png 1200x630 generic, paste views never unfurl title/content. passcode login shares CASU_UI passcode hash; per-host passkey owed (spec casu-paste slice 2 residual). api face api.casuconsulto.click/paste/* rewrites to lazy tenant segment.",
       "auth": {
-        "mode": "passcode+scoped-tokens",
-        "surfaces": [
-          {
-            "host": "paste.casuconsulto.click",
-            "store": "/home/ubuntu/paste/data/paste.db",
-            "status_url": "https://paste.casuconsulto.click/healthz"
-          }
-        ]
+        "mode": "unified-auth",
+        "client_id": "paste",
+        "scopes": "paste:pastes:create paste:pastes:manage",
+        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
       },
       "lazy": {
         "mode": "lazy-module",
@@ -1271,6 +1273,12 @@
         "evidence": "vercel-shim node tenant, shared runtime",
         "idle_eviction": "10-15m",
         "cap_mb": 12
+      },
+      "auth": {
+        "mode": "unified-auth",
+        "client_id": "dashboard-legacy",
+        "scopes": "dashboard:legacy:read dashboard:legacy:write",
+        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
       }
     },
     "wordspace": {
@@ -1965,7 +1973,8 @@
               "requirements.txt",
               "tunes-add.service",
               "README.md",
-              "catalog_artists.json"
+              "catalog_artists.json",
+              "oidc_auth.py"
             ],
             "dst": ""
           }
@@ -2026,6 +2035,12 @@
         "evidence": "tunes-add ingest bursts; foot 40",
         "idle_eviction": "10-15m",
         "cap_mb": 32
+      },
+      "auth": {
+        "mode": "unified-auth",
+        "client_id": "pond",
+        "scopes": "pond:queue:read pond:queue:write pond:library:write",
+        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
       }
     },
     "themes": {
@@ -2260,6 +2275,12 @@
         "evidence": "vercel-shim node tenant, shared runtime",
         "idle_eviction": "10-15m",
         "cap_mb": 12
+      },
+      "auth": {
+        "mode": "unified-auth",
+        "client_id": "music",
+        "scopes": "music:notes:read music:notes:write",
+        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
       }
     },
     "markus-mirror": {
@@ -3939,6 +3960,12 @@
         "evidence": "static frontend + api L cap20 (wave3 cap40 ceiling; measured host pss 20mb total with ransom prod+aohell preview resident, est module 62kb, coverage sql-aggregated+cached; cap20/env lets prod+preview co-reside under hot75) ec2 tenant, render K subprocess worker peak 49mb maxrss 14-word, chunked dsp; foot was 218",
         "idle_eviction": "10-15m",
         "cap_mb": 20
+      },
+      "auth": {
+        "mode": "unified-auth",
+        "client_id": "ransom",
+        "scopes": "ransom:corpus:read ransom:say:use ransom:flag:write",
+        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
       }
     },
     "aohell": {
@@ -4483,6 +4510,12 @@
         "evidence": "python api tenant; foot 74 env pair, cold",
         "idle_eviction": "10-15m",
         "cap_mb": 12
+      },
+      "auth": {
+        "mode": "unified-auth",
+        "client_id": "tasks",
+        "scopes": "tasks:tasks:read tasks:tasks:write tasks:dispatch:send",
+        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
       }
     },
     "registry": {
@@ -4778,6 +4811,12 @@
         "mode": "static",
         "evidence": "static frontend sync set; relay is separate entry",
         "cap_mb": 0
+      },
+      "auth": {
+        "mode": "unified-auth",
+        "client_id": "hardchats",
+        "scopes": "hardchats:irc:read hardchats:irc:write hardchats:accounts:admin",
+        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
       }
     },
     "player-api": {
@@ -6321,6 +6360,12 @@
         "evidence": "static frontend + node api; tunes/player foot 425 group",
         "idle_eviction": "10-15m",
         "cap_mb": 35
+      },
+      "auth": {
+        "mode": "unified-auth",
+        "client_id": "tunes",
+        "scopes": "tunes:player:read tunes:player:write tunes:command:send",
+        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
       }
     },
     "ssr-host": {
@@ -6440,27 +6485,10 @@
     },
     "infra": {
       "auth": {
-        "mode": "passkey+passcode",
-        "surfaces": [
-          {
-            "host": "infra.casuconsulto.click",
-            "store": "/srv/projects/casu-auth/passkeys.json",
-            "status_url": "https://infra.casuconsulto.click/api/auth",
-            "passkey_url": "https://infra.casuconsulto.click/api/auth/passkey"
-          },
-          {
-            "host": "infra.preview.casuconsulto.click",
-            "store": "/srv/preview/infra/passkeys.json",
-            "status_url": "https://infra.preview.casuconsulto.click/api/auth",
-            "passkey_url": "https://infra.preview.casuconsulto.click/api/auth/passkey"
-          },
-          {
-            "host": "infra.dev.casuconsulto.click",
-            "store": "/srv/dev/infra/passkeys.json",
-            "status_url": "https://infra.dev.casuconsulto.click/api/auth",
-            "passkey_url": "https://infra.dev.casuconsulto.click/api/auth/passkey"
-          }
-        ]
+        "mode": "unified-auth",
+        "client_id": "infra",
+        "scopes": "infra:panel:read infra:panel:write infra:actions:run",
+        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
       },
       "manifest_version": 1,
       "label": "infra",
@@ -6495,8 +6523,6 @@
           "url": "https://infra.preview.casuconsulto.click/login",
           "contains": [
             "casu admin panel \u2014 login",
-            "unlock with passkey",
-            "enroll passkey on this device",
             "og:image",
             "twitter:card",
             "manifest.webmanifest"
@@ -6699,8 +6725,6 @@
           "url": "https://infra.dev.casuconsulto.click/login",
           "contains": [
             "casu admin panel \u2014 login",
-            "unlock with passkey",
-            "enroll passkey on this device",
             "og:image",
             "twitter:card",
             "manifest.webmanifest",
@@ -6852,8 +6876,6 @@
           "url": "https://infra.casuconsulto.click/login",
           "contains": [
             "casu admin panel \u2014 login",
-            "unlock with passkey",
-            "enroll passkey on this device",
             "og:image",
             "twitter:card",
             "manifest.webmanifest"
@@ -6892,7 +6914,8 @@
         "sync_sets": [
           {
             "src": [
-              "preview-dist/"
+              "preview-dist/",
+              "scripts/oidc_client.py"
             ],
             "dst": "dist/preview-dist",
             "delete": true
@@ -7135,7 +7158,8 @@
               "src/logs.js",
               "src/queue.js",
               "src/egress-proxy.js",
-              "src/progress.js"
+              "src/progress.js",
+              "src/oidc.js"
             ],
             "dst": "src"
           },
@@ -7230,7 +7254,8 @@
               "src/logs.js",
               "src/queue.js",
               "src/egress-proxy.js",
-              "src/progress.js"
+              "src/progress.js",
+              "src/oidc.js"
             ],
             "dst": "src"
           },
@@ -7306,14 +7331,10 @@
       "preview_mode": "manual",
       "notes": "deny-default egress proxy slice1 2026-12-30 (spec egress-proxy): casu server module surface api.casuconsulto.click/casu/egress/, shared casu tree/unit with casu-api (token at /casu/.deploy-token), store /home/ubuntu/casu/egress.json mode600, no seed grants, grant creation oz web tap only, cli never grants. rollback revert+redeploy casu-api/host-router, store survives.",
       "auth": {
-        "mode": "passcode",
-        "surfaces": [
-          {
-            "host": "api.casuconsulto.click",
-            "store": "/home/ubuntu/casu/egress.json",
-            "status_url": "https://api.casuconsulto.click/casu/egress/health"
-          }
-        ]
+        "mode": "unified-auth",
+        "client_id": "egress",
+        "scopes": "egress:grants:read egress:grants:write",
+        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
       },
       "lazy": {
         "mode": "lazy-module",
@@ -7367,7 +7388,8 @@
               "src/errors.js",
               "src/logs.js",
               "src/queue.js",
-              "src/egress-proxy.js"
+              "src/egress-proxy.js",
+              "src/oidc.js"
             ],
             "dst": "src"
           },
@@ -7731,13 +7753,10 @@
     },
     "harness-gate": {
       "auth": {
-        "mode": "passkey+passcode",
-        "surfaces": [
-          {
-            "host": "harness.casuconsulto.click",
-            "store": "/home/ubuntu/harness-gate/passkeys.json"
-          }
-        ]
+        "mode": "unified-auth",
+        "client_id": "harness",
+        "scopes": "harness:shell:use harness:approvals:write",
+        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
       },
       "manifest_version": 1,
       "label": "harness-gate",
@@ -7756,7 +7775,6 @@
           "url": "https://harness.casuconsulto.click/login",
           "contains": [
             "343-harness",
-            "unlock with passkey",
             "og:title"
           ]
         },
@@ -7788,7 +7806,7 @@
           {
             "src": [
               "scripts/harness-gate.py",
-              "scripts/preview-server.py"
+              "scripts/oidc_client.py"
             ],
             "dst": "",
             "delete": false
@@ -7934,15 +7952,9 @@
     },
     "approve": {
       "auth": {
-        "mode": "passkey+passcode",
-        "surfaces": [
-          {
-            "host": "approve.casuconsulto.click",
-            "store": "casu-mcp state/passkeys.json (approve-login registry, scope approve)",
-            "passkey_url": "https://mcp.casuconsulto.click/deck-cards/v1/passkey/login/options",
-            "login_options_body": {}
-          }
-        ]
+        "mode": "unified-auth-pending",
+        "client_id": "approve",
+        "notes": "cutover implemented in working tree, blocked on execution-risk go-ahead; signing separate trust domain stays"
       },
       "manifest_version": 1,
       "label": "approve",
@@ -8757,7 +8769,6 @@
           "url": "https://elicit.casuconsulto.click/",
           "contains": [
             "elicit",
-            "passcode",
             "og:image"
           ]
         },
@@ -8786,7 +8797,6 @@
           "url": "https://elicit.dev.casuconsulto.click/",
           "contains": [
             "elicit",
-            "passcode",
             "og:image"
           ]
         },
@@ -8901,7 +8911,8 @@
           },
           {
             "src": [
-              "server/app.py"
+              "server/app.py",
+              "server/oidc_auth.py"
             ],
             "dst": ""
           }
@@ -9008,6 +9019,12 @@
         "evidence": "python tenant; elicit foot 38, 2551 req/24h bursty taps",
         "idle_eviction": "10-15m",
         "cap_mb": 15
+      },
+      "auth": {
+        "mode": "unified-auth",
+        "client_id": "elicit",
+        "scopes": "elicit:sessions:read elicit:sessions:answer",
+        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
       }
     },
     "trackist-projects": {
@@ -9161,6 +9178,12 @@
         "evidence": "projects api tenant under trackist host; dev backend foot 13",
         "idle_eviction": "10-15m",
         "cap_mb": 12
+      },
+      "auth": {
+        "mode": "unified-auth",
+        "client_id": "trackist",
+        "scopes": "trackist:projects:read trackist:projects:write trackist:proposals:accept",
+        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
       }
     },
     "vault": {
@@ -9223,7 +9246,8 @@
           },
           {
             "src": [
-              "server/app.py"
+              "server/app.py",
+              "server/oidc_auth.py"
             ],
             "dst": ""
           }
@@ -9337,6 +9361,12 @@
         "evidence": "auth boundary own unit ec2 wave4: tenant partition proof failed as-is (CFG only set in main(), load_env mutates process environ, identity global; import-as-tenant db() KeyError) so plan fallback own unit, cap12 foot12 measured cloudzy",
         "reason": "auth boundary secret store; shared-host partition proof failed, own unit per plan",
         "cap_mb": 12
+      },
+      "auth": {
+        "mode": "unified-auth",
+        "client_id": "vault",
+        "scopes": "vault:requests:read vault:requests:accept vault:audit:read",
+        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
       }
     },
     "bidipoqo": {
@@ -9349,6 +9379,10 @@
         "evidence": "wake spool held; foot 33/pss 8; timer+socket eval wave 4",
         "cap_mb": 15,
         "reason": "wake spool held; foot 33/pss 8; timer+socket eval wave 4"
+      },
+      "auth": {
+        "mode": "passcode+passkey",
+        "notes": "exception: server source box-only, enroll/recover source before cutover"
       }
     },
     "tcpbot": {
@@ -9592,13 +9626,10 @@
     },
     "pentest": {
       "auth": {
-        "mode": "passkey+passcode",
-        "surfaces": [
-          {
-            "host": "pentest.preview.casuconsulto.click",
-            "store": "/srv/projects/phone-pentest-preview/data/passkeys.json"
-          }
-        ]
+        "mode": "unified-auth",
+        "client_id": "pentest-preview",
+        "scopes": "pentest:lab:use pentest:findings:write",
+        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
       },
       "manifest_version": 1,
       "label": "pentest",
@@ -10005,15 +10036,10 @@
       "preview_host": "wanderlust-private.casuconsulto.click",
       "preview_mode": "manual",
       "auth": {
-        "mode": "passkey+passcode",
-        "surfaces": [
-          {
-            "host": "wanderlust-private.casuconsulto.click",
-            "store": "/home/ubuntu/wanderlust-private/data/passkeys.json",
-            "status_url": "https://wanderlust-private.casuconsulto.click/api/auth",
-            "passkey_url": "https://wanderlust-private.casuconsulto.click/api/auth/passkey"
-          }
-        ]
+        "mode": "unified-auth",
+        "client_id": "wanderlust-private",
+        "scopes": "wanderlust:private:read",
+        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
       },
       "notes": "private real-data instance (oz chose slice dec 26 2026): authenticated passcode+passkey, demo off, real apple health hourly buckets + timeline segments in db outside staged app dir; coordinates never stored. public preview (wanderlust entry) stays synthetic; canonical wanderlust.casuconsulto.click flip is a separate oz decision, this flat private host is not it. socket-activated idle exit 10m on ec2 :8150 (8148 is lazy python host tenant port there). backup route for data/ owed by name.",
       "verify_urls": [
@@ -10607,21 +10633,10 @@
         }
       ],
       "auth": {
-        "mode": "passkey+passcode",
-        "surfaces": [
-          {
-            "host": "go.casuconsulto.click",
-            "store": "/home/ubuntu/go/data/passkeys.json",
-            "status_url": "https://go.casuconsulto.click/api/auth",
-            "passkey_url": "https://go.casuconsulto.click/api/auth/passkey"
-          },
-          {
-            "host": "go.preview.casuconsulto.click",
-            "store": "/home/ubuntu/go-preview/data/passkeys.json",
-            "status_url": "https://go.preview.casuconsulto.click/api/auth",
-            "passkey_url": "https://go.preview.casuconsulto.click/api/auth/passkey"
-          }
-        ]
+        "mode": "unified-auth",
+        "client_id": "go",
+        "scopes": "go:links:create go:links:read go:links:manage",
+        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
       },
       "preview_service": {
         "ssh_host": "ubuntu@54.204.96.124",
@@ -10945,8 +10960,7 @@
           "url": "https://dashboard-grammar.preview.casuconsulto.click/login",
           "contains": [
             "dashboard grammar",
-            "og:image",
-            "use passkey"
+            "og:image"
           ]
         },
         {
@@ -10970,21 +10984,10 @@
         }
       ],
       "auth": {
-        "mode": "username+passcode+passkey (oz: existing dashboard passcode via auth bridge + local bootstrap verifier; passkey enroll on canonical rp)",
-        "surfaces": [
-          {
-            "host": "dashboard.casuconsulto.click",
-            "store": "/home/ubuntu/dashboard-grammar/data/store.json",
-            "status_url": "https://dashboard.casuconsulto.click/healthz",
-            "passkey_url": "https://dashboard.casuconsulto.click/api/passkey/options"
-          },
-          {
-            "host": "dashboard-grammar.preview.casuconsulto.click",
-            "store": "/home/ubuntu/dashboard-grammar-preview/data/store.json",
-            "status_url": "https://dashboard-grammar.preview.casuconsulto.click/healthz",
-            "passkey_url": "https://dashboard-grammar.preview.casuconsulto.click/api/passkey/options"
-          }
-        ]
+        "mode": "unified-auth",
+        "client_id": "dashboard",
+        "scopes": "dashboard:tenant:*:read dashboard:tenant:*:write dashboard:builder:use dashboard:tenants:admin",
+        "notes": "unified auth slice 2 cutover; passcode door removed, oz-session no longer accepted"
       },
       "preview_service": {
         "ssh_host": "ubuntu@54.204.96.124",
