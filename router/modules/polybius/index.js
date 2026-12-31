@@ -21,6 +21,50 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;',
     '"': '&quot;', "'": '&#39;' }[c]));
 
+// polybius's own og identity (oz 2026-12-31: unfurlers were
+// inheriting the generic casuconsulto front-page/auth og
+// because unauthenticated / redirected to auth before any
+// og tags were served). public landing below carries these
+// tags; no log data is exposed unauthenticated.
+const OG_TAGS = `<meta property="og:type" content="website">
+<meta property="og:site_name" content="polybius">
+<meta property="og:title" content="polybius — central log viewer">
+<meta property="og:description" content="one stream of all structured events, filterable by property, level, kind, and object fields.">
+<meta property="og:url" content="https://polybius.casuconsulto.click/">
+<meta property="og:image" content="https://polybius.casuconsulto.click/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="polybius — central structured log viewer; error, warning, and info levels marked by shape and label">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="polybius — central log viewer">
+<meta name="twitter:description" content="one stream of all structured events, filterable by property, level, kind, and object fields.">
+<meta name="twitter:image" content="https://polybius.casuconsulto.click/og.png">`;
+
+function landing() {
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>polybius — central log viewer</title>
+<meta name="description" content="structured log browser over polybius central: filter by property, level, kind, time, and fields.*">
+${OG_TAGS}
+<style>body{font:15px/1.5 system-ui,sans-serif;margin:1em auto;max-width:1100px;padding:0 1em}
+@media (prefers-color-scheme:dark){body{background:#111;color:#eee}}</style>
+</head><body>
+<header><h1>▸ polybius</h1>
+<p>central structured logs · one stream, filterable by property,
+level, kind, time, and object fields.</p>
+<p>▲ error · ◆ warning · ▶ info — shape and label, never color alone.</p>
+<p><a href="/auth/login">log in</a> (unified auth, logs:read scope)</p>
+</header>
+<footer><p>source central · retention info 30d, warning/error 180d ·
+empty, unavailable, and partial are distinct states ·
+consult: casu logs problems</p></footer>
+</body></html>`;
+  return new Response(html, { headers: {
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'public, max-age=300' } });
+}
+
 function polybiusOidc(ctx) {
   return oidcConfig(ctx, {
     clientId: 'polybius',
@@ -148,10 +192,7 @@ async function shell(req, ctx, session) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>polybius — central log viewer</title>
 <meta name="description" content="structured log browser over polybius central: filter by property, level, kind, time, and fields.*">
-<meta property="og:title" content="polybius — central log viewer">
-<meta property="og:description" content="one stream of all structured events, filterable by property, level, kind, and object fields.">
-<meta property="og:image" content="https://polybius.casuconsulto.click/og.png">
-<meta name="twitter:card" content="summary_large_image">
+${OG_TAGS}
 <style>body{font:15px/1.5 system-ui,sans-serif;margin:1em auto;max-width:1100px;padding:0 1em}
 @media (prefers-color-scheme:dark){body{background:#111;color:#eee}}</style>
 </head><body>
@@ -188,11 +229,16 @@ export default async function handler(req, ctx) {
   }
   if (p === '/auth/callback') return handleCallback(req, ctx, oidc);
   if (p === '/auth/logout') return endSession(req, oidc, '/');
+  if (p === '/auth/login')
+    return beginLogin(oidc, { returnTo: '/' });
   const session = await liveSession(req, ctx, oidc);
   if (!session || !requireScope(session, 'logs:read')) {
     if (p.startsWith('/api/'))
       return json(401, { ok: false,
-        error: 'logs:read scope required', login: '/' });
+        error: 'logs:read scope required', login: '/auth/login' });
+    // public landing carries polybius og tags so unfurlers
+    // don't inherit the auth/front-page og via redirect.
+    if (p === '/' && req.method === 'GET') return landing();
     return beginLogin(oidc, {
       returnTo: url.pathname + url.search });
   }

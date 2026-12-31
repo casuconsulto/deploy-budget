@@ -27,8 +27,8 @@ export default {
     },
   },
   hosts: ['polybius.casuconsulto.click'],
-  paths: ['/', '/healthz', '/og.png', '/auth/callback',
-    '/auth/logout', '/api/logs/query'],
+  paths: ['/', '/healthz', '/og.png', '/auth/login',
+    '/auth/callback', '/auth/logout', '/api/logs/query'],
   operations: [
     {
       name: 'polybius.query',
