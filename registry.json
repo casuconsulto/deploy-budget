@@ -11784,11 +11784,12 @@
   },
   "bidipoqo": {
    "label": "bidipoqo",
-   "notes": "wave0 reconcile 2026-12-23: ec2 unit bidipoqo; source box-only /home/ubuntu/bidipoqo, enroll or accept source-missing wave4 slice A cap15 applied 2026-12-25: drop-in MemoryHigh15/Max80/SwapMax48 + arena2; fresh foot38, capped pss15.1. socket demotion evaluated: bridge SSE stream held long-lived + wake spool, stays A. rollback remove drop-in + daemon-reload + restart. [placement verified 2026-12-28: placed — ec2 unit bidipoqo active; manual preview_mode retained, no driver service spec.] | exception: server source box-only, enroll/recover before cutover | wave4+reconcile final 2026-12-31 (oz go full migration): hosting named ec2 (unit verified live ec2, no cloudzy copy running).",
+   "notes": "wave0 reconcile 2026-12-23: ec2 unit bidipoqo; source box-only /home/ubuntu/bidipoqo, enroll or accept source-missing wave4 slice A cap15 applied 2026-12-25: drop-in MemoryHigh15/Max80/SwapMax48 + arena2; fresh foot38, capped pss15.1. socket demotion evaluated: bridge SSE stream held long-lived + wake spool, stays A. rollback remove drop-in + daemon-reload + restart. [placement verified 2026-12-28: placed — ec2 unit bidipoqo active; manual preview_mode retained, no driver service spec.] | exception: server source box-only, enroll/recover before cutover | wave4+reconcile final 2026-12-31 (oz go full migration): hosting named ec2 (unit verified live ec2, no cloudzy copy running). | js port 2026-12-31 (oz python->js, prod-direct): bun service/app.mjs+passkey.mjs (~/workspace/wake-trigger/service) unit bidipoqo 127.0.0.1:8004 api.casuconsulto.click/bidipoqo, bidipoqo/bidipoqo@prod resident dedicated ec2 (bridge sse held, no preview/dev environment); parity routes/passcode+per-host-rp passkey/machine+bridge bearer/sse pending/chain aggregation/sqlite/manifest handler outputs/cors/env; canonical+ed25519 sig+session byte-identical vs python; python app.py/passkey.py+venv+bidipoqo.service.pre-js-port kept on box rollback; bun caps drop-in 15/80 -> 48/128 (rss ~5-7mb at deploy); source enrolled from wake-trigger repo (was box-only note).",
    "components": [
     {
      "name": "bidipoqo",
      "kind": "service",
+     "source_dir": "~/workspace/wake-trigger/service",
      "auth": {
       "mode": "passcode+passkey",
       "surfaces": [
@@ -11799,9 +11800,9 @@
      },
      "lazy": {
       "mode": "always-on",
-      "evidence": "wake spool held; foot 33/pss 8; timer+socket eval wave 4",
-      "cap_mb": 15,
-      "reason": "wake spool held; foot 33/pss 8; timer+socket eval wave 4"
+      "evidence": "bridge sse stream held long-lived + wake spool; bun rss ~5-7mb at deploy, cap raised for bun floor",
+      "cap_mb": 48,
+      "reason": "bridge sse stream held long-lived + wake spool; resident prod"
      },
      "environments": {
       "prod": {
@@ -11809,7 +11810,7 @@
        "placement": {
         "pool": "dedicated",
         "host": "ec2",
-        "earned": "wake spool held; foot 33/pss 8; timer+socket eval wave 4"
+        "earned": "bridge sse stream held long-lived + wake spool; resident prod"
        },
        "tenancy": "resident"
       }
