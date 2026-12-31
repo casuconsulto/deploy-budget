@@ -1601,7 +1601,7 @@
       "verify_urls": [
         "https://trackist.casuconsulto.click/"
       ],
-      "notes": "toggle shell project (dec 12 2026, second after rng): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/trackist/, player/tracker/song-id stay api/song for og injection, fonts/chiptunes shell static); html/css/js/assets live in prod ingest bundle (project trackist) + preview_set. source build dir has no .vercel linkage; driver copies it from vercel_link_dir. switch slug trackist via driver/switch.py. docs/toggle.md DEC 21 2026 fix (oz: every track fails): canonical ssr bundle never contained chiptunes/ (47mb), fonts/ (36mb), demo.xrns \u2014 bundle cap 50mb, so all module/font fetches 404'd on canonical while preview worked. service channel now syncs those to /srv/canonical-statics/trackist and caddy handles /chiptunes/* /fonts/* /demo.xrns /.deploy-token there; shell stays ssr bundle. tracker alias same shape. DEC 23 2026 oz ruling: trackist-projects is part of trackist, not its own canonical subdomain; public api = trackist host /api/projects/* (+/api/session,/login), preview equivalent trackist.preview... via preview-server proxy to :8141, canonical caddy handle LIVE dec 23 2026 flip (service deploy + canonical frontend bundle with same-origin base, same move; casu/mcp/backend defaults canonical). | wave2 2026-12-31: preview service ec2 :8010, explicit trackist.preview dns ec2; canonical service/statics still cloudzy (wave3). | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; canonical+tracker ec2, api -> dev-trackist-projects :8141 ec2, statics /srv/canonical-statics/trackist",
+      "notes": "toggle shell project (dec 12 2026, second after rng): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/trackist/, player/tracker/song-id stay api/song for og injection, fonts/chiptunes shell static); html/css/js/assets live in prod ingest bundle (project trackist) + preview_set. source build dir has no .vercel linkage; driver copies it from vercel_link_dir. switch slug trackist via driver/switch.py. docs/toggle.md DEC 21 2026 fix (oz: every track fails): canonical ssr bundle never contained chiptunes/ (47mb), fonts/ (36mb), demo.xrns \u2014 bundle cap 50mb, so all module/font fetches 404'd on canonical while preview worked. service channel now syncs those to /srv/canonical-statics/trackist and caddy handles /chiptunes/* /fonts/* /demo.xrns /.deploy-token there; shell stays ssr bundle. tracker alias same shape. DEC 23 2026 oz ruling: trackist-projects is part of trackist, not its own canonical subdomain; public api = trackist host /api/projects/* (+/api/session,/login), preview equivalent trackist.preview... via preview-server proxy to :8141, canonical caddy handle LIVE dec 23 2026 flip (service deploy + canonical frontend bundle with same-origin base, same move; casu/mcp/backend defaults canonical). | wave2 2026-12-31: preview service ec2 :8010, explicit trackist.preview dns ec2; canonical service/statics still cloudzy (wave3). | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; canonical+tracker ec2, api -> dev-trackist-projects :8141 ec2, statics /srv/canonical-statics/trackist | js port 2026-12-31 (oz python->js): bun preview server, preview/dev socket-activated on-demand tenants idle-exit 10m, prod resident; cloudzy duplicates retired (stop+disable, trees kept until cloudzy dies); python kept beside js as rollback (unit .pre-js-port backups on ec2).",
       "canonical_host": "trackist.casuconsulto.click",
       "preview_label": "trackist",
       "switch_slug": "trackist",
@@ -1731,15 +1731,15 @@
           "material-bindings.css",
           "themes-material.css"
         ],
-        "server_file": "tools/preview-server.py",
+        "server_file": "tools/preview-server.js",
         "unit": {
           "name": "preview-trackist",
-          "description": "trackist dev preview (cloudzy preview environment)",
+          "description": "trackist preview environment (ec2, js, socket-activated idle exit 10m)",
           "user": "ubuntu",
           "working_directory": "/srv/preview/trackist",
           "exec_start": [
-            "/usr/bin/python3",
-            "/srv/preview/trackist/preview-server.py",
+            "/home/ubuntu/.bun/bin/bun",
+            "/srv/preview/trackist/preview-server.js",
             "--root",
             "/srv/preview/trackist/dist",
             "--port",
@@ -1751,11 +1751,15 @@
             "--host-prefix",
             "trackist.preview.casuconsulto.click="
           ],
-          "restart": "on-failure"
+          "restart": "on-failure",
+          "enable": false,
+          "restart_service": false,
+          "environment": [
+            "IDLE_EXIT_SECONDS=600"
+          ]
         },
         "verify_urls": [
           "https://preview.casuconsulto.click/trackist/player/carter-dead-feelings",
-          "https://cloud.casuconsulto.click/preview/trackist/player/carter-dead-feelings",
           "https://trackist.preview.casuconsulto.click/player/carter-dead-feelings"
         ],
         "verify_checks": [
@@ -1776,7 +1780,13 @@
             "url": "https://trackist.preview.casuconsulto.click/api/projects",
             "expect_status": 401
           }
-        ]
+        ],
+        "socket": {
+          "name": "preview-trackist",
+          "description": "trackist preview socket activation (idle exit 10m)",
+          "listen": "127.0.0.1:8010",
+          "sudo": true
+        }
       },
       "preview_set": [
         "BUILD_VERSION.txt",
@@ -1886,12 +1896,31 @@
           "make_icons.py",
           "soundcloud-meta.json"
         ],
-        "server_file": "tools/preview-server.py",
+        "server_file": "tools/preview-server.js",
         "unit": {
           "name": "preview-player",
-          "install": false,
+          "description": "player/tunes preview environment (ec2, js, socket-activated idle exit 10m)",
+          "user": "ubuntu",
+          "working_directory": "/srv/preview/player",
+          "environment": [
+            "MALLOC_ARENA_MAX=2",
+            "IDLE_EXIT_SECONDS=600"
+          ],
+          "exec_start": [
+            "/home/ubuntu/.bun/bin/bun",
+            "/srv/preview/player/preview-server.js",
+            "--root",
+            "/srv/preview/player/dist",
+            "--port",
+            "8012"
+          ],
+          "restart": "on-failure",
+          "restart_sec": 3,
+          "memory_high_mb": 64,
+          "memory_max_mb": 128,
+          "sudo": true,
           "enable": false,
-          "restart_service": true
+          "restart_service": false
         },
         "verify_urls": [
           "https://tunes.preview.casuconsulto.click/",
@@ -1917,13 +1946,20 @@
             "required": true,
             "generate_if_absent": true
           }
-        ]
+        ],
+        "socket": {
+          "name": "preview-player",
+          "description": "player preview socket activation (idle exit 10m)",
+          "listen": "127.0.0.1:8012",
+          "sudo": true
+        }
       },
-      "notes": "toggle middleware project (dec 13 2026): middleware.js asks budget service mode; prod pass-through to functions, preview detours page requests to ssr router. switch slug tunes via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical is tunes-shell switch proxy (prod origin player-prod :8094 cloudzy, preview :8012); switch keeps preview. this entry is preview channel only; prod origin deploys as player-prod service, shell as tunes-shell service. middleware.js/vercel.json retired artifacts (rewrites now in player-prod.js). | wave4+reconcile final 2026-12-31 (oz go full migration): preview-player ec2 :8012 capped MemoryHigh40/Max80, tree exact-copied cloudzy token-hash matched, tunes.preview explicit dns ec2, shell preview origin http://127.0.0.1:8012; cloudzy unit stopped post-flip (rollback dns+restart).",
+      "notes": "toggle middleware project (dec 13 2026): middleware.js asks budget service mode; prod pass-through to functions, preview detours page requests to ssr router. switch slug tunes via driver/switch.py. docs/toggle.md DEC 18 2026 vercel exit: canonical is tunes-shell switch proxy (prod origin player-prod :8094 cloudzy, preview :8012); switch keeps preview. this entry is preview channel only; prod origin deploys as player-prod service, shell as tunes-shell service. middleware.js/vercel.json retired artifacts (rewrites now in player-prod.js). | wave4+reconcile final 2026-12-31 (oz go full migration): preview-player ec2 :8012 capped MemoryHigh40/Max80, tree exact-copied cloudzy token-hash matched, tunes.preview explicit dns ec2, shell preview origin http://127.0.0.1:8012; cloudzy unit stopped post-flip (rollback dns+restart). | js port 2026-12-31 (oz python->js): bun preview server, preview/dev socket-activated on-demand tenants idle-exit 10m, prod resident; cloudzy duplicates retired (stop+disable, trees kept until cloudzy dies); python kept beside js as rollback (unit .pre-js-port backups on ec2). preview-player memory cap 40/80 -> 64/128 for bun+node ssr worker (idle-evicted).",
       "lazy": {
-        "mode": "static",
-        "evidence": "preview-player unit folds into router; player-prod/api lazy",
-        "cap_mb": 0
+        "mode": "socket-activated",
+        "evidence": "preview-player js socket-activated tenant, idle exit 10m (2026-12-31 js port)",
+        "idle_eviction": "10m",
+        "cap_mb": 128
       }
     },
     "rhymecrafter": {
@@ -2766,7 +2802,8 @@
     },
     "wiki": {
       "channels": [
-        "preview"
+        "preview",
+        "service"
       ],
       "source_dir": "~/workspace/docs-site",
       "deploy_set": [
@@ -2780,7 +2817,7 @@
       "verify_urls": [
         "https://wiki.casuconsulto.click/"
       ],
-      "notes": "docs-site repo, one codebase two faces; wiki face served on box by tools/preview-server.py --mode wiki (dec 20 2026), preview-wiki unit :8014, remote /srv/preview/wiki. canonical wiki.casuconsulto.click caddy routes to same service (was file_server on explorer dist, 404 from staged perms); explorer moved to explorer.preview label. | wave2 2026-12-31: preview-wiki unit ec2 :8164 (8014 taken by archive-proxy), explicit wiki.preview dns ec2; canonical dns still cloudzy, ec2 caddy block ready (wave3 flip). | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; canonical dns ec2",
+      "notes": "docs-site repo, one codebase two faces; wiki face served on box by tools/preview-server.py --mode wiki (dec 20 2026), preview-wiki unit :8014, remote /srv/preview/wiki. canonical wiki.casuconsulto.click caddy routes to same service (was file_server on explorer dist, 404 from staged perms); explorer moved to explorer.preview label. | wave2 2026-12-31: preview-wiki unit ec2 :8164 (8014 taken by archive-proxy), explicit wiki.preview dns ec2; canonical dns still cloudzy, ec2 caddy block ready (wave3 flip). | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; canonical dns ec2 | js port 2026-12-31 (oz python->js): bun preview server, preview/dev socket-activated on-demand tenants idle-exit 10m, prod resident; cloudzy duplicates retired (stop+disable, trees kept until cloudzy dies); python kept beside js as rollback (unit .pre-js-port backups on ec2). wiki prod face split into resident wiki unit :8167 (was served by preview-wiki); caddy wiki.casuconsulto.click -> :8167.",
       "canonical_host": "wiki.casuconsulto.click",
       "preview_label": "wiki",
       "preview_host": "wiki.preview.casuconsulto.click",
@@ -2807,15 +2844,15 @@
           "site.json",
           "vercel.json"
         ],
-        "server_file": "tools/preview-server.py",
+        "server_file": "tools/preview-server.js",
         "unit": {
           "name": "preview-wiki",
-          "description": "wiki face preview+canonical service (docs-site mode=wiki, cloudzy)",
+          "description": "wiki preview environment (docs-site mode=wiki, ec2, js, socket-activated idle exit 10m)",
           "user": "ubuntu",
           "working_directory": "/srv/preview/wiki",
           "exec_start": [
-            "/usr/bin/python3",
-            "/srv/preview/wiki/preview-server.py",
+            "/home/ubuntu/.bun/bin/bun",
+            "/srv/preview/wiki/preview-server.js",
             "--root",
             "/srv/preview/wiki/dist",
             "--port",
@@ -2825,11 +2862,14 @@
             "--prefix",
             "/wiki",
             "--host-prefix",
-            "wiki.preview.casuconsulto.click=",
-            "--host-prefix",
-            "wiki.casuconsulto.click="
+            "wiki.preview.casuconsulto.click="
           ],
-          "restart": "on-failure"
+          "restart": "on-failure",
+          "enable": false,
+          "restart_service": false,
+          "environment": [
+            "IDLE_EXIT_SECONDS=600"
+          ]
         },
         "caddy": {
           "validate": [
@@ -2857,7 +2897,7 @@
               "marker": "wiki.casuconsulto.click {",
               "anchor": "wiki.casuconsulto.click {",
               "position": "before",
-              "text": "wiki.casuconsulto.click {\n\t# wiki face service (dec 20 2026): was file_server on\n\t# /srv/preview/wiki/dist (explorer tree, staged perms 404)\n\treverse_proxy 127.0.0.1:8164 {\n\t\theader_down -X-Robots-Tag\n\t}\n}\n"
+              "text": "wiki.casuconsulto.click {\n\t# wiki face service (dec 20 2026): was file_server on\n\t# /srv/preview/wiki/dist (explorer tree, staged perms 404)\n\treverse_proxy 127.0.0.1:8167 {\n\t\theader_down -X-Robots-Tag\n\t}\n}\n"
             },
             {
               "marker": "@wiki path /wiki /wiki/*",
@@ -2892,17 +2932,68 @@
               "the living wiki"
             ]
           }
-        ]
+        ],
+        "socket": {
+          "name": "preview-wiki",
+          "description": "wiki preview socket activation (idle exit 10m)",
+          "listen": "127.0.0.1:8164",
+          "sudo": true
+        }
       },
       "lazy": {
         "mode": "static",
         "evidence": "preview-wiki unit folds into router",
         "cap_mb": 0
+      },
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/preview/wiki",
+        "sync_sets": [
+          {
+            "src": [
+              "tools/preview-server.js"
+            ],
+            "dst": ""
+          }
+        ],
+        "unit": {
+          "name": "wiki",
+          "description": "wiki prod environment (docs-site mode=wiki, ec2, js, resident; split from preview-wiki 2026-12-31)",
+          "user": "ubuntu",
+          "working_directory": "/srv/preview/wiki",
+          "exec_start": [
+            "/home/ubuntu/.bun/bin/bun",
+            "/srv/preview/wiki/preview-server.js",
+            "--root",
+            "/srv/preview/wiki/dist",
+            "--port",
+            "8167",
+            "--mode",
+            "wiki",
+            "--prefix",
+            "/wiki",
+            "--host-prefix",
+            "wiki.casuconsulto.click="
+          ],
+          "restart": "on-failure",
+          "sudo": true
+        },
+        "verify_urls": [
+          "https://wiki.casuconsulto.click/"
+        ]
       }
     },
     "docs": {
       "channels": [
-        "preview"
+        "preview",
+        "service"
       ],
       "source_dir": "~/workspace/docs-site",
       "deploy_set": [
@@ -2917,7 +3008,7 @@
       "verify_urls": [
         "https://docs.casuconsulto.click/projects/deployment-budget/"
       ],
-      "notes": "docs-site repo; deploy set per its README toggle middleware project (dec 13 2026): middleware.js asks budget service mode; prod pass-through to functions, preview detours page requests to ssr router. switch slug docs via driver/switch.py. docs/toggle.md | wave2 2026-12-31: preview-docs unit ec2 :8011, explicit docs.preview dns ec2; canonical still cloudzy (wave3). | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; canonical dns ec2, rewrite /docs -> :8011",
+      "notes": "docs-site repo; deploy set per its README toggle middleware project (dec 13 2026): middleware.js asks budget service mode; prod pass-through to functions, preview detours page requests to ssr router. switch slug docs via driver/switch.py. docs/toggle.md | wave2 2026-12-31: preview-docs unit ec2 :8011, explicit docs.preview dns ec2; canonical still cloudzy (wave3). | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; canonical dns ec2, rewrite /docs -> :8011 | js port 2026-12-31 (oz python->js): bun preview server, preview/dev socket-activated on-demand tenants idle-exit 10m, prod resident; cloudzy duplicates retired (stop+disable, trees kept until cloudzy dies); python kept beside js as rollback (unit .pre-js-port backups on ec2). docs prod face split into resident docs unit :8015 (was served by preview-docs); caddy docs.casuconsulto.click -> :8015.",
       "canonical_host": "docs.casuconsulto.click",
       "preview_label": "docs",
       "preview_host": "docs.preview.casuconsulto.click",
@@ -2944,15 +3035,15 @@
           "site.json",
           "vercel.json"
         ],
-        "server_file": "tools/preview-server.py",
+        "server_file": "tools/preview-server.js",
         "unit": {
           "name": "preview-docs",
-          "description": "docs dev preview (cloudzy preview environment)",
+          "description": "docs preview environment (ec2, js, socket-activated idle exit 10m)",
           "user": "ubuntu",
           "working_directory": "/srv/preview/docs",
           "exec_start": [
-            "/usr/bin/python3",
-            "/srv/preview/docs/preview-server.py",
+            "/home/ubuntu/.bun/bin/bun",
+            "/srv/preview/docs/preview-server.js",
             "--root",
             "/srv/preview/docs/dist",
             "--port",
@@ -2964,7 +3055,12 @@
             "--host-prefix",
             "docs.preview.casuconsulto.click="
           ],
-          "restart": "on-failure"
+          "restart": "on-failure",
+          "enable": false,
+          "restart_service": false,
+          "environment": [
+            "IDLE_EXIT_SECONDS=600"
+          ]
         },
         "caddy": {
           "validate": [
@@ -2996,7 +3092,6 @@
         "verify_urls": [
           "https://docs.preview.casuconsulto.click/",
           "https://preview.casuconsulto.click/docs/projects/how-i-talk-to-the-machine/",
-          "https://cloud.casuconsulto.click/preview/docs/projects/how-i-talk-to-the-machine/",
           "https://preview.casuconsulto.click/trackist/"
         ],
         "verify_checks": [
@@ -3030,19 +3125,60 @@
             "contains": [
               "field manual"
             ]
-          },
-          {
-            "url": "https://cloud.casuconsulto.click/preview/docs/projects/how-i-talk-to-the-machine/",
-            "contains": [
-              "how i talk to the machine"
-            ]
           }
-        ]
+        ],
+        "socket": {
+          "name": "preview-docs",
+          "description": "docs preview socket activation (idle exit 10m)",
+          "listen": "127.0.0.1:8011",
+          "sudo": true
+        }
       },
       "lazy": {
         "mode": "static",
         "evidence": "preview-docs unit folds into router",
         "cap_mb": 0
+      },
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none",
+          "-p",
+          "22"
+        ],
+        "remote_dir": "/srv/preview/docs",
+        "sync_sets": [
+          {
+            "src": [
+              "tools/preview-server.js"
+            ],
+            "dst": ""
+          }
+        ],
+        "unit": {
+          "name": "docs",
+          "description": "docs prod environment (ec2, js, resident; split from preview-docs 2026-12-31)",
+          "user": "ubuntu",
+          "working_directory": "/srv/preview/docs",
+          "exec_start": [
+            "/home/ubuntu/.bun/bin/bun",
+            "/srv/preview/docs/preview-server.js",
+            "--root",
+            "/srv/preview/docs/dist",
+            "--port",
+            "8015",
+            "--prefix",
+            "/docs"
+          ],
+          "restart": "on-failure",
+          "sudo": true
+        },
+        "verify_urls": [
+          "https://docs.casuconsulto.click/",
+          "https://docs.casuconsulto.click/projects/deployment-budget/"
+        ]
       }
     },
     "ozmos-343": {
@@ -5625,24 +5761,19 @@
     },
     "preview-host": {
       "manifest_version": 1,
-      "delegate_expected_inactive": {
-        "host": "ec2",
-        "reason": "cloudzy->ec2 migration: preview-host unit inactive on ec2, preview vhosts served by host-router/caddy; expected inactive until unit retired-or-restarted call",
-        "until": "2027-01-14"
-      },
       "label": "preview",
       "channels": [
         "service"
       ],
       "source_dir": "~/workspace/preview-host",
       "verify_urls": [
-        "https://rng.preview.casuconsulto.click/"
+        "https://barback.preview.casuconsulto.click/"
       ],
       "canonical_host": "preview.casuconsulto.click",
       "preview_label": "preview",
       "preview_host": "preview.casuconsulto.click",
       "preview_mode": "manual",
-      "notes": "preview-host generic preview vhost server (bootstrap owed per its README, encoded dec 14 2026 for agent label). caddy blocks managed separately, not in manifest. token served at preview.casuconsulto.click/.deploy-token from /srv/preview-host/.deploy-token. caddy via snippet with unique anchor: handles-site anchor substring-matched ransom.preview block dec 14 (driver apply_caddy anchor not line-boundaried), misplaced handles repaired with backup. explorer label dec 20 2026 (wiki collision split).",
+      "notes": "preview-host generic preview vhost server (bootstrap owed per its README, encoded dec 14 2026 for agent label). caddy blocks managed separately, not in manifest. token served at preview.casuconsulto.click/.deploy-token from /srv/preview-host/.deploy-token. caddy via snippet with unique anchor: handles-site anchor substring-matched ransom.preview block dec 14 (driver apply_caddy anchor not line-boundaried), misplaced handles repaired with backup. explorer label dec 20 2026 (wiki collision split). | js port 2026-12-31 (oz python->js): bun preview server, preview/dev socket-activated on-demand tenants idle-exit 10m, prod resident; cloudzy duplicates retired (stop+disable, trees kept until cloudzy dies); python kept beside js as rollback (unit .pre-js-port backups on ec2). rng.preview/dashboard.preview https empty-reply pre-existing (no https caddy block, http counterpart only); verify urls moved to barback/agent.",
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -5657,6 +5788,8 @@
         "sync_sets": [
           {
             "src": [
+              "preview-host.js",
+              "counterpart.js",
               "preview_host.py",
               "preview-host.service",
               "README.md"
@@ -5665,36 +5798,46 @@
           }
         ],
         "health_urls": [
-          "https://rng.preview.casuconsulto.click/"
+          "https://barback.preview.casuconsulto.click/"
         ],
         "verify_urls": [
-          "https://rng.preview.casuconsulto.click/",
+          "https://barback.preview.casuconsulto.click/",
           "https://agent.preview.casuconsulto.click/"
         ],
         "token_verify_base": "https://preview.casuconsulto.click",
         "unit": {
           "name": "preview-host",
-          "description": "generic per-project preview vhost server (ec2, wave1 2026-12-31)",
+          "description": "preview-host shared service, preview environments tenancy (ec2, js, socket-activated idle exit 10m)",
           "user": "ubuntu",
           "working_directory": "/srv/preview-host",
           "environment": [
             "PREVIEW_ROOT=/srv/preview",
             "PREVIEW_HOST_PORT=8013",
-            "PREVIEW_HOST_TOKEN_FILE=/srv/preview-host/.deploy-token"
+            "PREVIEW_HOST_TOKEN_FILE=/srv/preview-host/.deploy-token",
+            "IDLE_EXIT_SECONDS=600"
           ],
           "exec_start": [
-            "/usr/bin/python3",
-            "/srv/preview-host/preview_host.py"
+            "/home/ubuntu/.bun/bin/bun",
+            "/srv/preview-host/preview-host.js"
           ],
           "restart": "on-failure",
           "restart_sec": 2,
+          "sudo": true,
+          "enable": false,
+          "restart_service": false
+        },
+        "socket": {
+          "name": "preview-host",
+          "description": "preview-host shared service socket activation (idle exit 10m)",
+          "listen": "127.0.0.1:8013",
           "sudo": true
         }
       },
       "lazy": {
-        "mode": "static",
-        "evidence": "router seed, one instance; foot 47 x2",
-        "cap_mb": 35
+        "mode": "socket-activated",
+        "evidence": "preview-host shared service js socket-activated tenant, idle exit 10m (2026-12-31 js port)",
+        "idle_eviction": "10m",
+        "cap_mb": 64
       }
     },
     "tacitus": {
@@ -6781,11 +6924,6 @@
         ]
       },
       "manifest_version": 1,
-      "delegate_expected_inactive": {
-        "host": "ec2",
-        "reason": "cloudzy->ec2 migration: panel served caddy-direct on ec2; /srv/projects/infra tree+unit not materialized, absence expected until reconciled",
-        "until": "2027-01-14"
-      },
       "label": "infra",
       "channels": [
         "dev",
@@ -6859,15 +6997,15 @@
         "stage_items": [
           "preview-dist"
         ],
-        "server_file": "scripts/preview-server.py",
+        "server_file": "scripts/preview-server.js",
         "unit": {
           "name": "preview-infra",
-          "description": "infra admin panel preview live server data read/audit public + gated private/actions (casu stage5 auth)",
+          "description": "infra admin panel preview environment (ec2, js, socket-activated idle exit 10m)",
           "user": "ubuntu",
           "working_directory": "/srv/preview/infra",
           "exec_start": [
-            "/usr/bin/python3",
-            "/srv/preview/infra/preview-server.py",
+            "/home/ubuntu/.bun/bin/bun",
+            "/srv/preview/infra/preview-server.js",
             "--root",
             "/srv/preview/infra/dist/preview-dist",
             "--token",
@@ -6881,8 +7019,11 @@
           "environment": [
             "CASU_PANEL_ENV=preview",
             "CASU_AUTH_STORE=/srv/preview/infra/passkeys.json",
-            "CASU_PANEL_ORIGIN_HOST=infra.preview.casuconsulto.click"
-          ]
+            "CASU_PANEL_ORIGIN_HOST=infra.preview.casuconsulto.click",
+            "IDLE_EXIT_SECONDS=600"
+          ],
+          "enable": false,
+          "restart_service": false
         },
         "caddy": {
           "snippets": [
@@ -7006,10 +7147,16 @@
           "# assembled by driver from ~/.config/casu/<var>; passcode hash copied from dashboard hash file (same oz passcode), secret generated if absent."
         ],
         "server_files": [
-          "scripts/oidc_client.py"
-        ]
+          "scripts/oidc-client.js"
+        ],
+        "socket": {
+          "name": "preview-infra",
+          "description": "infra preview socket activation (idle exit 10m)",
+          "listen": "127.0.0.1:8095",
+          "sudo": true
+        }
       },
-      "notes": "infra panel property (casu system), oz renamed panel property infra dec 19 2026. preview infra.preview + dev infra.dev (dns *.dev owed porkbun, box-local proof) + canonical infra.casuconsulto.click service spec ready stage5 (unit infra:8098, /srv/projects/infra, caddy canonical snippet) \u2014 flip ONLY when casu canonical criterion flip_ready (oz: fully functional working as supposed); dns infra + *.dev porkbun browser task owed at stage5 proof. auth passcode/passkey (dashboard pattern, rp casuconsulto.click) gates private/actions, public read/audit open; env_files ~/.config/casu/CASU_UI_PASSCODE_HASH (copied dashboard hash, same oz passcode) + CASU_UI_SECRET generate-if-absent. bun-built shell/snapshot registry/doctor labeled + dynamic server fetching ec2 api.casuconsulto.click/casu/*.json + cloudzy casu-host.preview live at request time. casu.preview redirect alias transition. discord #git-misc + #git-projects. | unified auth slice 2: client infra scopes infra:panel:read infra:panel:write infra:actions:run; passcode door removed, oz-session no longer accepted",
+      "notes": "infra panel property (casu system), oz renamed panel property infra dec 19 2026. preview infra.preview + dev infra.dev (dns *.dev owed porkbun, box-local proof) + canonical infra.casuconsulto.click service spec ready stage5 (unit infra:8098, /srv/projects/infra, caddy canonical snippet) \u2014 flip ONLY when casu canonical criterion flip_ready (oz: fully functional working as supposed); dns infra + *.dev porkbun browser task owed at stage5 proof. auth passcode/passkey (dashboard pattern, rp casuconsulto.click) gates private/actions, public read/audit open; env_files ~/.config/casu/CASU_UI_PASSCODE_HASH (copied dashboard hash, same oz passcode) + CASU_UI_SECRET generate-if-absent. bun-built shell/snapshot registry/doctor labeled + dynamic server fetching ec2 api.casuconsulto.click/casu/*.json + cloudzy casu-host.preview live at request time. casu.preview redirect alias transition. discord #git-misc + #git-projects. | unified auth slice 2: client infra scopes infra:panel:read infra:panel:write infra:actions:run; passcode door removed, oz-session no longer accepted | js port 2026-12-31 (oz python->js): bun preview server, preview/dev socket-activated on-demand tenants idle-exit 10m, prod resident; cloudzy duplicates retired (stop+disable, trees kept until cloudzy dies); python kept beside js as rollback (unit .pre-js-port backups on ec2). dev-infra ec2 was inactive (infra.dev 502); js socket-activated instance fixes it. preview/dev panel code upgraded to prod parity (was older python).",
       "dev_host": "infra.dev.casuconsulto.click",
       "dev_mode": "service",
       "dev_verify_urls": [
@@ -7047,15 +7194,15 @@
         "stage_items": [
           "preview-dist"
         ],
-        "server_file": "scripts/preview-server.py",
+        "server_file": "scripts/preview-server.js",
         "unit": {
           "name": "dev-infra",
-          "description": "infra admin panel dev live server data read/audit public + gated private/actions (casu stage5 auth)",
+          "description": "infra admin panel dev environment (ec2, js, socket-activated idle exit 10m)",
           "user": "ubuntu",
           "working_directory": "/srv/dev/infra",
           "exec_start": [
-            "/usr/bin/python3",
-            "/srv/dev/infra/preview-server.py",
+            "/home/ubuntu/.bun/bin/bun",
+            "/srv/dev/infra/preview-server.js",
             "--root",
             "/srv/dev/infra/dist/preview-dist",
             "--token",
@@ -7068,8 +7215,11 @@
           "environment_file": "/srv/dev/infra/.env",
           "environment": [
             "CASU_PANEL_ENV=dev",
-            "CASU_AUTH_STORE=/srv/dev/infra/passkeys.json"
-          ]
+            "CASU_AUTH_STORE=/srv/dev/infra/passkeys.json",
+            "IDLE_EXIT_SECONDS=600"
+          ],
+          "enable": false,
+          "restart_service": false
         },
         "caddy": {
           "snippets": [
@@ -7163,8 +7313,14 @@
           "# assembled by driver from ~/.config/casu/<var>; passcode hash copied from dashboard hash file (same oz passcode), secret generated if absent."
         ],
         "server_files": [
-          "scripts/oidc_client.py"
-        ]
+          "scripts/oidc-client.js"
+        ],
+        "socket": {
+          "name": "dev-infra",
+          "description": "infra dev socket activation (idle exit 10m)",
+          "listen": "127.0.0.1:8096",
+          "sudo": true
+        }
       },
       "verify_urls": [
         "https://infra.casuconsulto.click/login",
@@ -7222,8 +7378,8 @@
           },
           {
             "src": [
-              "scripts/preview-server.py",
-              "scripts/oidc_client.py"
+              "scripts/preview-server.js",
+              "scripts/oidc-client.js"
             ],
             "dst": ""
           }
@@ -7294,7 +7450,7 @@
         ],
         "unit": {
           "name": "infra",
-          "description": "infra admin panel canonical live server data read/audit public + gated private/actions (casu stage5)",
+          "description": "infra admin panel prod environment (ec2, js, resident)",
           "user": "ubuntu",
           "working_directory": "/srv/projects/infra",
           "environment": [
@@ -7304,8 +7460,8 @@
           ],
           "environment_file": "/srv/projects/infra/.env",
           "exec_start": [
-            "/usr/bin/python3",
-            "/srv/projects/infra/preview-server.py",
+            "/home/ubuntu/.bun/bin/bun",
+            "/srv/projects/infra/preview-server.js",
             "--root",
             "/srv/projects/infra/dist/preview-dist",
             "--token",
@@ -9494,7 +9650,7 @@
       "preview_set": [
         "assets"
       ],
-      "notes": "vault ciphertext-only secret store (oz yes dec 23 2026); preview/dev first, canonical flip oz call; sqlite on box outside dist; agent proposals versioned, accept oz-session only; frontend p-<id> load named gap; canonical flip oz authorized dec 23 2026: service unit vault :8143 /srv/projects/vault, db+identity seeded from dev so requests/pins survive, same agent token/secret env files as dev; dns A vault landed same night via casu dns ensure-host; casu client default + infra tenant CASU_VAULT_URL point canonical; dev channel retired dec 23 2026: unit dev-vault stopped+disabled on box, dev manifest fields removed, clients (casu default, casu-mcp module default+env migration, infra tenant CASU_VAULT_URL, vault server public-base default) all canonical; /srv/dev/vault left on box as cold history, caddy dev block left routing to dead :8142 (502) pending dns/caddy cleanup [wave4 2026-12-25: ec2 own unit cap12 (MemoryHigh12/Max24), partition proof failed as-is -> plan fallback; db+identity migrated mode600 hash-verified, dns vault A -> ec2, cloudzy unit stopped+disabled rollback.] | unified auth slice 2: client vault scopes vault:requests:read vault:requests:accept vault:audit:read; passcode door removed, oz-session no longer accepted",
+      "notes": "vault ciphertext-only secret store (oz yes dec 23 2026); preview/dev first, canonical flip oz call; sqlite on box outside dist; agent proposals versioned, accept oz-session only; frontend p-<id> load named gap; canonical flip oz authorized dec 23 2026: service unit vault :8143 /srv/projects/vault, db+identity seeded from dev so requests/pins survive, same agent token/secret env files as dev; dns A vault landed same night via casu dns ensure-host; casu client default + infra tenant CASU_VAULT_URL point canonical; dev channel retired dec 23 2026: unit dev-vault stopped+disabled on box, dev manifest fields removed, clients (casu default, casu-mcp module default+env migration, infra tenant CASU_VAULT_URL, vault server public-base default) all canonical; /srv/dev/vault left on box as cold history, caddy dev block left routing to dead :8142 (502) pending dns/caddy cleanup [wave4 2026-12-25: ec2 own unit cap12 (MemoryHigh12/Max24), partition proof failed as-is -> plan fallback; db+identity migrated mode600 hash-verified, dns vault A -> ec2, cloudzy unit stopped+disabled rollback.] | unified auth slice 2: client vault scopes vault:requests:read vault:requests:accept vault:audit:read; passcode door removed, oz-session no longer accepted | js port 2026-12-31 (oz python->js, prod-direct): bun component server/app.js+oidc_auth.js, parity routes/auth/cookies/status/sqlite/env; crypto parity proof synthetic py-fixture->js->py rollback 26 checks (existing ciphertext decrypts, identity pubkey unchanged, manifest der sig verifies webcrypto+openssl, session file + pending cookie cross-version); db/identity.pem/oidc-sessions.json untouched on box; python app.py/oidc_auth.py kept beside js on box as rollback (unit re-render restores); bun rss ~30mb idle so caps 12/24 -> 48/96; prod resident (auth boundary, own unit), preview environment generic static assets only, no vault-preview peer entry to fold; vault@prod ec2, nothing canonical cloudzy.",
       "verify_urls": [
         "https://vault.casuconsulto.click/",
         "https://vault.casuconsulto.click/healthz",
@@ -9537,8 +9693,8 @@
           },
           {
             "src": [
-              "server/app.py",
-              "server/oidc_auth.py"
+              "server/app.js",
+              "server/oidc_auth.js"
             ],
             "dst": ""
           }
@@ -9578,8 +9734,8 @@
           "user": "ubuntu",
           "working_directory": "/home/ubuntu/vault",
           "exec_start": [
-            "/usr/bin/python3",
-            "/home/ubuntu/vault/app.py",
+            "/home/ubuntu/.bun/bin/bun",
+            "/home/ubuntu/vault/app.js",
             "--root",
             "/home/ubuntu/vault/dist",
             "--port",
@@ -9594,11 +9750,10 @@
           "environment_file": "/home/ubuntu/vault/.env",
           "environment": [
             "VAULT_CHANNEL=prod",
-            "VAULT_PUBLIC_BASE=https://vault.casuconsulto.click",
-            "MALLOC_ARENA_MAX=2"
+            "VAULT_PUBLIC_BASE=https://vault.casuconsulto.click"
           ],
-          "memory_high_mb": 12,
-          "memory_max_mb": 24,
+          "memory_high_mb": 48,
+          "memory_max_mb": 96,
           "sudo": true
         },
         "caddy": {
@@ -9651,7 +9806,7 @@
         "mode": "always-on",
         "evidence": "auth boundary own unit ec2 wave4: tenant partition proof failed as-is (CFG only set in main(), load_env mutates process environ, identity global; import-as-tenant db() KeyError) so plan fallback own unit, cap12 foot12 measured cloudzy",
         "reason": "auth boundary secret store; shared-host partition proof failed, own unit per plan",
-        "cap_mb": 12
+        "cap_mb": 48
       },
       "auth": {
         "mode": "unified-auth",
