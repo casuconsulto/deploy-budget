@@ -635,7 +635,7 @@ CADDY_KEYS = frozenset({
 LAZY_MODES = ("static", "lazy-module", "socket-activated",
               "always-on")
 LAZY_KEYS = frozenset({"mode", "idle_eviction", "reason",
-                       "evidence", "cap_mb"})
+                       "evidence", "cap_mb", "host_unit"})
 
 
 def _manifest_error(project, field, why):

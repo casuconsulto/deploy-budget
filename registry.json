@@ -10350,7 +10350,7 @@
         ],
         "build": [
           [
-            "/home/hatch/workspace/tools/go/bin/go",
+            "/home/hatch/workspace/tools/go1.27.5/bin/go",
             "build",
             "-C",
             "backend",
@@ -10508,7 +10508,7 @@
         ],
         "build": [
           [
-            "/home/hatch/workspace/tools/go/bin/go",
+            "/home/hatch/workspace/tools/go1.27.5/bin/go",
             "build",
             "-o",
             "noctis-remix",
@@ -10690,7 +10690,7 @@
         ],
         "build": [
           [
-            "/home/hatch/workspace/tools/go/bin/go",
+            "/home/hatch/workspace/tools/go1.27.5/bin/go",
             "build",
             "-o",
             "go",
@@ -10815,7 +10815,7 @@
         ],
         "build": [
           [
-            "/home/hatch/workspace/tools/go/bin/go",
+            "/home/hatch/workspace/tools/go1.27.5/bin/go",
             "build",
             "-o",
             "go",
