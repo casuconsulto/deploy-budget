@@ -8002,9 +8002,9 @@
         {
           "url": "https://approve.casuconsulto.click/assets/deck.js",
           "contains": [
-            "residentKey: \"required\"",
-            "transports: [\"internal\", \"hybrid\"]",
-            "getTransports"
+            "auth.casuconsulto.click",
+            "deckLoginUrl",
+            "idp-session"
           ]
         },
         {
