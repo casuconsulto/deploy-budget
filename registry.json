@@ -10978,6 +10978,108 @@
         "reason": "websocket terminal sessions held",
         "cap_mb": 64
       }
+    },
+    "output-explorer": {
+      "manifest_version": 1,
+      "label": "output",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/output-explorer",
+      "canonical_host": "output.casuconsulto.click",
+      "preview_label": "output",
+      "preview_mode": "manual",
+      "verify_urls": [
+        "https://output.casuconsulto.click/",
+        "https://output.casuconsulto.click/healthz"
+      ],
+      "verify_checks": [
+        {
+          "url": "https://output.casuconsulto.click/",
+          "contains": [
+            "december 2026 output explorer",
+            "og:title"
+          ]
+        },
+        {
+          "url": "https://output.casuconsulto.click/healthz",
+          "contains": [
+            "output-explorer"
+          ]
+        }
+      ],
+      "notes": "december 2026 output explorer (2026-12-30): bun static service :8157, deduplicated estate output data, report in your_files/output-report. rollback: remove caddy vhost + unit, redeploy host-router unaffected.",
+      "lazy": {
+        "mode": "own-service",
+        "cap_mb": 64,
+        "evidence": "small bun static server, own unit"
+      },
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/home/ubuntu/output-explorer",
+        "sync_sets": [
+          {
+            "src": [
+              "server.js",
+              "public",
+              "package.json",
+              "README.md",
+              "data.json",
+              "compute.mjs",
+              "build.mjs"
+            ],
+            "dst": "",
+            "delete": false
+          }
+        ],
+        "unit": {
+          "name": "output-explorer",
+          "description": "december 2026 output explorer :8157",
+          "user": "ubuntu",
+          "working_directory": "/home/ubuntu/output-explorer",
+          "exec_start": [
+            "/home/ubuntu/.bun/bin/bun",
+            "server.js"
+          ],
+          "memory_max_mb": 96,
+          "memory_high_mb": 80,
+          "restart": "always",
+          "restart_sec": 3,
+          "environment": {
+            "PORT": "8157"
+          },
+          "wanted_by": "multi-user.target",
+          "install": true,
+          "enable": true,
+          "restart_service": true,
+          "sudo": true
+        },
+        "caddy": {
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true,
+          "snippets": [
+            {
+              "marker": "output.casuconsulto.click {",
+              "anchor": "api.casuconsulto.click {\n",
+              "position": "before",
+              "text": "# output canonical (december 2026 output explorer, 2026-12-30): bun static :8157\noutput.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8157 {\n\t\tflush_interval -1\n\t}\n}\n\n"
+            }
+          ]
+        },
+        "health_urls": [
+          "https://output.casuconsulto.click/healthz"
+        ],
+        "verify_urls": [
+          "https://output.casuconsulto.click/healthz"
+        ],
+        "token_verify_base": "https://output.casuconsulto.click"
+      }
     }
   }
 }
