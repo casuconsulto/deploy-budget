@@ -34,12 +34,13 @@
 // SHELL_ALWAYS_PROD_PREFIXES (comma list; tunes /api/player/ —
 // middleware detoured only pages+sw.js, api stayed prod, and
 // the preview origin 501s api by design),
-// (http://127.0.0.1:<port> upstreams), SHELL_MODE_URL (default
+// (http://127.0.0.1:<port> or https://host upstreams), SHELL_MODE_URL (default
 // https://api.casuconsulto.click/budget/switch/<slug>/mode),
 // SHELL_BADGE_COOKIE, SHELL_EXPIRE_COOKIE, SHELL_BADGE_INJECT=1,
 // SHELL_NO_STORE=1, SHELL_TOKEN_FILE (/.deploy-token served by
 // the shell itself, like the vercel shell's static token file).
 import http from 'node:http';
+import https from 'node:https';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -135,8 +136,13 @@ function proxy(req, res, upstream, mode, source, setCookies, isFallback) {
     proxy(req, res, PROD, 'prod', source, setCookies, true);
     return true;
   };
-  const up = http.request({
-    hostname: upstream.hostname, port: upstream.port,
+  // https upstreams (wave3: shell on ec2, origins still cloudzy
+  // public hosts until wave4) — sni/host from the origin url.
+  const transport = upstream.protocol === 'https:' ? https : http;
+  const up = transport.request({
+    hostname: upstream.hostname,
+    port: upstream.port || (upstream.protocol === 'https:' ? 443 : 80),
+    servername: upstream.hostname,
     path: req.url, method: req.method, headers,
   }, (upRes) => {
     if (canFallback && upRes.statusCode >= 500) {

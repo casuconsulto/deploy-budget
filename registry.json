@@ -1589,21 +1589,21 @@
       "verify_urls": [
         "https://trackist.casuconsulto.click/"
       ],
-      "notes": "toggle shell project (dec 12 2026, second after rng): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/trackist/, player/tracker/song-id stay api/song for og injection, fonts/chiptunes shell static); html/css/js/assets live in prod ingest bundle (project trackist) + preview_set. source build dir has no .vercel linkage; driver copies it from vercel_link_dir. switch slug trackist via driver/switch.py. docs/toggle.md DEC 21 2026 fix (oz: every track fails): canonical ssr bundle never contained chiptunes/ (47mb), fonts/ (36mb), demo.xrns \u2014 bundle cap 50mb, so all module/font fetches 404'd on canonical while preview worked. service channel now syncs those to /srv/canonical-statics/trackist and caddy handles /chiptunes/* /fonts/* /demo.xrns /.deploy-token there; shell stays ssr bundle. tracker alias same shape. DEC 23 2026 oz ruling: trackist-projects is part of trackist, not its own canonical subdomain; public api = trackist host /api/projects/* (+/api/session,/login), preview equivalent trackist.preview... via preview-server proxy to :8141, canonical caddy handle LIVE dec 23 2026 flip (service deploy + canonical frontend bundle with same-origin base, same move; casu/mcp/backend defaults canonical). | wave2 2026-12-31: preview service ec2 :8010, explicit trackist.preview dns ec2; canonical service/statics still cloudzy (wave3).",
+      "notes": "toggle shell project (dec 12 2026, second after rng): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/trackist/, player/tracker/song-id stay api/song for og injection, fonts/chiptunes shell static); html/css/js/assets live in prod ingest bundle (project trackist) + preview_set. source build dir has no .vercel linkage; driver copies it from vercel_link_dir. switch slug trackist via driver/switch.py. docs/toggle.md DEC 21 2026 fix (oz: every track fails): canonical ssr bundle never contained chiptunes/ (47mb), fonts/ (36mb), demo.xrns \u2014 bundle cap 50mb, so all module/font fetches 404'd on canonical while preview worked. service channel now syncs those to /srv/canonical-statics/trackist and caddy handles /chiptunes/* /fonts/* /demo.xrns /.deploy-token there; shell stays ssr bundle. tracker alias same shape. DEC 23 2026 oz ruling: trackist-projects is part of trackist, not its own canonical subdomain; public api = trackist host /api/projects/* (+/api/session,/login), preview equivalent trackist.preview... via preview-server proxy to :8141, canonical caddy handle LIVE dec 23 2026 flip (service deploy + canonical frontend bundle with same-origin base, same move; casu/mcp/backend defaults canonical). | wave2 2026-12-31: preview service ec2 :8010, explicit trackist.preview dns ec2; canonical service/statics still cloudzy (wave3). | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; canonical+tracker ec2, api -> dev-trackist-projects :8141 ec2, statics /srv/canonical-statics/trackist",
       "canonical_host": "trackist.casuconsulto.click",
       "preview_label": "trackist",
       "switch_slug": "trackist",
       "preview_host": "trackist.preview.casuconsulto.click",
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none",
           "-p",
           "22"
         ],
-        "remote_dir": "/home/tacitus/trackist-service",
+        "remote_dir": "/srv/trackist-service",
         "sync_sets": [
           {
             "src": [
@@ -1644,13 +1644,13 @@
               "marker": "trackist.casuconsulto.click {",
               "anchor": "trackist.casuconsulto.click {",
               "position": "before",
-              "text": "# trackist.casuconsulto.click canonical (dec 21 2026 fix): binary assets (chiptunes/fonts/demo.xrns, 83mb > 50mb ingest bundle cap) served from canonical-statics via service sync; shell via ssr ingest bundle. /api/projects* + /api/session + /login -> trackist-projects backend :8141 (oz ruling dec 23 2026: projects part of trackist, no own canonical subdomain; live since dec 23 2026 flip). instruments phase 1-1d canonical flip dec 23 2026 night (oz): /instrument-schema.json from canonical-statics, /api/templates + /api/assets/* -> :8141.\ntrackist.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\thandle /chiptunes/* {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /fonts/* {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /demo.xrns {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /api/projects* {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /api/session {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /login {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /instrument-schema.json {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /api/templates {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /api/assets/* {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /.deploy-token {\n\t\troot * /home/tacitus/trackist-service\n\t\tfile_server\n\t}\n\thandle {\n\t\trewrite * /ssr/trackist{uri}\n\t\treverse_proxy https://api.casuconsulto.click {\n\t\t\theader_up Host api.casuconsulto.click\n\t\t}\n\t}\n}\n\n"
+              "text": "# trackist.casuconsulto.click canonical (dec 21 2026 fix): binary assets (chiptunes/fonts/demo.xrns, 83mb > 50mb ingest bundle cap) served from canonical-statics via service sync; shell via ssr ingest bundle. /api/projects* + /api/session + /login -> trackist-projects backend :8141 (oz ruling dec 23 2026: projects part of trackist, no own canonical subdomain; live since dec 23 2026 flip). instruments phase 1-1d canonical flip dec 23 2026 night (oz): /instrument-schema.json from canonical-statics, /api/templates + /api/assets/* -> :8141.\ntrackist.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\thandle /chiptunes/* {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /fonts/* {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /demo.xrns {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /api/projects* {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /api/session {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /login {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /instrument-schema.json {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /api/templates {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /api/assets/* {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /.deploy-token {\n\t\troot * /srv/trackist-service\n\t\tfile_server\n\t}\n\thandle {\n\t\trewrite * /ssr/trackist{uri}\n\t\treverse_proxy https://api.casuconsulto.click {\n\t\t\theader_up Host api.casuconsulto.click\n\t\t}\n\t}\n}\n\n"
             },
             {
               "marker": "tracker.casuconsulto.click {",
               "anchor": "tracker.casuconsulto.click {",
               "position": "before",
-              "text": "# tracker.casuconsulto.click canonical (dec 21 2026 fix): binary assets (chiptunes/fonts/demo.xrns, 83mb > 50mb ingest bundle cap) served from canonical-statics via service sync; shell via ssr ingest bundle. /api/projects* + /api/session + /login -> trackist-projects backend :8141 (oz ruling dec 23 2026: projects part of trackist, no own canonical subdomain; live since dec 23 2026 flip). instruments phase 1-1d canonical flip dec 23 2026 night (oz): /instrument-schema.json from canonical-statics, /api/templates + /api/assets/* -> :8141.\ntracker.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\thandle /chiptunes/* {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /fonts/* {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /demo.xrns {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /api/projects* {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /api/session {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /login {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /instrument-schema.json {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /api/templates {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /api/assets/* {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /.deploy-token {\n\t\troot * /home/tacitus/trackist-service\n\t\tfile_server\n\t}\n\thandle {\n\t\trewrite * /ssr/trackist{uri}\n\t\treverse_proxy https://api.casuconsulto.click {\n\t\t\theader_up Host api.casuconsulto.click\n\t\t}\n\t}\n}\n\n"
+              "text": "# tracker.casuconsulto.click canonical (dec 21 2026 fix): binary assets (chiptunes/fonts/demo.xrns, 83mb > 50mb ingest bundle cap) served from canonical-statics via service sync; shell via ssr ingest bundle. /api/projects* + /api/session + /login -> trackist-projects backend :8141 (oz ruling dec 23 2026: projects part of trackist, no own canonical subdomain; live since dec 23 2026 flip). instruments phase 1-1d canonical flip dec 23 2026 night (oz): /instrument-schema.json from canonical-statics, /api/templates + /api/assets/* -> :8141.\ntracker.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\thandle /chiptunes/* {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /fonts/* {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /demo.xrns {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /api/projects* {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /api/session {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /login {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /instrument-schema.json {\n\t\troot * /srv/canonical-statics/trackist\n\t\tfile_server\n\t}\n\thandle /api/templates {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /api/assets/* {\n\t\treverse_proxy 127.0.0.1:8141\n\t}\n\thandle /.deploy-token {\n\t\troot * /srv/trackist-service\n\t\tfile_server\n\t}\n\thandle {\n\t\trewrite * /ssr/trackist{uri}\n\t\treverse_proxy https://api.casuconsulto.click {\n\t\t\theader_up Host api.casuconsulto.click\n\t\t}\n\t}\n}\n\n"
             }
           ],
           "sudo": true,
@@ -2367,7 +2367,7 @@
         "vercel.json",
         "manifest.webmanifest"
       ],
-      "notes": "toggle shell page (dec 13 2026) + api service (dec 22 2026, oz blind a/b ultra 8/12 flip): canonical page = ssr ingest bundle, /api/respond caddy-handled to markus-mirror-api service (harness child-lane nvidia-ultra entry preferred, negotiated gemini fallback); dev markus.dev + preview service same shape ports 8128/8129/8130. switch slug markus via driver/switch.py. docs/toggle.md | wave2 2026-12-31: preview api ec2 :8129 + static via ec2 preview-host, explicit markus.preview dns ec2; dev+canonical api still cloudzy (wave3).",
+      "notes": "toggle shell page (dec 13 2026) + api service (dec 22 2026, oz blind a/b ultra 8/12 flip): canonical page = ssr ingest bundle, /api/respond caddy-handled to markus-mirror-api service (harness child-lane nvidia-ultra entry preferred, negotiated gemini fallback); dev markus.dev + preview service same shape ports 8128/8129/8130. switch slug markus via driver/switch.py. docs/toggle.md | wave2 2026-12-31: preview api ec2 :8129 + static via ec2 preview-host, explicit markus.preview dns ec2; dev+canonical api still cloudzy (wave3). | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; canonical+dev api ec2 :8130/:8128",
       "preview_verify_urls": [
         "https://markus.preview.casuconsulto.click/",
         "https://markus.preview.casuconsulto.click/healthz"
@@ -2456,8 +2456,8 @@
         "https://markus.dev.casuconsulto.click/healthz"
       ],
       "dev_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none",
@@ -2485,7 +2485,7 @@
         "unit": {
           "name": "dev-markus",
           "description": "markus mirror api+page service",
-          "user": "tacitus",
+          "user": "ubuntu",
           "working_directory": "/srv/dev/markus",
           "exec_start": [
             "/usr/bin/python3",
@@ -2499,7 +2499,9 @@
           ],
           "restart": "on-failure",
           "restart_sec": 3,
-          "environment_file": "/srv/dev/markus/.env"
+          "environment_file": "/srv/dev/markus/.env",
+          "memory_high_mb": 16,
+          "memory_max_mb": 48
         },
         "env_files": [
           {
@@ -2528,8 +2530,8 @@
         }
       },
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none",
@@ -2540,7 +2542,7 @@
         "unit": {
           "name": "markus-mirror-api",
           "description": "markus mirror api+page service",
-          "user": "tacitus",
+          "user": "ubuntu",
           "working_directory": "/srv/projects/markus-mirror",
           "exec_start": [
             "/usr/bin/python3",
@@ -2554,7 +2556,9 @@
           ],
           "restart": "on-failure",
           "restart_sec": 3,
-          "environment_file": "/srv/projects/markus-mirror/.env"
+          "environment_file": "/srv/projects/markus-mirror/.env",
+          "memory_high_mb": 16,
+          "memory_max_mb": 48
         },
         "env_files": [
           {
@@ -2735,7 +2739,7 @@
       "verify_urls": [
         "https://wiki.casuconsulto.click/"
       ],
-      "notes": "docs-site repo, one codebase two faces; wiki face served on box by tools/preview-server.py --mode wiki (dec 20 2026), preview-wiki unit :8014, remote /srv/preview/wiki. canonical wiki.casuconsulto.click caddy routes to same service (was file_server on explorer dist, 404 from staged perms); explorer moved to explorer.preview label. | wave2 2026-12-31: preview-wiki unit ec2 :8164 (8014 taken by archive-proxy), explicit wiki.preview dns ec2; canonical dns still cloudzy, ec2 caddy block ready (wave3 flip).",
+      "notes": "docs-site repo, one codebase two faces; wiki face served on box by tools/preview-server.py --mode wiki (dec 20 2026), preview-wiki unit :8014, remote /srv/preview/wiki. canonical wiki.casuconsulto.click caddy routes to same service (was file_server on explorer dist, 404 from staged perms); explorer moved to explorer.preview label. | wave2 2026-12-31: preview-wiki unit ec2 :8164 (8014 taken by archive-proxy), explicit wiki.preview dns ec2; canonical dns still cloudzy, ec2 caddy block ready (wave3 flip). | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; canonical dns ec2",
       "canonical_host": "wiki.casuconsulto.click",
       "preview_label": "wiki",
       "preview_host": "wiki.preview.casuconsulto.click",
@@ -2872,7 +2876,7 @@
       "verify_urls": [
         "https://docs.casuconsulto.click/projects/deployment-budget/"
       ],
-      "notes": "docs-site repo; deploy set per its README toggle middleware project (dec 13 2026): middleware.js asks budget service mode; prod pass-through to functions, preview detours page requests to ssr router. switch slug docs via driver/switch.py. docs/toggle.md | wave2 2026-12-31: preview-docs unit ec2 :8011, explicit docs.preview dns ec2; canonical still cloudzy (wave3).",
+      "notes": "docs-site repo; deploy set per its README toggle middleware project (dec 13 2026): middleware.js asks budget service mode; prod pass-through to functions, preview detours page requests to ssr router. switch slug docs via driver/switch.py. docs/toggle.md | wave2 2026-12-31: preview-docs unit ec2 :8011, explicit docs.preview dns ec2; canonical still cloudzy (wave3). | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; canonical dns ec2, rewrite /docs -> :8011",
       "canonical_host": "docs.casuconsulto.click",
       "preview_label": "docs",
       "preview_host": "docs.preview.casuconsulto.click",
@@ -4918,13 +4922,15 @@
         "https://hardchats.preview.casuconsulto.click/",
         "https://hardchats.preview.casuconsulto.click/app.js"
       ],
-      "notes": "extracted from projects-hub dec 13 2026 (oz: own subdomain so it can have a preview sub). middleware toggle project: prod pass-through (static ui + /api/bouncer functions), dev detours page/assets to ssr router -> hardchats.preview origin; /api/* and /fonts/* (35mb) never toggle (fonts/ added to preview_set dec 16 2026 fonts-everywhere so preview is self-contained with subsets). switch defaults dev. daemon (cloudzy bownser) + kv unchanged. docs/toggle.md DEC 18 2026 vercel exit: canonical statics service channel -> cloudzy /srv/hardchats-prod/www (caddy file_server, token at /.deploy-token); api is separate hardchats-relay entry (ec2). prod vercel channel legacy, do not use. passkey login+enroll ui in statics, api routes in relay. switch still reads preview (middleware toggle legacy); canonical caddy serves www unconditionally, service deploys need --force-target until switch reconciled. rsync preserves vm 660 modes caddy cannot read (403 dec 18); remote_steps chmod a+rX after sync. | unified auth slice 2: client hardchats scopes hardchats:irc:read hardchats:irc:write hardchats:accounts:admin; passcode door removed, oz-session no longer accepted",
+      "notes": "extracted from projects-hub dec 13 2026 (oz: own subdomain so it can have a preview sub). middleware toggle project: prod pass-through (static ui + /api/bouncer functions), dev detours page/assets to ssr router -> hardchats.preview origin; /api/* and /fonts/* (35mb) never toggle (fonts/ added to preview_set dec 16 2026 fonts-everywhere so preview is self-contained with subsets). switch defaults dev. daemon (cloudzy bownser) + kv unchanged. docs/toggle.md DEC 18 2026 vercel exit: canonical statics service channel -> cloudzy /srv/hardchats-prod/www (caddy file_server, token at /.deploy-token); api is separate hardchats-relay entry (ec2). prod vercel channel legacy, do not use. passkey login+enroll ui in statics, api routes in relay. switch still reads preview (middleware toggle legacy); canonical caddy serves www unconditionally, service deploys need --force-target until switch reconciled. rsync preserves vm 660 modes caddy cannot read (403 dec 18); remote_steps chmod a+rX after sync. | unified auth slice 2: client hardchats scopes hardchats:irc:read hardchats:irc:write hardchats:accounts:admin; passcode door removed, oz-session no longer accepted | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; canonical+preview ec2, api/auth -> api.casu",
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
-          "ProxyCommand=none"
+          "ProxyCommand=none",
+          "-p",
+          "22"
         ],
         "remote_dir": "/srv/hardchats-prod/www",
         "sync_sets": [
@@ -5957,13 +5963,15 @@
       "preview_verify_urls": [
         "https://euthymia.preview.casuconsulto.click/"
       ],
-      "notes": "preview-only (oz slice 2, 2026-12-16): first gadget faces xy+sequencer; prod flip is oz's call, canonical host reserved not live; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/euthymia/dist, no always-on process; preview generic retained; switch slug euthymia",
+      "notes": "preview-only (oz slice 2, 2026-12-16): first gadget faces xy+sequencer; prod flip is oz's call, canonical host reserved not live; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/euthymia/dist, no always-on process; preview generic retained; switch slug euthymia | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained",
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
-          "ProxyCommand=none"
+          "ProxyCommand=none",
+          "-p",
+          "22"
         ],
         "remote_dir": "/srv/projects/euthymia/dist",
         "sync_sets": [
@@ -6165,13 +6173,15 @@
       "preview_label": "sigsegv",
       "preview_host": "sigsegv.preview.casuconsulto.click",
       "preview_mode": "generic",
-      "notes": "prod flip oz-authorized 2026-12-19: canonical caddy -> ssr router (switch), prod = ingest bundle sigsegv, preview = generic preview origin. DNS: Porkbun CNAME sigsegv -> cloud.casuconsulto.click (browser task; no record existed dec 19). devpill preview-only in app.",
+      "notes": "prod flip oz-authorized 2026-12-19: canonical caddy -> ssr router (switch), prod = ingest bundle sigsegv, preview = generic preview origin. DNS: Porkbun CNAME sigsegv -> cloud.casuconsulto.click (browser task; no record existed dec 19). devpill preview-only in app. | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; canonical+preview ec2, ssr proxy api.casu",
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
-          "ProxyCommand=none"
+          "ProxyCommand=none",
+          "-p",
+          "22"
         ],
         "remote_dir": "/srv/preview/sigsegv",
         "sync_sets": [
@@ -6371,13 +6381,15 @@
       "canonical_host": "tunes.casuconsulto.click",
       "preview_label": "tunes-shell",
       "preview_mode": "manual",
-      "notes": "tunes canonical shell (dec 18 2026 vercel exit): caddy tunes.casuconsulto.click -> canonical-shell :8093, switch-aware proxy prod origin player-prod :8094 / preview :8012, badge injected into preview html (ssr router used to), noindex stripped on canonical preview. replaces vercel middleware detour + dec 16 caddy hard-wire to preview origin (canonical /api/player/* 501'd, ?env=prod ignored). switch KEEPS preview; shell deploy is not a flip.",
+      "notes": "tunes canonical shell (dec 18 2026 vercel exit): caddy tunes.casuconsulto.click -> canonical-shell :8093, switch-aware proxy prod origin player-prod :8094 / preview :8012, badge injected into preview html (ssr router used to), noindex stripped on canonical preview. replaces vercel middleware detour + dec 16 caddy hard-wire to preview origin (canonical /api/player/* 501'd, ?env=prod ignored). switch KEEPS preview; shell deploy is not a flip. | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; shell ec2 :8093, origins cloudzy https (player wave4)",
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
-          "ProxyCommand=none"
+          "ProxyCommand=none",
+          "-p",
+          "22"
         ],
         "remote_dir": "/srv/canonical-shell/tunes",
         "sync_sets": [
@@ -6392,7 +6404,7 @@
         "unit": {
           "name": "canonical-shell-tunes",
           "description": "tunes canonical shell (switch proxy, dec 18 2026)",
-          "user": "tacitus",
+          "user": "ubuntu",
           "working_directory": "/srv/canonical-shell/tunes",
           "exec_start": [
             "/usr/bin/node",
@@ -6403,12 +6415,14 @@
           "environment": {
             "SHELL_SLUG": "tunes",
             "SHELL_PORT": "8093",
-            "SHELL_PROD": "http://127.0.0.1:8094",
-            "SHELL_PREVIEW": "http://127.0.0.1:8012",
+            "SHELL_PROD": "https://tunes-prod.preview.casuconsulto.click",
+            "SHELL_PREVIEW": "https://tunes.preview.casuconsulto.click",
             "SHELL_TOKEN_FILE": "/srv/canonical-shell/tunes/.deploy-token",
             "SHELL_BADGE_INJECT": "1",
             "SHELL_ALWAYS_PROD_PREFIXES": "/api/player/"
-          }
+          },
+          "memory_high_mb": 32,
+          "memory_max_mb": 64
         },
         "caddy": {
           "snippets": [
@@ -7657,43 +7671,33 @@
       "preview_host": "casu-host.preview.casuconsulto.click",
       "preview_mode": "manual",
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none",
           "-p",
           "22"
         ],
-        "remote_dir": "/srv/projects/casu-host",
-        "sync_sets": [
-          {
-            "src": [
-              "server/app.py",
-              "server/README.md",
-              "server/casu-cloudzy.service"
-            ],
-            "dst": ""
-          }
-        ],
+        "remote_dir": "/home/ubuntu/casu",
+        "sync_sets": [],
         "unit": {
-          "name": "casu-host",
-          "description": "casu server read-only cloudzy counterpart stage4",
-          "user": "tacitus",
-          "working_directory": "/srv/projects/casu-host",
+          "name": "casu",
+          "description": "casu server read-only slice (api host, wave3 casu-host face)",
+          "user": "ubuntu",
+          "working_directory": "/home/ubuntu/casu",
           "exec_start": [
-            "/usr/bin/python3",
-            "/srv/projects/casu-host/app.py"
+            "/home/ubuntu/.bun/bin/bun",
+            "/home/ubuntu/casu/src/server-main.js"
           ],
-          "restart": "always",
-          "restart_sec": 5,
+          "restart": "on-failure",
           "sudo": true,
           "environment": [
-            "CASU_PORT=8097",
-            "CASU_BASE=",
-            "CASU_HOST_LABEL=cloudzy",
-            "CASU_SCAN_ROOTS=/srv/preview:/srv/projects:/srv/vercel-shim:/srv/canonical-statics:/srv/canonical-shell:/srv/dev:/srv/hardchats-prod:/srv/player-prod:/srv/preview-host",
-            "CASU_DEPLOY_TOKEN_FILE=/srv/projects/casu-host/.deploy-token"
+            "CASU_PORT=8034",
+            "CASU_BASE=/casu",
+            "CASU_HOST_LABEL=ec2",
+            "CASU_SCAN_ROOT=/home/ubuntu",
+            "CASU_DEPLOY_TOKEN_FILE=/home/ubuntu/casu/.deploy-token"
           ]
         },
         "caddy": {
@@ -7702,7 +7706,7 @@
               "marker": "casu-host.preview.casuconsulto.click {",
               "anchor": "up.casuconsulto.click {",
               "position": "before",
-              "text": "# casu-host cloudzy counterpart read-only inventory (stage4 dec 19 2026), preview only, no actions/secrets.\ncasu-host.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8097\n}\n\n"
+              "text": "# casu-host wave3: cloudzy counterpart retired into ec2 casu unit\ncasu-host.preview.casuconsulto.click {\n\trewrite * /casu{uri}\n\treverse_proxy 127.0.0.1:8034\n}\n\n"
             }
           ],
           "sudo": true,
@@ -7717,7 +7721,7 @@
             "url": "https://casu-host.preview.casuconsulto.click/status.json",
             "contains": [
               "casu-server",
-              "cloudzy",
+              "ec2",
               "read-only"
             ]
           }
@@ -7728,7 +7732,7 @@
         ],
         "token_verify_base": "https://casu-host.preview.casuconsulto.click"
       },
-      "notes": "casu stage4 cloudzy counterpart (oz approved order dec 19 2026 17:29 cst): same server/app.py read-only inventory as ec2 casu-api, source label cloudzy, preview property only (wildcard *.preview dns), no canonical/actions/secrets/log content/process args. migration plan casu workpath cloudzy-to-ec2, execute on trigger/oz go.",
+      "notes": "casu stage4 cloudzy counterpart (oz approved order dec 19 2026 17:29 cst): same server/app.py read-only inventory as ec2 casu-api, source label cloudzy, preview property only (wildcard *.preview dns), no canonical/actions/secrets/log content/process args. migration plan casu workpath cloudzy-to-ec2, execute on trigger/oz go. | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; counterpart retired, host serves ec2 casu unit :8034 via /casu rewrite; cloudzy unit left running for rollback/inventory",
       "lazy": {
         "mode": "lazy-module",
         "evidence": "casu server cloudzy counterpart; env as data, foot 36",
@@ -8231,13 +8235,15 @@
       "canonical_host": "approve.casuconsulto.click",
       "preview_label": "approve",
       "preview_mode": "manual",
-      "notes": "approve passkey approval page (local-agent phone approval + deck cards). static only: index.html + assets/ + icons/ + manifest.webmanifest + sw.js to cloudzy caddy root /srv/approve-prod/www (vhost + sw.js no-store managed on box, not in manifest; no unit, no env). manifest encoded dec 20 2026 from the README rsync precedent so deploys go through the driver service channel; tests/tools/.vercel never sync. token at approve.casuconsulto.click/.deploy-token from www root. verify checks pin live passkey shape (residentKey required, transports internal+hybrid). | unified auth slice 2: client approve scopes None; passcode door removed, oz-session no longer accepted",
+      "notes": "approve passkey approval page (local-agent phone approval + deck cards). static only: index.html + assets/ + icons/ + manifest.webmanifest + sw.js to cloudzy caddy root /srv/approve-prod/www (vhost + sw.js no-store managed on box, not in manifest; no unit, no env). manifest encoded dec 20 2026 from the README rsync precedent so deploys go through the driver service channel; tests/tools/.vercel never sync. token at approve.casuconsulto.click/.deploy-token from www root. verify checks pin live passkey shape (residentKey required, transports internal+hybrid). | unified auth slice 2: client approve scopes None; passcode door removed, oz-session no longer accepted | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; canonical ec2 static",
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
-          "ProxyCommand=none"
+          "ProxyCommand=none",
+          "-p",
+          "22"
         ],
         "remote_dir": "/srv/approve-prod/www",
         "sync_sets": [
@@ -8326,13 +8332,15 @@
           ]
         }
       ],
-      "notes": "slice 2 (2026-12-21): writer + synthesized meme board demo (hosted, ours, meme.bin generated at build time deterministically) + local slicer/export. no roland binaries or corpus audio in repo or deploy set; private corpus bin lives outside repo, never deployed. preview only; canonical reserved, not flipped.; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/rd2000/dist, no always-on process; preview generic retained; meme.bin is synthesized demo only, no roland binaries/corpus hosted; switch slug rd2000",
+      "notes": "slice 2 (2026-12-21): writer + synthesized meme board demo (hosted, ours, meme.bin generated at build time deterministically) + local slicer/export. no roland binaries or corpus audio in repo or deploy set; private corpus bin lives outside repo, never deployed. preview only; canonical reserved, not flipped.; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/rd2000/dist, no always-on process; preview generic retained; meme.bin is synthesized demo only, no roland binaries/corpus hosted; switch slug rd2000 | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained",
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
-          "ProxyCommand=none"
+          "ProxyCommand=none",
+          "-p",
+          "22"
         ],
         "remote_dir": "/srv/projects/rd2000/dist",
         "sync_sets": [
@@ -8457,10 +8465,10 @@
           ]
         }
       ],
-      "notes": "stage0 slice1 tool-building loop terminal (oz go 2026-12-21); dev only, preview promotion oz-approved, canonical reserved not live; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/metapoiesis/dist, no always-on process; dev retained; switch slug metapoiesis",
+      "notes": "stage0 slice1 tool-building loop terminal (oz go 2026-12-21); dev only, preview promotion oz-approved, canonical reserved not live; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/metapoiesis/dist, no always-on process; dev retained; switch slug metapoiesis | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; dev static via ec2 caddy file_server, preview label explicit ec2",
       "dev_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none",
@@ -8475,35 +8483,18 @@
           "healthz.json",
           "fallback.html"
         ],
-        "server_file": "scripts/dev-server.py",
-        "unit": {
-          "name": "dev-metapoiesis",
-          "description": "metapoiesis stage0 slice1 terminal dev static server",
-          "user": "tacitus",
-          "working_directory": "/srv/dev/metapoiesis",
-          "exec_start": [
-            "/usr/bin/python3",
-            "/srv/dev/metapoiesis/dev-server.py",
-            "--root",
-            "/srv/dev/metapoiesis/dist",
-            "--port",
-            "8123"
-          ],
-          "restart": "on-failure",
-          "restart_sec": 3
-        },
         "caddy": {
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true,
           "snippets": [
             {
               "marker": "metapoiesis.dev.casuconsulto.click {",
               "anchor": "up.casuconsulto.click {",
               "position": "before",
-              "text": "# metapoiesis stage0 slice1 dev (dec 21, 2026) - static terminal, dev only.\nmetapoiesis.dev.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8123\n}\n\n"
+              "text": "# metapoiesis dev wave3: caddy file_server, no python unit (zero rss)\nmetapoiesis.dev.casuconsulto.click {\n\theader Cache-Control \"no-store\"\n\thandle /healthz {\n\t\trespond \"{\\\"ok\\\": true, \\\"service\\\": \\\"metapoiesis\\\", \\\"channel\\\": \\\"dev\\\"}\" 200\n\t}\n\thandle {\n\t\troot * /srv/dev/metapoiesis/dist\n\t\tfile_server\n\t}\n}\n\n"
             }
-          ],
-          "sudo": true,
-          "validate_sudo": true,
-          "reload_sudo": true
+          ]
         },
         "verify_urls": [
           "https://metapoiesis.dev.casuconsulto.click/",
@@ -8521,11 +8512,13 @@
         ]
       },
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
-          "ProxyCommand=none"
+          "ProxyCommand=none",
+          "-p",
+          "22"
         ],
         "remote_dir": "/srv/projects/metapoiesis/dist",
         "sync_sets": [
@@ -8640,10 +8633,10 @@
           ]
         }
       ],
-      "notes": "reactive reaction image prosthesis v1 (oz go dec 21 2026); dev only, preview promotion oz-approved, canonical reserved not live; collection tier (slim catalog + thumbs, gitignored in source) hosted on dev per oz dec 22/23, seed fallback only; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/reaction-prosthesis/dist, no always-on process; dev retained; collection tier hosted canonical+dev per oz dec 22/23; switch slug reaction-prosthesis",
+      "notes": "reactive reaction image prosthesis v1 (oz go dec 21 2026); dev only, preview promotion oz-approved, canonical reserved not live; collection tier (slim catalog + thumbs, gitignored in source) hosted on dev per oz dec 22/23, seed fallback only; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/reaction-prosthesis/dist, no always-on process; dev retained; collection tier hosted canonical+dev per oz dec 22/23; switch slug reaction-prosthesis | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; dev static via ec2 caddy file_server, preview label explicit ec2",
       "dev_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none",
@@ -8658,35 +8651,18 @@
           "collection",
           "healthz.json"
         ],
-        "server_file": "server/dev-server.py",
-        "unit": {
-          "name": "dev-reaction-prosthesis",
-          "description": "reaction-prosthesis dev static server",
-          "user": "tacitus",
-          "working_directory": "/srv/dev/reaction-prosthesis",
-          "exec_start": [
-            "/usr/bin/python3",
-            "/srv/dev/reaction-prosthesis/dev-server.py",
-            "--root",
-            "/srv/dev/reaction-prosthesis/dist",
-            "--port",
-            "8125"
-          ],
-          "restart": "on-failure",
-          "restart_sec": 3
-        },
         "caddy": {
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true,
           "snippets": [
             {
               "marker": "reaction-prosthesis.dev.casuconsulto.click {",
               "anchor": "up.casuconsulto.click {",
               "position": "before",
-              "text": "# reaction-prosthesis dev (dec 21, 2026) - static prosthesis ui, dev only.\nreaction-prosthesis.dev.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\treverse_proxy 127.0.0.1:8125\n}\n\n"
+              "text": "# reaction-prosthesis dev wave3: caddy file_server, no python unit (zero rss)\nreaction-prosthesis.dev.casuconsulto.click {\n\theader Cache-Control \"no-store\"\n\thandle /healthz {\n\t\trespond \"{\\\"ok\\\": true, \\\"service\\\": \\\"reaction-prosthesis\\\", \\\"channel\\\": \\\"dev\\\"}\" 200\n\t}\n\thandle {\n\t\troot * /srv/dev/reaction-prosthesis/dist\n\t\tfile_server\n\t}\n}\n\n"
             }
-          ],
-          "sudo": true,
-          "validate_sudo": true,
-          "reload_sudo": true
+          ]
         },
         "verify_urls": [
           "https://reaction-prosthesis.dev.casuconsulto.click/",
@@ -8703,11 +8679,13 @@
         ]
       },
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
-          "ProxyCommand=none"
+          "ProxyCommand=none",
+          "-p",
+          "22"
         ],
         "remote_dir": "/srv/projects/reaction-prosthesis/dist",
         "sync_sets": [
@@ -8859,10 +8837,10 @@
           ]
         }
       ],
-      "notes": "markus mirror blind a/b judge (oz dec 22 2026 build it properly); static-first, dev only, mapping sealed outside repo; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/markus-judge/dist, no always-on process; dev retained; mapping sealed outside repo; switch slug markus-judge",
+      "notes": "markus mirror blind a/b judge (oz dec 22 2026 build it properly); static-first, dev only, mapping sealed outside repo; canonical flip oz dec 23 2026 (do all): service channel static file_server /srv/projects/markus-judge/dist, no always-on process; dev retained; mapping sealed outside repo; switch slug markus-judge | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; dev static via ec2 caddy file_server, preview label explicit ec2",
       "dev_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none",
@@ -8875,35 +8853,18 @@
           "assets",
           "healthz.json"
         ],
-        "server_file": "server/dev-server.py",
-        "unit": {
-          "name": "dev-markus-judge",
-          "description": "markus-judge dev static server",
-          "user": "tacitus",
-          "working_directory": "/srv/dev/markus-judge",
-          "exec_start": [
-            "/usr/bin/python3",
-            "/srv/dev/markus-judge/dev-server.py",
-            "--root",
-            "/srv/dev/markus-judge/dist",
-            "--port",
-            "8126"
-          ],
-          "restart": "on-failure",
-          "restart_sec": 3
-        },
         "caddy": {
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true,
           "snippets": [
             {
               "marker": "markus-judge.dev.casuconsulto.click {",
               "anchor": "up.casuconsulto.click {",
               "position": "before",
-              "text": "# markus-judge dev (dec 22, 2026) - blind a/b judge, dev only.\nmarkus-judge.dev.casuconsulto.click {\n\t@notsse not header Accept *text/event-stream*\n\tencode @notsse zstd gzip\n\tlog {\n\t\toutput file /var/log/caddy/access.log {\n\t\t\troll_size 10mb\n\t\t\troll_keep 3\n\t\t}\n\t}\n\treverse_proxy 127.0.0.1:8126\n}\n\n"
+              "text": "# markus-judge dev wave3: caddy file_server, no python unit (zero rss)\nmarkus-judge.dev.casuconsulto.click {\n\theader Cache-Control \"no-store\"\n\thandle /healthz {\n\t\trespond \"{\\\"ok\\\": true, \\\"service\\\": \\\"markus-judge\\\", \\\"channel\\\": \\\"dev\\\"}\" 200\n\t}\n\thandle {\n\t\troot * /srv/dev/markus-judge/dist\n\t\tfile_server\n\t}\n}\n\n"
             }
-          ],
-          "sudo": true,
-          "validate_sudo": true,
-          "reload_sudo": true
+          ]
         },
         "verify_urls": [
           "https://markus-judge.dev.casuconsulto.click/",
@@ -8920,11 +8881,13 @@
         ]
       },
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
-          "ProxyCommand=none"
+          "ProxyCommand=none",
+          "-p",
+          "22"
         ],
         "remote_dir": "/srv/projects/markus-judge/dist",
         "sync_sets": [
@@ -9055,10 +9018,10 @@
           "expect_status": 401
         }
       ],
-      "notes": "structured elicitation for oz (ratification one session type); renamed from ratify oz dec 22 2026 23:04 cst 'call it elicit', prod flip same night oz go; canonical service unit elicit :8131 /srv/projects/elicit db seeded from pre-rename dev db so live sessions survived; dev unit dev-elicit :8127 /srv/dev/elicit own db; ratify.dev redirects canonical (snippet in service spec; dns A elicit landed dec 22 night, DoH verified); sqlite on box outside dist; env ELICIT_* from ~/.config/elicit (values carried blind from ~/.config/ratify, token unchanged for casu-mcp upstream) | unified auth slice 2: client elicit scopes elicit:sessions:read elicit:sessions:answer; passcode door removed, oz-session no longer accepted",
+      "notes": "structured elicitation for oz (ratification one session type); renamed from ratify oz dec 22 2026 23:04 cst 'call it elicit', prod flip same night oz go; canonical service unit elicit :8131 /srv/projects/elicit db seeded from pre-rename dev db so live sessions survived; dev unit dev-elicit :8127 /srv/dev/elicit own db; ratify.dev redirects canonical (snippet in service spec; dns A elicit landed dec 22 night, DoH verified); sqlite on box outside dist; env ELICIT_* from ~/.config/elicit (values carried blind from ~/.config/ratify, token unchanged for casu-mcp upstream) | unified auth slice 2: client elicit scopes elicit:sessions:read elicit:sessions:answer; passcode door removed, oz-session no longer accepted | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; canonical+dev+preview ec2, db backup/restore proof, cloudzy db units stopped post-flip",
       "dev_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none",
@@ -9073,7 +9036,7 @@
         "unit": {
           "name": "dev-elicit",
           "description": "elicit dev structured elicitation service",
-          "user": "tacitus",
+          "user": "ubuntu",
           "working_directory": "/srv/dev/elicit",
           "exec_start": [
             "/usr/bin/python3",
@@ -9092,7 +9055,9 @@
           "environment_file": "/srv/dev/elicit/.env",
           "environment": [
             "ELICIT_CHANNEL=dev"
-          ]
+          ],
+          "memory_high_mb": 16,
+          "memory_max_mb": 48
         },
         "caddy": {
           "snippets": [
@@ -9141,8 +9106,8 @@
         ]
       },
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none",
@@ -9199,7 +9164,7 @@
         "unit": {
           "name": "elicit",
           "description": "elicit structured elicitation service",
-          "user": "tacitus",
+          "user": "ubuntu",
           "working_directory": "/srv/projects/elicit",
           "exec_start": [
             "/usr/bin/python3",
@@ -9218,7 +9183,9 @@
           "environment_file": "/srv/projects/elicit/.env",
           "environment": [
             "ELICIT_CHANNEL=prod"
-          ]
+          ],
+          "memory_high_mb": 24,
+          "memory_max_mb": 64
         },
         "caddy": {
           "snippets": [
@@ -9292,8 +9259,8 @@
       "dev_host": "trackist-projects.dev.casuconsulto.click",
       "dev_mode": "service",
       "dev_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none",
@@ -9341,7 +9308,7 @@
         "unit": {
           "name": "dev-trackist-projects",
           "description": "trackist-projects dev project backend",
-          "user": "tacitus",
+          "user": "ubuntu",
           "working_directory": "/srv/dev/trackist-projects",
           "exec_start": [
             "/usr/bin/python3",
@@ -9362,7 +9329,9 @@
             "TRACKIST_PROJECTS_CHANNEL=dev",
             "TRACKIST_PROJECTS_SECURE=1",
             "TRACKIST_PROJECTS_PUBLIC_BASE=https://trackist.casuconsulto.click"
-          ]
+          ],
+          "memory_high_mb": 24,
+          "memory_max_mb": 64
         },
         "caddy": {
           "snippets": [
@@ -9427,7 +9396,7 @@
           ]
         }
       ],
-      "notes": "trackist p-<id> project backend, part of trackist (oz ruling dec 23 2026: no own canonical/preview subdomain; public api under trackist host /api/projects/*, preview trackist.preview.../api/projects/*, canonical caddy live since dec 23 2026 flip). this entry is the dev backend only: trackist-projects.dev.casuconsulto.click :8141 stays as dev backend/direct host. sqlite on box outside dist; agent proposals versioned, accept oz-session only | unified auth slice 2: client trackist scopes trackist:projects:read trackist:projects:write trackist:proposals:accept; passcode door removed, oz-session no longer accepted",
+      "notes": "trackist p-<id> project backend, part of trackist (oz ruling dec 23 2026: no own canonical/preview subdomain; public api under trackist host /api/projects/*, preview trackist.preview.../api/projects/*, canonical caddy live since dec 23 2026 flip). this entry is the dev backend only: trackist-projects.dev.casuconsulto.click :8141 stays as dev backend/direct host. sqlite on box outside dist; agent proposals versioned, accept oz-session only | unified auth slice 2: client trackist scopes trackist:projects:read trackist:projects:write trackist:proposals:accept; passcode door removed, oz-session no longer accepted | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; backend ec2 :8141 serves trackist canonical api, db proof, cloudzy unit stopped",
       "lazy": {
         "mode": "lazy-module",
         "evidence": "projects api tenant under trackist host; dev backend foot 13",
@@ -10078,7 +10047,7 @@
         "https://diglet.casuconsulto.click/healthz",
         "https://diglet.casuconsulto.click/og.png"
       ],
-      "notes": "layer 0 file forensics (oz dec 24 2026 named diglet.casuconsulto.click for the interface). one node unit serves preview + canonical; canonical serves the preview build, switch defaults preview, no separate prod build exists. service channel = same unit redeployed as prod env after an oz switch flip. stateless: uploads processed in a worker (256mb cap) and discarded, nothing stored. box node is v18; code uses no >18 runtime features. og identity generated in-repo (tools/make-og.mjs). | wave2 2026-12-31: diglet unit ec2 :8166 (8147 taken by lazy-node-host), preview+service specs ec2 (same unit), explicit diglet.preview dns ec2; canonical dns still cloudzy, ec2 caddy block ready (wave3 flip).",
+      "notes": "layer 0 file forensics (oz dec 24 2026 named diglet.casuconsulto.click for the interface). one node unit serves preview + canonical; canonical serves the preview build, switch defaults preview, no separate prod build exists. service channel = same unit redeployed as prod env after an oz switch flip. stateless: uploads processed in a worker (256mb cap) and discarded, nothing stored. box node is v18; code uses no >18 runtime features. og identity generated in-repo (tools/make-og.mjs). | wave2 2026-12-31: diglet unit ec2 :8166 (8147 taken by lazy-node-host), preview+service specs ec2 (same unit), explicit diglet.preview dns ec2; canonical dns still cloudzy, ec2 caddy block ready (wave3 flip). | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; canonical dns ec2",
       "preview_service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -11607,11 +11576,13 @@
         "https://casu-shell.toys.casuconsulto.click/"
       ],
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
-          "ProxyCommand=none"
+          "ProxyCommand=none",
+          "-p",
+          "22"
         ],
         "remote_dir": "/srv/casu-shell-toy",
         "sync_sets": [
@@ -11665,7 +11636,7 @@
           ]
         ]
       },
-      "notes": "casu-shell toys web terminal (oz 2026-12-29): javascript service + root helper spawning real casu-shell per session in systemd RootDirectory jail on cloudzy, caddy block casu-shell.toys -> 127.0.0.1:8029, toy dir in toys repo for directory/tls ask. install.sh box setup; binary /usr/local/bin/casu-shell.",
+      "notes": "casu-shell toys web terminal (oz 2026-12-29): javascript service + root helper spawning real casu-shell per session in systemd RootDirectory jail on cloudzy, caddy block casu-shell.toys -> 127.0.0.1:8029, toy dir in toys repo for directory/tls ask. install.sh box setup; binary /usr/local/bin/casu-shell. | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; ec2 install (user/jail/units, MemoryHigh 32M/16M), explicit casu-shell.toys dns",
       "lazy": {
         "mode": "always-on",
         "evidence": "websocket terminal sessions held",

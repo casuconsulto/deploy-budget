@@ -38,7 +38,10 @@
   "retention-pond-page": "https://retention-pond-page.vercel.app/",
   "baph": "https://baph.vercel.app/",
   "redline": "https://redline.casuconsulto.click/",
-  "gmp-spike": "https://gmp-spike.casuconsulto.click/"
+  "gmp-spike": "https://gmp-spike.casuconsulto.click/",
+  "metapoiesis": "https://metapoiesis.casuconsulto.click/",
+  "reaction-prosthesis": "https://reaction-prosthesis.casuconsulto.click/",
+  "markus-judge": "https://markus-judge.casuconsulto.click/"
  },
  "tenants": [
   {
