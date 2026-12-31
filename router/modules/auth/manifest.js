@@ -62,6 +62,12 @@ export default {
       source: 'env_file' },
     { name: 'SES_FROM', secret: false, required: false,
       source: 'env_file' },
+    { name: 'RESEND_API_KEY', secret: true, required: false,
+      source: 'env_file' },
+    { name: 'AUTH_MAIL_FROM', secret: false, required: false,
+      source: 'env_file' },
+    { name: 'AUTH_MAIL_REPLY_TO', secret: false, required: false,
+      source: 'env_file' },
   ],
   store: { db: '{data_dir}/auth.db', tables: [
     { name: 'principals', writable: false },

@@ -1,8 +1,12 @@
 // password recovery (oz addendum 2026-12-31): email opt-in
-// verified by confirmation link, reset link via SES when
-// configured (domain verified+DKIM, SES sandbox until oz
-// console steps: production access + sending credential —
-// mailer fails closed/labeled until then, never fake-sent),
+// verified by confirmation link, reset link via Resend
+// (oz call 2026-12-31 after SES production access denied,
+// case 179870178600974; SES sandbox verified-recipients only,
+// path retained labeled, never silent fallback). mailer
+// fails closed/labeled until provider key+domain configured,
+// never fake-sent. transactional only, well under free tier;
+// bounce/complaint addresses go in mail_suppressions and are
+// never re-mailed.
 // admin reset by oz (step-up, audited, link shown once),
 // reset request through Muse Network / bidipoqo with oz
 // approval (connection possession is identity proof, never
@@ -17,14 +21,29 @@ export const RESET_TTL_S = 3600;
 export const VERIFY_TTL_S = 24 * 3600;
 const ISSUER = 'https://auth.casuconsulto.click';
 
-// mailer: configured only when SES vars present. capture file
-// is a test/dev seam (AUTH_MAIL_CAPTURE_FILE) — labeled, never
-// set in prod manifests.
+// mailer: resend when RESEND_API_KEY + AUTH_MAIL_FROM present,
+// else ses when its vars present, else unconfigured fail-closed.
+// capture file is a test/dev seam (AUTH_MAIL_CAPTURE_FILE) —
+// labeled, never set in prod manifests. provider always labeled
+// in result/audit; no silent fallback between providers.
 export function mailerState(vars) {
   if (vars.AUTH_MAIL_CAPTURE_FILE) return 'capture';
+  if (vars.RESEND_API_KEY && vars.AUTH_MAIL_FROM) return 'resend';
   if (vars.SES_ACCESS_KEY_ID && vars.SES_SECRET_ACCESS_KEY
       && vars.SES_FROM) return 'ses';
   return 'unconfigured';
+}
+export function isSuppressed(db, email) {
+  try {
+    return !!db.prepare(
+      'select email from mail_suppressions where email = ?')
+      .get(String(email).toLowerCase());
+  } catch { return false; }
+}
+export function suppress(db, email, reason) {
+  db.prepare(`insert or replace into mail_suppressions
+    (email, reason, created_at) values (?, ?, ?)`)
+    .run(String(email).toLowerCase(), reason, nowS());
 }
 export async function sendMail(vars, { to, subject, text }) {
   const state = mailerState(vars);
@@ -35,8 +54,25 @@ export async function sendMail(vars, { to, subject, text }) {
   }
   if (state === 'unconfigured')
     return { sent: false, via: 'unconfigured',
-      error: 'mailer unconfigured: SES production access + '
-        + 'sending credential are oz console steps' };
+      error: 'mailer unconfigured: RESEND_API_KEY + '
+        + 'AUTH_MAIL_FROM (verified domain) not set' };
+  if (state === 'resend') {
+    const payload = { from: vars.AUTH_MAIL_FROM, to: [to],
+      subject, text };
+    // reply-to only when inbound actually lands (mx live);
+    // AUTH_MAIL_REPLY_TO stays unset until then.
+    if (vars.AUTH_MAIL_REPLY_TO)
+      payload.reply_to = vars.AUTH_MAIL_REPLY_TO;
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json',
+        authorization: `Bearer ${vars.RESEND_API_KEY}` },
+      body: JSON.stringify(payload),
+    });
+    if (!r.ok) return { sent: false, via: 'resend',
+      error: `resend refused: ${r.status}` };
+    return { sent: true, via: 'resend' };
+  }
   // SES API v2 with SigV4 (no sdk dependency)
   const region = vars.SES_REGION || 'us-east-1';
   const host = `email.${region}.amazonaws.com`;
@@ -98,6 +134,13 @@ export async function requestEmailReset(c, username) {
   if (!principal || principal.disabled_at || !principal.email
       || !principal.email_verified_at)
     return { sent: false, reason: 'no-verified-email' };
+  if (isSuppressed(c.db, principal.email)) {
+    audit(c.db, { principalId: principal.id,
+      kind: 'password-reset', outcome: 'email-suppressed',
+      detail: 'bounce/complaint suppression' });
+    return { sent: false, via: 'suppressed',
+      reason: 'suppressed' };
+  }
   const link = issueReset(c.db, principal, 'email', 'self');
   const mail = await sendMail(c.vars, { to: principal.email,
     subject: 'casuconsulto password reset',
@@ -111,6 +154,9 @@ export async function requestEmailReset(c, username) {
 }
 
 export async function setEmail(c, principal, email) {
+  if (isSuppressed(c.db, email))
+    return { sent: false, via: 'suppressed',
+      reason: 'suppressed' };
   const token = randToken(32);
   c.db.prepare('update principals set email = ?, '
     + 'email_verified_at = null where id = ?')

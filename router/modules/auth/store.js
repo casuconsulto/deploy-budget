@@ -84,6 +84,9 @@ create table if not exists reset_requests (
   created_at integer not null, decided_by text, decided_at integer);
 create table if not exists config (
   key text primary key, value text not null);
+create table if not exists mail_suppressions (
+  email text primary key, reason text not null,
+  created_at integer not null);
 `;
 
 export function openStore(dbPath) {
