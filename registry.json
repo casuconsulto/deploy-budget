@@ -6358,6 +6358,12 @@
             "local": "~/.config/casu/CASU_GO_URL",
             "env_var": "CASU_GO_URL",
             "required": true
+          },
+          {
+            "local": "~/.config/casu/CASU_PROGRESS_TOKEN",
+            "env_var": "CASU_PROGRESS_TOKEN",
+            "required": true,
+            "generate_if_absent": true
           }
         ],
         "env_header": [
@@ -6624,6 +6630,12 @@
             "local": "~/.config/casu/CASU_GO_URL",
             "env_var": "CASU_GO_URL",
             "required": true
+          },
+          {
+            "local": "~/.config/casu/CASU_PROGRESS_TOKEN",
+            "env_var": "CASU_PROGRESS_TOKEN",
+            "required": true,
+            "generate_if_absent": true
           }
         ],
         "env_header": [
@@ -6774,6 +6786,12 @@
             "env_var": "CASU_EGRESS_TOKEN",
             "required": true,
             "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/CASU_PROGRESS_TOKEN",
+            "env_var": "CASU_PROGRESS_TOKEN",
+            "required": true,
+            "generate_if_absent": true
           }
         ],
         "sync_sets": [
@@ -6854,6 +6872,12 @@
           {
             "local": "~/.config/casu/CASU_EGRESS_TOKEN",
             "env_var": "CASU_EGRESS_TOKEN",
+            "required": true,
+            "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/CASU_PROGRESS_TOKEN",
+            "env_var": "CASU_PROGRESS_TOKEN",
             "required": true,
             "generate_if_absent": true
           }

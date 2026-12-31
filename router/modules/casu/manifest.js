@@ -34,7 +34,8 @@ export default {
         "CASU_SCAN_ROOT": "/home/ubuntu",
         "CASU_LOGS_STORE": "/home/ubuntu/casu-preview/snapshots/logs.db",
         "CASU_LOGS_TOKENS_FILE": "/home/ubuntu/casu-preview/logs-tokens.json",
-        "CASU_EGRESS_STORE": "/home/ubuntu/casu-preview/egress.json"
+        "CASU_EGRESS_STORE": "/home/ubuntu/casu-preview/egress.json",
+        "CASU_PROGRESS_STORE": "/home/ubuntu/casu-preview/snapshots/progress.json"
       }
     },
     "prod": {
@@ -50,7 +51,8 @@ export default {
         "CASU_SCAN_ROOT": "/home/ubuntu",
         "CASU_LOGS_STORE": "/home/ubuntu/casu/snapshots/logs.db",
         "CASU_LOGS_TOKENS_FILE": "/home/ubuntu/casu/logs-tokens.json",
-        "CASU_EGRESS_STORE": "/home/ubuntu/casu/egress.json"
+        "CASU_EGRESS_STORE": "/home/ubuntu/casu/egress.json",
+        "CASU_PROGRESS_STORE": "/home/ubuntu/casu/snapshots/progress.json"
       }
     }
   },
@@ -66,7 +68,8 @@ export default {
     "/casu/queue/state", "/casu/queue.json", "/casu/queue/aging.json",
     "/casu/egress/", "/casu/egress/health", "/casu/egress/fetch",
     "/casu/egress/check", "/casu/egress/request",
-    "/casu/egress/status.json", "/casu/egress/pending.json"],
+    "/casu/egress/status.json", "/casu/egress/pending.json",
+    "/casu/progress/report", "/casu/progress.json"],
   "operations": [
     { "name": "casu.status", "description": "host status summary",
       "cli": { "verb": ["casu", "status"] },
