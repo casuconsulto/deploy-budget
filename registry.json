@@ -7530,7 +7530,10 @@
               "src/queue.js",
               "src/egress-proxy.js",
               "src/progress.js",
-              "src/oidc.js"
+              "src/oidc.js",
+              "src/logs-viewer.js",
+              "src/log-emit.js",
+              "src/log-producer.js"
             ],
             "dst": "src"
           },
