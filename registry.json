@@ -9220,7 +9220,7 @@
         }
       ],
       "dev_host": "elicit.dev.casuconsulto.click",
-      "dev_mode": "service",
+      "dev_mode": "service-instance",
       "dev_verify_urls": [
         "https://elicit.dev.casuconsulto.click/",
         "https://elicit.dev.casuconsulto.click/healthz",
@@ -9239,7 +9239,7 @@
           "expect_status": 401
         }
       ],
-      "notes": "structured elicitation for oz (ratification one session type); renamed from ratify oz dec 22 2026 23:04 cst 'call it elicit', prod flip same night oz go; canonical service unit elicit :8131 /srv/projects/elicit db seeded from pre-rename dev db so live sessions survived; dev unit dev-elicit :8127 /srv/dev/elicit own db; ratify.dev redirects canonical (snippet in service spec; dns A elicit landed dec 22 night, DoH verified); sqlite on box outside dist; env ELICIT_* from ~/.config/elicit (values carried blind from ~/.config/ratify, token unchanged for casu-mcp upstream) | unified auth slice 2: client elicit scopes elicit:sessions:read elicit:sessions:answer; passcode door removed, oz-session no longer accepted | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; canonical+dev+preview ec2, db backup/restore proof, cloudzy db units stopped post-flip",
+      "notes": "structured elicitation for oz (ratification one session type); renamed from ratify oz dec 22 2026 23:04 cst 'call it elicit', prod flip same night oz go; canonical service unit elicit :8131 /srv/projects/elicit db seeded from pre-rename dev db so live sessions survived; dev unit dev-elicit :8127 /srv/dev/elicit own db; ratify.dev redirects canonical (snippet in service spec; dns A elicit landed dec 22 night, DoH verified); sqlite on box outside dist; env ELICIT_* from ~/.config/elicit (values carried blind from ~/.config/ratify, token unchanged for casu-mcp upstream) | unified auth slice 2: client elicit scopes elicit:sessions:read elicit:sessions:answer; passcode door removed, oz-session no longer accepted | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; canonical+dev+preview ec2, db backup/restore proof, cloudzy db units stopped post-flip | js port 2026-12-31 (oz python->js): bun server/app.js + server/oidc.js, prod environment resident (unit elicit :8131), dev environment on-demand tenant (dev-elicit.socket :8127, idle exit 600s, service-instance deploy), preview static assets only (no process); environments of elicit component on same ec2 host, not peer projects; python on box + git history = rollback; dev oidc client elicit-dev not registered (pre-existing, dev login redirects to prod callback; elicit-preview client exists but preview service not materialized)",
       "dev_service": {
         "ssh_host": "ubuntu@54.204.96.124",
         "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
@@ -9250,18 +9250,14 @@
           "22"
         ],
         "remote_dir": "/srv/dev/elicit",
-        "stage_items": [
-          "assets"
-        ],
-        "server_file": "server/app.py",
         "unit": {
           "name": "dev-elicit",
-          "description": "elicit dev structured elicitation service",
+          "description": "elicit dev structured elicitation service (socket-activated, idle exit 10m)",
           "user": "ubuntu",
           "working_directory": "/srv/dev/elicit",
           "exec_start": [
-            "/usr/bin/python3",
-            "/srv/dev/elicit/app.py",
+            "/home/ubuntu/.bun/bin/bun",
+            "/srv/dev/elicit/app.js",
             "--root",
             "/srv/dev/elicit/dist",
             "--port",
@@ -9273,12 +9269,15 @@
           ],
           "restart": "on-failure",
           "restart_sec": 3,
+          "environment": {
+            "ELICIT_CHANNEL": "dev",
+            "ELICIT_IDLE_EXIT_SECONDS": "600"
+          },
+          "enable": false,
+          "restart_service": false,
           "environment_file": "/srv/dev/elicit/.env",
-          "environment": [
-            "ELICIT_CHANNEL=dev"
-          ],
-          "memory_high_mb": 16,
-          "memory_max_mb": 48
+          "memory_high_mb": 64,
+          "memory_max_mb": 128
         },
         "caddy": {
           "snippets": [
@@ -9301,8 +9300,7 @@
           {
             "url": "https://elicit.dev.casuconsulto.click/",
             "contains": [
-              "elicit",
-              "passcode"
+              "elicit"
             ]
           }
         ],
@@ -9323,8 +9321,42 @@
             "env_var": "ELICIT_AGENT_TOKEN",
             "required": true,
             "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_ELICIT_SECRET",
+            "env_var": "AUTH_CLIENT_ELICIT_SECRET",
+            "required": true,
+            "generate_if_absent": true
           }
-        ]
+        ],
+        "mkdirs": [
+          "dist"
+        ],
+        "sync_sets": [
+          {
+            "src": "assets/",
+            "dst": "dist/assets/",
+            "delete": true
+          },
+          {
+            "src": [
+              "server/app.js",
+              "server/oidc.js"
+            ],
+            "dst": ""
+          }
+        ],
+        "socket": {
+          "name": "dev-elicit",
+          "description": "elicit dev socket activation (idle exit 10m)",
+          "listen": "127.0.0.1:8127",
+          "sudo": true
+        },
+        "health_urls": [
+          "https://elicit.dev.casuconsulto.click/healthz"
+        ],
+        "token_verify_base": "https://elicit.dev.casuconsulto.click",
+        "token_path": "/srv/dev/elicit/dist/.deploy-token"
       },
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
@@ -9347,8 +9379,8 @@
           },
           {
             "src": [
-              "server/app.py",
-              "server/oidc_auth.py"
+              "server/app.js",
+              "server/oidc.js"
             ],
             "dst": ""
           }
@@ -9388,8 +9420,8 @@
           "user": "ubuntu",
           "working_directory": "/srv/projects/elicit",
           "exec_start": [
-            "/usr/bin/python3",
-            "/srv/projects/elicit/app.py",
+            "/home/ubuntu/.bun/bin/bun",
+            "/srv/projects/elicit/app.js",
             "--root",
             "/srv/projects/elicit/dist",
             "--port",
@@ -9405,8 +9437,8 @@
           "environment": [
             "ELICIT_CHANNEL=prod"
           ],
-          "memory_high_mb": 24,
-          "memory_max_mb": 64
+          "memory_high_mb": 64,
+          "memory_max_mb": 128
         },
         "caddy": {
           "snippets": [
@@ -9440,7 +9472,6 @@
             "url": "https://elicit.casuconsulto.click/",
             "contains": [
               "elicit",
-              "passcode",
               "og:image"
             ]
           },
@@ -9453,10 +9484,10 @@
         "token_path": "/srv/projects/elicit/dist/.deploy-token"
       },
       "lazy": {
-        "mode": "lazy-module",
-        "evidence": "python tenant; elicit foot 38, 2551 req/24h bursty taps",
-        "idle_eviction": "10-15m",
-        "cap_mb": 15
+        "mode": "socket-activated",
+        "evidence": "dev environment on-demand tenant (oz 2026-12-31), prod component resident dedicated, preview static; idle-exit 600s in app.js; bun rss ~34mb",
+        "idle_eviction": "10m",
+        "cap_mb": 64
       },
       "auth": {
         "mode": "unified-auth",
