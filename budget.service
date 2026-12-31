@@ -1,5 +1,5 @@
 [Unit]
-Description=deployment budget + ingest api (vercel 100/24h budget, shadow mode; ingest bundle channel)
+Description=deployment budget + ingest api (budget/ingest/ssr/backup; js port 2026-12-31)
 After=network.target
 
 [Service]
@@ -8,18 +8,16 @@ WorkingDirectory=/home/ubuntu/deploy-budget
 Environment=BUDGET_PORT=8008
 Environment=BUDGET_DB=/home/ubuntu/deploy-budget/data/budget.db
 Environment=INGEST_ROOT=/home/ubuntu/deploy-budget/data/ingest
-Environment=MALLOC_ARENA_MAX=2
-Environment=PYTHONUNBUFFERED=1
 EnvironmentFile=/home/ubuntu/deploy-budget/.env
-ExecStart=/usr/bin/python3 /home/ubuntu/deploy-budget/service/app.py
+ExecStart=/home/ubuntu/.bun/bin/bun /home/ubuntu/deploy-budget/service/app.js
 Restart=always
 RestartSec=5
-# one-box wave 3: streaming ingest/serve + bounded threads keep
-# the canonical unit near baseline; caps are the outer wall.
-# the cap-25 tenant is the switch writer in the lazy host —
-# this unit also carries ssr/backup, hence the wider wall.
-MemoryHigh=40M
-MemoryMax=64M
+# js port 2026-12-31 (oz python->js): bun resident prod unit,
+# deploy-budget/deploy-budget@prod. python app.py beside it +
+# budget.service.pre-js-port on box = rollback. caps raised
+# 40/64 -> 64/128 for bun baseline (ingest/backup spikes).
+MemoryHigh=64M
+MemoryMax=128M
 
 [Install]
 WantedBy=multi-user.target
