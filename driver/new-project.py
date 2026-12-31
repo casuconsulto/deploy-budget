@@ -132,15 +132,24 @@ def main(argv=None):
         if registry_path.is_file() else {"projects": {}}
     projects = data.setdefault("projects", {})
     entry = {
-        "manifest_version": 1,
-        "channels": ["preview"],
+        "label": label,
         "source_dir": args.source_dir,
-        "deploy_set": None,
-        "verify_urls": [f"https://{canonical}/"],
-        "canonical_host": canonical,
-        "preview_label": label,
-        "preview_host": preview_host,
-        "preview_mode": "generic",
+        "components": [{
+            "name": slug, "kind": "frontend",
+            "source_dir": args.source_dir,
+            "environments": {
+                "prod": {"host": canonical, "declared_only": True,
+                         "tenancy": "resident",
+                         "placement": {"pool": "shared-services",
+                                       "host": None},
+                         "verify_urls": [f"https://{canonical}/"]},
+                "preview": {"host": preview_host, "label": label,
+                            "mode": "generic", "tenancy": "on-demand",
+                            "placement": {"pool": "shared-services",
+                                          "host": "ec2",
+                                          "dir": f"/srv/preview/{label}"}},
+            },
+        }],
     }
     if slug in projects:
         result["steps"].append(

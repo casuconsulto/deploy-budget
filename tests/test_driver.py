@@ -29,6 +29,79 @@ DRIVER = Path(__file__).resolve().parent.parent / "driver" / "deploy.py"
 REASONS = ["--what", "test feature abc123", "--why-prod", "batched, previewed",
            "--verified", "unit tests + preview curl"]
 
+REGISTRY_META = {"schema": "casu.registry", "version": 2}
+
+
+def v2_entry(name="testproj", *, source_dir=None, deploy_set=None,
+             canonical_host=None, preview_label=None,
+             preview_mode="generic", preview_service=None,
+             preview_verify_urls=None, verify_urls=None,
+             service=None, label=None, channels=None,
+             dev_host=None, dev_mode=None, dev_service=None,
+             dev_verify_urls=None, build=None, root_directory=None,
+             forbidden_items=None, **extra):
+    """registry v2 fixture: one component named after the project,
+    environments prod/preview/dev. channels kwarg is accepted only
+    to shape which environments exist in the fixture."""
+    comp = {"name": name, "kind": "frontend"}
+    if source_dir is not None:
+        comp["source_dir"] = source_dir
+    if deploy_set is not None:
+        comp["deploy_set"] = deploy_set
+    if build is not None:
+        comp["build"] = build
+    if root_directory is not None:
+        comp["root_directory"] = root_directory
+    if forbidden_items is not None:
+        comp["forbidden_items"] = forbidden_items
+    envs = {}
+    want = set(channels) if channels else None
+    if canonical_host or service or verify_urls or want is None \
+            or "service" in (want or set()):
+        prod = {"host": canonical_host, "tenancy": "resident",
+                "placement": {"pool": "shared-services", "host": "ec2"}}
+        if service is not None:
+            prod["service"] = service
+        if verify_urls is not None:
+            prod["verify_urls"] = verify_urls
+        envs["prod"] = prod
+    if want == {"service"} and service is None:
+        preview_mode = "manual"  # service-only, no spec: no box path
+    if preview_mode != "manual" or preview_service is not None:
+        prev = {"host": f"{preview_label or name}.preview.casuconsulto.click",
+                "tenancy": "on-demand", "mode": preview_mode,
+                "label": preview_label or name,
+                "placement": {"pool": "shared-services", "host": "ec2",
+                              "dir": f"/srv/preview/{preview_label or name}"}}
+        if preview_service is not None:
+            prev["service"] = preview_service
+        if preview_verify_urls is not None:
+            prev["verify_urls"] = preview_verify_urls
+        envs["preview"] = prev
+    if dev_mode is not None or dev_host or dev_service is not None \
+            or (want and "dev" in want):
+        dev = {"host": dev_host or f"{name}.dev.casuconsulto.click",
+               "tenancy": "on-demand", "mode": dev_mode or "generic",
+               "label": name,
+               "placement": {"pool": "shared-services", "host": "ec2",
+                             "dir": f"/srv/dev/{name}"}}
+        if dev_service is not None:
+            dev["service"] = dev_service
+        if dev_verify_urls is not None:
+            dev["verify_urls"] = dev_verify_urls
+        envs["dev"] = dev
+    comp["environments"] = envs
+    entry = {"components": [comp]}
+    if channels and not set(channels) <= {"dev", "preview", "service"}:
+        entry["channels"] = channels  # invalid fixture: unknown key
+    if label is not None:
+        entry["label"] = label
+    if source_dir is not None:
+        entry["source_dir"] = source_dir
+    entry.update(extra)
+    return entry
+
+
 
 class FakeApi:
     """configurable stub: set .decision / .borrow_decision / .state,
@@ -210,30 +283,29 @@ class DriverTest(unittest.TestCase):
             'exit "${FAKE_DEPLOY_EXIT:-0}"\n')
         fake_cli.chmod(0o755)
         self.registry = root / "registry.json"
-        self.registry.write_text(json.dumps({"projects": {
-            "testproj": {"vercel_project": "testproj", "source_dir": str(src),
-                         "deploy_set": ["index.html", "assets"],
-                         "canonical_host": "testproj.casuconsulto.click",
-                         "preview_label": "testproj",
-                         "preview_mode": "generic",
-                         "preview_verify_urls":
-                             [f"http://127.0.0.1:{self.api.port}/ok"],
-                         "verify_urls": [f"http://127.0.0.1:{self.api.port}/ok"]},
-            "setproj": {"vercel_project": "setproj", "source_dir": str(src),
-                        "deploy_set": ["index.html", "assets"],
-                        "canonical_host": "setproj.casuconsulto.click",
-                        "preview_label": "setproj",
-                        "preview_mode": "generic",
-                        "preview_verify_urls":
-                            [f"http://127.0.0.1:{self.api.port}/ok"],
-                        "verify_urls": [f"http://127.0.0.1:{self.api.port}/ok"]},
-            "shimproj": {"vercel_project": "shimproj", "source_dir": str(src),
-                         "deploy_set": ["index.html"],
-                         "canonical_host": "shimproj.casuconsulto.click",
-                         "preview_label": "shimproj",
-                         "preview_mode": "shim",
-                         "verify_urls": [f"http://127.0.0.1:{self.api.port}/ok"]},
-        }}))
+        ok = f"http://127.0.0.1:{self.api.port}/ok"
+        self.registry.write_text(json.dumps({
+            "_meta": REGISTRY_META,
+            "projects": {
+                "testproj": v2_entry(
+                    "testproj", source_dir=str(src),
+                    deploy_set=["index.html", "assets"],
+                    canonical_host="testproj.casuconsulto.click",
+                    preview_label="testproj", preview_mode="generic",
+                    preview_verify_urls=[ok], verify_urls=[ok]),
+                "setproj": v2_entry(
+                    "setproj", source_dir=str(src),
+                    deploy_set=["index.html", "assets"],
+                    canonical_host="setproj.casuconsulto.click",
+                    preview_label="setproj", preview_mode="generic",
+                    preview_verify_urls=[ok], verify_urls=[ok]),
+                "shimproj": v2_entry(
+                    "shimproj", source_dir=str(src),
+                    deploy_set=["index.html"],
+                    canonical_host="shimproj.casuconsulto.click",
+                    preview_label="shimproj", preview_mode="shim",
+                    verify_urls=[ok]),
+            }}))
         self.pending = root / "pending.jsonl"
         self.env = {**os.environ,
                     "BUDGET_API_URL": self.api.base,
@@ -600,7 +672,7 @@ class DriverTest(unittest.TestCase):
         code, out, _ = self.run_driver(
             "testproj", *REASONS, "--channel", "dev")
         self.assertEqual(code, 6)
-        self.assertIn("dev_service", out["error"])
+        self.assertIn("service", out["error"])
         self.assertEqual(self.api.posts("/requests"), [])
 
     def test_preview_shim_without_manifest_spec_refuses(self):
@@ -609,7 +681,7 @@ class DriverTest(unittest.TestCase):
         code, out, _ = self.run_driver(
             "shimproj", *REASONS, "--channel", "preview")
         self.assertEqual(code, 6)
-        self.assertIn("preview_service", out["error"])
+        self.assertIn("service", out["error"])
         self.assertEqual(self.api.posts("/requests"), [])
 
     def preview_service_entry(self, mode="service"):
@@ -692,10 +764,10 @@ class DriverTest(unittest.TestCase):
         secret = Path(self.tmp.name) / "ui-passcode-hash"
         secret.write_text("deadbeefhash\n")
         entry = self.preview_service_entry()
-        entry["preview_service"]["env_files"] = [{
+        entry["components"][0]["environments"]["preview"]["service"]["env_files"] = [{
             "local": str(secret), "env_var": "CASU_UI_PASSCODE_HASH",
             "required": True}]
-        entry["preview_service"]["unit"]["environment_file"] = \
+        entry["components"][0]["environments"]["preview"]["service"]["unit"]["environment_file"] = \
             "/srv/preview/testproj/.env"
         self.write_registry({"testproj": entry})
         target = Path(self.tmp.name) / "preview-remote-env"
@@ -724,12 +796,12 @@ class DriverTest(unittest.TestCase):
             (d / "agent-token").write_text(value + "\n")
             dirs.append(d)
         entry = self.preview_service_entry()
-        entry["preview_service"]["env_files"] = [
+        entry["components"][0]["environments"]["preview"]["service"]["env_files"] = [
             {"local": str(dirs[0] / "agent-token"),
              "env_var": "CASU_ELICIT_TOKEN", "required": True},
             {"local": str(dirs[1] / "agent-token"),
              "env_var": "CASU_VAULT_TOKEN", "required": True}]
-        entry["preview_service"]["unit"]["environment_file"] = \
+        entry["components"][0]["environments"]["preview"]["service"]["unit"]["environment_file"] = \
             "/srv/preview/testproj/.env"
         self.write_registry({"testproj": entry})
         target = Path(self.tmp.name) / "preview-remote-env-collide"
@@ -747,7 +819,7 @@ class DriverTest(unittest.TestCase):
 
     def test_preview_service_env_files_required_missing_refuses(self):
         entry = self.preview_service_entry()
-        entry["preview_service"]["env_files"] = [{
+        entry["components"][0]["environments"]["preview"]["service"]["env_files"] = [{
             "local": str(Path(self.tmp.name) / "nope"),
             "env_var": "CASU_UI_PASSCODE_HASH", "required": True}]
         self.write_registry({"testproj": entry})
@@ -805,22 +877,20 @@ class DriverTest(unittest.TestCase):
 
     # ------------------------------------------------- manifest schema
     def write_registry(self, projects):
-        self.registry.write_text(json.dumps({"projects": projects}))
+        self.registry.write_text(json.dumps(
+            {"_meta": REGISTRY_META, "projects": projects}))
 
     def base_entry(self, **over):
         src = Path(self.tmp.name) / "src"
-        entry = {"vercel_project": "testproj",
-                 "source_dir": str(src),
-                 "deploy_set": ["index.html", "assets"],
-                 "canonical_host": "testproj.casuconsulto.click",
-                 "preview_label": "testproj",
-                 "preview_mode": "generic",
-                 "preview_verify_urls":
-                     [f"http://127.0.0.1:{self.api.port}/ok"],
-                 "verify_urls":
-                     [f"http://127.0.0.1:{self.api.port}/ok"]}
-        entry.update(over)
-        return entry
+        ok = f"http://127.0.0.1:{self.api.port}/ok"
+        kw = {"source_dir": str(src),
+              "deploy_set": ["index.html", "assets"],
+              "canonical_host": "testproj.casuconsulto.click",
+              "preview_label": "testproj",
+              "preview_mode": "generic",
+              "preview_verify_urls": [ok], "verify_urls": [ok]}
+        kw.update(over)
+        return v2_entry("testproj", **kw)
 
     def test_manifest_script_keys_rejected(self):
         for over, field in [
@@ -853,7 +923,7 @@ class DriverTest(unittest.TestCase):
         for over, field in [
                 ({"channels": ["prod", "ftp"]}, "channels"),
                 ({"channels": ["service"]}, "service"),
-                ({"preview_mode": "magic"}, "preview_mode"),
+                ({"preview_mode": "magic"}, "mode"),
                 ({"surprise": True}, "surprise"),
                 ({"manifest_version": 99}, "manifest_version")]:
             self.write_registry({"testproj": self.base_entry(**over)})
@@ -1211,10 +1281,9 @@ class DriverTest(unittest.TestCase):
         self.assertEqual(self.api.posts("/requests"), [])
 
     def test_real_registry_manifests_all_valid(self):
-        # the shipped registry is manifests only: every entry
-        # validates for its channels, no script keys anywhere,
-        # hub/daily sets extracted, deploy-budget carries its
-        # own service manifest
+        # registry v2: every project/component validates for its
+        # derived channels, no script keys, addressing resolves,
+        # hub/daily sets extracted, deploy-budget service manifest
         import importlib.util
         spec = importlib.util.spec_from_file_location(
             "deploy_driver", DRIVER)
@@ -1222,57 +1291,67 @@ class DriverTest(unittest.TestCase):
         spec.loader.exec_module(driver)
         registry = driver.load_registry(
             str(DRIVER.parent.parent / "registry.json"))
-        # count grows as projects register (29 at manifest
-        # conversion, 30 with game dec 12); validity is the
-        # contract, not the exact number
         self.assertGreaterEqual(len(registry), 29)
         self.assertIn("deploy-budget", registry)
         for slug, entry in registry.items():
             self.assertNotIn("deploy_script", entry, slug)
-            for channel in entry.get("channels") or ["preview"]:
-                driver.validate_manifest(slug, entry,
-                                         channel=channel)
-        # dec 18 2026 disarm: only the two no-source
-        # vercel.app orphans remain prod-armed in the
-        # manifest (driver hard-refuses prod for them too);
-        # every other entry has explicit box channels
-        armed = sorted(
-            slug for slug, entry in registry.items()
-            if entry.get("channels") is None
-            or "prod" in entry["channels"])
-        self.assertEqual(armed, [])
-        for slug, entry in registry.items():
-            if slug in armed:
-                continue
-            self.assertTrue(entry["channels"], slug)
-            self.assertTrue(
-                set(entry["channels"]) <= {"preview", "service", "dev"},
-                slug)
-            self.assertTrue(driver.box_channels(entry), slug)
-        hub = registry["projects-hub"]
-        # hardchats extracted to its own subdomain dec 13 2026:
-        # out of the hub shell set, registered as its own project
+            self.assertTrue(entry["components"], slug)
+            for comp in entry["components"]:
+                for channel in driver.box_channels(entry, slug, comp) \
+                        or [None]:
+                    driver.validate_manifest(
+                        slug, entry, channel=channel, comp=comp)
+            # every project has a box path or is retired/library
+            if not entry.get("retired"):
+                chans = set()
+                for comp in entry["components"]:
+                    chans |= set(driver.box_channels(entry, slug, comp))
+                kinds = {c.get("kind") for c in entry["components"]}
+                # declared-only prod (no service spec yet) has no
+                # box path; named, not invented
+                declared_only = all(
+                    set(c["environments"]) == {"prod"}
+                    and not c["environments"]["prod"].get("service")
+                    for c in entry["components"])
+                self.assertTrue(chans or kinds <= {"library"}
+                                or declared_only, slug)
+        hub = driver.primary_component(
+            registry["projects-hub"], "projects-hub")
         self.assertNotIn("hardchats", hub["deploy_set"])
         self.assertEqual(
-            registry["hardchats"]["canonical_host"],
+            driver.canonical_host(
+                registry["hardchats"], "hardchats",
+                driver.primary_component(
+                    registry["hardchats"], "hardchats")),
             "hardchats.casuconsulto.click")
         self.assertIn("cad-pems/assets", hub["deploy_set"])
-        daily = registry["daily"]
+        daily = driver.primary_component(registry["daily"], "daily")
         self.assertEqual(daily["forbidden_items"], ["index.html"])
         self.assertNotIn("index.html", daily["deploy_set"])
         for slug in ("trackist", "player", "docs"):
-            self.assertEqual(
-                registry[slug]["preview_mode"], "service", slug)
-            self.assertIn("preview_service", registry[slug])
+            comp = driver.primary_component(registry[slug], slug)
+            prev = comp["environments"]["preview"]
+            self.assertIn(prev["mode"],
+                          ("service", "service-instance"), slug)
+            self.assertIn("service", prev, slug)
         budget = registry["deploy-budget"]
-        self.assertEqual(budget["channels"], ["service"])
+        bcomp = driver.primary_component(budget, "deploy-budget")
+        self.assertEqual(driver.box_channels(budget, "deploy-budget", bcomp),
+                         ["service"])
         self.assertEqual(budget["label"], "budget")
-        self.assertEqual(
-            budget["service"]["token_verify_base"],
-            "https://api.casuconsulto.click/budget")
-        self.assertEqual(
-            budget["service"]["remote_dir"],
-            "/home/ubuntu/deploy-budget")
+        bsvc = bcomp["environments"]["prod"]["service"]
+        self.assertEqual(bsvc["token_verify_base"],
+                         "https://api.casuconsulto.click/budget")
+        self.assertEqual(bsvc["remote_dir"],
+                         "/home/ubuntu/deploy-budget")
+        # addressing: former entry + component@environment resolve
+        slug, entry, comp, env_name = driver.resolve_address(
+            registry, "trackist-projects")
+        self.assertEqual((slug, comp["name"]), ("trackist", "projects"))
+        slug, entry, comp, env_name = driver.resolve_address(
+            registry, "blog/shell@prod")
+        self.assertEqual((slug, comp["name"], env_name),
+                         ("blog", "shell", "prod"))
 
     # ------------------------------------------------------ bootstrap
     def test_new_project_dry_run_and_local_bootstrap(self):
@@ -1300,11 +1379,13 @@ class DriverTest(unittest.TestCase):
         registry = json.loads(Path(env["DEPLOY_BUDGET_REGISTRY"])
                               .read_text())
         entry = registry["projects"]["newthing"]
-        self.assertEqual(entry["channels"], ["preview"])
-        self.assertNotIn("vercel_project", entry)
-        self.assertEqual(entry["preview_label"], "newthing")
-        self.assertEqual(entry["preview_mode"], "generic")
-        self.assertEqual(entry["canonical_host"],
+        comp = entry["components"][0]
+        self.assertEqual(comp["name"], "newthing")
+        self.assertEqual(comp["environments"]["preview"]["label"],
+                         "newthing")
+        self.assertEqual(comp["environments"]["preview"]["mode"],
+                         "generic")
+        self.assertEqual(comp["environments"]["prod"]["host"],
                          "newthing.casuconsulto.click")
         # --vercel-project is retired and refused
         proc = subprocess.run(

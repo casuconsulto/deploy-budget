@@ -21,7 +21,10 @@ retired, archive it somewhere and enforce the new deployment
 modality."
 
 - registry entries are declarative deployment manifests
-  (`manifest_version: 1` in `registry.json` `_meta`). they say
+  (registry v2: `_meta.schema = "casu.registry"`, `version: 2`;
+  converted 2026-12-31, oz seq rulings; v1 backup
+  `archive/registry-v1-2026-12-31-pre-v2.json`, converter
+  `tools/convert-registry-v2.mjs`). they say
   what to stage/sync, where it goes, which unit and caddy
   handles it needs, and how to verify it. they never say how
   to execute; the driver is the only executor.
@@ -30,7 +33,7 @@ modality."
   any `*_script` key with a non-null value at any depth, any
   shell-string build command, unknown channels, unknown
   preview modes, unknown schema keys, and a legacy
-  `preview_mode: "shim"` without a `preview_service` spec.
+  preview `mode: "shim"` without a service spec.
   there is no script execution path left in the driver.
 - build steps are argv lists: `"build": [["python3",
   "build.py"]]`. a build command may be a project's own build
@@ -46,31 +49,39 @@ modality."
   manifests dec 11 2026; archiving the files themselves is
   those repos' chats' work, flagged by the parent.
 
-## manifest schema (manifest_version 1)
+## manifest schema (registry v2)
 
-top-level entry fields; anything else is refused:
+addressing is `project/component@environment` everywhere
+(driver argument, delegate desired/divergence ids, casu verbs);
+a folded former entry name (`blog-shell`) resolves to its
+component (`blog/shell`). vocabulary: project pieces are
+components; the pool is shared services. environments
+(dev/preview/prod) are logical separation on the same host;
+placement is per environment and independent of environment.
+preview/dev are on-demand tenants, prod is resident.
+mixed-environment wiring is explicit declared per instance
+(`wiring[]`), no implicit fallback.
 
-| field | meaning |
-|---|---|
-| `manifest_version` | optional per entry; must be 1 when present |
-| `label` | token label (root subdomain; `budget` for deploy-budget) |
-| `channels` | non-empty subset of `dev`, `preview`, `service` (legacy `prod` still validates so residue entries load, but executing it hard-refuses); a channel outside it is refused; absent = legacy, bare deploy resolves preview/service from source/spec |
-| `vercel_project`, `source_dir`, `vercel_link_dir` | legacy identity/source/linkage (never staged or deployed to) |
-| `build` | argv-list build steps run in `source_dir` |
-| `deploy_set` | items staged for generic preview |
-| `preview_set` | full surface for preview when `deploy_set` is a legacy toggle shell |
-| `root_directory` | legacy vercel rootDirectory; validated, no longer staged under |
-| `forbidden_items` | items whose presence in source aborts before deploy (daily `index.html`) |
-| `verify_urls`, `verify_checks` | service verification (below) |
-| `canonical_host` | canonical host (dns-gate evidence, switch identity) |
-| `preview_label`, `preview_host`, `preview_mode` | preview identity; mode `generic`, `service`, `manual`, or legacy `shim` (spec required) |
-| `preview_verify_urls`, `preview_verify_checks` | preview verification |
-| `preview_service` | preview service spec (below) |
-| `dev_host`, `dev_mode`, `dev_verify_urls`, `dev_verify_checks`, `dev_service` | dev environment mirrors of the preview fields (casu stage1 dec 19 2026); host default `<label>.dev.casuconsulto.click`, remote default `/srv/dev/<label>` |
-| `service` | service channel spec (below) |
-| `notes` | human notes; never executed |
+project fields: `label`, `notes`, `source_dir`, `switch_slug`,
+`deploy_standing_approval`, `retired`, `components[]`.
+component fields: `name`, `kind`, `former_entry`/
+`former_entries`, `label`, `source_dir`, `deploy_set`,
+`build` (argv lists), `root_directory`, `forbidden_items`,
+`auth`, `lazy`, `instances`, `planned_instances`, `notes`,
+`nominal_hosts`, `environments{}`, `wiring[]`.
+environment fields: `host`, `origin_host`, `placement`
+(`pool` shared-services|dedicated, `host`, `host_unit`,
+`unit`, `socket`, `dir`, `earned`), `tenancy`
+(resident|on-demand), `label`, `mode`
+(generic|service|manual|shim|service-instance), `deploy_set`,
+`service` spec, `verify_urls`, `verify_checks`,
+`expected_inactive`, `dns_intentional_no_record`,
+`declared_only`. channels are derived from environments:
+preview/dev envs, service when prod carries a service spec.
+shared-services pool tenant is the default; a dedicated unit
+only when earned (`placement.earned` names why).
 
-`preview_service` spec: `ssh_host`, `ssh_key`, `ssh_options`
+environment `service` spec (preview/dev): `ssh_host`, `ssh_key`, `ssh_options`
 (argv fragments), `remote_dir`, `dist_subdir` (default
 `dist`), `build`, `stage_mode` (`items`, `source`, or
 `deploy_set`), `stage_items`, `stage_excludes` (basename
@@ -83,7 +94,7 @@ as the service channel: pending files scp'd beside
 mode 600, values never printed; unit `environment_file`
 points at it. dev mirrors preview fields).
 
-`service` spec: `ssh_host`, `ssh_key`, `ssh_options`,
+prod `service` spec: `ssh_host`, `ssh_key`, `ssh_options`,
 `remote_dir` (absolute), `mkdirs`, `build`, `sync_sets`
 (`{src, dst, delete, excludes, sudo}`; `src` is a path or list of
 paths relative to `source_dir`, trailing slash = contents;
@@ -209,8 +220,7 @@ someone fills in a source or drops the entries.
 
 **preview** (unbudgeted): generic mode stages the deploy set
 (source-copy fallback) + token and rsyncs `--delete` to
-`/srv/preview/<label>/dist/` on cloudzy. service mode
-(trackist/tunes/docs) executes the `preview_service` spec:
+`/srv/preview/<label>/dist/` on ec2 (shared services). service mode executes the environment `service` spec (preview/dev):
 build argv, stage `stage_items` or whole source minus
 `stage_excludes`, token injected into dist, rsync dist +
 `server_file`, unit rendered/installed/enabled/restarted,
@@ -221,8 +231,8 @@ barback, hub for the apex).
 **dev** (unbudgeted, environment dev, casu stage1 dec 19
 2026): explicit `--channel dev` only, never the bare default
 (preview-first stands). mirrors preview generic/service
-execution from `dev_mode`/`dev_service`, host
-`<label>.dev.casuconsulto.click` (`dev_host` override),
+execution from the dev environment, host
+`<label>.dev.casuconsulto.click`,
 token verified at the dev host like preview. dev is never
 canonical-facing, so the switch target check is skipped
 (switch modes are prod/preview only). ledger channel/env
@@ -311,9 +321,9 @@ api stay put.
     driver/new-project.py <label> [--canonical <host>] \
         [--slug <slug>] [--source-dir <dir>] [--dry-run]
 
-manifest entry (manifest_version 1, channels ["preview"],
-no vercel_project — born box-shaped),
-`/srv/preview/<label>/dist/` on cloudzy, caddy vhost block
+manifest entry (registry v2, one frontend component,
+prod declared-only + preview generic on-demand tenant),
+`/srv/preview/<label>/dist/` on ec2, caddy vhost block
 for `<label>.preview.casuconsulto.click`, printed next steps.
 fill in `source_dir`/`deploy_set` in the manifest; there is
 no deploy script to write, ever.

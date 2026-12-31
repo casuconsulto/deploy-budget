@@ -53,9 +53,14 @@ class DriverExtensionsFromSpecTest(unittest.TestCase):
             "token_verify_base": "https://api.example.click/tasks",
         }
         service.update(service_over)
-        return {"label": "tasks", "channels": ["service"],
-                "source_dir": str(self.src),
-                "preview_mode": "manual", "service": service}
+        return {"label": "tasks", "source_dir": str(self.src),
+                "components": [{
+                    "name": "tasks", "kind": "service",
+                    "source_dir": str(self.src),
+                    "environments": {"prod": {
+                        "host": "tasks.example", "tenancy": "resident",
+                        "placement": {"pool": "dedicated", "host": "ec2"},
+                        "service": service}}}]}
 
     def run_deploy(self, entry):
         deploy.validate_manifest("tasks", entry, channel="service")

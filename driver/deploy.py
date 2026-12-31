@@ -9,7 +9,7 @@ manifest is service-only), never to vercel.
 
 manifest-only (oz, dec 11 2026 ~23:54 cst): no per-project
 deployment scripts, just deployment manifests. registry entries
-are declarative manifests (manifest_version 1, see
+are declarative manifests (registry v2 components/environments, see
 docs/driver.md); this driver is the only executor. a manifest
 carrying a *_script key, a shell-string build command, or an
 unknown channel/mode is refused with exit 6 naming the field.
@@ -38,7 +38,7 @@ manifest, creates a ledger request through the budget api
 ($BUDGET_API_URL, default https://api.casuconsulto.click/budget;
 bearer token from $BUDGET_TOKEN or
 ~/.config/deploy-budget/token), then executes the manifest:
-preview = staged set rsynced to the cloudzy preview
+preview = staged set rsynced to the ec2 preview
 environment, generic or a manifest-described preview service
 (unbudgeted); service = a systemd service synced,
 env-assembled, unit-installed, and caddy-routed on its box from
@@ -94,8 +94,10 @@ from pathlib import Path
 DEFAULT_API_URL = "https://api.casuconsulto.click/budget"
 EXIT_OK, EXIT_BORROW, EXIT_HARD, EXIT_API, EXIT_DEPLOY, EXIT_USAGE, \
     EXIT_TOKEN, EXIT_AUTHORITY = 0, 2, 3, 4, 5, 6, 7, 8
-PREVIEW_SSH_HOST = "tacitus@cloud.casuconsulto.click"
-PREVIEW_SSH_KEY = "/home/hatch/.ssh/id_ed25519"
+# generic preview placement is ec2 shared services (registry v2;
+# cloudzy dies within days, placement must not assume it)
+PREVIEW_SSH_HOST = "ubuntu@54.204.96.124"
+PREVIEW_SSH_KEY = "/home/hatch/.ssh/bouncer-aws.pem"
 
 
 def note(msg):
@@ -222,9 +224,9 @@ def switch_slug_for(project, registry):
     """budget switch slug: explicit manifest switch_slug wins
     (registry name != switch slug for player/tunes, gigglebitch/glitch, ...); preview sibling
     instances (ransom-preview) map to their canonical slug."""
-    entry = registry.get(project) or {}
-    if entry.get("switch_slug"):
-        return entry["switch_slug"]
+    resolved = resolve_address(registry, project)
+    if resolved:
+        return resolved[1].get("switch_slug") or resolved[0]
     if project.endswith("-preview") and \
             project[:-len("-preview")] in registry:
         base = project[:-len("-preview")]
@@ -279,7 +281,9 @@ def switch_target_check(project, channel, registry, fetch=None):
             # no service spec = no driver channel ships
             # canonical (ingest bundle does); suggestion None,
             # never the retired vercel prod channel.
-            if (registry.get(base) or {}).get("service"):
+            if env_of(registry.get(base) or {}, "prod", base) and \
+                    (env_of(registry.get(base) or {}, "prod", base)
+                     .get("service")):
                 out["suggestion"] = (base, "service")
     return out
 
@@ -557,7 +561,66 @@ def load_registry(path):
         projects = {e["slug"]: e for e in projects if isinstance(e, dict) and "slug" in e}
     if not isinstance(projects, dict):
         raise UsageError(f"registry {p}: no projects mapping")
+    meta = data.get("_meta") or {} if isinstance(data, dict) else {}
+    if meta.get("schema") != "casu.registry" or meta.get("version") != 2:
+        raise UsageError(
+            f"registry {p} is not casu.registry v2 "
+            "(components/environments); convert with "
+            "tools/convert-registry-v2.mjs")
     return projects
+
+
+# ------------------------------------------------- registry v2 accessors
+# components[] per project, environments{dev,preview,prod} per
+# component, placement per environment (oz seq 2026-12-31).
+# addressing project/component@environment; a folded former entry
+# name (blog-shell) resolves to its component (blog/shell).
+
+def primary_component(entry, project=None):
+    comps = (entry or {}).get("components") or []
+    for comp in comps:
+        if comp.get("name") == project:
+            return comp
+    return comps[0] if comps else None
+
+
+def env_of(entry, env_name, project=None, comp=None):
+    comp = comp or primary_component(entry, project)
+    return (comp or {}).get("environments", {}).get(env_name)
+
+
+def resolve_address(registry, addr):
+    """-> (project, entry, comp, environment|None) or None."""
+    path, _, environment = str(addr or "").partition("@")
+    head, _, comp_name = path.partition("/")
+    if head in registry:
+        entry = registry[head]
+        comp = None
+        for c in entry.get("components") or []:
+            if c.get("name") == comp_name:
+                comp = c
+        comp = comp or (primary_component(entry, head)
+                        if not comp_name else None)
+        if comp is None:
+            return None
+        return head, entry, comp, environment or None
+    for project, entry in registry.items():
+        for comp in entry.get("components") or []:
+            if comp.get("former_entry") == head or \
+                    head in (comp.get("former_entries") or []):
+                return project, entry, comp, environment or None
+    return None
+
+
+def channels_of(entry):
+    out = set()
+    for comp in (entry or {}).get("components") or []:
+        for env_name, env in (comp.get("environments") or {}).items():
+            if env_name in ("preview", "dev"):
+                out.add(env_name)
+            if env_name == "prod" and env.get("service"):
+                out.add("service")
+    return out
 
 
 # ------------------------------------------------------- manifest schema
@@ -570,26 +633,27 @@ def load_registry(path):
 # 2026 ~23:54 cst: "no per project deployment scripts, just
 # deployment manifests").
 
-MANIFEST_VERSION = 1
 MANIFEST_CHANNELS = ("prod", "preview", "service", "dev")
+ENVIRONMENTS = ("dev", "preview", "prod")
 PREVIEW_MODES = ("generic", "service", "manual", "shim", "service-instance")
-ENTRY_KEYS = frozenset({
-    "manifest_version", "label", "channels", "vercel_project",
-    "source_dir", "vercel_link_dir", "build", "deploy_set",
-    "preview_set", "root_directory",
-    "forbidden_items", "verify_urls", "verify_checks",
-    "canonical_host", "preview_label", "preview_host", "switch_slug",
-    "preview_mode", "preview_verify_urls",
-    "preview_verify_checks", "preview_service", "service",
-    "dev_host", "dev_mode", "dev_verify_urls",
-    "dev_verify_checks", "dev_service",
-    "notes", "lazy", "auth",
-    # recorded standing deploy approval (oz dec 29 2026, tacitus
-    # corner); casu deploy gates read it, driver only admits the key.
-    "deploy_standing_approval",
-    # migration wave4: delegate expected-inactive declaration;
-    # delegate/reconcile read it, driver only admits the key.
-    "delegate_expected_inactive",
+PROJECT_KEYS = frozenset({
+    "label", "notes", "source_dir", "retired", "switch_slug",
+    "deploy_standing_approval", "components",
+})
+COMPONENT_KEYS = frozenset({
+    "name", "kind", "former_entry", "former_entries", "label",
+    "source_dir", "deploy_set", "build", "root_directory",
+    "forbidden_items", "auth", "lazy", "instances",
+    "planned_instances", "notes", "nominal_hosts", "environments",
+    "wiring",
+})
+ENVIRONMENT_KEYS = frozenset({
+    "host", "origin_host", "placement", "tenancy", "label", "mode",
+    "deploy_set", "service", "verify_urls", "verify_checks",
+    "expected_inactive", "dns_intentional_no_record", "declared_only",
+})
+PLACEMENT_KEYS = frozenset({
+    "pool", "host", "host_unit", "unit", "socket", "dir", "earned",
 })
 PREVIEW_SERVICE_KEYS = frozenset({
     "ssh_host", "ssh_key", "ssh_options", "remote_dir",
@@ -830,8 +894,77 @@ def _validate_env_files(project, field, env_files):
                 "has keys outside {local, env_var, "
                 "required, generate_if_absent}")
 
-def validate_manifest(project, entry, channel=None):
-    """Enforce the manifest schema for one registry entry.
+def _validate_service_spec(project, field, spec, preview=False):
+    """service spec keys + nested unit/socket/caddy/env_files."""
+    _check_keys(project, field, spec,
+                PREVIEW_SERVICE_KEYS if preview else SERVICE_KEYS)
+    _check_argv_list(project, f"{field}.build", spec.get("build"))
+    _check_str_list(project, spec, f"{field}.ssh_options",
+                    spec.get("ssh_options"))
+    _check_str_list(project, spec, f"{field}.mkdirs", spec.get("mkdirs"))
+    _check_str_list(project, spec, f"{field}.health_urls",
+                    spec.get("health_urls"))
+    _check_str_list(project, spec, f"{field}.stage_items",
+                    spec.get("stage_items"))
+    _check_str_list(project, spec, f"{field}.stage_excludes",
+                    spec.get("stage_excludes"))
+    if spec.get("stage_mode") not in (None, "items", "source", "deploy_set"):
+        _manifest_error(project, f"{field}.stage_mode",
+                        "must be items, source, or deploy_set")
+    _validate_checks(project, f"{field}.health_checks",
+                     spec.get("health_checks"))
+    _validate_checks(project, f"{field}.verify_checks",
+                     spec.get("verify_checks"))
+    for i, sync in enumerate(spec.get("sync_sets") or []):
+        if not isinstance(sync, dict) or not sync.get("src"):
+            _manifest_error(project, f"{field}.sync_sets[{i}]", "needs src")
+        if set(sync) - {"src", "dst", "delete", "excludes", "sudo"}:
+            _manifest_error(project, f"{field}.sync_sets[{i}]",
+                            "has keys outside {src, dst, delete, excludes, sudo}")
+        if sync.get("dst") is not None and not isinstance(sync["dst"], str):
+            _manifest_error(project, f"{field}.sync_sets[{i}].dst",
+                            "must be a string")
+        if sync.get("sudo") is not None and not isinstance(sync["sudo"], bool):
+            _manifest_error(project, f"{field}.sync_sets[{i}].sudo",
+                            "must be a boolean")
+        _check_str_list(project, sync, f"{field}.sync_sets[{i}].excludes",
+                        sync.get("excludes"))
+    _validate_env_files(project, f"{field}.env_files", spec.get("env_files"))
+    for i, remote_env in enumerate(spec.get("env_from_remote") or []):
+        if not isinstance(remote_env, dict) \
+                or not remote_env.get("remote_env_file") \
+                or not isinstance(remote_env.get("vars"), dict) \
+                or not remote_env["vars"] or not all(
+                    isinstance(k, str) and k and isinstance(v, str) and v
+                    for k, v in remote_env["vars"].items()):
+            _manifest_error(project, f"{field}.env_from_remote[{i}]",
+                            "needs remote_env_file and a non-empty vars rename map")
+        if set(remote_env) - {"remote_env_file", "vars", "required"}:
+            _manifest_error(project, f"{field}.env_from_remote[{i}]",
+                            "has keys outside {remote_env_file, vars, required}")
+        required = remote_env.get("required") or []
+        _check_str_list(project, remote_env,
+                        f"{field}.env_from_remote[{i}].required", required)
+        if not set(required) <= set(remote_env["vars"]):
+            _manifest_error(project, f"{field}.env_from_remote[{i}].required",
+                            "must name vars from the rename map")
+    _check_argv_list(project, f"{field}.remote_steps",
+                     spec.get("remote_steps"))
+    for i, cron_entry in enumerate(spec.get("cron") or []):
+        if not isinstance(cron_entry, dict) or not cron_entry.get("marker") \
+                or not cron_entry.get("line"):
+            _manifest_error(project, f"{field}.cron[{i}]",
+                            "needs marker and line")
+        if set(cron_entry) - {"marker", "match", "line"}:
+            _manifest_error(project, f"{field}.cron[{i}]",
+                            "has keys outside {marker, match, line}")
+    _validate_unit(project, f"{field}.unit", spec.get("unit"))
+    _validate_socket(project, f"{field}.socket", spec.get("socket"))
+    _validate_caddy(project, f"{field}.caddy", spec.get("caddy"))
+
+
+def validate_manifest(project, entry, channel=None, comp=None):
+    """Enforce registry v2 schema for one project entry.
 
     Raises UsageError (exit 6) naming the offending field.
     Returns the entry unchanged when valid.
@@ -839,255 +972,157 @@ def validate_manifest(project, entry, channel=None):
     if not isinstance(entry, dict):
         _manifest_error(project, "(entry)", "must be an object")
     _reject_script_keys(project, entry)
-    unknown = sorted(set(entry) - ENTRY_KEYS)
+    unknown = sorted(set(entry) - PROJECT_KEYS)
     if unknown:
         _manifest_error(project, unknown[0],
-                        "is not in the manifest schema")
-    version = entry.get("manifest_version", MANIFEST_VERSION)
-    if version != MANIFEST_VERSION:
+                        "is not in the registry v2 project schema")
+    comps = entry.get("components")
+    if not isinstance(comps, list) or not comps:
+        _manifest_error(project, "components",
+                        "must be a non-empty list (registry v2)")
+    target_comp = comp
+    channels = channels_of(entry)
+    if channel and channel != "prod" and channel not in channels:
         _manifest_error(
-            project, "manifest_version",
-            f"is {version!r}; this driver speaks "
-            f"manifest_version {MANIFEST_VERSION}")
-    channels = entry.get("channels")
-    if channels is not None:
-        if not isinstance(channels, list) or not channels or \
-                any(c not in MANIFEST_CHANNELS for c in channels):
-            _manifest_error(
-                project, "channels",
-                f"must be a non-empty subset of "
-                f"{list(MANIFEST_CHANNELS)}")
-        if channel and channel not in channels:
-            _manifest_error(
-                project, "channels",
-                f"does not include {channel!r} "
-                f"(manifest channels: {channels})")
-    auth = entry.get("auth")
-    if auth is not None:
-        # auth declaration (kb/auth): mode + surfaces host/store/
-        # status/passkey urls for casu doctor per-host rp probe.
-        # expected rp is the host by rule, never a free field.
-        _check_keys(project, "auth", auth, {"mode", "surfaces"})
-        for i, surf in enumerate(auth.get("surfaces") or []):
-            _check_keys(project, f"auth.surfaces[{i}]", surf,
-                        {"host", "store", "status_url",
-                         "passkey_url", "login_options_body"})
-            if not surf.get("host"):
-                _manifest_error(project, f"auth.surfaces[{i}].host",
-                                "is required")
-    lazy = entry.get("lazy")
-    if lazy is not None:
-        if not isinstance(lazy, dict):
-            _manifest_error(project, "lazy", "must be an object")
-        _check_keys(project, "lazy", lazy, LAZY_KEYS)
-        if lazy.get("mode") not in LAZY_MODES:
-            _manifest_error(
-                project, "lazy.mode",
-                f"is {lazy.get('mode')!r}; must be one of "
-                f"{list(LAZY_MODES)} (kb/laziness S/L/K/A)")
-        if lazy["mode"] == "always-on" and not lazy.get("reason"):
-            _manifest_error(
-                project, "lazy.reason",
-                "is required for always-on: name the held "
-                "thing (connection/subscription/spool)")
-        cap = lazy.get("cap_mb")
-        if cap is not None and (not isinstance(cap, (int, float))
-                                or isinstance(cap, bool)
-                                or cap < 0):
-            _manifest_error(project, "lazy.cap_mb",
-                            "must be a non-negative number")
-    _check_argv_list(project, "build", entry.get("build"))
-    for field in ("deploy_set", "preview_set", "forbidden_items",
-                  "verify_urls",
-                  "preview_verify_urls", "dev_verify_urls"):
-        _check_str_list(project, entry, field, entry.get(field))
-    _validate_checks(project, "verify_checks",
-                     entry.get("verify_checks"))
-    _validate_checks(project, "preview_verify_checks",
-                     entry.get("preview_verify_checks"))
-    _validate_checks(project, "dev_verify_checks",
-                     entry.get("dev_verify_checks"))
-    root_directory = entry.get("root_directory")
-    if root_directory is not None and (
-            not isinstance(root_directory, str)
-            or not root_directory
-            or "/" in root_directory
-            or root_directory in (".", "..")):
-        _manifest_error(
-            project, "root_directory",
-            "must be a single directory name (vercel project "
-            "rootDirectory, e.g. 'dist')")
-    both = set(entry.get("deploy_set") or []) & \
-        set(entry.get("forbidden_items") or [])
-    if both:
-        _manifest_error(
-            project, "forbidden_items",
-            f"overlaps deploy_set: {sorted(both)}")
-    for env in ("preview", "dev"):
-        mode = entry.get(f"{env}_mode") or "generic"
-        if mode not in PREVIEW_MODES:
-            _manifest_error(
-                project, f"{env}_mode",
-                f"is {mode!r}; must be one of {list(PREVIEW_MODES)}")
-        env_service = entry.get(f"{env}_service")
-        if mode in ("service", "shim") and not env_service:
-            _manifest_error(
-                project, f"{env}_service",
-                f"is required for {env}_mode={mode!r}; a legacy "
-                f"shim without a manifest spec is refused, not run")
-        if env_service is not None:
-            _check_keys(project, f"{env}_service", env_service,
-                        PREVIEW_SERVICE_KEYS)
-            _check_argv_list(project, f"{env}_service.build",
-                             env_service.get("build"))
-            if env_service.get("stage_mode") not in (
-                    None, "items", "source", "deploy_set"):
+            project, "environments",
+            f"does not include a {channel!r} deploy path "
+            f"(channels derived: {sorted(channels)})")
+    for comp in comps:
+        cname = comp.get("name") if isinstance(comp, dict) else None
+        if not cname:
+            _manifest_error(project, "components[].name", "is required")
+        unknown = sorted(set(comp) - COMPONENT_KEYS)
+        if unknown:
+            _manifest_error(project, f"{cname}.{unknown[0]}",
+                            "is not in the registry v2 component schema")
+        auth = comp.get("auth")
+        if auth is not None:
+            _check_keys(project, f"{cname}.auth", auth, {"mode", "surfaces"})
+            for i, surf in enumerate(auth.get("surfaces") or []):
+                _check_keys(project, f"{cname}.auth.surfaces[{i}]", surf,
+                            {"host", "store", "status_url",
+                             "passkey_url", "login_options_body"})
+                if not surf.get("host"):
+                    _manifest_error(
+                        project, f"{cname}.auth.surfaces[{i}].host",
+                        "is required")
+        lazy = comp.get("lazy")
+        if lazy is not None:
+            if not isinstance(lazy, dict):
+                _manifest_error(project, f"{cname}.lazy", "must be an object")
+            _check_keys(project, f"{cname}.lazy", lazy, LAZY_KEYS)
+            if lazy.get("mode") not in LAZY_MODES:
                 _manifest_error(
-                    project, f"{env}_service.stage_mode",
-                    "must be items, source, or deploy_set")
-            _check_str_list(project, env_service,
-                            f"{env}_service.stage_items",
-                            env_service.get("stage_items"))
-            _check_str_list(project, env_service,
-                            f"{env}_service.stage_excludes",
-                            env_service.get("stage_excludes"))
-            _check_str_list(project, env_service,
-                            f"{env}_service.ssh_options",
-                            env_service.get("ssh_options"))
-            _validate_unit(project, f"{env}_service.unit",
-                           env_service.get("unit"))
-            _validate_socket(project, f"{env}_service.socket",
-                             env_service.get("socket"))
-            _validate_caddy(project, f"{env}_service.caddy",
-                            env_service.get("caddy"))
-            _validate_checks(project, f"{env}_service.verify_checks",
-                             env_service.get("verify_checks"))
-            _validate_env_files(project, f"{env}_service.env_files",
-                                env_service.get("env_files"))
-    service = entry.get("service")
-    if channel == "service" and not service:
-        _manifest_error(
-            project, "service",
-            "spec is required for --channel service")
-    if service is not None:
-        _check_keys(project, "service", service, SERVICE_KEYS)
-        for required in ("ssh_host", "remote_dir",
-                         "token_verify_base"):
-            if not service.get(required):
-                _manifest_error(project, f"service.{required}",
+                    project, f"{cname}.lazy.mode",
+                    f"is {lazy.get('mode')!r}; must be one of {list(LAZY_MODES)}")
+            if lazy["mode"] == "always-on" and not lazy.get("reason"):
+                _manifest_error(
+                    project, f"{cname}.lazy.reason",
+                    "is required for always-on: name the held thing")
+            cap = lazy.get("cap_mb")
+            if cap is not None and (not isinstance(cap, (int, float))
+                                    or isinstance(cap, bool) or cap < 0):
+                _manifest_error(project, f"{cname}.lazy.cap_mb",
+                                "must be a non-negative number")
+        _check_argv_list(project, f"{cname}.build", comp.get("build"))
+        for field in ("deploy_set", "forbidden_items"):
+            _check_str_list(project, comp, f"{cname}.{field}",
+                            comp.get(field))
+        root_directory = comp.get("root_directory")
+        if root_directory is not None and (
+                not isinstance(root_directory, str) or not root_directory
+                or "/" in root_directory or root_directory in (".", "..")):
+            _manifest_error(project, f"{cname}.root_directory",
+                            "must be a single directory name")
+        both = set(comp.get("deploy_set") or []) & \
+            set(comp.get("forbidden_items") or [])
+        if both:
+            _manifest_error(project, f"{cname}.forbidden_items",
+                            f"overlaps deploy_set: {sorted(both)}")
+        envs = comp.get("environments")
+        if not isinstance(envs, dict) or not envs:
+            _manifest_error(project, f"{cname}.environments",
+                            "must be a non-empty object")
+        for env_name, env in envs.items():
+            field = f"{cname}@{env_name}"
+            if env_name not in ENVIRONMENTS:
+                _manifest_error(project, field,
+                                f"environment must be one of {list(ENVIRONMENTS)}")
+            unknown = sorted(set(env) - ENVIRONMENT_KEYS)
+            if unknown:
+                _manifest_error(project, f"{field}.{unknown[0]}",
+                                "is not in the registry v2 environment schema")
+            placement = env.get("placement") or {}
+            unknown = sorted(set(placement) - PLACEMENT_KEYS)
+            if unknown:
+                _manifest_error(project, f"{field}.placement.{unknown[0]}",
+                                "is not in the placement schema")
+            if placement.get("pool") not in (None, "shared-services",
+                                             "dedicated"):
+                _manifest_error(project, f"{field}.placement.pool",
+                                "must be shared-services|dedicated")
+            if env_name in ("preview", "dev"):
+                mode = env.get("mode") or "generic"
+                if mode not in PREVIEW_MODES:
+                    _manifest_error(project, f"{field}.mode",
+                                    f"is {mode!r}; must be one of {list(PREVIEW_MODES)}")
+                if mode in ("service", "shim") and not env.get("service"):
+                    _manifest_error(
+                        project, f"{field}.service",
+                        f"is required for mode={mode!r}; a legacy shim "
+                        "without a manifest spec is refused, not run")
+            _check_str_list(project, env, f"{field}.deploy_set",
+                            env.get("deploy_set"))
+            _check_str_list(project, env, f"{field}.verify_urls",
+                            env.get("verify_urls"))
+            _validate_checks(project, f"{field}.verify_checks",
+                             env.get("verify_checks"))
+            spec = env.get("service")
+            if spec is not None:
+                _validate_service_spec(
+                    project, f"{field}.service", spec,
+                    preview=env_name != "prod")
+                if env_name == "prod":
+                    for required in ("ssh_host", "remote_dir"):  # token_verify_base defaults to https://<host>
+                        if not spec.get(required):
+                            _manifest_error(
+                                project, f"{field}.service.{required}",
                                 "is required")
-        if not str(service["remote_dir"]).startswith("/"):
-            _manifest_error(project, "service.remote_dir",
+                    if not str(spec["remote_dir"]).startswith("/"):
+                        _manifest_error(
+                            project, f"{field}.service.remote_dir",
                             "must be an absolute path")
-        _check_argv_list(project, "service.build",
-                         service.get("build"))
-        _check_str_list(project, service, "service.ssh_options",
-                        service.get("ssh_options"))
-        _check_str_list(project, service, "service.mkdirs",
-                        service.get("mkdirs"))
-        _check_str_list(project, service, "service.health_urls",
-                        service.get("health_urls"))
-        _validate_checks(project, "service.health_checks",
-                         service.get("health_checks"))
-        _validate_checks(project, "service.verify_checks",
-                         service.get("verify_checks"))
-        for i, sync in enumerate(service.get("sync_sets") or []):
-            if not isinstance(sync, dict) or not sync.get("src"):
-                _manifest_error(
-                    project, f"service.sync_sets[{i}]",
-                    "needs src")
-            if set(sync) - {"src", "dst", "delete", "excludes",
-                            "sudo"}:
-                _manifest_error(
-                    project, f"service.sync_sets[{i}]",
-                    "has keys outside {src, dst, delete, "
-                    "excludes, sudo}")
-            if sync.get("dst") is not None and not isinstance(
-                    sync["dst"], str):
-                _manifest_error(
-                    project, f"service.sync_sets[{i}].dst",
-                    "must be a string (relative to remote_dir, "
-                    "or absolute for canonical-statics-style "
-                    "surfaces outside it)")
-            if sync.get("sudo") is not None and not isinstance(
-                    sync["sudo"], bool):
-                _manifest_error(
-                    project, f"service.sync_sets[{i}].sudo",
-                    "must be a boolean")
-            _check_str_list(
-                project, sync,
-                f"service.sync_sets[{i}].excludes",
-                sync.get("excludes"))
-        _validate_env_files(project, "service.env_files",
-                            service.get("env_files"))
-        for i, remote_env in enumerate(
-                service.get("env_from_remote") or []):
-            if not isinstance(remote_env, dict) \
-                    or not remote_env.get("remote_env_file") \
-                    or not isinstance(remote_env.get("vars"), dict) \
-                    or not remote_env["vars"] or not all(
-                        isinstance(k, str) and k and
-                        isinstance(v, str) and v
-                        for k, v in remote_env["vars"].items()):
-                _manifest_error(
-                    project, f"service.env_from_remote[{i}]",
-                    "needs remote_env_file and a non-empty vars "
-                    "rename map {target: source}")
-            if set(remote_env) - {"remote_env_file", "vars",
-                                  "required"}:
-                _manifest_error(
-                    project, f"service.env_from_remote[{i}]",
-                    "has keys outside {remote_env_file, vars, "
-                    "required}")
-            required = remote_env.get("required") or []
-            _check_str_list(
-                project, remote_env,
-                f"service.env_from_remote[{i}].required", required)
-            if not set(required) <= set(remote_env["vars"]):
-                _manifest_error(
-                    project, f"service.env_from_remote[{i}].required",
-                    "must name vars from the rename map")
-        _check_argv_list(project, "service.remote_steps",
-                         service.get("remote_steps"))
-        for i, cron_entry in enumerate(service.get("cron") or []):
-            if not isinstance(cron_entry, dict) \
-                    or not cron_entry.get("marker") \
-                    or not cron_entry.get("line"):
-                _manifest_error(
-                    project, f"service.cron[{i}]",
-                    "needs marker and line")
-            if set(cron_entry) - {"marker", "match", "line"}:
-                _manifest_error(
-                    project, f"service.cron[{i}]",
-                    "has keys outside {marker, match, line}")
-        _validate_unit(project, "service.unit",
-                       service.get("unit"))
-        _validate_socket(project, "service.socket",
-                         service.get("socket"))
-        _validate_caddy(project, "service.caddy",
-                        service.get("caddy"))
+    if channel == "service":
+        target = target_comp or primary_component(entry, project)
+        prod = (target or {}).get("environments", {}).get("prod") or {}
+        if not prod.get("service"):
+            _manifest_error(
+                project, f"{(target or {}).get('name')}@prod.service",
+                "spec is required for --channel service")
     return entry
 
 
 # ------------------------------------------------------------- deploy tokens
 
-def preview_label(entry, project):
-    """Preview vhost label: registry preview_label (= root
-    subdomain), else derived from canonical/verify host, else slug."""
+def preview_label(entry, project, comp=None):
+    """Preview vhost label: preview environment label, else project
+    label, else derived from prod host, else slug."""
+    preview = env_of(entry, "preview", project, comp) or {}
+    if preview.get("label"):
+        return preview["label"]
     if entry.get("label"):
         return entry["label"]
-    if entry.get("preview_label"):
-        return entry["preview_label"]
-    host = canonical_host(entry)
+    host = canonical_host(entry, project, comp)
     if host and host.endswith(".casuconsulto.click"):
         return host[:-len(".casuconsulto.click")]
     return project
 
 
-def canonical_host(entry):
-    if entry.get("canonical_host"):
-        return entry["canonical_host"]
-    for url in entry.get("verify_urls") or []:
+def canonical_host(entry, project=None, comp=None):
+    prod = env_of(entry, "prod", project, comp) or {}
+    if prod.get("host"):
+        return prod["host"]
+    for url in prod.get("verify_urls") or []:
         m = re.match(r"https?://([^/]+)", url)
         if m:
             return m.group(1)
@@ -1173,8 +1208,9 @@ def verify_token(base_url, token):
 
 # -------------------------------------------------------------------- deploy
 
-def _source_dir(project, entry):
-    source = entry.get("source_dir")
+def _source_dir(project, entry, comp=None):
+    comp = comp or primary_component(entry, project)
+    source = (comp or {}).get("source_dir") or entry.get("source_dir")
     source_dir = Path(source).expanduser() if source else None
     if source_dir is None or not source_dir.is_dir():
         raise ValueError(
@@ -1183,18 +1219,19 @@ def _source_dir(project, entry):
     return source_dir
 
 
-def check_forbidden(project, entry):
+def check_forbidden(project, entry, comp=None):
     """forbidden_items present in source abort before deploy.
 
     daily is the case: an index.html in source shadows the ssr
     rewrite, so its manifest forbids it outright. returns an
     error string or None.
     """
-    forbidden = entry.get("forbidden_items") or []
+    comp = comp or primary_component(entry, project)
+    forbidden = (comp or {}).get("forbidden_items") or []
     if not forbidden:
         return None
     try:
-        source_dir = _source_dir(project, entry)
+        source_dir = _source_dir(project, entry, comp)
     except ValueError as e:
         return str(e)
     present = [i for i in forbidden if (source_dir / i).exists()]
@@ -1205,7 +1242,7 @@ def check_forbidden(project, entry):
     return None
 
 
-def run_build_steps(project, entry, spec, warnings):
+def run_build_steps(project, entry, spec, warnings, comp=None):
     """Manifest build steps: argv lists run in source_dir.
 
     build is not deployment: a build command may be the
@@ -1213,11 +1250,12 @@ def run_build_steps(project, entry, spec, warnings):
     manifest, never a shell string and never a deploy script.
     returns (ok, error).
     """
-    steps = (spec or {}).get("build") or entry.get("build") or []
+    comp = comp or primary_component(entry, project)
+    steps = (spec or {}).get("build") or (comp or {}).get("build") or []
     if not steps:
         return True, None
     try:
-        source_dir = _source_dir(project, entry)
+        source_dir = _source_dir(project, entry, comp)
     except ValueError as e:
         return False, str(e)
     for argv in steps:
@@ -1231,7 +1269,7 @@ def run_build_steps(project, entry, spec, warnings):
 def _stage(project, entry, warnings, token_text=None,
            fallback_source=False,
            items_override=None, excludes=None,
-           source_copy=False):
+           source_copy=False, comp=None):
     """Stage the deploy set in a temp dir named exactly the
     project; inject /.deploy-token. returns (stage, stage_parent)
     or raises ValueError with the reason.
@@ -1242,9 +1280,10 @@ def _stage(project, entry, warnings, token_text=None,
     at every level like rsync patterns without a slash.
     .vercel linkage is never staged: no channel deploys to
     vercel (retired dec 18 2026)."""
-    source_dir = _source_dir(project, entry)
+    comp = comp or primary_component(entry, project)
+    source_dir = _source_dir(project, entry, comp)
     deploy_set = None if source_copy else \
-        (items_override or entry.get("deploy_set"))
+        (items_override or (comp or {}).get("deploy_set"))
     if not deploy_set and not fallback_source:
         raise ValueError(
             f"manifest for {project} has no deploy_set; fill it "
@@ -1284,17 +1323,17 @@ def _stage(project, entry, warnings, token_text=None,
     return stage, stage_parent
 
 
-def env_host(entry, label, env):
-    """public host for an environment channel: manifest
-    <env>_host wins, else <label>.<env>.casuconsulto.click
-    (oz dec 19 2026 three-environment naming)."""
-    return entry.get(f"{env}_host") or \
-        f"{label}.{env}.casuconsulto.click"
+def env_host(entry, label, env, project=None, comp=None):
+    """public host for an environment: declared environment host
+    wins, else <label>.<env>.casuconsulto.click."""
+    declared = (env_of(entry, env, project, comp) or {}).get("host")
+    return declared or f"{label}.{env}.casuconsulto.click"
 
 
-def _preview_spec(entry, label, env="preview"):
-    """<env>_service spec with cloudzy defaults filled in."""
-    spec = dict(entry.get(f"{env}_service") or {})
+def _preview_spec(entry, label, env="preview", project=None, comp=None):
+    """environment service spec with ec2 shared-services defaults."""
+    spec = dict((env_of(entry, env, project, comp) or {})
+                .get("service") or {})
     spec.setdefault("ssh_host", os.environ.get(
         "DEPLOY_BUDGET_PREVIEW_HOST", PREVIEW_SSH_HOST))
     spec.setdefault("ssh_key", os.environ.get(
@@ -1396,8 +1435,8 @@ def _build_env_config(spec, root, remote_dir, present, local_root,
     }, None
 
 def run_preview_service(project, entry, warnings, token_info,
-                        env="preview"):
-    """preview_mode=service (legacy shim with a manifest spec):
+                        env="preview", comp=None):
+    """preview mode=service (legacy shim with a manifest spec):
     build argv, stage manifest items/excludes + token, rsync
     dist + server file, install/restart the unit, apply caddy
     snippets — all from the manifest, no project script.
@@ -1405,26 +1444,26 @@ def run_preview_service(project, entry, warnings, token_info,
     locally (tests): dist/, server file, rendered unit, and
     Caddyfile land under it; no ssh/systemctl.
     returns (ok, preview_url, None, error)."""
-    label = preview_label(entry, project)
-    preview_url = f"https://{env_host(entry, label, env)}/"
-    spec = _preview_spec(entry, label, env)
-    error = check_forbidden(project, entry)
+    label = preview_label(entry, project, comp)
+    preview_url = f"https://{env_host(entry, label, env, project, comp)}/"
+    spec = _preview_spec(entry, label, env, project, comp)
+    error = check_forbidden(project, entry, comp)
     if error:
         return False, preview_url, None, error
-    ok, error = run_build_steps(project, entry, spec, warnings)
+    ok, error = run_build_steps(project, entry, spec, warnings, comp)
     if not ok:
         return False, preview_url, None, error
-    env_present, error = _collect_env_files(spec, f"{env}_service")
+    env_present, error = _collect_env_files(spec, f"{env}.service")
     if error:
         return False, preview_url, None, error
     try:
-        source_dir = _source_dir(project, entry)
+        source_dir = _source_dir(project, entry, comp)
         stage, stage_parent = _stage(
             project, entry, warnings, token_text=token_info["text"],
             fallback_source=True,
             items_override=spec.get("stage_items"),
             excludes=spec.get("stage_excludes"),
-            source_copy=spec.get("stage_mode") == "source")
+            source_copy=spec.get("stage_mode") == "source", comp=comp)
     except ValueError as e:
         return False, preview_url, None, str(e)
     try:
@@ -1457,7 +1496,7 @@ def run_preview_service(project, entry, warnings, token_info,
             server_src = source_dir / server_file
             if not server_src.is_file():
                 return False, preview_url, None, (
-                    f"{env}_service.server_file not found: "
+                    f"{env}.service.server_file not found: "
                     f"{server_src}")
             server_dst_name = Path(server_file).name
             if server_file == spec.get("server_file"):
@@ -1496,43 +1535,44 @@ def run_preview_service(project, entry, warnings, token_info,
 
 
 def run_preview_deploy(project, entry, warnings, token_info,
-                       env="preview"):
+                       env="preview", comp=None):
     """preview deploy from the manifest. generic: stage + token
-    + rsync to /srv/preview/<label>/dist/ on cloudzy. service
+    + rsync to /srv/preview/<label>/dist/ on ec2. service
     (legacy shim with spec): run_preview_service. manual:
     refuse clearly. returns (ok, preview_url, None, error)."""
-    label = preview_label(entry, project)
-    preview_url = f"https://{env_host(entry, label, env)}/"
-    mode = entry.get(f"{env}_mode") or "generic"
+    label = preview_label(entry, project, comp)
+    preview_url = f"https://{env_host(entry, label, env, project, comp)}/"
+    env_entry = env_of(entry, env, project, comp) or {}
+    mode = env_entry.get("mode") or "generic"
     if mode == "manual":
         return False, preview_url, None, (
-            f"{project} is {env}_mode=manual (no source in "
-            f"manifest); fill in source_dir/deploy_set — driver "
+            f"{project} {env} environment mode=manual (no source "
+            f"in manifest); fill in source_dir/deploy_set — driver "
             f"will not guess")
     if mode in ("service", "shim"):
         return run_preview_service(project, entry, warnings,
-                                   token_info, env=env)
+                                   token_info, env=env, comp=comp)
     if mode == "service-instance":
-        # preview environment = full service instance spec in
-        # <env>_service; deploy through service machinery.
+        # preview environment = full service instance spec;
+        # deploy through service machinery.
         ok, _base, dep, error = run_service_deploy(
             project, entry, warnings, token_info,
-            spec_key=f"{env}_service")
+            env_name=env, comp=comp)
         return ok, preview_url, dep, error
-    error = check_forbidden(project, entry)
+    error = check_forbidden(project, entry, comp)
     if error:
         return False, preview_url, None, error
-    ok, error = run_build_steps(project, entry, None, warnings)
+    ok, error = run_build_steps(project, entry, None, warnings, comp)
     if not ok:
         return False, preview_url, None, error
     try:
-        # preview_set (toggle shell projects): deploy_set may
-        # be a legacy shell set, preview stages the full static
-        # surface. absent = deploy_set, as before.
+        # environment deploy_set (toggle shell projects): component
+        # deploy_set may be a legacy shell set, preview stages the
+        # full static surface. absent = component deploy_set.
         stage, stage_parent = _stage(
             project, entry, warnings, token_text=token_info["text"],
             fallback_source=True,
-            items_override=entry.get("preview_set"))
+            items_override=env_entry.get("deploy_set"), comp=comp)
     except ValueError as e:
         return False, preview_url, None, str(e)
     try:
@@ -1550,7 +1590,7 @@ def run_preview_deploy(project, entry, warnings, token_info,
             note(f"{env} staged to local target {target} "
                  f"(DEPLOY_BUDGET_{env.upper()}_TARGET)")
             return True, preview_url, None, None
-        spec = _preview_spec(entry, label, env)
+        spec = _preview_spec(entry, label, env, project, comp)
         remote_dir = f"/srv/{env}/{label}/dist"
         ok, error = _remote_mkdir(spec, remote_dir)
         if not ok:
@@ -1564,7 +1604,8 @@ def run_preview_deploy(project, entry, warnings, token_info,
         shutil.rmtree(stage_parent, ignore_errors=True)
 
 
-def run_service_deploy(project, entry, warnings, token_info, spec_key="service"):
+def run_service_deploy(project, entry, warnings, token_info,
+                       env_name="prod", comp=None):
     """service channel: a systemd service deployed entirely from
     its manifest spec — sync sets rsynced, .env assembled on the
     box from pending secret files (mode 600, values never
@@ -1576,20 +1617,21 @@ def run_service_deploy(project, entry, warnings, token_info, spec_key="service")
     no ssh/systemctl. box data (db, ingest store) is never in a
     sync set, so redeploys cannot overwrite it.
     returns (ok, token_verify_base, None, error)."""
-    spec = entry[spec_key]
+    env = env_of(entry, env_name, project, comp)
+    spec = env["service"]
     remote_dir = spec["remote_dir"]
-    token_base = spec["token_verify_base"]
-    error = check_forbidden(project, entry)
+    token_base = spec.get("token_verify_base") or (f"https://{env['host']}" if env.get("host") else None)
+    error = check_forbidden(project, entry, comp)
     if error:
         return False, token_base, None, error
-    ok, error = run_build_steps(project, entry, spec, warnings)
+    ok, error = run_build_steps(project, entry, spec, warnings, comp)
     if not ok:
         return False, token_base, None, error
     try:
-        source_dir = _source_dir(project, entry)
+        source_dir = _source_dir(project, entry, comp)
     except ValueError as e:
         return False, token_base, None, str(e)
-    local_target = os.environ.get("DEPLOY_BUDGET_SERVICE_TARGET" if spec_key == "service" else "DEPLOY_BUDGET_PREVIEW_TARGET")
+    local_target = os.environ.get("DEPLOY_BUDGET_SERVICE_TARGET" if env_name == "prod" else "DEPLOY_BUDGET_PREVIEW_TARGET")
     local_root = (Path(local_target).expanduser()
                   if local_target else None)
     root = str(local_root or remote_dir)
@@ -2556,30 +2598,25 @@ class Parser(argparse.ArgumentParser):
         sys.exit(EXIT_USAGE)
 
 
-def box_channels(entry):
-    """channels this manifest can actually deploy through on
-    the box, in bare-deploy preference order (preview first:
-    preview-first is standing doctrine; service when it is
-    the only box path). legacy entries (no channels field)
-    count preview only with a source + non-manual mode, and
-    service only with a service spec."""
-    channels = entry.get("channels")
+def box_channels(entry, project=None, comp=None):
+    """channels this component can deploy through, derived from
+    its environments, bare-deploy preference order (preview
+    first; service when it is the only box path)."""
+    comp = comp or primary_component(entry, project)
+    envs = (comp or {}).get("environments") or {}
     out = []
-    if channels is None:
-        if entry.get("source_dir") and \
-                (entry.get("preview_mode") or "generic") != "manual":
-            out.append("preview")
-        if entry.get("service"):
-            out.append("service")
-    else:
-        if "preview" in channels:
-            out.append("preview")
-        if "service" in channels:
-            out.append("service")
+    preview = envs.get("preview") or {}
+    if preview and (preview.get("mode") or "generic") != "manual":
+        out.append("preview")
+    dev = envs.get("dev") or {}
+    if dev and (dev.get("mode") or "generic") != "manual":
+        out.append("dev")
+    if (envs.get("prod") or {}).get("service"):
+        out.append("service")
     return out
 
 
-def resolve_channel(project, entry, requested):
+def resolve_channel(project, entry, requested, comp=None):
     """bare deploy defaults to the box, never vercel: preview
     when the manifest has a preview path, else service.
     explicit prod is returned as-is so acting-tier refusal
@@ -2588,13 +2625,12 @@ def resolve_channel(project, entry, requested):
     at all refuses naming what to fill in."""
     if requested:
         return requested
-    box = box_channels(entry)
+    box = box_channels(entry, project, comp)
     if box:
         return box[0]
     raise UsageError(
         f"{project} has no box deploy path in its manifest "
-        f"(channels={entry.get('channels')!r}, "
-        f"preview_mode={entry.get('preview_mode')!r}, "
+        f"(environments={sorted(((comp or primary_component(entry, project) or {}).get('environments') or {}))!r}, "
         f"source_dir={entry.get('source_dir')!r}); the vercel "
         f"prod channel is retired — fill in source_dir + "
         f"preview, or a service spec, then deploy "
@@ -2614,7 +2650,7 @@ def prod_refusal(project, entry):
 
 def build_parser():
     p = Parser(prog="deploy", description="deployment-budget driver (see docs/driver.md)")
-    p.add_argument("project", help="registry slug, e.g. projects-hub")
+    p.add_argument("project", help="project, project/component, or project/component@environment (former entry names resolve)")
     p.add_argument("--what", help="reason: what ships, concretely")
     p.add_argument("--why-prod", help="reason: why production now, why not batch/preview")
     p.add_argument("--verified", help="reason: what was actually checked before asking")
@@ -2629,10 +2665,10 @@ def build_parser():
     p.add_argument("--channel",
                    choices=["prod", "preview", "service", "dev"],
                    default=None,
-                   help="dev = cloudzy dev environment "
+                   help="dev = dev environment "
                         "(unbudgeted, explicit only, never bare "
                         "default; <label>.dev host); preview = "
-                        "cloudzy preview environment "
+                        "preview environment "
                         "(unbudgeted, default when the manifest "
                         "has a preview path); service = systemd "
                         "service from manifest service spec "
@@ -2772,12 +2808,18 @@ def main(argv=None):
         mode = resolve_mode(args)
         result["mode"] = mode
         registry = load_registry(args.registry)
-        entry = registry.get(args.project)
-        if entry is None:
+        resolved = resolve_address(registry, args.project)
+        if resolved is None:
             raise UsageError(f"unknown project {args.project!r}; registry has "
                              f"{len(registry)} projects: {', '.join(sorted(registry))}")
+        args.project, entry, comp, addr_env = resolved
+        result.update(project=args.project, component=comp.get("name"),
+                      address=f"{args.project}/{comp.get('name')}"
+                              + (f"@{addr_env}" if addr_env else ""))
+        if addr_env and not args.channel:
+            args.channel = "service" if addr_env == "prod" else addr_env
         args.channel = resolve_channel(args.project, entry,
-                                       args.channel)
+                                       args.channel, comp)
         result["channel"] = args.channel
         if args.environment == "production" and \
                 args.channel != "service":
@@ -2798,7 +2840,7 @@ def main(argv=None):
         # manifest no longer lists prod
         validate_manifest(args.project, entry,
                           channel=None if args.channel == "prod"
-                          else args.channel)
+                          else args.channel, comp=comp)
         # acting-tier enforcement (oz dec 14): non-operator identity
         # needs a live preview-deploy grant; prod/service refuse.
         # checked before anything deploys (dry-run included: it is
@@ -2855,12 +2897,16 @@ def main(argv=None):
                 if ans in ("y", "yes"):
                     args.project, args.channel = sug_p, sug_c
                     result.update(project=sug_p, channel=sug_c)
-                    entry = registry.get(sug_p)
-                    if entry is None:
+                    sug_resolved = resolve_address(registry, sug_p)
+                    if sug_resolved is None:
                         raise UsageError(
                             f"suggested project {sug_p!r} not in "
                             f"registry")
-                    validate_manifest(sug_p, entry, channel=sug_c)
+                    args.project, entry, comp, _ = sug_resolved
+                    result.update(project=args.project,
+                                  component=comp.get("name"))
+                    validate_manifest(sug_p, entry, channel=sug_c,
+                                      comp=comp)
                     result["warnings"].append(
                         "redirected to switch-matching target: "
                         + msg)
@@ -2886,18 +2932,17 @@ def main(argv=None):
     # ------------------------------------------------------------ dry run
     if args.dry_run:
         result["dry_run"] = True
-        label = preview_label(entry, args.project)
+        label = preview_label(entry, args.project, comp)
         result.update(decision="approved", charge="unbudgeted",
                       label=label, preview_label=label,
                       preview_url=f"https://{label}.preview."
                                   f"casuconsulto.click/",
-                      preview_mode=entry.get("preview_mode")
-                      or "generic",
-                      dev_url=f"https://{env_host(entry, label, 'dev')}/",
-                      dev_mode=entry.get("dev_mode") or "generic",
+                      preview_mode=(env_of(entry, "preview", args.project, comp) or {}).get("mode") or "generic",
+                      dev_url=f"https://{env_host(entry, label, 'dev', args.project, comp)}/",
+                      dev_mode=(env_of(entry, "dev", args.project, comp) or {}).get("mode") or "generic",
                       deploy_token=None)
         if args.channel == "service":
-            spec = entry.get("service") or {}
+            spec = (env_of(entry, "prod", args.project, comp) or {}).get("service") or {}
             result.update(
                 service_remote_dir=spec.get("remote_dir"),
                 token_verify_base=spec.get(
@@ -2915,11 +2960,11 @@ def main(argv=None):
         warnings.append(f"pending sync failed: {e}")
         result["pending_synced"] = 0
 
-    label = preview_label(entry, args.project)
+    label = preview_label(entry, args.project, comp)
     minted_at = datetime.now(timezone.utc).strftime(
         "%Y-%m-%dT%H:%M:%SZ")
     token = mint_token(label)
-    commit = git_commit(entry.get("source_dir"))
+    commit = git_commit(comp.get("source_dir") or entry.get("source_dir"))
     token_info = {
         "token": token, "channel": args.channel,
         "minted_at": minted_at,
@@ -2928,10 +2973,10 @@ def main(argv=None):
     }
     result.update(deploy_token=token, label=label,
                   preview_label=label,
-                  canonical_host=canonical_host(entry))
+                  canonical_host=canonical_host(entry, args.project, comp))
     payload = {
         "project": args.project,
-        "vercel_project": entry.get("vercel_project") or args.project,
+        "vercel_project": args.project,
         "environment": environment,
         "channel": args.channel,
         "requester": args.requester,
@@ -3066,31 +3111,33 @@ def main(argv=None):
         if args.channel in ("preview", "dev"):
             ok, url, dep_id, error = run_preview_deploy(
                 args.project, entry, warnings, token_info,
-                env=args.channel)
+                env=args.channel, comp=comp)
         else:  # service; prod hard-refused above
             ok, url, dep_id, error = run_service_deploy(
-                args.project, entry, warnings, token_info)
+                args.project, entry, warnings, token_info, comp=comp)
         outcome.update(deployment_url=url, deployment_id=dep_id)
         result.update(deployed=ok, deployment_url=url, deployment_id=dep_id)
         if ok:
             if args.channel in ("preview", "dev"):
                 env = args.channel
-                spec = entry.get(f"{env}_service") or {}
-                host = env_host(entry, label, env)
-                check_urls = entry.get(f"{env}_verify_urls") \
+                env_entry = env_of(entry, env, args.project, comp) or {}
+                spec = env_entry.get("service") or {}
+                host = env_host(entry, label, env, args.project, comp)
+                check_urls = env_entry.get("verify_urls") \
                     or spec.get("verify_urls") or [
                     f"https://{host}/"]
                 manifest_checks = (
-                    list(entry.get(f"{env}_verify_checks") or [])
+                    list(env_entry.get("verify_checks") or [])
                     + list(spec.get("verify_checks") or []))
                 token_base = spec.get("token_verify_base") or f"https://{host}"
             else:  # service
-                spec = entry.get("service") or {}
+                prod = env_of(entry, "prod", args.project, comp) or {}
+                spec = prod.get("service") or {}
                 check_urls = spec.get("verify_urls") \
                     or spec.get("health_urls") \
-                    or entry.get("verify_urls")
+                    or prod.get("verify_urls")
                 manifest_checks = (
-                    list(entry.get("verify_checks") or [])
+                    list(prod.get("verify_checks") or [])
                     + list(spec.get("verify_checks") or []))
                 token_base = spec.get("token_verify_base")
             checks = verify_urls(check_urls) + verify_checks(

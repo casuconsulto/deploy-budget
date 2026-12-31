@@ -40,14 +40,28 @@ class TestDriverAuthority(unittest.TestCase):
         src = root / "src"; src.mkdir()
         (src / "index.html").write_text("<p>hi</p>")
         self.registry = root / "registry.json"
-        self.registry.write_text(json.dumps({"projects": {
-            "testproj": {"vercel_project": "testproj",
-                         "source_dir": str(src),
-                         "deploy_set": ["index.html"],
-                         "canonical_host": "testproj.casuconsulto.click",
-                         "preview_label": "testproj",
-                         "preview_mode": "generic",
-                         "preview_set": ["index.html"]}}}))
+        self.registry.write_text(json.dumps({
+            "_meta": {"schema": "casu.registry", "version": 2},
+            "projects": {"testproj": {
+                "source_dir": str(src),
+                "components": [{
+                    "name": "testproj", "kind": "frontend",
+                    "source_dir": str(src),
+                    "deploy_set": ["index.html"],
+                    "environments": {
+                        "prod": {"host": "testproj.casuconsulto.click",
+                                 "tenancy": "resident",
+                                 "placement": {"pool": "shared-services",
+                                               "host": "ec2"}},
+                        "preview": {
+                            "host": "testproj.preview.casuconsulto.click",
+                            "tenancy": "on-demand", "mode": "generic",
+                            "label": "testproj",
+                            "deploy_set": ["index.html"],
+                            "placement": {"pool": "shared-services",
+                                          "host": "ec2",
+                                          "dir": "/srv/preview/testproj"}},
+                    }}]}}}))
         self.glog = root / "grants.log"
         self.alog = root / "audit.log"
         self.env = {**os.environ,
