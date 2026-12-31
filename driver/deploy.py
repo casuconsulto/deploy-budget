@@ -75,6 +75,7 @@ tooling unreachable for a non-operator identity fails closed.
 """
 
 import argparse
+import http.client
 import json
 import os
 import base64
@@ -2449,6 +2450,10 @@ def verify_urls(urls):
                 with urllib.request.urlopen(req, timeout=15) as resp:
                     status = resp.status
                     resp.read(1024)
+            except http.client.IncompleteRead as e:
+                # chunked body cut short (egress proxy): partial
+                # bytes still answer status/contains checks.
+                body = (e.partial or b"").decode(errors="replace")
             except urllib.error.HTTPError as e:
                 status = e.code
             except (urllib.error.URLError, OSError, TimeoutError):
@@ -2507,6 +2512,10 @@ def verify_checks(checks, auth_token=None):
                         total += len(chunk)
                     body = b"".join(chunks).decode(
                         errors="replace")
+            except http.client.IncompleteRead as e:
+                # chunked body cut short (egress proxy): partial
+                # bytes still answer status/contains checks.
+                body = (e.partial or b"").decode(errors="replace")
             except urllib.error.HTTPError as e:
                 status = e.code
                 try:
