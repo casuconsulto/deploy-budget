@@ -2379,7 +2379,7 @@
         "vercel.json",
         "manifest.webmanifest"
       ],
-      "notes": "toggle shell page (dec 13 2026) + api service (dec 22 2026, oz blind a/b ultra 8/12 flip): canonical page = ssr ingest bundle, /api/respond caddy-handled to markus-mirror-api service (harness child-lane nvidia-ultra entry preferred, negotiated gemini fallback); dev markus.dev + preview service same shape ports 8128/8129/8130. switch slug markus via driver/switch.py. docs/toggle.md | wave2 2026-12-31: preview api ec2 :8129 + static via ec2 preview-host, explicit markus.preview dns ec2; dev+canonical api still cloudzy (wave3). | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; canonical+dev api ec2 :8130/:8128",
+      "notes": "toggle shell page (dec 13 2026) + api service (dec 22 2026, oz blind a/b ultra 8/12 flip): canonical page = ssr ingest bundle, /api/respond caddy-handled to markus-mirror-api service (harness child-lane nvidia-ultra entry preferred, negotiated gemini fallback); dev markus.dev + preview service same shape ports 8128/8129/8130. switch slug markus via driver/switch.py. docs/toggle.md | wave2 2026-12-31: preview api ec2 :8129 + static via ec2 preview-host, explicit markus.preview dns ec2; dev+canonical api still cloudzy (wave3). | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; canonical+dev api ec2 :8130/:8128 | js port 2026-12-31 (oz python->js): bun server/app.js + api/respond.js all three environments ec2 (prod :8130, preview :8129, dev :8128; environments of markus-mirror, not peer projects); dns all ec2 verified, cloudzy copies stale duplicates retired (units stopped+disabled, files kept as rollback); python in git history",
       "preview_verify_urls": [
         "https://markus.preview.casuconsulto.click/",
         "https://markus.preview.casuconsulto.click/healthz"
@@ -2410,15 +2410,15 @@
           "manifest.webmanifest",
           "server"
         ],
-        "server_file": "server/app.py",
+        "server_file": "server/app.js",
         "unit": {
           "name": "preview-markus",
           "description": "markus mirror api+page service",
           "user": "ubuntu",
           "working_directory": "/srv/preview/markus",
           "exec_start": [
-            "/usr/bin/python3",
-            "/srv/preview/markus/app.py",
+            "/home/ubuntu/.bun/bin/bun",
+            "/srv/preview/markus/app.js",
             "--root",
             "/srv/preview/markus/dist",
             "--port",
@@ -2428,7 +2428,12 @@
           ],
           "restart": "on-failure",
           "restart_sec": 3,
-          "environment_file": "/srv/preview/markus/.env"
+          "environment": {
+            "HARNESS_URL": "http://127.0.0.1:18085/v1/chat/completions"
+          },
+          "environment_file": "/srv/preview/markus/.env",
+          "memory_high_mb": 64,
+          "memory_max_mb": 128
         },
         "env_files": [
           {
@@ -2493,15 +2498,15 @@
           "manifest.webmanifest",
           "server"
         ],
-        "server_file": "server/app.py",
+        "server_file": "server/app.js",
         "unit": {
           "name": "dev-markus",
           "description": "markus mirror api+page service",
           "user": "ubuntu",
           "working_directory": "/srv/dev/markus",
           "exec_start": [
-            "/usr/bin/python3",
-            "/srv/dev/markus/app.py",
+            "/home/ubuntu/.bun/bin/bun",
+            "/srv/dev/markus/app.js",
             "--root",
             "/srv/dev/markus/dist",
             "--port",
@@ -2511,9 +2516,12 @@
           ],
           "restart": "on-failure",
           "restart_sec": 3,
+          "environment": {
+            "HARNESS_URL": "http://127.0.0.1:18085/v1/chat/completions"
+          },
           "environment_file": "/srv/dev/markus/.env",
-          "memory_high_mb": 16,
-          "memory_max_mb": 48
+          "memory_high_mb": 64,
+          "memory_max_mb": 128
         },
         "env_files": [
           {
@@ -2557,8 +2565,8 @@
           "user": "ubuntu",
           "working_directory": "/srv/projects/markus-mirror",
           "exec_start": [
-            "/usr/bin/python3",
-            "/srv/projects/markus-mirror/app.py",
+            "/home/ubuntu/.bun/bin/bun",
+            "/srv/projects/markus-mirror/app.js",
             "--root",
             "/srv/projects/markus-mirror/dist",
             "--port",
@@ -2568,9 +2576,12 @@
           ],
           "restart": "on-failure",
           "restart_sec": 3,
+          "environment": {
+            "HARNESS_URL": "http://127.0.0.1:18085/v1/chat/completions"
+          },
           "environment_file": "/srv/projects/markus-mirror/.env",
-          "memory_high_mb": 16,
-          "memory_max_mb": 48
+          "memory_high_mb": 64,
+          "memory_max_mb": 128
         },
         "env_files": [
           {
@@ -2594,7 +2605,7 @@
           },
           {
             "src": [
-              "server/app.py"
+              "server/app.js"
             ],
             "dst": "",
             "delete": false
