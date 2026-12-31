@@ -6729,6 +6729,9 @@
         "env_header": [
           "# casu infra panel auth secrets - mode 600, never in git.",
           "# assembled by driver from ~/.config/casu/<var>; passcode hash copied from dashboard hash file (same oz passcode), secret generated if absent."
+        ],
+        "server_files": [
+          "scripts/oidc_client.py"
         ]
       },
       "notes": "infra panel property (casu system), oz renamed panel property infra dec 19 2026. preview infra.preview + dev infra.dev (dns *.dev owed porkbun, box-local proof) + canonical infra.casuconsulto.click service spec ready stage5 (unit infra:8098, /srv/projects/infra, caddy canonical snippet) \u2014 flip ONLY when casu canonical criterion flip_ready (oz: fully functional working as supposed); dns infra + *.dev porkbun browser task owed at stage5 proof. auth passcode/passkey (dashboard pattern, rp casuconsulto.click) gates private/actions, public read/audit open; env_files ~/.config/casu/CASU_UI_PASSCODE_HASH (copied dashboard hash, same oz passcode) + CASU_UI_SECRET generate-if-absent. bun-built shell/snapshot registry/doctor labeled + dynamic server fetching ec2 api.casuconsulto.click/casu/*.json + cloudzy casu-host.preview live at request time. casu.preview redirect alias transition. discord #git-misc + #git-projects. | unified auth slice 2: client infra scopes infra:panel:read infra:panel:write infra:actions:run; passcode door removed, oz-session no longer accepted",
@@ -6883,6 +6886,9 @@
         "env_header": [
           "# casu infra panel auth secrets - mode 600, never in git.",
           "# assembled by driver from ~/.config/casu/<var>; passcode hash copied from dashboard hash file (same oz passcode), secret generated if absent."
+        ],
+        "server_files": [
+          "scripts/oidc_client.py"
         ]
       },
       "verify_urls": [

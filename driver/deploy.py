@@ -592,7 +592,7 @@ PREVIEW_SERVICE_KEYS = frozenset({
     "ssh_host", "ssh_key", "ssh_options", "remote_dir",
     "dist_subdir", "build", "stage_mode", "stage_items",
     "stage_excludes",
-    "server_file", "server_dst", "unit", "caddy",
+    "server_file", "server_files", "server_dst", "unit", "caddy",
     "verify_urls", "verify_checks",
     # casu stage5: preview/dev services may need secrets too
     # (panel auth); same env assembly as the service channel.
@@ -1447,14 +1447,19 @@ def run_preview_service(project, entry, warnings, token_info,
                            local=local_root is not None)
         if not ok:
             return False, preview_url, None, error
+        server_files = list(spec.get("server_files") or [])
         if spec.get("server_file"):
-            server_src = source_dir / spec["server_file"]
+            server_files.insert(0, spec["server_file"])
+        for server_file in server_files:
+            server_src = source_dir / server_file
             if not server_src.is_file():
                 return False, preview_url, None, (
                     f"{env}_service.server_file not found: "
                     f"{server_src}")
-            server_dst_name = spec.get("server_dst") or \
-                Path(spec["server_file"]).name
+            server_dst_name = Path(server_file).name
+            if server_file == spec.get("server_file"):
+                server_dst_name = spec.get("server_dst") or \
+                    server_dst_name
             if local_root is not None:
                 server_dst = str(local_root / server_dst_name)
             else:
