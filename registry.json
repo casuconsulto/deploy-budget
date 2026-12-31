@@ -12208,7 +12208,7 @@
     "up": {
       "label": "up",
       "source_dir": "~/workspace/up-service",
-      "notes": "wave4 slice A (2026-12-25): moved cloudzy -> ec2 :8045 (ec2 :8005 is tasks), cap15 MemoryHigh / 224M spike wall (100mb video upload read into memory) / swap-max 96M. source pulled from cloudzy local-only git (eb1c154) into ~/workspace/up-service; github enrollment still oz's call (README). up.env (UPLOAD_TOKEN_SECRET/INDEXER_TOKEN) migrated box-to-box mode600, driver never rewrites it (no env_files); HARNESS_URL=http://127.0.0.1:18085 ec2 343-harness, FILES_DIR=/home/ubuntu/up/files. files/ + screenshots.db copy-first; /deck/* deck-edge mirror + per-minute sync cron moved to ec2 with the site. socket demotion evaluated: screenshot describe worker queue + in-flight transcode/describe argue always-on; gate demotion already finds the 8mb. rollback in caddy snippet comment.",
+      "notes": "wave4 slice A (2026-12-25): moved cloudzy -> ec2 :8045 (ec2 :8005 is tasks), cap15 MemoryHigh / 224M spike wall (100mb video upload read into memory) / swap-max 96M. source pulled from cloudzy local-only git (eb1c154) into ~/workspace/up-service; github enrollment still oz's call (README). up.env (UPLOAD_TOKEN_SECRET/INDEXER_TOKEN) migrated box-to-box mode600, driver never rewrites it (no env_files); HARNESS_URL=http://127.0.0.1:18085 ec2 343-harness, FILES_DIR=/home/ubuntu/up/files. files/ + screenshots.db copy-first; /deck/* deck-edge mirror + per-minute sync cron moved to ec2 with the site. socket demotion evaluated: screenshot describe worker queue + in-flight transcode/describe argue always-on; gate demotion already finds the 8mb. rollback in caddy snippet comment. js port 2026-12-31 (oz python->js, prod-direct): up/up@prod resident dedicated ec2 bun app.js+screenshots.js :8045, no npm deps (bun:sqlite index, ffmpeg image prep/webp replacing pillow); memory high 15->64 bun sizing, max 224 spike wall + swap 96 kept; python main.py/screenshots.py+venv+up.service.pre-js-port kept on box rollback (same env/files/screenshots.db, cross-version db verified); parity differential 55/55 vs fastapi 0.168.5, bun tests 14 pass.",
       "components": [
         {
           "name": "up",
@@ -12216,8 +12216,8 @@
           "source_dir": "~/workspace/up-service",
           "lazy": {
             "mode": "always-on",
-            "evidence": "upload/serve + screenshot describe worker queue; steady pss ~2-9, cap15 high; socket eval wave4: worker queue + transcode in-flight, stays A",
-            "cap_mb": 15,
+            "evidence": "upload/serve + screenshot describe worker queue; bun rss, cap64 high / 224 max spike wall (100mb video in memory)",
+            "cap_mb": 64,
             "reason": "screenshot describe worker queue + upload transcode/describe in-flight; idle exit would drop queued jobs"
           },
           "environments": {
@@ -12241,6 +12241,8 @@
                 "sync_sets": [
                   {
                     "src": [
+                      "app.js",
+                      "screenshots.js",
                       "main.py",
                       "screenshots.py",
                       "requirements.txt"
@@ -12249,24 +12251,9 @@
                     "delete": false
                   }
                 ],
-                "remote_steps": [
-                  [
-                    "python3",
-                    "-m",
-                    "venv",
-                    "venv"
-                  ],
-                  [
-                    "venv/bin/pip",
-                    "install",
-                    "-q",
-                    "-r",
-                    "requirements.txt"
-                  ]
-                ],
                 "unit": {
                   "name": "up",
-                  "description": "up upload service (ec2 wave4 slice A)",
+                  "description": "up upload service (bun, ec2)",
                   "user": "ubuntu",
                   "working_directory": "/home/ubuntu/up",
                   "environment": {
@@ -12274,16 +12261,12 @@
                   },
                   "environment_file": "/home/ubuntu/up/up.env",
                   "exec_start": [
-                    "/home/ubuntu/up/venv/bin/uvicorn",
-                    "main:app",
-                    "--host",
-                    "127.0.0.1",
-                    "--port",
-                    "8045"
+                    "/home/ubuntu/.bun/bin/bun",
+                    "app.js"
                   ],
                   "restart": "always",
                   "restart_sec": 5,
-                  "memory_high_mb": 15,
+                  "memory_high_mb": 64,
                   "memory_max_mb": 224,
                   "memory_swap_max_mb": 96,
                   "sudo": true
