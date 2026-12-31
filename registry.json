@@ -9462,6 +9462,42 @@
           "env_var": "AUTH_CLIENT_EGRESS_SECRET",
           "required": true,
           "generate_if_absent": true
+         },
+         {
+          "local": "~/.config/casu/CASU_MAIL_TOKEN_READ",
+          "env_var": "CASU_MAIL_TOKEN_READ"
+         },
+         {
+          "local": "~/.config/casu/CASU_MAIL_TOKEN_DRAFT",
+          "env_var": "CASU_MAIL_TOKEN_DRAFT"
+         },
+         {
+          "local": "~/.config/casu/CASU_MAIL_TOKEN_SEND",
+          "env_var": "CASU_MAIL_TOKEN_SEND"
+         },
+         {
+          "local": "~/.config/casu/CASU_MAIL_TOKEN_INGEST",
+          "env_var": "CASU_MAIL_TOKEN_INGEST"
+         },
+         {
+          "local": "~/.config/casu/CASU_MAIL_AWS_ACCESS_KEY_ID",
+          "env_var": "AWS_ACCESS_KEY_ID"
+         },
+         {
+          "local": "~/.config/casu/CASU_MAIL_AWS_SECRET_ACCESS_KEY",
+          "env_var": "AWS_SECRET_ACCESS_KEY"
+         },
+         {
+          "local": "~/.config/casu/CASU_MAIL_AWS_REGION",
+          "env_var": "AWS_REGION"
+         },
+         {
+          "local": "~/.config/casu/CASU_MAIL_SES_FROM",
+          "env_var": "SES_FROM"
+         },
+         {
+          "local": "~/.config/casu/CASU_MAIL_VERIFIED_RECIPIENTS",
+          "env_var": "CASU_MAIL_VERIFIED_RECIPIENTS"
          }
         ],
         "sync_sets": [
@@ -9578,6 +9614,42 @@
           "env_var": "AUTH_CLIENT_EGRESS_SECRET",
           "required": true,
           "generate_if_absent": true
+         },
+         {
+          "local": "~/.config/casu/CASU_MAIL_TOKEN_READ",
+          "env_var": "CASU_MAIL_TOKEN_READ"
+         },
+         {
+          "local": "~/.config/casu/CASU_MAIL_TOKEN_DRAFT",
+          "env_var": "CASU_MAIL_TOKEN_DRAFT"
+         },
+         {
+          "local": "~/.config/casu/CASU_MAIL_TOKEN_SEND",
+          "env_var": "CASU_MAIL_TOKEN_SEND"
+         },
+         {
+          "local": "~/.config/casu/CASU_MAIL_TOKEN_INGEST",
+          "env_var": "CASU_MAIL_TOKEN_INGEST"
+         },
+         {
+          "local": "~/.config/casu/CASU_MAIL_AWS_ACCESS_KEY_ID",
+          "env_var": "AWS_ACCESS_KEY_ID"
+         },
+         {
+          "local": "~/.config/casu/CASU_MAIL_AWS_SECRET_ACCESS_KEY",
+          "env_var": "AWS_SECRET_ACCESS_KEY"
+         },
+         {
+          "local": "~/.config/casu/CASU_MAIL_AWS_REGION",
+          "env_var": "AWS_REGION"
+         },
+         {
+          "local": "~/.config/casu/CASU_MAIL_SES_FROM",
+          "env_var": "SES_FROM"
+         },
+         {
+          "local": "~/.config/casu/CASU_MAIL_VERIFIED_RECIPIENTS",
+          "env_var": "CASU_MAIL_VERIFIED_RECIPIENTS"
          }
         ],
         "sync_sets": [
