@@ -36,8 +36,8 @@ async function loadViewer(ctx) {
   if (viewerCache) return viewerCache;
   const candidates = [
     ctx.vars?.POLYBIUS_VIEWER_PATH,
-    '/home/ubuntu/casu-preview/src/logs-viewer.js',
     '/home/ubuntu/casu/src/logs-viewer.js',
+    '/home/ubuntu/casu-preview/src/logs-viewer.js',
     new URL('../../../../casu/src/logs-viewer.js',
       import.meta.url).pathname,
   ].filter(Boolean);

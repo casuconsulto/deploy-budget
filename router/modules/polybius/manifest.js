@@ -20,7 +20,7 @@ export default {
       vars: {
         DEPLOY_TOKEN_FILE: '/home/ubuntu/polybius/.deploy-token',
         POLYBIUS_VIEWER_PATH:
-          '/home/ubuntu/casu-preview/src/logs-viewer.js',
+          '/home/ubuntu/casu/src/logs-viewer.js',
         CASU_LOGS_URL: 'https://api.casuconsulto.click/casu',
         CASU_LOGS_TOKENS_FILE: '/home/ubuntu/casu/logs-tokens.json',
       },
