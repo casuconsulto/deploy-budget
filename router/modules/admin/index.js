@@ -10,6 +10,49 @@
 import { Database } from 'bun:sqlite';
 import { page, chrome, esc, audit, guard, mountUrl }
   from '../_shared/admin.js';
+import { discoverStores, listDataFiles, prodEnv }
+  from '../_shared/discover.js';
+
+// generic admin (oz 2026-12-31): every module is enrolled by
+// default — overview/operations/data from its manifest + prod
+// data_dir; a vendored extension adds sections, never gates.
+function genericSections(property, manifest) {
+  const ops = (manifest.operations || []).map((o) =>
+    typeof o === 'string' ? o
+      : `${o.api?.method || ''} ${o.api?.path || o.name || ''}`.trim());
+  const needs = (manifest.env_needs || []).map((n) =>
+    `${n.name}${n.secret ? ' (secret)' : ''}${n.required ? ' required' : ''}`);
+  const { root, files, truncated, missing } =
+    listDataFiles(manifest, property);
+  const stores = discoverStores(manifest, property);
+  const kv = (k, v) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`;
+  let h = '<section><h2>overview</h2><table>'
+    + kv('hosts', (manifest.hosts || []).join(', ') || '—')
+    + kv('paths', (manifest.paths || []).join(', ') || '—')
+    + kv('isolation', `${manifest.isolation || '—'} / ${manifest.handler_style || '—'} cap ${manifest.cap_mb ?? '—'}mb`)
+    + kv('data dir (prod)', root || '—')
+    + kv('admin extension', manifest.admin?.extension || 'none — generic admin')
+    + kv('notes', manifest.notes || '—')
+    + '</table></section>';
+  h += `<section><h2>operations (${ops.length})</h2>`
+    + (ops.length ? `<ul>${ops.map((o) => `<li><code>${esc(o)}</code></li>`).join('')}</ul>` : '<p>none declared</p>')
+    + '</section>';
+  h += `<section><h2>env needs (names only)</h2>`
+    + (needs.length ? `<ul>${needs.map((n) => `<li><code>${esc(n)}</code></li>`).join('')}</ul>` : '<p>none declared</p>')
+    + '</section>';
+  h += `<section><h2>datastore</h2>`
+    + (stores.length
+      ? `<ul>${stores.map((s) => `<li>${esc(s.kind)} <code>${esc(s.label)}</code>${s.declared ? ' declared' : ' discovered'}${s.missing ? ' ✗ missing on disk' : ''}</li>`).join('')}</ul>`
+      : '<p>no sqlite/json stores discovered in prod data dir</p>')
+    + `<p><a href="${mountUrl('store', property)}">datastore →</a></p></section>`;
+  h += `<section><h2>data files (${files.length}${truncated ? '+, truncated' : ''})</h2>`
+    + (missing ? '<p>✗ prod data dir missing on this host</p>'
+      : files.length
+        ? `<table><tr><th>file</th><th>bytes</th><th>modified</th></tr>${files.slice(0, 200).map((f) => `<tr><td><code>${esc(f.rel)}</code></td><td>${f.size}</td><td>${esc(f.mtime)}</td></tr>`).join('')}</table>${files.length > 200 ? `<p class="muted">first 200 of ${files.length}</p>` : ''}`
+        : '<p>empty</p>')
+    + '</section>';
+  return h;
+}
 
 function extCtx(ctx, property) {
   const manifest = ctx.manifestOf(property);
@@ -33,11 +76,11 @@ export default async function handler(req, ctx) {
   if (g.response) return g.response;
   const session = g.session;
   if (!property) {
-    const props = ctx.manifests().filter((m) => m.admin)
-      .map((m) => `<li><a href="${mountUrl('admin', m.name)}">${esc(m.name)}</a></li>`)
+    const props = ctx.manifests()
+      .map((m) => `<li><a href="${mountUrl('admin', m.name)}">${esc(m.name)}</a>${m.admin?.extension ? ' ◆ extension' : ' ▸ generic'}</li>`)
       .join('');
     return page('admin', chrome(null, 'admin',
-      `<p>select property</p><ul>${props || '<li>none declared</li>'}</ul>`));
+      `<p>select property (${ctx.manifests().length} enrolled)</p><ul>${props}</ul>`));
   }
   const manifest = ctx.manifestOf(property);
   if (!manifest)
@@ -71,11 +114,8 @@ export default async function handler(req, ctx) {
   }
   const done = url.searchParams.get('done');
   let inner = done ? `<p>✓ ${esc(done)}</p>` : '';
-  if (!ext) {
-    inner += `<p>${esc(property)} declares no admin extension.</p>`
-      + (manifest.store
-        ? `<p><a href="${mountUrl('store', property)}">datastore →</a></p>` : '');
-  } else {
+  inner += genericSections(property, manifest);
+  if (ext) {
     for (const section of ext.sections || []) {
       inner += `<section><h2>${esc(section.label)}</h2>`;
       try {
