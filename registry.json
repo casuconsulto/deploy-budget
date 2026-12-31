@@ -7404,7 +7404,7 @@
   "blog": {
    "label": "blog",
    "source_dir": "~/workspace/blog",
-   "notes": "blog (oz dec 13, 2026): canonical vercel middleware asks ssr/budget switch (born preview, prod flip oz's); prod rewrites to blog-prod.preview origin service :8087, preview to blog.preview :8088. both web instances read prod api /blog (code preview, not data fork). static variant local only, never deployed. DEC 18 2026 vercel exit: canonical shell is blog-shell (caddy -> switch proxy :8091); middleware.js/vercel.json in source are retired shell artifacts, prod channel gone. this entry deploys prod origin :8087 (service) + preview origin (preview). [wave3b blog shell flip 2026-12-25: blog-web is a lazy-python-host tenant (cap8, per-env code trees tenants/blog-web/{prod,preview}/web, both read prod api; ssr handler fetches api per request so draft-key links + approved-comment freshness are handler properties, no static export). preview channel = service-instance syncing preview tree + lazy host restart, token at blog.preview; service channel = prod tree, token at blog-prod.preview. canonical shell is host-router lazy_shell (blog-shell entry). rollback: canonical CNAME back to cloud.casuconsulto.click + delete explicit blog.preview/blog-prod.preview A records (wildcard cloudzy resumes); cloudzy canonical-shell-blog + blog-web + blog-web-preview units untouched. caveat: lazy-python-host deploy also syncs both blog-web trees from ../blog/web (same source), so it can advance the prod tree to preview code — deploy blog service after, or accept.] [cap correction same night: blog-web cap8 + blog api cap10 (measured est module <100kb, host pss ~28mb with several resident); declared caps 25+15 caused hot-cap 503 admission refusals under concurrent wave3b flips while actual memory was fine. web api_fetch retries transient 502/503 twice.]",
+   "notes": "blog (oz dec 13, 2026): canonical vercel middleware asks ssr/budget switch (born preview, prod flip oz's); prod rewrites to blog-prod.preview origin service :8087, preview to blog.preview :8088. both web instances read prod api /blog (code preview, not data fork). static variant local only, never deployed. DEC 18 2026 vercel exit: canonical shell is blog-shell (caddy -> switch proxy :8091); middleware.js/vercel.json in source are retired shell artifacts, prod channel gone. this entry deploys prod origin :8087 (service) + preview origin (preview). [wave3b blog shell flip 2026-12-25: blog-web is a lazy-python-host tenant (cap8, per-env code trees tenants/blog-web/{prod,preview}/web, both read prod api; ssr handler fetches api per request so draft-key links + approved-comment freshness are handler properties, no static export). preview channel = service-instance syncing preview tree + lazy host restart, token at blog.preview; service channel = prod tree, token at blog-prod.preview. canonical shell is host-router lazy_shell (blog-shell entry). rollback: canonical CNAME back to cloud.casuconsulto.click + delete explicit blog.preview/blog-prod.preview A records (wildcard cloudzy resumes); cloudzy canonical-shell-blog + blog-web + blog-web-preview units untouched. caveat: lazy-python-host deploy also syncs both blog-web trees from ../blog/web (same source), so it can advance the prod tree to preview code — deploy blog service after, or accept.] [cap correction same night: blog-web cap8 + blog api cap10 (measured est module <100kb, host pss ~28mb with several resident); declared caps 25+15 caused hot-cap 503 admission refusals under concurrent wave3b flips while actual memory was fine. web api_fetch retries transient 502/503 twice.] | js port verified+cloudzy retired 2026-12-31 (oz python->js, cloudzy eol): blog/blog@prod+preview served by bun router module router/modules/blog-web (in-process tenant of host-router, x-module-host live; slice4 byte-parity test pass), preview on-demand idle-evicted tenant, prod resident; both envs read blog-api@prod api (mixed-env wiring explicit). cloudzy blog-web+blog-web-preview units stop+disabled, trees kept until cloudzy dies = rollback (re-enable units + dns back). python web/app.py+render.py kept in repo + ec2 tenant trees as rollback.",
    "components": [
     {
      "name": "blog",
@@ -7428,7 +7428,7 @@
         "pool": "shared-services",
         "host": "ec2",
         "host_unit": "host-router",
-        "unit": "lazy-python-host",
+        "unit": "host-router",
         "dir": "/home/ubuntu/lazy-python-host/tenants/blog-web/prod"
        },
        "tenancy": "resident",
@@ -7458,7 +7458,7 @@
          }
         ],
         "unit": {
-         "name": "lazy-python-host",
+         "name": "host-router",
          "install": false,
          "restart_service": true,
          "sudo": true
@@ -7496,7 +7496,7 @@
         "pool": "shared-services",
         "host": "ec2",
         "host_unit": "host-router",
-        "unit": "lazy-python-host",
+        "unit": "host-router",
         "dir": "/home/ubuntu/lazy-python-host/tenants/blog-web/preview"
        },
        "tenancy": "on-demand",
@@ -7528,7 +7528,7 @@
          }
         ],
         "unit": {
-         "name": "lazy-python-host",
+         "name": "host-router",
          "install": false,
          "restart_service": true,
          "sudo": true
@@ -9613,7 +9613,7 @@
       "idle_eviction": "10-15m",
       "cap_mb": 30
      },
-     "notes": "casu stage4 cloudzy counterpart (oz approved order dec 19 2026 17:29 cst): same server/app.py read-only inventory as ec2 casu-api, source label cloudzy, preview property only (wildcard *.preview dns), no canonical/actions/secrets/log content/process args. migration plan casu workpath cloudzy-to-ec2, execute on trigger/oz go. | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; counterpart retired, host serves ec2 casu unit :8034 via /casu rewrite; cloudzy unit left running for rollback/inventory",
+     "notes": "casu stage4 cloudzy counterpart (oz approved order dec 19 2026 17:29 cst): same server/app.py read-only inventory as ec2 casu-api, source label cloudzy, preview property only (wildcard *.preview dns), no canonical/actions/secrets/log content/process args. migration plan casu workpath cloudzy-to-ec2, execute on trigger/oz go. | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; counterpart retired, host serves ec2 casu unit :8034 via /casu rewrite; cloudzy unit left running for rollback/inventory | js port verified+cloudzy retired 2026-12-31 (oz python->js, cloudzy eol): casu-api/host@preview served ec2 caddy rewrite -> casu bun unit :8034/casu (casu+casu-preview both bun src/server-main.js); cloudzy casu-host unit (:8097 python) stop+disabled, tree kept until cloudzy dies = rollback (re-enable unit). cloudzy state archived ec2 ~/casu-host-cloudzy-archive-20261231 (audit-history.jsonl+registry-doctor.json). no auth/session surface (read-only status); consumers fetch casu-host.preview host, already ec2.",
      "environments": {
       "preview": {
        "host": "casu-host.preview.casuconsulto.click",
