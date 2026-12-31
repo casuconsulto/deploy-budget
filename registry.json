@@ -11010,9 +11010,8 @@
       ],
       "notes": "december 2026 output explorer (2026-12-30): bun static service :8157, deduplicated estate output data, report in your_files/output-report. rollback: remove caddy vhost + unit, redeploy host-router unaffected.",
       "lazy": {
-        "mode": "always-on",
-        "cap_mb": 64,
-        "evidence": "small bun static server, own unit, named always-on reason: canonical report surface"
+        "mode": "static",
+        "evidence": "static content only, bun file server, no state"
       },
       "service": {
         "ssh_host": "ubuntu@54.204.96.124",
