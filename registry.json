@@ -6940,15 +6940,15 @@
         "sync_sets": [
           {
             "src": [
-              "preview-dist/",
-              "scripts/oidc_client.py"
+              "preview-dist/"
             ],
             "dst": "dist/preview-dist",
             "delete": true
           },
           {
             "src": [
-              "scripts/preview-server.py"
+              "scripts/preview-server.py",
+              "scripts/oidc_client.py"
             ],
             "dst": ""
           }
