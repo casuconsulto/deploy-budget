@@ -2413,7 +2413,7 @@
         "server_file": "server/app.js",
         "unit": {
           "name": "preview-markus",
-          "description": "markus mirror api+page service",
+          "description": "markus mirror api+page service (socket-activated, idle exit 10m)",
           "user": "ubuntu",
           "working_directory": "/srv/preview/markus",
           "exec_start": [
@@ -2429,8 +2429,11 @@
           "restart": "on-failure",
           "restart_sec": 3,
           "environment": {
-            "HARNESS_URL": "http://127.0.0.1:18085/v1/chat/completions"
+            "HARNESS_URL": "http://127.0.0.1:18085/v1/chat/completions",
+            "MARKUS_IDLE_EXIT_SECONDS": "600"
           },
+          "enable": false,
+          "restart_service": false,
           "environment_file": "/srv/preview/markus/.env",
           "memory_high_mb": 64,
           "memory_max_mb": 128
@@ -2447,6 +2450,12 @@
             "required": true
           }
         ],
+        "socket": {
+          "name": "preview-markus",
+          "description": "markus preview socket activation (idle exit 10m)",
+          "listen": "127.0.0.1:8129",
+          "sudo": true
+        },
         "caddy": {
           "site": "markus.preview.casuconsulto.click",
           "handles": [
@@ -2501,7 +2510,7 @@
         "server_file": "server/app.js",
         "unit": {
           "name": "dev-markus",
-          "description": "markus mirror api+page service",
+          "description": "markus mirror api+page service (socket-activated, idle exit 10m)",
           "user": "ubuntu",
           "working_directory": "/srv/dev/markus",
           "exec_start": [
@@ -2517,8 +2526,11 @@
           "restart": "on-failure",
           "restart_sec": 3,
           "environment": {
-            "HARNESS_URL": "http://127.0.0.1:18085/v1/chat/completions"
+            "HARNESS_URL": "http://127.0.0.1:18085/v1/chat/completions",
+            "MARKUS_IDLE_EXIT_SECONDS": "600"
           },
+          "enable": false,
+          "restart_service": false,
           "environment_file": "/srv/dev/markus/.env",
           "memory_high_mb": 64,
           "memory_max_mb": 128
@@ -2535,6 +2547,12 @@
             "required": true
           }
         ],
+        "socket": {
+          "name": "dev-markus",
+          "description": "markus dev socket activation (idle exit 10m)",
+          "listen": "127.0.0.1:8128",
+          "sudo": true
+        },
         "caddy": {
           "snippets": [
             {
@@ -2648,10 +2666,10 @@
         }
       },
       "lazy": {
-        "mode": "lazy-module",
-        "evidence": "python api tenant, cold (swap>>pss)",
-        "idle_eviction": "10-15m",
-        "cap_mb": 15
+        "mode": "socket-activated",
+        "evidence": "preview/dev environments on-demand tenants (oz 2026-12-31), prod component resident; idle-exit 600s in app.js",
+        "idle_eviction": "10m",
+        "cap_mb": 64
       }
     },
     "daily": {
