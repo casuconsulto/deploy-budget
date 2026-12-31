@@ -1589,7 +1589,7 @@
       "verify_urls": [
         "https://trackist.casuconsulto.click/"
       ],
-      "notes": "toggle shell project (dec 12 2026, second after rng): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/trackist/, player/tracker/song-id stay api/song for og injection, fonts/chiptunes shell static); html/css/js/assets live in prod ingest bundle (project trackist) + preview_set. source build dir has no .vercel linkage; driver copies it from vercel_link_dir. switch slug trackist via driver/switch.py. docs/toggle.md DEC 21 2026 fix (oz: every track fails): canonical ssr bundle never contained chiptunes/ (47mb), fonts/ (36mb), demo.xrns \u2014 bundle cap 50mb, so all module/font fetches 404'd on canonical while preview worked. service channel now syncs those to /srv/canonical-statics/trackist and caddy handles /chiptunes/* /fonts/* /demo.xrns /.deploy-token there; shell stays ssr bundle. tracker alias same shape. DEC 23 2026 oz ruling: trackist-projects is part of trackist, not its own canonical subdomain; public api = trackist host /api/projects/* (+/api/session,/login), preview equivalent trackist.preview... via preview-server proxy to :8141, canonical caddy handle LIVE dec 23 2026 flip (service deploy + canonical frontend bundle with same-origin base, same move; casu/mcp/backend defaults canonical).",
+      "notes": "toggle shell project (dec 12 2026, second after rng): prod deploy_set is the vercel shell (vercel.json rewrites canonical page traffic to api.casuconsulto.click/ssr/trackist/, player/tracker/song-id stay api/song for og injection, fonts/chiptunes shell static); html/css/js/assets live in prod ingest bundle (project trackist) + preview_set. source build dir has no .vercel linkage; driver copies it from vercel_link_dir. switch slug trackist via driver/switch.py. docs/toggle.md DEC 21 2026 fix (oz: every track fails): canonical ssr bundle never contained chiptunes/ (47mb), fonts/ (36mb), demo.xrns \u2014 bundle cap 50mb, so all module/font fetches 404'd on canonical while preview worked. service channel now syncs those to /srv/canonical-statics/trackist and caddy handles /chiptunes/* /fonts/* /demo.xrns /.deploy-token there; shell stays ssr bundle. tracker alias same shape. DEC 23 2026 oz ruling: trackist-projects is part of trackist, not its own canonical subdomain; public api = trackist host /api/projects/* (+/api/session,/login), preview equivalent trackist.preview... via preview-server proxy to :8141, canonical caddy handle LIVE dec 23 2026 flip (service deploy + canonical frontend bundle with same-origin base, same move; casu/mcp/backend defaults canonical). | wave2 2026-12-31: preview service ec2 :8010, explicit trackist.preview dns ec2; canonical service/statics still cloudzy (wave3).",
       "canonical_host": "trackist.casuconsulto.click",
       "preview_label": "trackist",
       "switch_slug": "trackist",
@@ -1687,8 +1687,8 @@
       },
       "preview_mode": "service",
       "preview_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none",
@@ -1723,7 +1723,7 @@
         "unit": {
           "name": "preview-trackist",
           "description": "trackist dev preview (cloudzy preview environment)",
-          "user": "tacitus",
+          "user": "ubuntu",
           "working_directory": "/srv/preview/trackist",
           "exec_start": [
             "/usr/bin/python3",
@@ -2367,14 +2367,14 @@
         "vercel.json",
         "manifest.webmanifest"
       ],
-      "notes": "toggle shell page (dec 13 2026) + api service (dec 22 2026, oz blind a/b ultra 8/12 flip): canonical page = ssr ingest bundle, /api/respond caddy-handled to markus-mirror-api service (harness child-lane nvidia-ultra entry preferred, negotiated gemini fallback); dev markus.dev + preview service same shape ports 8128/8129/8130. switch slug markus via driver/switch.py. docs/toggle.md",
+      "notes": "toggle shell page (dec 13 2026) + api service (dec 22 2026, oz blind a/b ultra 8/12 flip): canonical page = ssr ingest bundle, /api/respond caddy-handled to markus-mirror-api service (harness child-lane nvidia-ultra entry preferred, negotiated gemini fallback); dev markus.dev + preview service same shape ports 8128/8129/8130. switch slug markus via driver/switch.py. docs/toggle.md | wave2 2026-12-31: preview api ec2 :8129 + static via ec2 preview-host, explicit markus.preview dns ec2; dev+canonical api still cloudzy (wave3).",
       "preview_verify_urls": [
         "https://markus.preview.casuconsulto.click/",
         "https://markus.preview.casuconsulto.click/healthz"
       ],
       "preview_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none",
@@ -2402,7 +2402,7 @@
         "unit": {
           "name": "preview-markus",
           "description": "markus mirror api+page service",
-          "user": "tacitus",
+          "user": "ubuntu",
           "working_directory": "/srv/preview/markus",
           "exec_start": [
             "/usr/bin/python3",
@@ -2437,6 +2437,11 @@
               "path": "/api/respond",
               "upstream": "127.0.0.1:8129",
               "comment": "markus mirror api (dec 22 2026 ultra flip); preview static host 501s POST"
+            },
+            {
+              "path": "/healthz",
+              "upstream": "127.0.0.1:8129",
+              "comment": "markus mirror api health (wave2 ec2)"
             }
           ],
           "sudo": true,
@@ -2730,7 +2735,7 @@
       "verify_urls": [
         "https://wiki.casuconsulto.click/"
       ],
-      "notes": "docs-site repo, one codebase two faces; wiki face served on box by tools/preview-server.py --mode wiki (dec 20 2026), preview-wiki unit :8014, remote /srv/preview/wiki. canonical wiki.casuconsulto.click caddy routes to same service (was file_server on explorer dist, 404 from staged perms); explorer moved to explorer.preview label.",
+      "notes": "docs-site repo, one codebase two faces; wiki face served on box by tools/preview-server.py --mode wiki (dec 20 2026), preview-wiki unit :8014, remote /srv/preview/wiki. canonical wiki.casuconsulto.click caddy routes to same service (was file_server on explorer dist, 404 from staged perms); explorer moved to explorer.preview label. | wave2 2026-12-31: preview-wiki unit ec2 :8164 (8014 taken by archive-proxy), explicit wiki.preview dns ec2; canonical dns still cloudzy, ec2 caddy block ready (wave3 flip).",
       "canonical_host": "wiki.casuconsulto.click",
       "preview_label": "wiki",
       "preview_host": "wiki.preview.casuconsulto.click",
@@ -2740,8 +2745,8 @@
         "https://wiki.casuconsulto.click/"
       ],
       "preview_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none",
@@ -2761,7 +2766,7 @@
         "unit": {
           "name": "preview-wiki",
           "description": "wiki face preview+canonical service (docs-site mode=wiki, cloudzy)",
-          "user": "tacitus",
+          "user": "ubuntu",
           "working_directory": "/srv/preview/wiki",
           "exec_start": [
             "/usr/bin/python3",
@@ -2769,7 +2774,7 @@
             "--root",
             "/srv/preview/wiki/dist",
             "--port",
-            "8014",
+            "8164",
             "--mode",
             "wiki",
             "--prefix",
@@ -2801,19 +2806,19 @@
               "marker": "wiki.preview.casuconsulto.click {",
               "anchor": "wiki.preview.casuconsulto.click {",
               "position": "before",
-              "text": "wiki.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8014\n}\n"
+              "text": "wiki.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8164\n}\n"
             },
             {
               "marker": "wiki.casuconsulto.click {",
               "anchor": "wiki.casuconsulto.click {",
               "position": "before",
-              "text": "wiki.casuconsulto.click {\n\t# wiki face service (dec 20 2026): was file_server on\n\t# /srv/preview/wiki/dist (explorer tree, staged perms 404)\n\treverse_proxy 127.0.0.1:8014 {\n\t\theader_down -X-Robots-Tag\n\t}\n}\n"
+              "text": "wiki.casuconsulto.click {\n\t# wiki face service (dec 20 2026): was file_server on\n\t# /srv/preview/wiki/dist (explorer tree, staged perms 404)\n\treverse_proxy 127.0.0.1:8164 {\n\t\theader_down -X-Robots-Tag\n\t}\n}\n"
             },
             {
               "marker": "@wiki path /wiki /wiki/*",
               "anchor": "@wiki path /wiki /wiki/*",
               "position": "before",
-              "text": "\t@wiki path /wiki /wiki/*\n\thandle @wiki {\n\t\treverse_proxy 127.0.0.1:8014\n\t}\n"
+              "text": "\t@wiki path /wiki /wiki/*\n\thandle @wiki {\n\t\treverse_proxy 127.0.0.1:8164\n\t}\n"
             }
           ]
         },
@@ -2867,7 +2872,7 @@
       "verify_urls": [
         "https://docs.casuconsulto.click/projects/deployment-budget/"
       ],
-      "notes": "docs-site repo; deploy set per its README toggle middleware project (dec 13 2026): middleware.js asks budget service mode; prod pass-through to functions, preview detours page requests to ssr router. switch slug docs via driver/switch.py. docs/toggle.md",
+      "notes": "docs-site repo; deploy set per its README toggle middleware project (dec 13 2026): middleware.js asks budget service mode; prod pass-through to functions, preview detours page requests to ssr router. switch slug docs via driver/switch.py. docs/toggle.md | wave2 2026-12-31: preview-docs unit ec2 :8011, explicit docs.preview dns ec2; canonical still cloudzy (wave3).",
       "canonical_host": "docs.casuconsulto.click",
       "preview_label": "docs",
       "preview_host": "docs.preview.casuconsulto.click",
@@ -2877,8 +2882,8 @@
         "https://docs.preview.casuconsulto.click/docs/projects/deployment-budget/"
       ],
       "preview_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none",
@@ -2898,7 +2903,7 @@
         "unit": {
           "name": "preview-docs",
           "description": "docs dev preview (cloudzy preview environment)",
-          "user": "tacitus",
+          "user": "ubuntu",
           "working_directory": "/srv/preview/docs",
           "exec_start": [
             "/usr/bin/python3",
@@ -9926,10 +9931,10 @@
           ]
         }
       ],
-      "notes": "phone-pentest slice 1 relay preview (oz 2026-12-24 stage preview deploy). preview only, canonical not flipped, no canonical dns. relay holds lenovo agent websocket; agent token hash provisioned via casu vault request qX3yzqC2Cs6wNUSw2_uyMDGT, redeploy after fill. passcode hash shared casu ui passcode. passkeys/audit in data/ outside app sync. | unified auth slice 2: client pentest-preview scopes pentest:lab:use pentest:findings:write; passcode door removed, oz-session no longer accepted",
+      "notes": "phone-pentest slice 1 relay preview (oz 2026-12-24 stage preview deploy). preview only, canonical not flipped, no canonical dns. relay holds lenovo agent websocket; agent token hash provisioned via casu vault request qX3yzqC2Cs6wNUSw2_uyMDGT, redeploy after fill. passcode hash shared casu ui passcode. passkeys/audit in data/ outside app sync. | unified auth slice 2: client pentest-preview scopes pentest:lab:use pentest:findings:write; passcode door removed, oz-session no longer accepted | wave2 2026-12-31: phone-pentest-preview unit ec2 :8165 (8146 taken by lazy-python-host), data/passkeys+audit copied, explicit pentest.preview+juice.preview dns ec2.",
       "preview_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none",
@@ -9976,7 +9981,7 @@
         "unit": {
           "name": "phone-pentest-preview",
           "description": "phone pentest relay preview",
-          "user": "tacitus",
+          "user": "ubuntu",
           "working_directory": "/srv/projects/phone-pentest-preview/app",
           "exec_start": [
             "/usr/bin/node",
@@ -9986,7 +9991,7 @@
           "restart": "on-failure",
           "restart_sec": 3,
           "environment": {
-            "PP_PORT": "8146",
+            "PP_PORT": "8165",
             "PP_HOST": "127.0.0.1",
             "PP_PASSKEY_STORE": "/srv/projects/phone-pentest-preview/data/passkeys.json",
             "PP_AUDIT_LOG": "/srv/projects/phone-pentest-preview/data/audit.log",
@@ -10001,13 +10006,13 @@
               "marker": "pentest.preview.casuconsulto.click {",
               "anchor": "up.casuconsulto.click {",
               "position": "before",
-              "text": "# phone pentest preview (dec 24, 2026)\npentest.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8146\n}\n\n"
+              "text": "# phone pentest preview (dec 24, 2026)\npentest.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8165\n}\n\n"
             },
             {
               "marker": "juice.preview.casuconsulto.click {",
               "anchor": "up.casuconsulto.click {",
               "position": "before",
-              "text": "# phone pentest gated lab proxy (dec 24, 2026) passkey-session only, session-bound\njuice.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8146\n}\n\n"
+              "text": "# phone pentest gated lab proxy (dec 24, 2026) passkey-session only, session-bound\njuice.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8165\n}\n\n"
             }
           ],
           "sudo": true,
@@ -10073,10 +10078,10 @@
         "https://diglet.casuconsulto.click/healthz",
         "https://diglet.casuconsulto.click/og.png"
       ],
-      "notes": "layer 0 file forensics (oz dec 24 2026 named diglet.casuconsulto.click for the interface). one node unit serves preview + canonical; canonical serves the preview build, switch defaults preview, no separate prod build exists. service channel = same unit redeployed as prod env after an oz switch flip. stateless: uploads processed in a worker (256mb cap) and discarded, nothing stored. box node is v18; code uses no >18 runtime features. og identity generated in-repo (tools/make-og.mjs).",
+      "notes": "layer 0 file forensics (oz dec 24 2026 named diglet.casuconsulto.click for the interface). one node unit serves preview + canonical; canonical serves the preview build, switch defaults preview, no separate prod build exists. service channel = same unit redeployed as prod env after an oz switch flip. stateless: uploads processed in a worker (256mb cap) and discarded, nothing stored. box node is v18; code uses no >18 runtime features. og identity generated in-repo (tools/make-og.mjs). | wave2 2026-12-31: diglet unit ec2 :8166 (8147 taken by lazy-node-host), preview+service specs ec2 (same unit), explicit diglet.preview dns ec2; canonical dns still cloudzy, ec2 caddy block ready (wave3 flip).",
       "preview_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none"
@@ -10092,7 +10097,7 @@
         "unit": {
           "name": "diglet",
           "description": "diglet file forensics applet (stateless api + drop zone)",
-          "user": "tacitus",
+          "user": "ubuntu",
           "working_directory": "/srv/projects/diglet/app",
           "exec_start": [
             "/usr/bin/node",
@@ -10102,7 +10107,7 @@
           "restart": "on-failure",
           "restart_sec": 3,
           "environment": {
-            "PORT": "8147",
+            "PORT": "8166",
             "HOST": "127.0.0.1",
             "DIGLET_TOKEN_FILE": "/srv/projects/diglet/app/.deploy-token"
           }
@@ -10113,13 +10118,13 @@
               "marker": "diglet.preview.casuconsulto.click {",
               "anchor": "up.casuconsulto.click {",
               "position": "before",
-              "text": "# diglet preview (dec 24, 2026)\ndiglet.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8147\n}\n\n"
+              "text": "# diglet preview (dec 24, 2026)\ndiglet.preview.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8166\n}\n\n"
             },
             {
               "marker": "diglet.casuconsulto.click {",
               "anchor": "up.casuconsulto.click {",
               "position": "before",
-              "text": "# diglet canonical (dec 24, 2026, oz named the host; serves the preview build, switch defaults preview, no separate prod build)\ndiglet.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8147\n}\n\n"
+              "text": "# diglet canonical (dec 24, 2026, oz named the host; serves the preview build, switch defaults preview, no separate prod build)\ndiglet.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8166\n}\n\n"
             }
           ],
           "sudo": true,
@@ -10132,8 +10137,8 @@
         ]
       },
       "service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none"
@@ -10154,7 +10159,7 @@
         "unit": {
           "name": "diglet",
           "description": "diglet file forensics applet (stateless api + drop zone)",
-          "user": "tacitus",
+          "user": "ubuntu",
           "working_directory": "/srv/projects/diglet/app",
           "exec_start": [
             "/usr/bin/node",
@@ -10164,7 +10169,7 @@
           "restart": "on-failure",
           "restart_sec": 3,
           "environment": {
-            "PORT": "8147",
+            "PORT": "8166",
             "HOST": "127.0.0.1",
             "DIGLET_TOKEN_FILE": "/srv/projects/diglet/app/.deploy-token"
           }
@@ -10175,7 +10180,7 @@
               "marker": "diglet.casuconsulto.click {",
               "anchor": "up.casuconsulto.click {",
               "position": "before",
-              "text": "# diglet canonical (dec 24, 2026, oz named the host; serves the preview build, switch defaults preview, no separate prod build)\ndiglet.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8147\n}\n\n"
+              "text": "# diglet canonical (dec 24, 2026, oz named the host; serves the preview build, switch defaults preview, no separate prod build)\ndiglet.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8166\n}\n\n"
             }
           ],
           "sudo": true,
@@ -10225,10 +10230,10 @@
           ]
         }
       ],
-      "notes": "walking-telemetry template instance 1 (oz named it + go-ahead dec 26 2026). preview only: no canonical caddy snippet, no service channel, canonical flip is a separate oz decision. public preview runs WANDERLUST_DEMO=1 synthetic data and refuses import; real health/location data never on a public surface. python3 stdlib + sqlite, db outside staged app dir. spec: specs/wanderlust.md. private real-data instance is the separate wanderlust-private entry (authenticated, ec2); this preview stays synthetic.",
+      "notes": "walking-telemetry template instance 1 (oz named it + go-ahead dec 26 2026). preview only: no canonical caddy snippet, no service channel, canonical flip is a separate oz decision. public preview runs WANDERLUST_DEMO=1 synthetic data and refuses import; real health/location data never on a public surface. python3 stdlib + sqlite, db outside staged app dir. spec: specs/wanderlust.md. private real-data instance is the separate wanderlust-private entry (authenticated, ec2); this preview stays synthetic. | wave2 2026-12-31: wanderlust unit ec2 :8148, synthetic db copied, explicit wanderlust.preview dns ec2.",
       "preview_service": {
-        "ssh_host": "tacitus@cloud.casuconsulto.click",
-        "ssh_key": "/home/hatch/.ssh/id_ed25519",
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
         "ssh_options": [
           "-o",
           "ProxyCommand=none"
@@ -10244,7 +10249,7 @@
         "unit": {
           "name": "wanderlust",
           "description": "wanderlust walking telemetry (synthetic demo preview)",
-          "user": "tacitus",
+          "user": "ubuntu",
           "working_directory": "/srv/projects/wanderlust/app",
           "exec_start": [
             "/usr/bin/python3",
