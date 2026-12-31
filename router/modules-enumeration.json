@@ -1269,7 +1269,9 @@
     "/casu/egress/check",
     "/casu/egress/request",
     "/casu/egress/status.json",
-    "/casu/egress/pending.json"
+    "/casu/egress/pending.json",
+    "/casu/progress/report",
+    "/casu/progress.json"
    ],
    "envs": {
     "preview": {
@@ -1284,6 +1286,7 @@
       "CASU_HOST_LABEL",
       "CASU_LOGS_STORE",
       "CASU_LOGS_TOKENS_FILE",
+      "CASU_PROGRESS_STORE",
       "CASU_REGISTRY_DOCTOR_FILE",
       "CASU_SCAN_ROOT"
      ]
@@ -1300,6 +1303,7 @@
       "CASU_HOST_LABEL",
       "CASU_LOGS_STORE",
       "CASU_LOGS_TOKENS_FILE",
+      "CASU_PROGRESS_STORE",
       "CASU_REGISTRY_DOCTOR_FILE",
       "CASU_SCAN_ROOT"
      ]
