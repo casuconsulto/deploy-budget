@@ -555,6 +555,12 @@
             "env_var": "AUTH_CLIENT_SECRETS_SECRET",
             "required": true,
             "generate_if_absent": true
+          },
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_POLYBIUS_SECRET",
+            "env_var": "AUTH_CLIENT_POLYBIUS_SECRET",
+            "required": true,
+            "generate_if_absent": true
           }
         ]
       }
@@ -11899,6 +11905,109 @@
           "https://secrets.casuconsulto.click/healthz"
         ],
         "token_verify_base": "https://secrets.casuconsulto.click"
+      }
+    },
+    "polybius": {
+      "manifest_version": 1,
+      "label": "polybius",
+      "channels": [
+        "service"
+      ],
+      "source_dir": "~/workspace/deploy-budget",
+      "verify_urls": [
+        "https://polybius.casuconsulto.click/healthz",
+        "https://polybius.casuconsulto.click/og.png"
+      ],
+      "verify_checks": [
+        {
+          "url": "https://polybius.casuconsulto.click/healthz",
+          "contains": [
+            "polybius",
+            "\"auth_configured\": true"
+          ]
+        },
+        {
+          "url": "https://polybius.casuconsulto.click/api/logs/query",
+          "expect_status": 401
+        }
+      ],
+      "canonical_host": "polybius.casuconsulto.click",
+      "preview_label": "polybius",
+      "preview_mode": "manual",
+      "notes": "polybius log viewer slice B mount 1 (2026-12-31, spec polybius-log-viewer): shell property around casu src/logs-viewer.js client component, estate module router/modules/polybius host_dispatch, unified-auth logs:read, read token server-side only, server component query api slice A. logs.casuconsulto.click redirects here (fork 6), no separate logs property. code ships with host-router sync; this entry owns caddy vhosts + dirs + token. rollback: remove caddy vhosts + polybius manifest, redeploy host-router.",
+      "auth": {
+        "mode": "unified-auth",
+        "surfaces": [
+          {
+            "host": "polybius.casuconsulto.click"
+          }
+        ]
+      },
+      "lazy": {
+        "mode": "lazy-module",
+        "host_unit": "host-router",
+        "cap_mb": 12,
+        "idle_eviction": "12m",
+        "evidence": "estate module in host-router bun process, import on first hit"
+      },
+      "service": {
+        "ssh_host": "ubuntu@54.204.96.124",
+        "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+        "ssh_options": [
+          "-o",
+          "ProxyCommand=none"
+        ],
+        "remote_dir": "/home/ubuntu/polybius",
+        "mkdirs": [
+          "data",
+          "secrets"
+        ],
+        "sync_sets": [
+          {
+            "src": [
+              "router/modules/polybius/"
+            ],
+            "dst": "modules/polybius",
+            "delete": true
+          }
+        ],
+        "env_files": [
+          {
+            "local": "~/.config/casu/AUTH_CLIENT_POLYBIUS_SECRET",
+            "env_var": "AUTH_CLIENT_POLYBIUS_SECRET",
+            "required": true,
+            "generate_if_absent": true
+          }
+        ],
+        "env_header": [
+          "# polybius secrets - mode 600, never in git. oidc client secret only; logs read token stays in casu logs-tokens.json."
+        ],
+        "caddy": {
+          "sudo": true,
+          "validate_sudo": true,
+          "reload_sudo": true,
+          "snippets": [
+            {
+              "marker": "polybius.casuconsulto.click {",
+              "anchor": "api.casuconsulto.click {\n",
+              "position": "before",
+              "text": "# polybius canonical (log viewer slice B, 2026-12-31): estate module in host-router bun :8145, host_dispatch manifest\npolybius.casuconsulto.click {\n\treverse_proxy 127.0.0.1:8145 {\n\t\tflush_interval -1\n\t}\n}\n\n"
+            },
+            {
+              "marker": "logs.casuconsulto.click {",
+              "anchor": "api.casuconsulto.click {\n",
+              "position": "before",
+              "text": "# logs redirect (polybius fork 6, 2026-12-31): no separate logs property\nlogs.casuconsulto.click {\n\tredir https://polybius.casuconsulto.click{uri} permanent\n}\n\n"
+            }
+          ]
+        },
+        "health_urls": [
+          "https://polybius.casuconsulto.click/healthz"
+        ],
+        "verify_urls": [
+          "https://polybius.casuconsulto.click/healthz"
+        ],
+        "token_verify_base": "https://polybius.casuconsulto.click"
       }
     }
   }

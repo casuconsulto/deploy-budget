@@ -9,7 +9,7 @@
    "cap_mb": 8,
    "strip_prefix": "",
    "hosts": [
-    "infra.casuconsulto.click"
+    "api.casuconsulto.click"
    ],
    "host_dispatch": false,
    "paths": [
@@ -2592,6 +2592,104 @@
    "notes": "in-process under pin/lease: radio listener holds ctx.pin(radio-stream) with heartbeat, released on last disconnect; subscribe/warm on import; env applied permanent at load (node-host pinned parity, named deviation). rollback: isolation process + handler_style vercel-shim + entry tenant wrapper + pinned_envs [prod], restart."
   },
   {
+   "name": "polybius",
+   "isolation": "in-process",
+   "handler_style": "native",
+   "cap_mb": 12,
+   "strip_prefix": "/polybius",
+   "hosts": [
+    "polybius.casuconsulto.click"
+   ],
+   "host_dispatch": true,
+   "paths": [
+    "/",
+    "/healthz",
+    "/og.png",
+    "/auth/callback",
+    "/auth/logout",
+    "/api/logs/query"
+   ],
+   "envs": {
+    "prod": {
+     "data_dir": "/home/ubuntu/polybius/data",
+     "secret_dir": "/home/ubuntu/polybius/secrets",
+     "env_file": "/home/ubuntu/polybius/.env",
+     "vars": [
+      "CASU_LOGS_TOKENS_FILE",
+      "CASU_LOGS_URL",
+      "DEPLOY_TOKEN_FILE",
+      "POLYBIUS_VIEWER_PATH"
+     ]
+    }
+   },
+   "env_needs": [
+    {
+     "name": "AUTH_CLIENT_POLYBIUS_SECRET",
+     "secret": true,
+     "required": true,
+     "source": "env_file"
+    },
+    {
+     "name": "DEPLOY_TOKEN_FILE",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "POLYBIUS_VIEWER_PATH",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "CASU_LOGS_URL",
+     "secret": false,
+     "required": false,
+     "source": "vars"
+    },
+    {
+     "name": "CASU_LOGS_TOKENS_FILE",
+     "secret": false,
+     "required": false,
+     "source": "vars"
+    }
+   ],
+   "operations": [
+    {
+     "surfaces": [
+      "api"
+     ],
+     "tier": "operator",
+     "name": "polybius.query",
+     "description": "structured log stream/problems query over polybius central (filter object + state envelope), logs:read gated. read-only.",
+     "api": {
+      "method": "POST",
+      "path": "/api/logs/query"
+     }
+    },
+    {
+     "surfaces": [
+      "api"
+     ],
+     "tier": "read",
+     "name": "polybius.health",
+     "description": "polybius shell health: auth + read token configured (names only). read-only.",
+     "api": {
+      "method": "GET",
+      "path": "/healthz"
+     }
+    }
+   ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "polybius log viewer slice B mount 1: unified-auth logs:read shell around casu src/logs-viewer.js; server component query api is slice A. rollback: remove manifest + caddy vhosts, redeploy host-router."
+  },
+  {
    "name": "ransom",
    "isolation": "in-process",
    "handler_style": "native",
@@ -3188,13 +3286,137 @@
    "notes": "vercel-shim tenant (slice 2), node-host parity env partition; secretless env_file."
   },
   {
+   "name": "secrets",
+   "isolation": "in-process",
+   "handler_style": "native",
+   "cap_mb": 12,
+   "strip_prefix": "/secrets",
+   "hosts": [
+    "secrets.casuconsulto.click"
+   ],
+   "host_dispatch": true,
+   "paths": [
+    "/",
+    "/entry/",
+    "/api/entries",
+    "/api/meta",
+    "/healthz",
+    "/auth/"
+   ],
+   "envs": {
+    "prod": {
+     "data_dir": "/home/ubuntu/secret-registry/data",
+     "secret_dir": "/home/ubuntu/secret-registry/secrets",
+     "env_file": "/home/ubuntu/secret-registry/.env",
+     "vars": [
+      "DEPLOY_TOKEN_FILE",
+      "SECRETS_BASE_URL",
+      "SECRETS_SEED_PATH"
+     ]
+    }
+   },
+   "env_needs": [
+    {
+     "name": "AUTH_CLIENT_SECRETS_SECRET",
+     "secret": true,
+     "required": true,
+     "source": "env_file"
+    },
+    {
+     "name": "SECRETS_SEED_PATH",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "SECRETS_BASE_URL",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    },
+    {
+     "name": "DEPLOY_TOKEN_FILE",
+     "secret": false,
+     "required": true,
+     "source": "vars"
+    }
+   ],
+   "operations": [
+    {
+     "surfaces": [
+      "cli",
+      "api"
+     ],
+     "tier": "operator",
+     "name": "secrets.list",
+     "description": "list/search secret registry entries (name, kind, owner, locations, notes — never values), filter by q/kind/owner. operator tier, secrets:registry:read. read-only.",
+     "cli": {
+      "verb": [
+       "secrets",
+       "list"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/api/entries"
+     }
+    },
+    {
+     "surfaces": [
+      "cli",
+      "api"
+     ],
+     "tier": "operator",
+     "name": "secrets.show",
+     "description": "one secret registry entry by exact name: kind, owner, locations, notes — never a value. operator tier. read-only.",
+     "cli": {
+      "verb": [
+       "secrets",
+       "show"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/api/entries/<name>"
+     }
+    },
+    {
+     "surfaces": [
+      "cli",
+      "api"
+     ],
+     "tier": "read",
+     "name": "secrets.doctor",
+     "description": "secret registry doctor: healthz, entry count, auth configured (never a value). read-only.",
+     "cli": {
+      "verb": [
+       "secrets",
+       "doctor"
+      ]
+     },
+     "api": {
+      "method": "GET",
+      "path": "/healthz"
+     }
+    }
+   ],
+   "enriches": [],
+   "injection_points": [],
+   "store": null,
+   "admin": null,
+   "pinned_envs": [],
+   "streaming_paths": [],
+   "timeouts": null,
+   "notes": "secret registry slice 1: seed.json 248 entries names+locations only, no values anywhere; code tree /home/ubuntu/secret-registry synced from secret-registry repo; prod env only."
+  },
+  {
    "name": "store",
    "isolation": "in-process",
    "handler_style": "native",
    "cap_mb": 8,
    "strip_prefix": "",
    "hosts": [
-    "infra.casuconsulto.click"
+    "api.casuconsulto.click"
    ],
    "host_dispatch": false,
    "paths": [
@@ -3706,9 +3928,9 @@
   }
  ],
  "totals": {
-  "modules": 24,
-  "cap_mb": 323,
-  "serveable_cap_mb": 323,
-  "operations": 136
+  "modules": 26,
+  "cap_mb": 347,
+  "serveable_cap_mb": 347,
+  "operations": 141
  }
 }

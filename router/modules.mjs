@@ -77,6 +77,7 @@ export const LOG_PROPERTY = {
   ransom: 'ransom', registry: 'registry', rng: 'rng',
   store: 'estate-store', 'switch-writer': 'switch-writer',
   tasks: 'tasks', themes: 'themes',
+  polybius: 'polybius',
 };
 // host events forwarded central per tenant; unlisted stay local.
 const LOG_LEVEL = {

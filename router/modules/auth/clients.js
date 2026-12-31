@@ -252,4 +252,11 @@ export const CLIENT_DEFS = [
     allowed_scopes: ['profile', 'secrets:registry:read'],
     environment: 'prod',
   },
+  {
+    client_id: 'polybius', name: 'polybius log viewer',
+    secret_var: 'AUTH_CLIENT_POLYBIUS_SECRET',
+    redirect_uris: ['https://polybius.casuconsulto.click/auth/callback'],
+    allowed_scopes: ['profile', 'logs:read'],
+    environment: 'prod',
+  },
 ];
