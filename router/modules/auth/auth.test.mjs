@@ -303,7 +303,7 @@ describe('unified auth slice 1', () => {
     const verifier = 'admin-verifier-' + 'a'.repeat(40);
     const challenge = crypto.createHash('sha256').update(verifier)
       .digest('base64url');
-    const redirect = 'https://infra.casuconsulto.click/admin/auth/callback';
+    const redirect = 'https://api.casuconsulto.click/host-router/admin/auth/callback';
     const authorize = async () => {
       const r = await handler(req('/authorize?client_id=estate-admin'
         + '&response_type=code&scope=openid%20estate:admin:read'

@@ -16,6 +16,9 @@ import {
   scopesFor, sessionForToken, sha256hex,
 } from './store.js';
 import { CLIENT_DEFS } from './clients.js';
+import { approvePairing, checkin, ensureDeviceTables,
+  listDevices, refresh as deviceRefresh, registerDevice,
+  revokeDevice, sendGrant, deviceById } from './device.js';
 import { consumeReset, decideResetRequest, issueReset,
   mailerState, recordResetRequest, requestEmailReset,
   setEmail, verifyEmail } from './recovery.js';
@@ -70,6 +73,7 @@ function context(ctx) {
   const key = `${dataDir}|${secretDir}`;
   if (cached?.key === key) return cached;
   const db = openStore(path.join(dataDir, 'auth.db'));
+  ensureDeviceTables(db);
   const signing = loadSigning(secretDir);
   seedTestClient(db);
   seedDeclaredClients(db, vars);
@@ -449,6 +453,25 @@ ${total > pageNo * per ? `<a href="/account?page=${pageNo + 1}">next</a>` : ''}<
 <table><tr><th>credential</th><th>created</th><th></th></tr>${pkRows}</table>
 <button id="enroll" type="button">register passkey</button>
 <p class="muted" id="pkmsg" aria-live="polite"></p></details>
+<details open><summary>devices</summary>
+<table><tr><th>device</th><th>state</th><th>scopes</th><th>last check-in</th><th></th></tr>
+${listDevices(c.db, me.id).map((d) => `<tr><td>${esc(d.name)}</td>
+<td>${esc(d.status)}</td><td>${esc(JSON.parse(d.scopes).join(' '))}</td>
+<td>${d.last_checkin_at ? fmt(d.last_checkin_at) : 'never'}</td>
+<td>${d.status === 'paired' ? `<form method="post" action="/account/devices/send-grant" style="display:inline">
+<input type="hidden" name="csrf" value="${csrf}">
+<input type="hidden" name="device_id" value="${esc(d.id)}">
+<button>send login</button></form>
+<form method="post" action="/account/devices/revoke" style="display:inline">
+<input type="hidden" name="csrf" value="${csrf}">
+<input type="hidden" name="device_id" value="${esc(d.id)}">
+<button>revoke</button></form>` : ''}</td></tr>`).join('')}</table>
+<form method="post" action="/account/devices/pair">
+<input type="hidden" name="csrf" value="${csrf}">
+<label>pairing code from device <input name="code" autocomplete="off" required></label>
+<button>pair device (step-up required)</button></form>
+<p class="muted">pairing shows the device name and scopes above;
+consent binds to what is shown. revoke-all includes devices.</p></details>
 <details><summary>step-up</summary>
 <p class="muted">step-up ${stepupFresh(session)
     ? `active until ${fmt(session.stepup_until)}` : 'not active'}.
@@ -832,6 +855,25 @@ all sessions are revoked when it lands.</p>`));
       }
       return json(200, { ok: true });
     }
+    // device endpoints (slice 3, fork 9)
+    if (p.startsWith('/api/device/')) {
+      const body = req.method === 'POST' ? await readJson(req) : null;
+      if (p === '/api/device/register') {
+        const out = registerDevice(db, body);
+        return json(out.error ? 400 : 200, out);
+      }
+      if (p === '/api/device/checkin') {
+        const out = await checkin(db, body,
+          Number(body?.wait_s) || 0);
+        return json(out.status, out.body);
+      }
+      if (p === '/api/device/refresh') {
+        const out = deviceRefresh(db, body,
+          (claims) => signIdToken(c, claims));
+        return json(out.status, out.body);
+      }
+      return json(404, { error: 'not found' });
+    }
     // passkey json endpoints
     if (p.startsWith('/api/passkey/')) {
       const body = req.method === 'POST' ? await readJson(req) : null;
@@ -990,6 +1032,9 @@ all sessions are revoked when it lands.</p>`));
           return errPage(403, 'step-up required: confirm below first');
         db.prepare('delete from sessions where principal_id = ?')
           .run(me.id);
+        for (const d of listDevices(db, me.id))
+          if (d.status === 'paired')
+            revokeDevice(db, deviceById(db, d.id), me.id, 'logout-everywhere');
         audit(db, { principalId: me.id, kind: 'session',
           outcome: 'revoked-all' });
         c.log?.('auth session revoked: all', 'info',
@@ -1043,6 +1088,29 @@ expires in 1 hour, shown once:</p><p><code>${esc(link)}</code></p>
 through the channel they named, shown once:</p>
 <p><code>${esc(out.link)}</code></p>`
             : '<p>denied.</p>'));
+      }
+      if (p === '/account/devices/pair') {
+        if (!stepupFresh(session))
+          return errPage(403, 'step-up required: confirm below first');
+        const out = approvePairing(db, me, form.code);
+        if (out.error) return errPage(400, out.error);
+        return respond(303, '', 'text/plain', { location: '/account' });
+      }
+      if (p === '/account/devices/revoke') {
+        if (!stepupFresh(session))
+          return errPage(403, 'step-up required: confirm below first');
+        const d = deviceById(db, form.device_id);
+        if (!d || d.human_principal_id !== me.id)
+          return errPage(404, 'no such device');
+        revokeDevice(db, d, me.id, 'account-ui');
+        return respond(303, '', 'text/plain', { location: '/account' });
+      }
+      if (p === '/account/devices/send-grant') {
+        if (!stepupFresh(session))
+          return errPage(403, 'step-up required: confirm below first');
+        const out = sendGrant(db, me, form.device_id);
+        if (out.error) return errPage(400, out.error);
+        return respond(303, '', 'text/plain', { location: '/account' });
       }
       if (p === '/account/invites') {
         if (!rolesFor(db, me.id).includes('admin'))
