@@ -443,9 +443,12 @@ describe('unified auth slice 1', () => {
     expect(body2).not.toContain('reset-requests/decide');
     expect(body2).not.toContain('pair device');
     csrf = body2.match(/name="csrf" value="([a-f0-9]+)"/)[1];
-    const reqId = db.prepare(
+    const { Database: Db2 } = await import('bun:sqlite');
+    const db2 = new Db2(path.join(dir, 'data', 'auth.db'));
+    const reqId = db2.prepare(
       "select id from reset_requests where status = 'pending'")
       .get().id;
+    db2.close();
     r = await handler(req('/account/reset-requests/decide',
       { ...form({ csrf, id: reqId, decision: 'approve' }),
         headers: { cookie,
