@@ -10654,6 +10654,36 @@
                   {
                     "local": "~/.config/casu/CASU_MAIL_VERIFIED_RECIPIENTS",
                     "env_var": "CASU_MAIL_VERIFIED_RECIPIENTS"
+                  },
+                  {
+                    "local": "~/.config/casu/CASU_SCRIPTABLE_SIGNING_SECRET",
+                    "env_var": "CASU_SCRIPTABLE_SIGNING_SECRET",
+                    "required": true,
+                    "generate_if_absent": true
+                  },
+                  {
+                    "local": "~/.config/casu/CASU_SCRIPTABLE_ADMIN_TOKEN",
+                    "env_var": "CASU_SCRIPTABLE_ADMIN_TOKEN",
+                    "required": true,
+                    "generate_if_absent": true
+                  },
+                  {
+                    "local": "~/.config/casu/CASU_SCRIPTABLE_SOBER_SINCE",
+                    "env_var": "CASU_SCRIPTABLE_SOBER_SINCE",
+                    "required": true
+                  },
+                  {
+                    "local": "~/.config/casu/CASU_SCRIPTABLE_NICOTINE_SINCE",
+                    "env_var": "CASU_SCRIPTABLE_NICOTINE_SINCE",
+                    "required": true
+                  },
+                  {
+                    "local": "~/.config/casu/CASU_SCRIPTABLE_NICOTINE_NOTE_DATE",
+                    "env_var": "CASU_SCRIPTABLE_NICOTINE_NOTE_DATE"
+                  },
+                  {
+                    "local": "~/.config/casu/CASU_SCRIPTABLE_NICOTINE_NOTE_LABEL",
+                    "env_var": "CASU_SCRIPTABLE_NICOTINE_NOTE_LABEL"
                   }
                 ],
                 "sync_sets": [
@@ -10671,7 +10701,9 @@
                       "src/log-emit.js",
                       "src/log-producer.js",
                       "src/mail.js",
-                      "src/registry.js"
+                      "src/registry.js",
+                      "src/scriptable.js",
+                      "src/components.js"
                     ],
                     "dst": "src"
                   },
@@ -10709,7 +10741,8 @@
                 "verify_urls": [
                   "https://api.casuconsulto.click/casu/health",
                   "https://api.casuconsulto.click/casu/manifest.json",
-                  "https://api.casuconsulto.click/casu/egress/health"
+                  "https://api.casuconsulto.click/casu/egress/health",
+                  "https://api.casuconsulto.click/casu/scriptable/health"
                 ],
                 "token_verify_base": "https://api.casuconsulto.click/casu"
               },
@@ -10808,6 +10841,36 @@
                   {
                     "local": "~/.config/casu/CASU_MAIL_VERIFIED_RECIPIENTS",
                     "env_var": "CASU_MAIL_VERIFIED_RECIPIENTS"
+                  },
+                  {
+                    "local": "~/.config/casu/CASU_SCRIPTABLE_SIGNING_SECRET",
+                    "env_var": "CASU_SCRIPTABLE_SIGNING_SECRET",
+                    "required": true,
+                    "generate_if_absent": true
+                  },
+                  {
+                    "local": "~/.config/casu/CASU_SCRIPTABLE_ADMIN_TOKEN",
+                    "env_var": "CASU_SCRIPTABLE_ADMIN_TOKEN",
+                    "required": true,
+                    "generate_if_absent": true
+                  },
+                  {
+                    "local": "~/.config/casu/CASU_SCRIPTABLE_SOBER_SINCE",
+                    "env_var": "CASU_SCRIPTABLE_SOBER_SINCE",
+                    "required": true
+                  },
+                  {
+                    "local": "~/.config/casu/CASU_SCRIPTABLE_NICOTINE_SINCE",
+                    "env_var": "CASU_SCRIPTABLE_NICOTINE_SINCE",
+                    "required": true
+                  },
+                  {
+                    "local": "~/.config/casu/CASU_SCRIPTABLE_NICOTINE_NOTE_DATE",
+                    "env_var": "CASU_SCRIPTABLE_NICOTINE_NOTE_DATE"
+                  },
+                  {
+                    "local": "~/.config/casu/CASU_SCRIPTABLE_NICOTINE_NOTE_LABEL",
+                    "env_var": "CASU_SCRIPTABLE_NICOTINE_NOTE_LABEL"
                   }
                 ],
                 "sync_sets": [
@@ -10825,7 +10888,9 @@
                       "src/log-emit.js",
                       "src/log-producer.js",
                       "src/mail.js",
-                      "src/registry.js"
+                      "src/registry.js",
+                      "src/scriptable.js",
+                      "src/components.js"
                     ],
                     "dst": "src"
                   },
@@ -10862,7 +10927,8 @@
                 ],
                 "verify_urls": [
                   "https://api.casuconsulto.click/casu-preview/health",
-                  "https://api.casuconsulto.click/casu-preview/manifest.json"
+                  "https://api.casuconsulto.click/casu-preview/manifest.json",
+                  "https://api.casuconsulto.click/casu-preview/scriptable/health"
                 ],
                 "token_verify_base": "https://api.casuconsulto.click/casu-preview"
               },
