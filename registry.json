@@ -11954,7 +11954,7 @@
     "bownser": {
       "label": "bownser",
       "source_dir": "~/workspace/bownser",
-      "notes": "wave0 reconcile 2026-12-23: ec2 units bouncer-brain + bouncer-holder wave4 slice A cap18 applied 2026-12-25: brain MemoryHigh12/Max64/SwapMax32 + holder MemoryHigh6/Max32/SwapMax16 (holder runtime set-property, no restart/presence drop; drop-in lands next restart), GOMEMLIMIT/GOGC; capped pss brain11.5+holder6.8=18.3. rollback remove drop-ins + daemon-reload + restart brain (holder deliberate). [placement verified 2026-12-28: placed — ec2 units bouncer-brain + bouncer-holder active; manual preview_mode retained, no driver service spec.] | wave4+reconcile final 2026-12-31 (oz go full migration): hosting named ec2 (unit verified live ec2, no cloudzy copy running).",
+      "notes": "wave0 reconcile 2026-12-23: ec2 units bouncer-brain + bouncer-holder wave4 slice A cap18 applied 2026-12-25: brain MemoryHigh12/Max64/SwapMax32 + holder MemoryHigh6/Max32/SwapMax16 (holder runtime set-property, no restart/presence drop; drop-in lands next restart), GOMEMLIMIT/GOGC; capped pss brain11.5+holder6.8=18.3. rollback remove drop-ins + daemon-reload + restart brain (holder deliberate). [placement verified 2026-12-28: placed — ec2 units bouncer-brain + bouncer-holder active; manual preview_mode retained, no driver service spec.] | wave4+reconcile final 2026-12-31 (oz go full migration): hosting named ec2 (unit verified live ec2, no cloudzy copy running). | archive component folded in 2026-12-31 (was peer project bownser-archive, deferred in registry v2 conversion): bownser/archive@prod shared-services pool ec2, socket-activated on-demand tenant archive.socket 127.0.0.1:8014 -> archive-proxy -> backend 18014 idle exit 600s (lane b 2026-12-28 shape kept; prod on-demand by design, scrollback query only, tail import offset-resumable). js port 2026-12-31: bun archive-js/service.js +archive_index.js+predicate.js, bearer ARCHIVE_TOKEN, GET /archive/health|history|search + POST /archive/search predicate, sqlite archive/archive.db + NDJSON log tail; python archive_service.py+bouncer/archive_index.py+predicate.py kept repo+box + archive.service.pre-js-port = rollback; daemon units untouched. old notes: wave0 reconcile 2026-12-23: ec2 unit archive [placement verified 2026-12-28: placed — ec2 unit archive active, archive.socket active; manual preview_mode retained, no driver service spec.] | wave4+reconcile final 2026-12-31 (oz go full migration): hosting named ec2 (unit verified live ec2, no cloudzy copy running).",
       "components": [
         {
           "name": "bownser",
@@ -11977,32 +11977,28 @@
               "tenancy": "resident"
             }
           }
-        }
-      ]
-    },
-    "bownser-archive": {
-      "label": "bownser-archive",
-      "source_dir": "~/workspace/bownser",
-      "notes": "wave0 reconcile 2026-12-23: ec2 unit archive [placement verified 2026-12-28: placed — ec2 unit archive active, archive.socket active; manual preview_mode retained, no driver service spec.] | wave4+reconcile final 2026-12-31 (oz go full migration): hosting named ec2 (unit verified live ec2, no cloudzy copy running).",
-      "components": [
+        },
         {
-          "name": "bownser-archive",
+          "name": "archive",
           "kind": "service",
           "source_dir": "~/workspace/bownser",
           "lazy": {
-            "mode": "lazy-module",
-            "evidence": "scrollback query api; foot 18/7",
-            "cap_mb": 10,
-            "idle_eviction": "10-15m"
+            "mode": "socket-activated",
+            "evidence": "scrollback query api; bun archive-js/service.js rss ~24-27mb live, caps 64/128 (was python 48/80, lazy cap 10mb evidence pre-bun)",
+            "cap_mb": 64,
+            "idle_eviction": "10m"
           },
           "environments": {
             "prod": {
               "host": null,
               "placement": {
                 "pool": "shared-services",
-                "host": "ec2"
+                "host": "ec2",
+                "unit": "archive",
+                "socket": "archive",
+                "dir": "/srv/projects/bownser"
               },
-              "tenancy": "resident"
+              "tenancy": "on-demand"
             }
           }
         }
