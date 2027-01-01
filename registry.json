@@ -14518,6 +14518,121 @@
           }
         }
       ]
+    },
+    "task-flows": {
+      "label": "task-flows",
+      "source_dir": "~/workspace/wake-trigger/task-flows",
+      "notes": "task flows slice 2 promotion (oz approved 2027-01-01): ec2 resident scheduler + durable ack queue, bun server.mjs 127.0.0.1:8477, route api.casuconsulto.click/task-flows/ no prefix strip, bearer TASK_FLOWS_TOKEN from ~/.config/task-flows/token generate_if_absent mode600 (same file vm subscriber reads), store /home/ubuntu/task-flows/store.json never in sync set. always-on earned: resident scheduler blocks to deadline + long-poll claim held by subscribers; idle exit would drop due events and subscriber connections. rollback: stop task-flows-scheduler unit + remove caddy handle, store survives, vm slice1 runner unaffected. spec specs/task-flows.md.",
+      "components": [
+        {
+          "name": "task-flows-scheduler",
+          "kind": "service",
+          "source_dir": "~/workspace/wake-trigger/task-flows",
+          "auth": {
+            "mode": "bearer",
+            "surfaces": [
+              {
+                "host": "api.casuconsulto.click"
+              }
+            ]
+          },
+          "lazy": {
+            "mode": "always-on",
+            "cap_mb": 48,
+            "reason": "resident scheduler + long-poll queue; idle exit drops due events and subscriber connections",
+            "evidence": "block-to-deadline scheduler, subscriber long-poll claim held open; memory caps 48/128 in unit"
+          },
+          "environments": {
+            "prod": {
+              "host": "api.casuconsulto.click",
+              "placement": {
+                "pool": "dedicated",
+                "host": "ec2",
+                "unit": "task-flows-scheduler",
+                "dir": "/home/ubuntu/task-flows",
+                "earned": "resident scheduler blocks to deadline + long-poll claim held by subscribers; idle exit would drop due events and connections"
+              },
+              "tenancy": "resident",
+              "service": {
+                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
+                "remote_dir": "/home/ubuntu/task-flows",
+                "sync_sets": [
+                  {
+                    "src": [
+                      "server.mjs",
+                      "scheduler.mjs",
+                      "graph.mjs",
+                      "README.md"
+                    ],
+                    "dst": "",
+                    "delete": false
+                  }
+                ],
+                "env_files": [
+                  {
+                    "local": "~/.config/task-flows/token",
+                    "env_var": "TASK_FLOWS_TOKEN",
+                    "required": true,
+                    "generate_if_absent": true
+                  }
+                ],
+                "unit": {
+                  "name": "task-flows-scheduler",
+                  "description": "task flows scheduler - ec2 resident, durable ack queue",
+                  "user": "ubuntu",
+                  "working_directory": "/home/ubuntu/task-flows",
+                  "exec_start": [
+                    "/home/ubuntu/.bun/bin/bun",
+                    "/home/ubuntu/task-flows/server.mjs"
+                  ],
+                  "restart": "always",
+                  "restart_sec": 5,
+                  "environment": {
+                    "TASK_FLOWS_STORE": "/home/ubuntu/task-flows/store.json",
+                    "TASK_FLOWS_HOST": "127.0.0.1",
+                    "TASK_FLOWS_PORT": "8477"
+                  },
+                  "environment_file": "/home/ubuntu/task-flows/.env",
+                  "wanted_by": "multi-user.target",
+                  "install": true,
+                  "enable": true,
+                  "restart_service": true,
+                  "sudo": true,
+                  "memory_high_mb": 48,
+                  "memory_max_mb": 128
+                },
+                "caddy": {
+                  "site": "api.casuconsulto.click",
+                  "handles": [
+                    {
+                      "path": "/task-flows*",
+                      "upstream": "127.0.0.1:8477",
+                      "comment": "task flows scheduler (jan 1, 2027) - resident scheduler + durable ack queue on :8477. no prefix strip."
+                    }
+                  ]
+                },
+                "health_urls": [
+                  "https://api.casuconsulto.click/task-flows/health"
+                ],
+                "token_verify_base": "https://api.casuconsulto.click/task-flows"
+              },
+              "verify_urls": [
+                "https://api.casuconsulto.click/task-flows/health"
+              ],
+              "verify_checks": [
+                {
+                  "url": "https://api.casuconsulto.click/task-flows/health",
+                  "contains": [
+                    "task-flows-scheduler",
+                    "\"ok\":true"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
     }
   }
 }
