@@ -651,6 +651,7 @@ ENVIRONMENT_KEYS = frozenset({
     "host", "origin_host", "placement", "tenancy", "label", "mode",
     "deploy_set", "service", "verify_urls", "verify_checks",
     "expected_inactive", "dns_intentional_no_record", "declared_only",
+    "placeholder",
 })
 PLACEMENT_KEYS = frozenset({
     "pool", "host", "host_unit", "unit", "socket", "dir", "earned",
