@@ -10024,7 +10024,7 @@
     "casu-dl": {
       "label": "casu-dl",
       "source_dir": "~/workspace/casu-dl",
-      "notes": "dl toy service for casu-clown (mu), extracted dec 21 2026 per PLATFORM-SPEC 8.3: loopback 127.0.0.1:8028 (8026 is cads-preview), hmac generic invoke, no public surface/no caddy. secret CLOWN_TOY_SECRET from ~/.config/casu-dl/toy-secret generate_if_absent; same value must exist as MU_TOY_DL_SECRET in clown shared .env (appended by hand, driver never rewrites that env). verify via journal + signed seam/health reads, no public health url.",
+      "notes": "dl toy service for casu-clown (mu), extracted dec 21 2026 per PLATFORM-SPEC 8.3: loopback 127.0.0.1:8028 (8026 is cads-preview), hmac generic invoke, no public surface/no caddy. secret CLOWN_TOY_SECRET from ~/.config/casu-dl/toy-secret generate_if_absent; same value must exist as MU_TOY_DL_SECRET in clown shared .env (appended by hand, driver never rewrites that env). verify via journal + signed seam/health reads, no public health url. [js port 2026-12-31: casu-dl/casu-dl@prod resident bun src/service.js 127.0.0.1:8028, vendored delegate-fetch core + own instagram adapter; yt-dlp/gallery-dl are the venv entrypoint binaries via FETCH_YTDLP/FETCH_GALLERY_DL (same versions as python era, tool subprocess only), ffmpeg system; python service.py/dl.py+venv kept on box + casu-dl.service.pre-js-port = rollback; manifest/health version 2.0.0.]",
       "components": [
         {
           "name": "casu-dl",
@@ -10032,9 +10032,9 @@
           "source_dir": "~/workspace/casu-dl",
           "lazy": {
             "mode": "socket-activated",
-            "evidence": "download bursts; casu-dl+bgutil foot 101, pure cold",
+            "evidence": "download bursts; prod resident (invoke in-flight up to 180s), socket-activation candidate only; bun sizing cap128 high/512 max (artifacts buffered + base64)",
             "idle_eviction": "10-15m",
-            "cap_mb": 32
+            "cap_mb": 128
           },
           "environments": {
             "prod": {
@@ -10057,9 +10057,17 @@
                       "dl.py",
                       "manifest.json",
                       "requirements.txt",
-                      "README.md"
+                      "README.md",
+                      "package.json"
                     ],
                     "dst": "",
+                    "delete": false
+                  },
+                  {
+                    "src": [
+                      "src/"
+                    ],
+                    "dst": "src",
                     "delete": false
                   }
                 ],
@@ -10088,24 +10096,29 @@
                 ],
                 "unit": {
                   "name": "casu-dl",
-                  "description": "casu-dl toy service for casu-clown mu (loopback 127.0.0.1:8028)",
+                  "description": "casu-dl toy service for casu-clown mu (bun, loopback 127.0.0.1:8028)",
                   "user": "ubuntu",
                   "working_directory": "/home/ubuntu/casu-dl",
                   "exec_start": [
-                    "/home/ubuntu/casu-dl/venv/bin/python",
-                    "service.py"
+                    "/home/ubuntu/.bun/bin/bun",
+                    "src/service.js"
                   ],
                   "restart": "always",
                   "restart_sec": 3,
                   "environment": {
-                    "CASU_DL_PORT": "8028"
+                    "CASU_DL_PORT": "8028",
+                    "FETCH_YTDLP": "/home/ubuntu/casu-dl/venv/bin/yt-dlp",
+                    "FETCH_GALLERY_DL": "/home/ubuntu/casu-dl/venv/bin/gallery-dl",
+                    "PATH": "/home/ubuntu/casu-dl/venv/bin:/usr/local/bin:/usr/bin:/bin"
                   },
                   "environment_file": "/home/ubuntu/casu-dl/.env",
                   "wanted_by": "multi-user.target",
                   "install": true,
                   "enable": true,
                   "restart_service": true,
-                  "sudo": true
+                  "sudo": true,
+                  "memory_high_mb": 128,
+                  "memory_max_mb": 512
                 },
                 "caddy": {
                   "snippets": [
