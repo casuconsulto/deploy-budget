@@ -58,3 +58,21 @@ migration shape, per property, no estate-wide rip:
    (?env=dev|preview|prod|clear), no flip control.
 until a property migrates, its switch keeps working —
 two shapes coexist, named per property in registry notes.
+
+## prod record at onboarding (oz 2027-01-01)
+
+per-property prod record at onboarding, placeholder until
+promotion — chosen over a top-level wildcard. onboarding
+(`driver/new-project.py [--kind <kind>]`): web frontend
+component (frontend/service/shell) gets prod subdomain dns
+record immediately (casu dns ensure-host, conflict named and
+aborts before registry write) + caddy canonical/dev/preview
+blocks to the generic env-router tenant (`*` label, host
+derived, :8036) + /srv/prod/<label>/dist placeholder tenant
+serving honest not-promoted (x-placeholder: not-promoted).
+dev/preview no records (wildcards). non-web (cli/library/
+backend/worker/bot) no record. record creation is not
+promotion: prod channel empty until oz calls channel=prod.
+doctor: web missing prod host/record = onboarding debt.
+corebump first instance: canonical record + tenant live
+2027-01-01, default placeholder, ?env=dev pill+exit.

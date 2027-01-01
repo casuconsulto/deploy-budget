@@ -54,3 +54,47 @@ test("serves channel content, pill + cookie + clear", async () => {
     assert.match(r.headers.get("set-cookie"), /Max-Age=0/);
   } finally { server.close(); }
 });
+
+test("placeholder tenant + multi-property host routing", async () => {
+  const srv = fs.mkdtempSync(path.join(os.tmpdir(), "env-"));
+  // alpha: dev content only, prod empty (onboarded, unpromoted)
+  const d = path.join(srv, "dev", "alpha", "dist");
+  fs.mkdirSync(d, { recursive: true });
+  fs.mkdirSync(path.join(srv, "prod", "alpha", "dist"),
+    { recursive: true });
+  fs.writeFileSync(path.join(d, "index.html"),
+    "<html><body>alpha dev</body></html>");
+  const server = createServer("*", srv);
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const port = server.address().port;
+  const http = require("node:http");
+  const get = (path, host) => new Promise((resolve, reject) => {
+    const req = http.request({ host: "127.0.0.1", port, path,
+      headers: { host } }, (res) => {
+      let body = "";
+      res.on("data", (c) => body += c);
+      res.on("end", () => resolve({ status: res.statusCode,
+        headers: { get: (n) => [].concat(res.headers[n] || []).join("; ") },
+        text: async () => body }));
+    });
+    req.on("error", reject); req.end();
+  });
+  const host = "alpha.casuconsulto.click";
+  try {
+    let r = await get("/", host);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get("x-placeholder"), "not-promoted");
+    assert.match(await r.text(), /nothing promoted yet/);
+    r = await get("/?env=dev", host);
+    const html = await r.text();
+    assert.match(html, /alpha dev/);
+    assert.match(html, /casu-env-pill/);
+    assert.match(r.headers.get("set-cookie"), /casu-env-alpha=dev/);
+    r = await get("/nope", host);
+    assert.equal(r.status, 404);
+    // second property on same unit, no cross-talk
+    r = await get("/", "beta.dev.casuconsulto.click");
+    assert.equal(r.status, 200);
+    assert.match(await r.text(), /beta/);
+  } finally { server.close(); }
+});

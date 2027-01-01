@@ -54,3 +54,77 @@ class NewProjectChannels(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ProdRecordOnboarding(unittest.TestCase):
+    """oz 2027-01-01: per-property prod record at onboarding,
+    placeholder until promotion; non-web no record; conflict
+    named, aborts before registry write."""
+
+    def _stub(self, td, code=0):
+        log = Path(td) / "dns-calls.log"
+        stub = Path(td) / "dns-stub.sh"
+        stub.write_text(f"#!/bin/sh\necho \"$@\" >> {log}\n"
+                        f"echo stub-output\nexit {code}\n")
+        stub.chmod(0o755)
+        return stub, log
+
+    def test_web_ensures_prod_record_and_placeholder(self):
+        with tempfile.TemporaryDirectory() as td:
+            reg, root = Path(td) / "registry.json", Path(td) / "box"
+            stub, log = self._stub(td)
+            env = {**os.environ,
+                   "DEPLOY_BUDGET_PREVIEW_TARGET_ROOT": str(root),
+                   "DEPLOY_BUDGET_DNS_CMD": str(stub)}
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "driver/new-project.py"),
+                 "widget", "--registry", str(reg)],
+                capture_output=True, text=True, env=env, timeout=60)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            out = json.loads(proc.stdout)
+            self.assertEqual(out["dns"]["action"], "ensured")
+            self.assertIn("widget.casuconsulto.click 54.204.96.124",
+                          log.read_text())
+            prod = json.loads(reg.read_text())["projects"]["widget"][
+                "components"][0]["environments"]["prod"]
+            self.assertEqual(prod["host"],
+                             "widget.casuconsulto.click")
+            self.assertTrue(prod["placeholder"])
+            self.assertTrue((root / "prod/widget/dist").is_dir())
+
+    def test_non_web_no_record(self):
+        with tempfile.TemporaryDirectory() as td:
+            reg, root = Path(td) / "registry.json", Path(td) / "box"
+            stub, log = self._stub(td)
+            env = {**os.environ,
+                   "DEPLOY_BUDGET_PREVIEW_TARGET_ROOT": str(root),
+                   "DEPLOY_BUDGET_DNS_CMD": str(stub)}
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "driver/new-project.py"),
+                 "toolie", "--kind", "cli", "--registry", str(reg)],
+                capture_output=True, text=True, env=env, timeout=60)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            out = json.loads(proc.stdout)
+            self.assertEqual(out["dns"]["action"], "none")
+            self.assertIsNone(out["prod_record"])
+            self.assertFalse(log.exists())
+            prod = json.loads(reg.read_text())["projects"]["toolie"][
+                "components"][0]["environments"]["prod"]
+            self.assertIsNone(prod["host"])
+
+    def test_dns_conflict_aborts_before_registry(self):
+        with tempfile.TemporaryDirectory() as td:
+            reg, root = Path(td) / "registry.json", Path(td) / "box"
+            stub, _ = self._stub(td, code=3)
+            env = {**os.environ,
+                   "DEPLOY_BUDGET_PREVIEW_TARGET_ROOT": str(root),
+                   "DEPLOY_BUDGET_DNS_CMD": str(stub)}
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "driver/new-project.py"),
+                 "widget", "--registry", str(reg)],
+                capture_output=True, text=True, env=env, timeout=60)
+            self.assertEqual(proc.returncode, 7)
+            out = json.loads(proc.stdout)
+            self.assertFalse(out["ok"])
+            self.assertEqual(out["dns"]["action"], "conflict")
+            self.assertFalse(reg.exists())

@@ -16660,11 +16660,13 @@
               "tenancy": "resident",
               "placement": {
                 "pool": "shared-services",
-                "host": null
+                "host": "ec2",
+                "dir": "/srv/prod/corebump"
               },
               "verify_urls": [
                 "https://corebump.casuconsulto.click/"
-              ]
+              ],
+              "placeholder": true
             },
             "preview": {
               "host": "corebump.preview.casuconsulto.click",
@@ -16697,7 +16699,7 @@
           ]
         }
       ],
-      "notes": "corebump: clean-room emulator platform, one property channels dev/preview/prod inherent (oz 2027-01-01). dev deploy anytime; canonical/prod flip oz only. bundle dist/corebump.html staged as index.html."
+      "notes": "corebump: clean-room emulator platform, one property channels dev/preview/prod inherent (oz 2027-01-01). prod record at onboarding + placeholder tenant live 2027-01-01, not promotion; prod channel empty until oz calls channel=prod. dev deploy anytime. bundle dist/corebump.html staged as index.html."
     }
   }
 }

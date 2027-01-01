@@ -3,7 +3,8 @@
 
 usage:
     new-project.py <label> [--canonical <host>] [--slug <slug>]
-        [--source-dir <dir>] [--dry-run] [--skip-box]
+        [--source-dir <dir>] [--kind <kind>] [--dry-run]
+        [--skip-box] [--skip-dns]
 
 oz, dec 11 2026: future projects start ready to deploy to.
 oz, jan 1 2027: the unit is the property — creating a
@@ -26,6 +27,17 @@ defect, not a state to preserve. after this, deploys are:
 
 a bare driver deploy defaults to preview, never vercel
 (prod channel retired dec 18 2026; no vercel_project).
+oz, jan 1 2027 (later): per-property prod record at
+onboarding, placeholder until promotion — chosen over a
+top-level wildcard. a property with a web frontend component
+(frontend/service/shell) gets its prod subdomain dns record
+created immediately (casu dns ensure semantics: conflict
+named, never silent overwrite) and a placeholder tenant
+(env-router default-prod) serving honest not-promoted until
+oz calls channel=prod. dev/preview need no records
+(wildcards). non-web properties (cli/library/backend/worker/
+bot) get no record. creating the record is not promotion:
+prod channel stays empty.
 canonical/prod flip stays oz's call.
 canonical ships later via driver/ingest.py bundle and/or a
 service spec + --channel service, added to the manifest
@@ -51,6 +63,11 @@ from pathlib import Path
 SSH_HOST = "ubuntu@54.204.96.124"
 SSH_KEY = "/home/hatch/.ssh/bouncer-aws.pem"
 PREVIEW_HOST_PORT = 8013
+ENV_ROUTER_PORT = 8036  # generic multi-property tenant unit
+EC2_IP = "54.204.96.124"
+WEB_KINDS = {"frontend", "service", "shell"}
+KINDS = WEB_KINDS | {"backend", "worker", "bot", "cli",
+                     "library"}
 LABEL_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 
@@ -108,8 +125,16 @@ def main(argv=None):
     parser.add_argument("--vercel-project",
                         help="retired (vercel exit dec 18 2026); "
                              "refused if supplied")
+    parser.add_argument("--kind", default="frontend",
+                        help="primary component kind; web kinds "
+                             "(frontend/service/shell) get a prod "
+                             "dns record + placeholder tenant at "
+                             "onboarding, non-web get none")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--skip-box", action="store_true")
+    parser.add_argument("--skip-dns", action="store_true",
+                        help="plan the prod record, do not ensure "
+                             "it (tests / offline)")
     parser.add_argument("--registry", default=os.environ.get(
         "DEPLOY_BUDGET_REGISTRY",
         str(Path(__file__).resolve().parent.parent / "registry.json")))
@@ -122,6 +147,13 @@ def main(argv=None):
                        "born box-shaped (preview channel, no "
                        "vercel_project)"})
         return 6
+    kind = args.kind.strip().lower()
+    if kind not in KINDS:
+        emit({"ok": False,
+              "error": f"bad kind {kind!r} (allowed: "
+                       f"{sorted(KINDS)})"})
+        return 6
+    web = kind in WEB_KINDS
     label = args.label.strip().lower()
     slug = (args.slug or label).strip()
     canonical = args.canonical or f"{label}.casuconsulto.click"
@@ -130,11 +162,60 @@ def main(argv=None):
     result = {"label": label, "slug": slug, "canonical_host": canonical,
               "preview_host": preview_host, "dev_host": dev_host,
               "channels": ["dev", "preview", "prod"],
+              "kind": kind, "web": web,
+              "prod_record": ({"host": canonical, "type": "A",
+                               "value": EC2_IP}
+                              if web else None),
               "dry_run": args.dry_run, "steps": []}
     if not LABEL_RE.match(label):
         result.update(ok=False, error=f"bad label {label!r}")
         emit(result)
         return 6
+
+    # prod record at onboarding (web only): ensure BEFORE any
+    # registry/box write so a named conflict aborts clean.
+    # dry-run / skip-dns / local-root test mode plan only,
+    # unless DEPLOY_BUDGET_DNS_CMD injects a command (tests).
+    if web:
+        dns_cmd = os.environ.get("DEPLOY_BUDGET_DNS_CMD")
+        plan_only = (args.dry_run or args.skip_dns
+                     or (os.environ.get(
+                         "DEPLOY_BUDGET_PREVIEW_TARGET_ROOT")
+                         and not dns_cmd))
+        if plan_only:
+            result["steps"].append(
+                f"dns(plan): casu dns ensure-host {canonical} "
+                f"--target {EC2_IP} --apply (conflict named, "
+                f"never silent overwrite)")
+            result["dns"] = {"action": "plan", "host": canonical}
+        else:
+            cmd = (dns_cmd.split() if dns_cmd
+                   else [os.environ.get("DEPLOY_BUDGET_CASU_CMD",
+                                        "casu"), "dns",
+                         "ensure-host", canonical,
+                         "--target", EC2_IP, "--apply"])
+            if dns_cmd:
+                cmd += [canonical, EC2_IP]
+            proc = subprocess.run(cmd, capture_output=True,
+                                  text=True, timeout=120)
+            tail = (proc.stdout + proc.stderr).strip()[-500:]
+            if proc.returncode != 0:
+                result.update(ok=False,
+                              error=f"dns ensure-host {canonical} "
+                                    f"refused: {tail}")
+                result["dns"] = {"action": "conflict",
+                                 "host": canonical,
+                                 "detail": tail}
+                emit(result)
+                return 7
+            result["steps"].append(
+                f"dns: ensured {canonical} A {EC2_IP}")
+            result["dns"] = {"action": "ensured",
+                             "host": canonical}
+    else:
+        result["steps"].append(
+            f"dns: none (kind {kind} is not web; no prod record)")
+        result["dns"] = {"action": "none", "kind": kind}
 
     registry_path = Path(args.registry).expanduser()
     data = json.loads(registry_path.read_text()) \
@@ -144,13 +225,18 @@ def main(argv=None):
         "label": label,
         "source_dir": args.source_dir,
         "components": [{
-            "name": slug, "kind": "frontend",
+            "name": slug, "kind": kind,
             "source_dir": args.source_dir,
             "environments": {
-                "prod": {"host": canonical, "declared_only": True,
+                "prod": {"host": canonical if web else None,
+                         "declared_only": True,
                          "tenancy": "resident",
+                         "placeholder": web,
                          "placement": {"pool": "shared-services",
-                                       "host": None},
+                                       "host": "ec2" if web
+                                       else None,
+                                       "dir": f"/srv/prod/{label}"
+                                       if web else None},
                          "verify_urls": [f"https://{canonical}/"]},
                 "preview": {"host": preview_host, "label": label,
                             "mode": "generic", "tenancy": "on-demand",
@@ -202,7 +288,7 @@ def main(argv=None):
     if args.skip_box:
         result["steps"].append("box: skipped (--skip-box)")
     elif local_root:
-        for env in ("dev", "preview"):
+        for env in ("dev", "preview", "prod"):
             target = (Path(local_root).expanduser() / env
                       / label / "dist")
             result["steps"].append(
@@ -212,16 +298,17 @@ def main(argv=None):
     elif args.dry_run:
         result["steps"].append(
             f"box: mkdir -p /srv/dev/{label}/dist "
-            f"/srv/preview/{label}/dist; add caddy blocks "
-            f"{dev_host} file_server + {preview_host} -> "
-            f"127.0.0.1:{PREVIEW_HOST_PORT} if missing "
-            f"(backup/validate/reload); verify both + neighbors")
+            f"/srv/preview/{label}/dist /srv/prod/{label}/dist; "
+            f"add caddy blocks {canonical} + {dev_host} + "
+            f"{preview_host} -> env-router tenant "
+            f"127.0.0.1:{ENV_ROUTER_PORT} if missing "
+            f"(backup/validate/reload); verify all + neighbors")
     else:
         # one box script: dir, caddy block if missing, validate,
         # reload. cert issuance is caddy's job on first request.
         script = f"""
 set -euo pipefail
-mkdir -p /srv/dev/{label}/dist /srv/preview/{label}/dist
+mkdir -p /srv/dev/{label}/dist /srv/preview/{label}/dist /srv/prod/{label}/dist
 sudo cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak-$(date +%Y%m%d%H%M%S)-new-project-{label}
 changed=0
 if ! grep -q '^{preview_host} ' /etc/caddy/Caddyfile; then
@@ -245,6 +332,8 @@ fi
         out = box_run(script)
         result["steps"].append(f"box: {out.strip()}")
         result["verify"] = {
+            f"https://{canonical}/":
+                fetch_status(f"https://{canonical}/"),
             f"https://{dev_host}/":
                 fetch_status(f"https://{dev_host}/"),
             f"https://{preview_host}/":
@@ -262,7 +351,9 @@ fi
         f"dev deploy (anytime, no approval): driver/deploy.py "
         f"{slug} --channel dev --what ... --why-prod ... "
         f"--verified ...; preview likewise --channel preview",
-        f"canonical: ship a bundle via driver/ingest.py, or "
+        f"canonical {canonical} serves placeholder until "
+        f"promotion (channel=prod, oz call); ship a bundle "
+        f"via driver/ingest.py, or "
         f"add a service spec to the manifest and deploy "
         f"driver/deploy.py {slug} --channel service --what ... "
         f"--why-prod ... --verified ... (token verified at "
