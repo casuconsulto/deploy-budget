@@ -12181,25 +12181,34 @@
     "toys-host": {
       "label": "toys-host",
       "source_dir": "~/workspace/toys",
-      "notes": "wave0 reconcile 2026-12-23: cloudzy unit toys-host [placement verified 2026-12-28: placed — cloudzy unit toys-host active, live toy traffic; sole cloudzy placement of this set; manual preview_mode retained, no driver service spec.] | wave4+reconcile final 2026-12-31 (oz go full migration): toys-host ec2 :8017 capped MemoryHigh16/Max40, /srv/toys-repo exact-copied, toys+*.toys dns ec2, caddy on_demand ask 127.0.0.1:8017; cloudzy unit stopped post-flip.",
+      "notes": "wave0 reconcile 2026-12-23: cloudzy unit toys-host [placement verified 2026-12-28: placed — cloudzy unit toys-host active, live toy traffic; sole cloudzy placement of this set; manual preview_mode retained, no driver service spec.] | wave4+reconcile final 2026-12-31 (oz go full migration): toys-host ec2 :8017 capped MemoryHigh16/Max40, /srv/toys-repo exact-copied, toys+*.toys dns ec2, caddy on_demand ask 127.0.0.1:8017; cloudzy unit stopped post-flip. | js port 2026-12-31 (oz python->js, prod-direct): toys-host/toys-host@prod resident dedicated ec2 bun toys-host.js 127.0.0.1:8017 (caps MemoryHigh48/Max128 bun sizing, rss ~11mb live), /srv/toys-repo checkout; /ask on-demand-tls gate in cert path earns resident dedicated (no socket-activation cold start on gate, not a shared-services pool tenant); python toys_host.py kept repo+box + toys-host.service.pre-js-port unit backup = rollback; cloudzy unit disabled, tree kept; differential 447/447 vs python, bun tests 12 pass.",
       "components": [
         {
           "name": "toys-host",
           "kind": "service",
           "source_dir": "~/workspace/toys",
           "lazy": {
-            "mode": "static",
-            "evidence": "router tenant; foot 12/4",
-            "cap_mb": 0
+            "mode": "always-on",
+            "evidence": "/ask gate in caddy cert-issuance path for *.toys; bun rss ~11mb live, cap48 high/128 max",
+            "cap_mb": 48,
+            "reason": "on-demand-tls ask gate must answer without cold start; resident prod, only environment"
           },
           "environments": {
             "prod": {
-              "host": null,
+              "host": "toys.casuconsulto.click",
               "placement": {
-                "pool": "shared-services",
-                "host": "ec2"
+                "pool": "dedicated",
+                "host": "ec2",
+                "unit": "toys-host",
+                "dir": "/srv/toys-repo",
+                "earned": "on-demand-tls ask gate must answer without cold start; resident prod, only environment"
               },
-              "tenancy": "resident"
+              "tenancy": "resident",
+              "verify_urls": [
+                "https://toys.casuconsulto.click/",
+                "https://toys.casuconsulto.click/api/toys",
+                "https://hello.toys.casuconsulto.click/"
+              ]
             }
           }
         }
