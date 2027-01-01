@@ -116,8 +116,17 @@ describe('unified auth slice 1', () => {
         'content-type': 'application/x-www-form-urlencoded' } }), ctx);
     expect(bad.status).toBe(403);
   });
-  test('step-up gate: revoke-all and enroll need step-up', async () => {
-    let r = await handler(req('/api/passkey/register/options',
+  test('step-up gate: fresh login satisfies, stale needs confirm', async () => {
+    // just logged in: ceremony inside window, no re-ask
+    let r = await handler(req('/account', { headers: { cookie } }), ctx);
+    expect(await r.text()).toContain('pair device');
+    // age the session past the window: gated again
+    const { Database } = await import('bun:sqlite');
+    const db = new Database(path.join(dir, 'data', 'auth.db'));
+    db.prepare('update sessions set created_at = created_at - 3600')
+      .run();
+    db.close();
+    r = await handler(req('/api/passkey/register/options',
       { method: 'POST', headers: { cookie,
         'content-type': 'application/json' }, body: '{}' }), ctx);
     expect(r.status).toBe(403);
@@ -435,6 +444,12 @@ describe('unified auth slice 1', () => {
       username: 'friend', channel: 'muse-network',
       note: 'joe on muse network' })), ctx);
     expect(r.status).toBe(200);
+    // stale session: gated controls hidden until step-up
+    const { Database: Db3 } = await import('bun:sqlite');
+    const db3 = new Db3(path.join(dir, 'data', 'auth.db'));
+    db3.prepare('update sessions set created_at = created_at - 3600, '
+      + 'stepup_until = 0').run();
+    db3.close();
     const acct2 = await handler(req('/account',
       { headers: { cookie } }), ctx);
     const body2 = await acct2.text();

@@ -198,8 +198,16 @@ function checkCsrf(c, req, sessionToken, form) {
   return given.length === want.length
     && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(want));
 }
+// a fresh login ceremony is the same assurance as a step-up
+// confirm: either one inside the window satisfies step-up.
+// step-up exists for stale sessions, not to re-ask right after
+// logging in (oz, 2027-01-01).
 function stepupFresh(session) {
-  return session.stepup_until > nowS();
+  return stepupUntil(session) > nowS();
+}
+function stepupUntil(session) {
+  return Math.max(session.stepup_until || 0,
+    (session.created_at || 0) + STEPUP_S);
 }
 
 // ---- password login with rate limit + backoff -------------
@@ -481,7 +489,7 @@ ${fresh ? `<form method="post" action="/account/devices/pair">
 consent binds to what is shown. revoke-all includes devices.</p></details>
 <details${pairCode && !fresh ? ' open' : ''}><summary>step-up</summary>
 <p class="muted">step-up ${fresh
-    ? `active until ${fmt(session.stepup_until)}` : 'not active'}.</p>
+    ? `active until ${fmt(stepupUntil(session))}` : 'not active'}.</p>
 ${fresh ? '' : `<form method="post" action="/account/stepup">
 <input type="hidden" name="csrf" value="${csrf}">
 ${pairCode ? `<input type="hidden" name="pair" value="${esc(pairCode)}">` : ''}
