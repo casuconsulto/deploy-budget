@@ -471,7 +471,7 @@ ${listDevices(c.db, me.id).map((d) => `<tr><td>${esc(d.name)}</td>
 <button>revoke</button></form>` : ''}</td></tr>`).join('')}</table>
 ${fresh ? `<form method="post" action="/account/devices/pair">
 <input type="hidden" name="csrf" value="${csrf}">
-<label>pairing code from device <input name="code" autocomplete="off" required value="${esc(pairCode)}"></label>
+<label>pairing code from device <input name="code" required value="${esc(pairCode)}"></label>
 <button>pair device</button></form>` : ''}
 <p class="muted">${pairCode && !fresh
     ? 'pairing code received from device link. confirm below, then pair. '
@@ -499,7 +499,7 @@ ${pairCode ? `<input type="hidden" name="pair" value="${esc(pairCode)}">` : ''}
 ${isAdmin ? `<details><summary>password resets</summary>
 ${fresh ? `<form method="post" action="/account/admin-reset">
 <input type="hidden" name="csrf" value="${csrf}">
-<label>username <input name="username" autocomplete="off" required></label>
+<label>username <input name="username" required></label>
 <button>issue one-time reset link</button></form>` : ''}
 ${c.db.prepare("select * from reset_requests where status = 'pending' order by created_at").all()
   .map((r) => `<p>${esc(r.username)} via ${esc(r.channel)}
