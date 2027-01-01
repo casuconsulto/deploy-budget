@@ -1289,8 +1289,9 @@ def _stage(project, entry, warnings, token_text=None,
             f"manifest for {project} has no deploy_set; fill it "
             f"in before deploying (no deployment scripts)")
     if deploy_set:
+        # item may rename on stage: "dist/app.html>index.html"
         missing = [i for i in deploy_set
-                   if not (source_dir / i).exists()]
+                   if not (source_dir / i.split(">")[0]).exists()]
         if missing:
             raise ValueError(
                 f"deploy_set items missing from {source_dir}: {missing}")
@@ -1310,7 +1311,8 @@ def _stage(project, entry, warnings, token_text=None,
                           "__pycache__", ".harness")
         and p.name not in excludes)
     for item in items:
-        src, dst = source_dir / item, stage / item
+        src_rel, _, dst_rel = item.partition(">")
+        src, dst = source_dir / src_rel, stage / (dst_rel or src_rel)
         if not src.exists():
             continue
         dst.parent.mkdir(parents=True, exist_ok=True)

@@ -137,6 +137,36 @@
               "verify_urls": [
                 "https://preview.casuconsulto.click/.deploy-token"
               ]
+            },
+            "dev": {
+              "host": "host-router.dev.casuconsulto.click",
+              "label": "host-router",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/host-router"
+              },
+              "verify_urls": [
+                "https://host-router.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "host-router.preview.casuconsulto.click",
+              "label": "host-router",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/host-router"
+              },
+              "verify_urls": [
+                "https://host-router.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -274,6 +304,36 @@
                     "ok"
                   ]
                 }
+              ]
+            },
+            "dev": {
+              "host": "paste.dev.casuconsulto.click",
+              "label": "paste",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/paste"
+              },
+              "verify_urls": [
+                "https://paste.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "paste.preview.casuconsulto.click",
+              "label": "paste",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/paste"
+              },
+              "verify_urls": [
+                "https://paste.preview.casuconsulto.click/"
               ]
             }
           }
@@ -606,6 +666,36 @@
                   ]
                 }
               ]
+            },
+            "dev": {
+              "host": "auth.dev.casuconsulto.click",
+              "label": "auth",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/auth"
+              },
+              "verify_urls": [
+                "https://auth.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "auth.preview.casuconsulto.click",
+              "label": "auth",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/auth"
+              },
+              "verify_urls": [
+                "https://auth.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -869,6 +959,36 @@
                 "https://api.casuconsulto.click/lazy-py/ransom/health?env=preview",
                 "https://api.casuconsulto.click/lazy-py/blog/health",
                 "https://api.casuconsulto.click/lazy-py/aohell/health?env=preview"
+              ]
+            },
+            "dev": {
+              "host": "lazy-python-host.dev.casuconsulto.click",
+              "label": "lazy-python-host",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/lazy-python-host"
+              },
+              "verify_urls": [
+                "https://lazy-python-host.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "lazy-python-host.preview.casuconsulto.click",
+              "label": "lazy-python-host",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/lazy-python-host"
+              },
+              "verify_urls": [
+                "https://lazy-python-host.preview.casuconsulto.click/"
               ]
             }
           }
@@ -1241,6 +1361,36 @@
                 "https://api.casuconsulto.click/lazy-node/__lazy/health",
                 "https://api.casuconsulto.click/lazy-node/player/health"
               ]
+            },
+            "dev": {
+              "host": "lazy-node-host.dev.casuconsulto.click",
+              "label": "lazy-node-host",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/lazy-node-host"
+              },
+              "verify_urls": [
+                "https://lazy-node-host.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "lazy-node-host.preview.casuconsulto.click",
+              "label": "lazy-node-host",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/lazy-node-host"
+              },
+              "verify_urls": [
+                "https://lazy-node-host.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -1385,6 +1535,20 @@
                 "vercel.json",
                 "view.html",
                 "manifest.webmanifest"
+              ]
+            },
+            "dev": {
+              "host": "dashboard.dev.casuconsulto.click",
+              "label": "dashboard",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/dashboard"
+              },
+              "verify_urls": [
+                "https://dashboard.dev.casuconsulto.click/"
               ]
             }
           }
@@ -1838,6 +2002,20 @@
                   "22"
                 ]
               }
+            },
+            "dev": {
+              "host": "wordspace.dev.casuconsulto.click",
+              "label": "wordspace",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/wordspace"
+              },
+              "verify_urls": [
+                "https://wordspace.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -1995,6 +2173,20 @@
                 "https://hub.preview.casuconsulto.click/hub.json",
                 "https://hub.preview.casuconsulto.click/hub.txt"
               ]
+            },
+            "dev": {
+              "host": "projects-hub.dev.casuconsulto.click",
+              "label": "projects-hub",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/projects-hub"
+              },
+              "verify_urls": [
+                "https://projects-hub.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -2055,6 +2247,20 @@
                   "22"
                 ]
               }
+            },
+            "dev": {
+              "host": "gigglebitch.dev.casuconsulto.click",
+              "label": "gigglebitch",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/gigglebitch"
+              },
+              "verify_urls": [
+                "https://gigglebitch.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -2150,6 +2356,20 @@
                 "manifest.webmanifest",
                 "icon-192.png",
                 "icon-512.png"
+              ]
+            },
+            "dev": {
+              "host": "rng.dev.casuconsulto.click",
+              "label": "rng",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/rng"
+              },
+              "verify_urls": [
+                "https://rng.dev.casuconsulto.click/"
               ]
             }
           }
@@ -2407,6 +2627,21 @@
                   "sudo": true
                 }
               }
+            },
+            "dev": {
+              "host": "trackist.dev.casuconsulto.click",
+              "label": "trackist",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/trackist"
+              },
+              "verify_urls": [
+                "https://trackist.dev.casuconsulto.click/"
+              ]
             }
           }
         },
@@ -2893,6 +3128,21 @@
                   "sudo": true
                 }
               }
+            },
+            "dev": {
+              "host": "player.dev.casuconsulto.click",
+              "label": "player",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/player"
+              },
+              "verify_urls": [
+                "https://player.dev.casuconsulto.click/"
+              ]
             }
           },
           "former_entries": [
@@ -3074,6 +3324,20 @@
                   "22"
                 ]
               }
+            },
+            "dev": {
+              "host": "rhymecrafter.dev.casuconsulto.click",
+              "label": "rhymecrafter",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/rhymecrafter"
+              },
+              "verify_urls": [
+                "https://rhymecrafter.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -3118,6 +3382,32 @@
                   "22"
                 ]
               }
+            },
+            "dev": {
+              "host": "retention-pond-page.dev.casuconsulto.click",
+              "label": "retention-pond-page",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/retention-pond-page"
+              },
+              "verify_urls": [
+                "https://retention-pond-page.dev.casuconsulto.click/"
+              ]
+            },
+            "prod": {
+              "host": "retention-pond-page.casuconsulto.click",
+              "declared_only": true,
+              "tenancy": "resident",
+              "placement": {
+                "pool": "shared-services",
+                "host": null
+              },
+              "verify_urls": [
+                "https://retention-pond-page.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -3260,6 +3550,36 @@
               },
               "verify_urls": [
                 "https://add.casuconsulto.click/api/status"
+              ]
+            },
+            "dev": {
+              "host": "add.dev.casuconsulto.click",
+              "label": "add",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/add"
+              },
+              "verify_urls": [
+                "https://add.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "add.preview.casuconsulto.click",
+              "label": "add",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/add"
+              },
+              "verify_urls": [
+                "https://add.preview.casuconsulto.click/"
               ]
             }
           },
@@ -3457,6 +3777,20 @@
                 "https://themes.preview.casuconsulto.click/v2/manifest.json",
                 "https://themes.preview.casuconsulto.click/v2/themes/synthwave/style.css"
               ]
+            },
+            "dev": {
+              "host": "themes.dev.casuconsulto.click",
+              "label": "themes",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/themes"
+              },
+              "verify_urls": [
+                "https://themes.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -3558,6 +3892,20 @@
                 "track",
                 "vercel.json",
                 "manifest.webmanifest"
+              ]
+            },
+            "dev": {
+              "host": "music.dev.casuconsulto.click",
+              "label": "music",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/music"
+              },
+              "verify_urls": [
+                "https://music.dev.casuconsulto.click/"
               ]
             }
           }
@@ -4033,6 +4381,20 @@
               "tenancy": "on-demand",
               "label": "daily",
               "mode": "generic"
+            },
+            "dev": {
+              "host": "daily.dev.casuconsulto.click",
+              "label": "daily",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/daily"
+              },
+              "verify_urls": [
+                "https://daily.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -4246,6 +4608,21 @@
               "verify_urls": [
                 "https://wiki.preview.casuconsulto.click/",
                 "https://wiki.casuconsulto.click/"
+              ]
+            },
+            "dev": {
+              "host": "wiki.dev.casuconsulto.click",
+              "label": "wiki",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/wiki"
+              },
+              "verify_urls": [
+                "https://wiki.dev.casuconsulto.click/"
               ]
             }
           }
@@ -4462,6 +4839,21 @@
                 "https://docs.preview.casuconsulto.click/",
                 "https://docs.preview.casuconsulto.click/docs/projects/deployment-budget/"
               ]
+            },
+            "dev": {
+              "host": "docs.dev.casuconsulto.click",
+              "label": "docs",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/docs"
+              },
+              "verify_urls": [
+                "https://docs.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -4519,6 +4911,20 @@
                   "22"
                 ]
               }
+            },
+            "dev": {
+              "host": "ozmos-343.dev.casuconsulto.click",
+              "label": "ozmos-343",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/ozmos-343"
+              },
+              "verify_urls": [
+                "https://ozmos-343.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -4580,6 +4986,20 @@
                   "22"
                 ]
               }
+            },
+            "dev": {
+              "host": "suno-explorer.dev.casuconsulto.click",
+              "label": "suno-explorer",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/suno-explorer"
+              },
+              "verify_urls": [
+                "https://suno-explorer.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -4644,6 +5064,20 @@
                 "manifest.webmanifest",
                 "icon-192.png",
                 "icon-512.png"
+              ]
+            },
+            "dev": {
+              "host": "kinesys.dev.casuconsulto.click",
+              "label": "kinesys",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/kinesys"
+              },
+              "verify_urls": [
+                "https://kinesys.dev.casuconsulto.click/"
               ]
             }
           }
@@ -4755,6 +5189,32 @@
               "verify_urls": [
                 "https://explorer.preview.casuconsulto.click/"
               ]
+            },
+            "dev": {
+              "host": "living-wiki-explorer.dev.casuconsulto.click",
+              "label": "living-wiki-explorer",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/living-wiki-explorer"
+              },
+              "verify_urls": [
+                "https://living-wiki-explorer.dev.casuconsulto.click/"
+              ]
+            },
+            "prod": {
+              "host": "living-wiki-explorer.casuconsulto.click",
+              "declared_only": true,
+              "tenancy": "resident",
+              "placement": {
+                "pool": "shared-services",
+                "host": null
+              },
+              "verify_urls": [
+                "https://living-wiki-explorer.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -4813,6 +5273,20 @@
                   "22"
                 ]
               }
+            },
+            "dev": {
+              "host": "art-plates.dev.casuconsulto.click",
+              "label": "art-plates",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/art-plates"
+              },
+              "verify_urls": [
+                "https://art-plates.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -4875,6 +5349,20 @@
                   "22"
                 ]
               }
+            },
+            "dev": {
+              "host": "lyrics-database.dev.casuconsulto.click",
+              "label": "lyrics-database",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/lyrics-database"
+              },
+              "verify_urls": [
+                "https://lyrics-database.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -4934,6 +5422,20 @@
                   "22"
                 ]
               }
+            },
+            "dev": {
+              "host": "journal-reader.dev.casuconsulto.click",
+              "label": "journal-reader",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/journal-reader"
+              },
+              "verify_urls": [
+                "https://journal-reader.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -4992,6 +5494,20 @@
                   "22"
                 ]
               }
+            },
+            "dev": {
+              "host": "recomp-launcher.dev.casuconsulto.click",
+              "label": "recomp-launcher",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/recomp-launcher"
+              },
+              "verify_urls": [
+                "https://recomp-launcher.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -5053,6 +5569,20 @@
                   "22"
                 ]
               }
+            },
+            "dev": {
+              "host": "essays-reader.dev.casuconsulto.click",
+              "label": "essays-reader",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/essays-reader"
+              },
+              "verify_urls": [
+                "https://essays-reader.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -5113,6 +5643,20 @@
                   "22"
                 ]
               }
+            },
+            "dev": {
+              "host": "ipa-playground.dev.casuconsulto.click",
+              "label": "ipa-playground",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/ipa-playground"
+              },
+              "verify_urls": [
+                "https://ipa-playground.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -5168,6 +5712,20 @@
                   "22"
                 ]
               }
+            },
+            "dev": {
+              "host": "orchestration.dev.casuconsulto.click",
+              "label": "orchestration",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/orchestration"
+              },
+              "verify_urls": [
+                "https://orchestration.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -5226,6 +5784,20 @@
                   "22"
                 ]
               }
+            },
+            "dev": {
+              "host": "cybergnosis.dev.casuconsulto.click",
+              "label": "cybergnosis",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/cybergnosis"
+              },
+              "verify_urls": [
+                "https://cybergnosis.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -5398,6 +5970,36 @@
                 "https://api.casuconsulto.click/budget/health",
                 "https://api.casuconsulto.click/ingest/health"
               ]
+            },
+            "dev": {
+              "host": "budget.dev.casuconsulto.click",
+              "label": "budget",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/budget"
+              },
+              "verify_urls": [
+                "https://budget.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "budget.preview.casuconsulto.click",
+              "label": "budget",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/budget"
+              },
+              "verify_urls": [
+                "https://budget.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -5468,6 +6070,20 @@
               "verify_urls": [
                 "https://game.preview.casuconsulto.click/",
                 "https://game.preview.casuconsulto.click/assets/game.js"
+              ]
+            },
+            "dev": {
+              "host": "game.dev.casuconsulto.click",
+              "label": "game",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/game"
+              },
+              "verify_urls": [
+                "https://game.dev.casuconsulto.click/"
               ]
             }
           }
@@ -5559,6 +6175,36 @@
               },
               "verify_urls": [
                 "https://api.casuconsulto.click/digest/health"
+              ]
+            },
+            "dev": {
+              "host": "digest.dev.casuconsulto.click",
+              "label": "digest",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/digest"
+              },
+              "verify_urls": [
+                "https://digest.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "digest.preview.casuconsulto.click",
+              "label": "digest",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/digest"
+              },
+              "verify_urls": [
+                "https://digest.preview.casuconsulto.click/"
               ]
             }
           }
@@ -5652,6 +6298,36 @@
               },
               "verify_urls": [
                 "https://api.casuconsulto.click/affect/health"
+              ]
+            },
+            "dev": {
+              "host": "affect.dev.casuconsulto.click",
+              "label": "affect",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/affect"
+              },
+              "verify_urls": [
+                "https://affect.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "affect.preview.casuconsulto.click",
+              "label": "affect",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/affect"
+              },
+              "verify_urls": [
+                "https://affect.preview.casuconsulto.click/"
               ]
             }
           }
@@ -5756,6 +6432,36 @@
               },
               "verify_urls": [
                 "https://api.casuconsulto.click/agenda/health"
+              ]
+            },
+            "dev": {
+              "host": "agenda.dev.casuconsulto.click",
+              "label": "agenda",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/agenda"
+              },
+              "verify_urls": [
+                "https://agenda.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "agenda.preview.casuconsulto.click",
+              "label": "agenda",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/agenda"
+              },
+              "verify_urls": [
+                "https://agenda.preview.casuconsulto.click/"
               ]
             }
           }
@@ -6026,6 +6732,21 @@
               "verify_urls": [
                 "https://ransom.preview.casuconsulto.click/health"
               ]
+            },
+            "dev": {
+              "host": "ransom.dev.casuconsulto.click",
+              "label": "ransom",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/ransom"
+              },
+              "verify_urls": [
+                "https://ransom.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -6191,6 +6912,21 @@
               "verify_urls": [
                 "https://aohell.preview.casuconsulto.click/health",
                 "https://aohell.preview.casuconsulto.click/"
+              ]
+            },
+            "dev": {
+              "host": "aohell.dev.casuconsulto.click",
+              "label": "aohell",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/aohell"
+              },
+              "verify_urls": [
+                "https://aohell.dev.casuconsulto.click/"
               ]
             }
           }
@@ -6455,6 +7191,21 @@
               "verify_urls": [
                 "https://api.casuconsulto.click/discourse-preview/health"
               ]
+            },
+            "dev": {
+              "host": "discourse.dev.casuconsulto.click",
+              "label": "discourse",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/discourse"
+              },
+              "verify_urls": [
+                "https://discourse.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -6706,6 +7457,21 @@
               "verify_urls": [
                 "https://tasks.preview.casuconsulto.click/tasks/health"
               ]
+            },
+            "dev": {
+              "host": "tasks.dev.casuconsulto.click",
+              "label": "tasks",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/tasks"
+              },
+              "verify_urls": [
+                "https://tasks.dev.casuconsulto.click/"
+              ]
             }
           },
           "wiring": [
@@ -6906,6 +7672,21 @@
                 "https://api.casuconsulto.click/registry-preview/health",
                 "https://api.casuconsulto.click/registry-preview/manifest.json"
               ]
+            },
+            "dev": {
+              "host": "registry.dev.casuconsulto.click",
+              "label": "registry",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/registry"
+              },
+              "verify_urls": [
+                "https://registry.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -7072,6 +7853,20 @@
               "verify_urls": [
                 "https://hardchats.preview.casuconsulto.click/",
                 "https://hardchats.preview.casuconsulto.click/app.js"
+              ]
+            },
+            "dev": {
+              "host": "hardchats.dev.casuconsulto.click",
+              "label": "hardchats",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/hardchats"
+              },
+              "verify_urls": [
+                "https://hardchats.dev.casuconsulto.click/"
               ]
             }
           }
@@ -7266,6 +8061,21 @@
               "verify_urls": [
                 "https://api.casuconsulto.click/player-preview/health"
               ]
+            },
+            "dev": {
+              "host": "player-api.dev.casuconsulto.click",
+              "label": "player-api",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/player-api"
+              },
+              "verify_urls": [
+                "https://player-api.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -7329,6 +8139,20 @@
               "verify_urls": [
                 "https://roland-rack.preview.casuconsulto.click/",
                 "https://roland-rack.preview.casuconsulto.click/js/app.js"
+              ]
+            },
+            "dev": {
+              "host": "roland-rack.dev.casuconsulto.click",
+              "label": "roland-rack",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/roland-rack"
+              },
+              "verify_urls": [
+                "https://roland-rack.dev.casuconsulto.click/"
               ]
             }
           }
@@ -7507,6 +8331,21 @@
                 "https://api.casuconsulto.click/blog-preview/health",
                 "https://api.casuconsulto.click/blog-preview/manifest.json"
               ]
+            },
+            "dev": {
+              "host": "blog-api.dev.casuconsulto.click",
+              "label": "blog-api",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/blog-api"
+              },
+              "verify_urls": [
+                "https://blog-api.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -7670,6 +8509,21 @@
               "verify_urls": [
                 "https://blog.preview.casuconsulto.click/health",
                 "https://blog.preview.casuconsulto.click/"
+              ]
+            },
+            "dev": {
+              "host": "blog.dev.casuconsulto.click",
+              "label": "blog",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/blog"
+              },
+              "verify_urls": [
+                "https://blog.dev.casuconsulto.click/"
               ]
             }
           }
@@ -7846,6 +8700,20 @@
                 "https://agent.preview.casuconsulto.click/authority.txt",
                 "https://agent.preview.casuconsulto.click/audit/summary.json"
               ]
+            },
+            "dev": {
+              "host": "agent.dev.casuconsulto.click",
+              "label": "agent",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/agent"
+              },
+              "verify_urls": [
+                "https://agent.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -7942,6 +8810,36 @@
               },
               "verify_urls": [
                 "https://barback.preview.casuconsulto.click/"
+              ]
+            },
+            "dev": {
+              "host": "preview.dev.casuconsulto.click",
+              "label": "preview",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/preview"
+              },
+              "verify_urls": [
+                "https://preview.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "preview.preview.casuconsulto.click",
+              "label": "preview",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/preview"
+              },
+              "verify_urls": [
+                "https://preview.preview.casuconsulto.click/"
               ]
             }
           }
@@ -8043,6 +8941,20 @@
                 "https://tacitus.preview.casuconsulto.click/lessons.json",
                 "https://tacitus.preview.casuconsulto.click/notes/",
                 "https://tacitus.preview.casuconsulto.click/feed.xml"
+              ]
+            },
+            "dev": {
+              "host": "tacitus.dev.casuconsulto.click",
+              "label": "tacitus",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/tacitus"
+              },
+              "verify_urls": [
+                "https://tacitus.dev.casuconsulto.click/"
               ]
             }
           }
@@ -8253,6 +9165,21 @@
               "verify_urls": [
                 "https://cads.preview.casuconsulto.click/cads/health"
               ]
+            },
+            "dev": {
+              "host": "cads.dev.casuconsulto.click",
+              "label": "cads",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/cads"
+              },
+              "verify_urls": [
+                "https://cads.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -8309,6 +9236,20 @@
                   "22"
                 ]
               }
+            },
+            "dev": {
+              "host": "ai-or-nah.dev.casuconsulto.click",
+              "label": "ai-or-nah",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/ai-or-nah"
+              },
+              "verify_urls": [
+                "https://ai-or-nah.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -8451,6 +9392,20 @@
               "verify_urls": [
                 "https://euthymia.preview.casuconsulto.click/"
               ]
+            },
+            "dev": {
+              "host": "euthymia.dev.casuconsulto.click",
+              "label": "euthymia",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/euthymia"
+              },
+              "verify_urls": [
+                "https://euthymia.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -8508,6 +9463,32 @@
               },
               "verify_urls": [
                 "https://poop-structures.preview.casuconsulto.click/"
+              ]
+            },
+            "dev": {
+              "host": "poop-structures.dev.casuconsulto.click",
+              "label": "poop-structures",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/poop-structures"
+              },
+              "verify_urls": [
+                "https://poop-structures.dev.casuconsulto.click/"
+              ]
+            },
+            "prod": {
+              "host": "poop-structures.casuconsulto.click",
+              "declared_only": true,
+              "tenancy": "resident",
+              "placement": {
+                "pool": "shared-services",
+                "host": null
+              },
+              "verify_urls": [
+                "https://poop-structures.casuconsulto.click/"
               ]
             }
           }
@@ -8597,6 +9578,36 @@
                   }
                 ]
               }
+            },
+            "dev": {
+              "host": "hardchats.dev.casuconsulto.click",
+              "label": "hardchats",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/hardchats"
+              },
+              "verify_urls": [
+                "https://hardchats.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "hardchats.preview.casuconsulto.click",
+              "label": "hardchats",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/hardchats"
+              },
+              "verify_urls": [
+                "https://hardchats.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -8699,6 +9710,20 @@
                 "icon-192.png",
                 "icon-512.png",
                 "og-image.png"
+              ]
+            },
+            "dev": {
+              "host": "sigsegv.dev.casuconsulto.click",
+              "label": "sigsegv",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/sigsegv"
+              },
+              "verify_urls": [
+                "https://sigsegv.dev.casuconsulto.click/"
               ]
             }
           }
@@ -8828,6 +9853,36 @@
               },
               "verify_urls": [
                 "https://api.casuconsulto.click/ssr-host/"
+              ]
+            },
+            "dev": {
+              "host": "ssr-host.dev.casuconsulto.click",
+              "label": "ssr-host",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/ssr-host"
+              },
+              "verify_urls": [
+                "https://ssr-host.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "ssr-host.preview.casuconsulto.click",
+              "label": "ssr-host",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/ssr-host"
+              },
+              "verify_urls": [
+                "https://ssr-host.preview.casuconsulto.click/"
               ]
             }
           }
@@ -9815,6 +10870,21 @@
                 "https://api.casuconsulto.click/casu-preview/health",
                 "https://api.casuconsulto.click/casu-preview/manifest.json"
               ]
+            },
+            "dev": {
+              "host": "casu-api.dev.casuconsulto.click",
+              "label": "casu-api",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/casu-api"
+              },
+              "verify_urls": [
+                "https://casu-api.dev.casuconsulto.click/"
+              ]
             }
           }
         },
@@ -10023,6 +11093,36 @@
                   ]
                 }
               ]
+            },
+            "dev": {
+              "host": "egress-proxy.dev.casuconsulto.click",
+              "label": "egress-proxy",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/egress-proxy"
+              },
+              "verify_urls": [
+                "https://egress-proxy.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "egress-proxy.preview.casuconsulto.click",
+              "label": "egress-proxy",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/egress-proxy"
+              },
+              "verify_urls": [
+                "https://egress-proxy.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -10127,6 +11227,36 @@
                 "token_path": "/home/ubuntu/clown-deploy-token.txt",
                 "token_verify_base": "https://api.casuconsulto.click/clown"
               }
+            },
+            "dev": {
+              "host": "casu-clown.dev.casuconsulto.click",
+              "label": "casu-clown",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/casu-clown"
+              },
+              "verify_urls": [
+                "https://casu-clown.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "casu-clown.preview.casuconsulto.click",
+              "label": "casu-clown",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/casu-clown"
+              },
+              "verify_urls": [
+                "https://casu-clown.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -10247,6 +11377,36 @@
                 "token_path": "/home/ubuntu/dl-deploy-token.txt",
                 "token_verify_base": "https://api.casuconsulto.click/dl"
               }
+            },
+            "dev": {
+              "host": "casu-dl.dev.casuconsulto.click",
+              "label": "casu-dl",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/casu-dl"
+              },
+              "verify_urls": [
+                "https://casu-dl.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "casu-dl.preview.casuconsulto.click",
+              "label": "casu-dl",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/casu-dl"
+              },
+              "verify_urls": [
+                "https://casu-dl.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -10327,6 +11487,36 @@
               },
               "verify_urls": [
                 "https://api.casuconsulto.click/gitlog/health"
+              ]
+            },
+            "dev": {
+              "host": "casu-gitlog.dev.casuconsulto.click",
+              "label": "casu-gitlog",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/casu-gitlog"
+              },
+              "verify_urls": [
+                "https://casu-gitlog.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "casu-gitlog.preview.casuconsulto.click",
+              "label": "casu-gitlog",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/casu-gitlog"
+              },
+              "verify_urls": [
+                "https://casu-gitlog.preview.casuconsulto.click/"
               ]
             }
           }
@@ -10542,6 +11732,36 @@
                   "expect_status": 401
                 }
               ]
+            },
+            "dev": {
+              "host": "harness-gate.dev.casuconsulto.click",
+              "label": "harness-gate",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/harness-gate"
+              },
+              "verify_urls": [
+                "https://harness-gate.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "harness-gate.preview.casuconsulto.click",
+              "label": "harness-gate",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/harness-gate"
+              },
+              "verify_urls": [
+                "https://harness-gate.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -10646,6 +11866,36 @@
                     "residentKey: \"required\""
                   ]
                 }
+              ]
+            },
+            "dev": {
+              "host": "approve.dev.casuconsulto.click",
+              "label": "approve",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/approve"
+              },
+              "verify_urls": [
+                "https://approve.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "approve.preview.casuconsulto.click",
+              "label": "approve",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/approve"
+              },
+              "verify_urls": [
+                "https://approve.preview.casuconsulto.click/"
               ]
             }
           }
@@ -10792,6 +12042,20 @@
                     "rd-2000 image player"
                   ]
                 }
+              ]
+            },
+            "dev": {
+              "host": "rd2000.dev.casuconsulto.click",
+              "label": "rd2000",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/rd2000"
+              },
+              "verify_urls": [
+                "https://rd2000.dev.casuconsulto.click/"
               ]
             }
           }
@@ -11259,6 +12523,18 @@
               "mode": "generic",
               "verify_urls": [
                 "https://redline.dev.casuconsulto.click/"
+              ]
+            },
+            "prod": {
+              "host": "redline.casuconsulto.click",
+              "declared_only": true,
+              "tenancy": "resident",
+              "placement": {
+                "pool": "shared-services",
+                "host": null
+              },
+              "verify_urls": [
+                "https://redline.casuconsulto.click/"
               ]
             }
           }
@@ -12007,6 +13283,20 @@
               "deploy_set": [
                 "assets"
               ]
+            },
+            "dev": {
+              "host": "vault.dev.casuconsulto.click",
+              "label": "vault",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/vault"
+              },
+              "verify_urls": [
+                "https://vault.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -12043,6 +13333,36 @@
                 "earned": "bridge sse stream held long-lived + wake spool; resident prod"
               },
               "tenancy": "resident"
+            },
+            "dev": {
+              "host": "bidipoqo.dev.casuconsulto.click",
+              "label": "bidipoqo",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/bidipoqo"
+              },
+              "verify_urls": [
+                "https://bidipoqo.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "bidipoqo.preview.casuconsulto.click",
+              "label": "bidipoqo",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/bidipoqo"
+              },
+              "verify_urls": [
+                "https://bidipoqo.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -12070,6 +13390,36 @@
                 "earned": "irc connection held (ruby); foot 91/27"
               },
               "tenancy": "resident"
+            },
+            "dev": {
+              "host": "tcpbot.dev.casuconsulto.click",
+              "label": "tcpbot",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/tcpbot"
+              },
+              "verify_urls": [
+                "https://tcpbot.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "tcpbot.preview.casuconsulto.click",
+              "label": "tcpbot",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/tcpbot"
+              },
+              "verify_urls": [
+                "https://tcpbot.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -12099,6 +13449,36 @@
                 "earned": "irc connection holder+brain; group foot 37/24"
               },
               "tenancy": "resident"
+            },
+            "dev": {
+              "host": "bownser.dev.casuconsulto.click",
+              "label": "bownser",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/bownser"
+              },
+              "verify_urls": [
+                "https://bownser.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "bownser.preview.casuconsulto.click",
+              "label": "bownser",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/bownser"
+              },
+              "verify_urls": [
+                "https://bownser.preview.casuconsulto.click/"
+              ]
             }
           }
         },
@@ -12152,6 +13532,36 @@
                 "earned": "mcp sessions, hottest service; foot 90/32"
               },
               "tenancy": "resident"
+            },
+            "dev": {
+              "host": "casu-mcp.dev.casuconsulto.click",
+              "label": "casu-mcp",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/casu-mcp"
+              },
+              "verify_urls": [
+                "https://casu-mcp.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "casu-mcp.preview.casuconsulto.click",
+              "label": "casu-mcp",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/casu-mcp"
+              },
+              "verify_urls": [
+                "https://casu-mcp.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -12181,6 +13591,36 @@
                 "earned": "discord admin gateway; foot 9/8"
               },
               "tenancy": "resident"
+            },
+            "dev": {
+              "host": "casu-discord-admin.dev.casuconsulto.click",
+              "label": "casu-discord-admin",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/casu-discord-admin"
+              },
+              "verify_urls": [
+                "https://casu-discord-admin.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "casu-discord-admin.preview.casuconsulto.click",
+              "label": "casu-discord-admin",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/casu-discord-admin"
+              },
+              "verify_urls": [
+                "https://casu-discord-admin.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -12210,6 +13650,36 @@
                 "earned": "api root fallback + discord bot dependency + health poller; K idle-exit defeated by poll"
               },
               "tenancy": "resident"
+            },
+            "dev": {
+              "host": "gigglebitch-api.dev.casuconsulto.click",
+              "label": "gigglebitch-api",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/gigglebitch-api"
+              },
+              "verify_urls": [
+                "https://gigglebitch-api.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "gigglebitch-api.preview.casuconsulto.click",
+              "label": "gigglebitch-api",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/gigglebitch-api"
+              },
+              "verify_urls": [
+                "https://gigglebitch-api.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -12238,6 +13708,36 @@
                 "host": "ec2"
               },
               "tenancy": "resident"
+            },
+            "dev": {
+              "host": "gigglebitch-renderer.dev.casuconsulto.click",
+              "label": "gigglebitch-renderer",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/gigglebitch-renderer"
+              },
+              "verify_urls": [
+                "https://gigglebitch-renderer.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "gigglebitch-renderer.preview.casuconsulto.click",
+              "label": "gigglebitch-renderer",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/gigglebitch-renderer"
+              },
+              "verify_urls": [
+                "https://gigglebitch-renderer.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -12264,6 +13764,36 @@
                 "host": "ec2"
               },
               "tenancy": "resident"
+            },
+            "dev": {
+              "host": "bgutil-pot.dev.casuconsulto.click",
+              "label": "bgutil-pot",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/bgutil-pot"
+              },
+              "verify_urls": [
+                "https://bgutil-pot.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "bgutil-pot.preview.casuconsulto.click",
+              "label": "bgutil-pot",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/bgutil-pot"
+              },
+              "verify_urls": [
+                "https://bgutil-pot.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -12293,6 +13823,36 @@
                 "earned": "agent harness state"
               },
               "tenancy": "resident"
+            },
+            "dev": {
+              "host": "343-harness.dev.casuconsulto.click",
+              "label": "343-harness",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/343-harness"
+              },
+              "verify_urls": [
+                "https://343-harness.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "343-harness.preview.casuconsulto.click",
+              "label": "343-harness",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/343-harness"
+              },
+              "verify_urls": [
+                "https://343-harness.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -12328,6 +13888,36 @@
                 "https://toys.casuconsulto.click/",
                 "https://toys.casuconsulto.click/api/toys",
                 "https://hello.toys.casuconsulto.click/"
+              ]
+            },
+            "dev": {
+              "host": "toys-host.dev.casuconsulto.click",
+              "label": "toys-host",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/toys-host"
+              },
+              "verify_urls": [
+                "https://toys-host.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "toys-host.preview.casuconsulto.click",
+              "label": "toys-host",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/toys-host"
+              },
+              "verify_urls": [
+                "https://toys-host.preview.casuconsulto.click/"
               ]
             }
           }
@@ -12425,6 +14015,36 @@
               "verify_urls": [
                 "https://up.casuconsulto.click/health"
               ]
+            },
+            "dev": {
+              "host": "up.dev.casuconsulto.click",
+              "label": "up",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/up"
+              },
+              "verify_urls": [
+                "https://up.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "up.preview.casuconsulto.click",
+              "label": "up",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/up"
+              },
+              "verify_urls": [
+                "https://up.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -12452,6 +14072,36 @@
                 "host": null
               },
               "tenancy": "resident"
+            },
+            "dev": {
+              "host": "vercel-shim.dev.casuconsulto.click",
+              "label": "vercel-shim",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/vercel-shim"
+              },
+              "verify_urls": [
+                "https://vercel-shim.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "vercel-shim.preview.casuconsulto.click",
+              "label": "vercel-shim",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/vercel-shim"
+              },
+              "verify_urls": [
+                "https://vercel-shim.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -12629,6 +14279,21 @@
                     "\"configured\":true"
                   ]
                 }
+              ]
+            },
+            "dev": {
+              "host": "pentest.dev.casuconsulto.click",
+              "label": "pentest",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/pentest"
+              },
+              "verify_urls": [
+                "https://pentest.dev.casuconsulto.click/"
               ]
             }
           }
@@ -12816,6 +14481,21 @@
                   ]
                 }
               ]
+            },
+            "dev": {
+              "host": "diglet.dev.casuconsulto.click",
+              "label": "diglet",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/diglet"
+              },
+              "verify_urls": [
+                "https://diglet.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -12935,6 +14615,21 @@
                     "synthetic data"
                   ]
                 }
+              ]
+            },
+            "dev": {
+              "host": "wanderlust.dev.casuconsulto.click",
+              "label": "wanderlust",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/wanderlust"
+              },
+              "verify_urls": [
+                "https://wanderlust.dev.casuconsulto.click/"
               ]
             }
           }
@@ -13218,6 +14913,20 @@
                   "22"
                 ]
               }
+            },
+            "dev": {
+              "host": "gmp-spike.dev.casuconsulto.click",
+              "label": "gmp-spike",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/gmp-spike"
+              },
+              "verify_urls": [
+                "https://gmp-spike.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -13394,6 +15103,21 @@
                   "expect_status": 405
                 }
               ]
+            },
+            "dev": {
+              "host": "gmp.dev.casuconsulto.click",
+              "label": "gmp",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/gmp"
+              },
+              "verify_urls": [
+                "https://gmp.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -13533,6 +15257,21 @@
                     "\"ok\":true"
                   ]
                 }
+              ]
+            },
+            "dev": {
+              "host": "noctis-remix.dev.casuconsulto.click",
+              "label": "noctis-remix",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/noctis-remix"
+              },
+              "verify_urls": [
+                "https://noctis-remix.dev.casuconsulto.click/"
               ]
             }
           }
@@ -13914,6 +15653,21 @@
                   "expect_status": 401
                 }
               ]
+            },
+            "dev": {
+              "host": "go.dev.casuconsulto.click",
+              "label": "go",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/go"
+              },
+              "verify_urls": [
+                "https://go.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -13960,6 +15714,36 @@
                 "earned": "fetch instance must be reachable to receive delegated jobs and hold result subscriptions; sleeping instance is a wall"
               },
               "tenancy": "resident"
+            },
+            "dev": {
+              "host": "delegate-fetch.dev.casuconsulto.click",
+              "label": "delegate-fetch",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/delegate-fetch"
+              },
+              "verify_urls": [
+                "https://delegate-fetch.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "delegate-fetch.preview.casuconsulto.click",
+              "label": "delegate-fetch",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/delegate-fetch"
+              },
+              "verify_urls": [
+                "https://delegate-fetch.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -13987,6 +15771,36 @@
                 "host": null
               },
               "tenancy": "resident"
+            },
+            "dev": {
+              "host": "tri-surface.dev.casuconsulto.click",
+              "label": "tri-surface",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/tri-surface"
+              },
+              "verify_urls": [
+                "https://tri-surface.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "tri-surface.preview.casuconsulto.click",
+              "label": "tri-surface",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/tri-surface"
+              },
+              "verify_urls": [
+                "https://tri-surface.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -14082,6 +15896,36 @@
               },
               "verify_urls": [
                 "https://casu-shell.toys.casuconsulto.click/"
+              ]
+            },
+            "dev": {
+              "host": "casu-shell.dev.casuconsulto.click",
+              "label": "casu-shell",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/casu-shell"
+              },
+              "verify_urls": [
+                "https://casu-shell.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "casu-shell.preview.casuconsulto.click",
+              "label": "casu-shell",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/casu-shell"
+              },
+              "verify_urls": [
+                "https://casu-shell.preview.casuconsulto.click/"
               ]
             }
           }
@@ -14196,6 +16040,36 @@
                     "output-explorer"
                   ]
                 }
+              ]
+            },
+            "dev": {
+              "host": "output.dev.casuconsulto.click",
+              "label": "output",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/output"
+              },
+              "verify_urls": [
+                "https://output.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "output.preview.casuconsulto.click",
+              "label": "output",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/output"
+              },
+              "verify_urls": [
+                "https://output.preview.casuconsulto.click/"
               ]
             }
           }
@@ -14322,6 +16196,36 @@
                   "expect_status": 401
                 }
               ]
+            },
+            "dev": {
+              "host": "secret-registry.dev.casuconsulto.click",
+              "label": "secret-registry",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/secret-registry"
+              },
+              "verify_urls": [
+                "https://secret-registry.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "secret-registry.preview.casuconsulto.click",
+              "label": "secret-registry",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/secret-registry"
+              },
+              "verify_urls": [
+                "https://secret-registry.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -14437,6 +16341,36 @@
                   "expect_status": 401
                 }
               ]
+            },
+            "dev": {
+              "host": "polybius.dev.casuconsulto.click",
+              "label": "polybius",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/polybius"
+              },
+              "verify_urls": [
+                "https://polybius.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "polybius.preview.casuconsulto.click",
+              "label": "polybius",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/polybius"
+              },
+              "verify_urls": [
+                "https://polybius.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -14476,6 +16410,36 @@
                 "earned": "agent inbox polling + discovery scan; resident prod"
               },
               "tenancy": "resident"
+            },
+            "dev": {
+              "host": "delegate.dev.casuconsulto.click",
+              "label": "delegate",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/delegate"
+              },
+              "verify_urls": [
+                "https://delegate.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "delegate.preview.casuconsulto.click",
+              "label": "delegate",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/delegate"
+              },
+              "verify_urls": [
+                "https://delegate.preview.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -14514,6 +16478,20 @@
                 "host": "ec2",
                 "dir": "/srv/preview/offer"
               }
+            },
+            "dev": {
+              "host": "offer.dev.casuconsulto.click",
+              "label": "offer",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/offer"
+              },
+              "verify_urls": [
+                "https://offer.dev.casuconsulto.click/"
+              ]
             }
           }
         }
@@ -14632,10 +16610,94 @@
                   ]
                 }
               ]
+            },
+            "dev": {
+              "host": "task-flows.dev.casuconsulto.click",
+              "label": "task-flows",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/task-flows"
+              },
+              "verify_urls": [
+                "https://task-flows.dev.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "task-flows.preview.casuconsulto.click",
+              "label": "task-flows",
+              "mode": "manual",
+              "declared_only": true,
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/task-flows"
+              },
+              "verify_urls": [
+                "https://task-flows.preview.casuconsulto.click/"
+              ]
             }
           }
         }
       ]
+    },
+    "corebump": {
+      "label": "corebump",
+      "source_dir": "/home/hatch/workspace/corebump",
+      "components": [
+        {
+          "name": "corebump",
+          "kind": "frontend",
+          "source_dir": "/home/hatch/workspace/corebump",
+          "environments": {
+            "prod": {
+              "host": "corebump.casuconsulto.click",
+              "declared_only": true,
+              "tenancy": "resident",
+              "placement": {
+                "pool": "shared-services",
+                "host": null
+              },
+              "verify_urls": [
+                "https://corebump.casuconsulto.click/"
+              ]
+            },
+            "preview": {
+              "host": "corebump.preview.casuconsulto.click",
+              "label": "corebump",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/corebump"
+              }
+            },
+            "dev": {
+              "host": "corebump.dev.casuconsulto.click",
+              "label": "corebump",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/corebump"
+              },
+              "verify_urls": [
+                "https://corebump.dev.casuconsulto.click/"
+              ]
+            }
+          },
+          "deploy_set": [
+            "dist/corebump.html>index.html"
+          ]
+        }
+      ],
+      "notes": "corebump: clean-room emulator platform, one property channels dev/preview/prod inherent (oz 2027-01-01). dev deploy anytime; canonical/prod flip oz only. bundle dist/corebump.html staged as index.html."
     }
   }
 }

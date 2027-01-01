@@ -6,20 +6,27 @@ usage:
         [--source-dir <dir>] [--dry-run] [--skip-box]
 
 oz, dec 11 2026: future projects start ready to deploy to.
-this makes that executable: registry entry (label = root
-subdomain), /srv/preview/<label>/dist/ on the cloudzy box, and
-a caddy vhost block for <label>.preview.casuconsulto.click
-pointing at the generic preview-host service (127.0.0.1:8013)
-when one is missing — backup, validate, graceful reload,
-neighbors verified. wildcard dns already resolves the label;
-no dns step. after this, preview deploys are:
+oz, jan 1 2027: the unit is the property — creating a
+property means it has dev/preview/prod channels inherent
+from birth; nobody creates a dev property separately, and
+creating/deploying dev is not promotion-shaped, no approval,
+no dns record (wildcards resolve). this makes that
+executable: registry entry (label = root subdomain) with
+dev+preview+prod environments, /srv/dev/<label>/dist/ and
+/srv/preview/<label>/dist/ on ec2, caddy vhost blocks for
+<label>.dev.casuconsulto.click (file_server on the dev dist)
+and <label>.preview.casuconsulto.click (generic preview-host
+127.0.0.1:8013) when missing — backup, validate, graceful
+reload, neighbors verified. an existing entry missing a
+channel gets it backfilled: a property without dev is the
+defect, not a state to preserve. after this, deploys are:
 
-    driver/deploy.py <slug> --channel preview --what ... \
+    driver/deploy.py <slug> --channel dev|preview --what ... \
         --why-prod ... --verified ...
 
-a bare driver deploy defaults to that preview channel, never
-vercel (prod channel retired dec 18 2026; new entries are
-born box-shaped: channels ["preview"], no vercel_project).
+a bare driver deploy defaults to preview, never vercel
+(prod channel retired dec 18 2026; no vercel_project).
+canonical/prod flip stays oz's call.
 canonical ships later via driver/ingest.py bundle and/or a
 service spec + --channel service, added to the manifest
 when the project grows one. every deployment mints a deploy
@@ -41,8 +48,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-SSH_HOST = "tacitus@cloud.casuconsulto.click"
-SSH_KEY = "/home/hatch/.ssh/id_ed25519"
+SSH_HOST = "ubuntu@54.204.96.124"
+SSH_KEY = "/home/hatch/.ssh/bouncer-aws.pem"
 PREVIEW_HOST_PORT = 8013
 LABEL_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
@@ -91,7 +98,7 @@ def fetch_status(url):
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="new-project",
-        description="bootstrap a project's preview vhost + registry")
+        description="bootstrap a property: dev/preview/prod channels inherent")
     parser.add_argument("label", help="root subdomain, e.g. tunes")
     parser.add_argument("--canonical",
                         help="canonical host (default <label>."
@@ -119,9 +126,11 @@ def main(argv=None):
     slug = (args.slug or label).strip()
     canonical = args.canonical or f"{label}.casuconsulto.click"
     preview_host = f"{label}.preview.casuconsulto.click"
+    dev_host = f"{label}.dev.casuconsulto.click"
     result = {"label": label, "slug": slug, "canonical_host": canonical,
-              "preview_host": preview_host, "dry_run": args.dry_run,
-              "steps": []}
+              "preview_host": preview_host, "dev_host": dev_host,
+              "channels": ["dev", "preview", "prod"],
+              "dry_run": args.dry_run, "steps": []}
     if not LABEL_RE.match(label):
         result.update(ok=False, error=f"bad label {label!r}")
         emit(result)
@@ -148,13 +157,39 @@ def main(argv=None):
                             "placement": {"pool": "shared-services",
                                           "host": "ec2",
                                           "dir": f"/srv/preview/{label}"}},
+                "dev": {"host": dev_host, "label": label,
+                        "mode": "generic", "tenancy": "on-demand",
+                        "placement": {"pool": "shared-services",
+                                      "host": "ec2",
+                                      "dir": f"/srv/dev/{label}"},
+                        "verify_urls": [f"https://{dev_host}/"]},
             },
         }],
     }
     if slug in projects:
+        # inherent channels: backfill any missing environment
+        # on the primary component instead of preserving a
+        # property without dev/preview/prod.
+        existing = projects[slug]
+        comps = existing.setdefault("components", [])
+        if not comps:
+            comps.append(entry["components"][0])
+            added = ["dev", "preview", "prod"]
+        else:
+            envs = comps[0].setdefault("environments", {})
+            want = entry["components"][0]["environments"]
+            added = [e for e in ("dev", "preview", "prod")
+                     if e not in envs]
+            for e in added:
+                envs[e] = want[e]
         result["steps"].append(
-            f"registry: {slug} already present, left as-is")
-        result["registry_entry"] = projects[slug]
+            f"registry: {slug} already present"
+            + (f", backfilled channels {added}" if added
+               else ", channels complete"))
+        result["registry_entry"] = existing
+        if added and not args.dry_run:
+            registry_path.write_text(
+                json.dumps(data, indent=2) + "\n")
     else:
         result["steps"].append(f"registry: add {slug} -> {preview_host}")
         result["registry_entry"] = entry
@@ -167,37 +202,51 @@ def main(argv=None):
     if args.skip_box:
         result["steps"].append("box: skipped (--skip-box)")
     elif local_root:
-        target = Path(local_root).expanduser() / label / "dist"
-        result["steps"].append(f"box(local): mkdir -p {target}")
-        if not args.dry_run:
-            target.mkdir(parents=True, exist_ok=True)
+        for env in ("dev", "preview"):
+            target = (Path(local_root).expanduser() / env
+                      / label / "dist")
+            result["steps"].append(
+                f"box(local): mkdir -p {target}")
+            if not args.dry_run:
+                target.mkdir(parents=True, exist_ok=True)
     elif args.dry_run:
         result["steps"].append(
-            f"box: mkdir -p /srv/preview/{label}/dist; add caddy "
-            f"block {preview_host} -> 127.0.0.1:{PREVIEW_HOST_PORT} "
-            f"if missing (backup/validate/reload); verify "
-            f"https://{preview_host}/ + neighbors")
+            f"box: mkdir -p /srv/dev/{label}/dist "
+            f"/srv/preview/{label}/dist; add caddy blocks "
+            f"{dev_host} file_server + {preview_host} -> "
+            f"127.0.0.1:{PREVIEW_HOST_PORT} if missing "
+            f"(backup/validate/reload); verify both + neighbors")
     else:
         # one box script: dir, caddy block if missing, validate,
         # reload. cert issuance is caddy's job on first request.
         script = f"""
 set -euo pipefail
-mkdir -p /srv/preview/{label}/dist
-if grep -q '^{preview_host} ' /etc/caddy/Caddyfile; then
-  echo "caddy block already present"
-else
-  sudo cp /etc/caddy/Caddyfile \\
-    /etc/caddy/Caddyfile.bak-$(date +%Y%m%d%H%M%S)-new-project-{label}
+mkdir -p /srv/dev/{label}/dist /srv/preview/{label}/dist
+sudo cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak-$(date +%Y%m%d%H%M%S)-new-project-{label}
+changed=0
+if ! grep -q '^{preview_host} ' /etc/caddy/Caddyfile; then
   printf '\\n{preview_host} {{\\n\\treverse_proxy 127.0.0.1:{PREVIEW_HOST_PORT}\\n}}\\n' \\
     | sudo tee -a /etc/caddy/Caddyfile >/dev/null
+  changed=1
+fi
+if ! grep -q '^{dev_host} ' /etc/caddy/Caddyfile; then
+  printf '\\n{dev_host} {{\\n\\troot * /srv/dev/{label}/dist\\n\\ttry_files {{path}} {{path}}/index.html /index.html\\n\\tfile_server\\n}}\\n' \\
+    | sudo tee -a /etc/caddy/Caddyfile >/dev/null
+  changed=1
+fi
+if [ "$changed" = 1 ]; then
   sudo caddy validate --config /etc/caddy/Caddyfile
   sudo systemctl reload caddy
-  echo "caddy block added + reloaded"
+  echo "caddy blocks added + reloaded"
+else
+  echo "caddy blocks already present"
 fi
 """
         out = box_run(script)
         result["steps"].append(f"box: {out.strip()}")
         result["verify"] = {
+            f"https://{dev_host}/":
+                fetch_status(f"https://{dev_host}/"),
             f"https://{preview_host}/":
                 fetch_status(f"https://{preview_host}/"),
             "https://trackist.preview.casuconsulto.click/":
@@ -210,8 +259,9 @@ fi
     result["next_steps"] = [
         f"fill source_dir/deploy_set for {slug} in registry.json "
         f"(preview staging falls back to source copy until then)",
-        f"preview deploy: driver/deploy.py {slug} --channel preview "
-        f"--what ... --why-prod ... --verified ...",
+        f"dev deploy (anytime, no approval): driver/deploy.py "
+        f"{slug} --channel dev --what ... --why-prod ... "
+        f"--verified ...; preview likewise --channel preview",
         f"canonical: ship a bundle via driver/ingest.py, or "
         f"add a service spec to the manifest and deploy "
         f"driver/deploy.py {slug} --channel service --what ... "
