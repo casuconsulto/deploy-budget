@@ -819,10 +819,21 @@ export function isHashedAsset(relpath) {
   return /\d/.test(seg) && /[A-Za-z]/.test(seg);
 }
 
-export function cacheControlFor(contentType, relpath = null, servedFrom = "prod") {
+// per-slug html_cache opt-in (ssr-projects.json, profiling item 4
+// 2026-12-31): public static-ish shells may ship daily's swr
+// template instead of no-cache. prod mode only -- preview carries
+// the badge + env cookie variant and must revalidate; authed or
+// personal slugs (dashboard) simply never opt in.
+export function htmlCacheFor(config, mode) {
+  return mode === "prod" && typeof config?.html_cache === "string"
+    ? config.html_cache : null;
+}
+
+export function cacheControlFor(contentType, relpath = null, servedFrom = "prod", htmlCache = null) {
   const ctype = (contentType || "").split(";")[0].trim().toLowerCase();
   if ((relpath || "").split("/").pop() === ".deploy-token") return "no-store";
-  if (ctype === "text/html") return "no-cache";
+  if (ctype === "text/html")
+    return servedFrom === "prod" && htmlCache ? htmlCache : "no-cache";
   if (ctype.startsWith("text/plain")) return "no-store";
   if (isHashedAsset(relpath)) return "public, max-age=31536000, immutable";
   if (servedFrom === "preview") return "public, max-age=60, must-revalidate";
@@ -898,13 +909,17 @@ function ingestLedgerInsert(db) {
   return (fields, at) => insertEntry(db, fields, "deployed", "unbudgeted", at);
 }
 
-function sendFile(req, info, servedFrom, source, { setCookie = null, headOnly = false, extraHeaders = null, slug = null, relpath = null, ssrHeaders = true } = {}) {
-  const cache = cacheControlFor(info.content_type, relpath || info.path, servedFrom);
+function sendFile(req, info, servedFrom, source, { setCookie = null, headOnly = false, extraHeaders = null, slug = null, relpath = null, ssrHeaders = true, htmlCache = null } = {}) {
+  const cache = cacheControlFor(info.content_type, relpath || info.path, servedFrom, htmlCache);
+  // env cookie selects prod/preview variant of the same url; a
+  // cached prod shell must not answer a preview-cookie request.
+  const varyCookie = cache === htmlCache && htmlCache !== null;
   const etag = `"${info.sha256}"`;
   const headers = new Headers();
   if (cache !== "no-store" && ifNoneMatchMatches(req.headers.get("If-None-Match"), etag)) {
     headers.set("ETag", etag);
     headers.set("Cache-Control", cache);
+    if (varyCookie) headers.set("Vary", "Cookie");
     headers.set("Content-Length", "0");
     if (ssrHeaders) {
       headers.set("X-Served-From", servedFrom);
@@ -915,6 +930,7 @@ function sendFile(req, info, servedFrom, source, { setCookie = null, headOnly = 
   headers.set("Content-Type", info.content_type);
   headers.set("Content-Length", String(info.size));
   headers.set("Cache-Control", cache);
+  if (varyCookie) headers.set("Vary", "Cookie");
   if (cache !== "no-store") headers.set("ETag", etag);
   if (ssrHeaders) {
     headers.set("X-Served-From", servedFrom);
@@ -1043,8 +1059,8 @@ async function doIngestPost(req, rawPath) {
 }
 
 function sendBytes(req, code, data, contentType, servedFrom, source,
-                   { setCookie = null, headOnly = false, extraHeaders = null, slug = null, relpath = null } = {}) {
-  const cache = code === 200 ? cacheControlFor(contentType, relpath, servedFrom) : "no-store";
+                   { setCookie = null, headOnly = false, extraHeaders = null, slug = null, relpath = null, htmlCache = null } = {}) {
+  const cache = code === 200 ? cacheControlFor(contentType, relpath, servedFrom, htmlCache) : "no-store";
   const etag = cache !== "no-store" ? etagFor(data) : null;
   let status = code, body = data;
   if (etag && ifNoneMatchMatches(req.headers.get("If-None-Match"), etag)) {
@@ -1056,6 +1072,7 @@ function sendBytes(req, code, data, contentType, servedFrom, source,
   headers.set("X-Served-From", servedFrom);
   headers.set("X-Env-Source", source);
   headers.set("Cache-Control", cache);
+  if (htmlCache && cache === htmlCache) headers.set("Vary", "Cookie");
   if (etag) headers.set("ETag", etag);
   if (setCookie) headers.append("Set-Cookie", setCookie);
   if (slug) {
@@ -1179,25 +1196,25 @@ function serveSongOg(db, config, rest) {
   return [200, ctype, data, bundleId];
 }
 
-function serveBundleSurface(req, db, config, rest, mode, source, setCookie, headOnly, slug) {
+function serveBundleSurface(req, db, config, rest, mode, source, setCookie, headOnly, slug, htmlCache = null) {
   const ogResult = serveSongOg(db, config, rest);
   if (ogResult) {
     const [status, ctype, body, bundleId] = ogResult;
     return sendBytes(req, status, body, ctype, mode, source, {
-      relpath: rest, setCookie, headOnly, slug,
+      relpath: rest, setCookie, headOnly, slug, htmlCache,
       extraHeaders: bundleId ? { "X-Ingest-Bundle": bundleId } : null,
     });
   }
   const info = prodBundleInfo(db, config, rest);
   if (info) {
     return sendFile(req, info, mode, source, {
-      setCookie, headOnly, slug, relpath: info.path,
+      setCookie, headOnly, slug, relpath: info.path, htmlCache,
       extraHeaders: { "X-Ingest-Bundle": info.bundle_id },
     });
   }
   const [status, ctype, body, bundleId] = serveProdBundle(db, config, rest);
   return sendBytes(req, status, body, ctype, mode, source, {
-    relpath: rest, setCookie, headOnly, slug,
+    relpath: rest, setCookie, headOnly, slug, htmlCache,
     extraHeaders: bundleId ? { "X-Ingest-Bundle": bundleId } : null,
   });
 }
@@ -1214,6 +1231,7 @@ async function serveSsr(req, slug, rest, query, headOnly = false) {
     const [mode, setCookie, source] = toggle.resolveMode(
       slug, sw.mode, query, req.headers.get("Cookie") || "");
     const path = rest ? "/" + rest : "/";
+    const htmlCache = htmlCacheFor(config, mode);
     if (isProbePath(rest) && rest !== ".deploy-token" &&
         !rest.startsWith(".well-known/") &&
         (mode === "preview" || !config.prod_bundle)) {
@@ -1227,7 +1245,7 @@ async function serveSsr(req, slug, rest, query, headOnly = false) {
       const extra = {};
       if (rheaders?.get("X-Hub-Runtime")) extra["X-Hub-Runtime"] = rheaders.get("X-Hub-Runtime");
       return sendBytes(req, status, body, ctype, mode, source, {
-        relpath: rest, setCookie, headOnly, slug,
+        relpath: rest, setCookie, headOnly, slug, htmlCache,
         extraHeaders: Object.keys(extra).length ? extra : null,
       });
     }
@@ -1254,7 +1272,7 @@ async function serveSsr(req, slug, rest, query, headOnly = false) {
         extraHeaders: { Location: config.prod_fallback_url + path },
       });
     }
-    return serveBundleSurface(req, db, config, rest, "prod", source, setCookie, headOnly, slug);
+    return serveBundleSurface(req, db, config, rest, "prod", source, setCookie, headOnly, slug, htmlCache);
   } finally { db.close(); }
 }
 

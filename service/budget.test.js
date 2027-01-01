@@ -61,6 +61,13 @@ describe("budget math", () => {
       .toBe("public, max-age=31536000, immutable");
     expect(app.cacheControlFor("image/png", "og.png"))
       .toBe("public, max-age=86400, must-revalidate");
+    const swr = "public, max-age=0, s-maxage=60, stale-while-revalidate=300";
+    expect(app.cacheControlFor("text/html", "index.html", "prod", swr)).toBe(swr);
+    expect(app.cacheControlFor("text/html", "index.html", "preview", swr)).toBe("no-cache");
+    expect(app.cacheControlFor("text/html", "index.html", "prod-fallback", swr)).toBe("no-cache");
+    expect(app.htmlCacheFor({ html_cache: swr }, "prod")).toBe(swr);
+    expect(app.htmlCacheFor({ html_cache: swr }, "preview")).toBe(null);
+    expect(app.htmlCacheFor({}, "prod")).toBe(null);
     expect(app.isProbePath(".git/config")).toBe(true);
     expect(app.isProbePath("index.html")).toBe(false);
   });

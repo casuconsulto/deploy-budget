@@ -1,12 +1,13 @@
 {
  "_meta": {
-  "note": "ssr-router toggle config (oz dec 12 2026: ssr layer is the router). slug -> canonical host, preview origin fetched server-side in preview mode, ingest project whose active bundle serves prod mode. add a project here + ship its prod bundle + shell rewrite to onboard it. rng first (canonical dec 12), trackist second (shim origin, dec 12 rollout)."
+  "note": "ssr-router toggle config (oz dec 12 2026: ssr layer is the router). slug -> canonical host, preview origin fetched server-side in preview mode, ingest project whose active bundle serves prod mode. add a project here + ship its prod bundle + shell rewrite to onboard it. rng first (canonical dec 12), trackist second (shim origin, dec 12 rollout). html_cache (2026-12-31 profiling item 4): opt-in swr template for public static-ish shells, prod mode only + vary: cookie; dashboard excluded (authed), wordspace opted in jan 1 recovery."
  },
  "projects": {
   "rng": {
    "canonical_host": "rng.casuconsulto.click",
    "preview_origin": "https://rng.preview.casuconsulto.click",
-   "prod_bundle": "rng"
+   "prod_bundle": "rng",
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   "trackist": {
    "canonical_host": "trackist.casuconsulto.click",
@@ -15,7 +16,8 @@
    "og": {
     "data": "api/song-data.json",
     "origin": "https://trackist.casuconsulto.click"
-   }
+   },
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   "dashboard": {
    "canonical_host": "dashboard.casuconsulto.click",
@@ -25,7 +27,8 @@
   "wordspace": {
    "canonical_host": "wordspace.casuconsulto.click",
    "preview_origin": "https://wordspace.preview.casuconsulto.click",
-   "prod_bundle": "wordspace"
+   "prod_bundle": "wordspace",
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   "tunes": {
    "canonical_host": "tunes.casuconsulto.click",
@@ -44,62 +47,74 @@
   "glitch": {
    "canonical_host": "glitch.casuconsulto.click",
    "preview_origin": "https://glitch.preview.casuconsulto.click",
-   "prod_bundle": "glitch"
+   "prod_bundle": "glitch",
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   "barback": {
    "canonical_host": "barback.casuconsulto.click",
    "preview_origin": "https://barback.preview.casuconsulto.click",
-   "prod_bundle": "barback"
+   "prod_bundle": "barback",
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   "suno": {
    "canonical_host": "suno.casuconsulto.click",
    "preview_origin": "https://suno.preview.casuconsulto.click",
-   "prod_bundle": "suno"
+   "prod_bundle": "suno",
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   "plates": {
    "canonical_host": "plates.casuconsulto.click",
    "preview_origin": "https://plates.preview.casuconsulto.click",
-   "prod_bundle": "plates"
+   "prod_bundle": "plates",
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   "lyrics": {
    "canonical_host": "lyrics.casuconsulto.click",
    "preview_origin": "https://lyrics.preview.casuconsulto.click",
-   "prod_bundle": "lyrics"
+   "prod_bundle": "lyrics",
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   "recomp": {
    "canonical_host": "recomp.casuconsulto.click",
    "preview_origin": "https://recomp.preview.casuconsulto.click",
-   "prod_bundle": "recomp"
+   "prod_bundle": "recomp",
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   "ipa": {
    "canonical_host": "ipa.casuconsulto.click",
    "preview_origin": "https://ipa.preview.casuconsulto.click",
-   "prod_bundle": "ipa"
+   "prod_bundle": "ipa",
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   "orchestration": {
    "canonical_host": "orchestration.casuconsulto.click",
    "preview_origin": "https://orchestration.preview.casuconsulto.click",
-   "prod_bundle": "orchestration"
+   "prod_bundle": "orchestration",
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   "cybergnosis": {
    "canonical_host": "cybergnosis.casuconsulto.click",
    "preview_origin": "https://cybergnosis.preview.casuconsulto.click",
-   "prod_bundle": "cybergnosis"
+   "prod_bundle": "cybergnosis",
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   "music": {
    "canonical_host": "music.casuconsulto.click",
    "preview_origin": "https://music.preview.casuconsulto.click",
-   "prod_bundle": "music"
+   "prod_bundle": "music",
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   "markus": {
    "canonical_host": "markus.casuconsulto.click",
    "preview_origin": "https://markus.preview.casuconsulto.click",
-   "prod_bundle": "markus"
+   "prod_bundle": "markus",
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   "kinesys": {
    "canonical_host": "kinesys.casuconsulto.click",
    "preview_origin": "https://kinesys.preview.casuconsulto.click",
-   "prod_bundle": "kinesys"
+   "prod_bundle": "kinesys",
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   "themes": {
    "canonical_host": "themes.casuconsulto.click",
@@ -141,7 +156,8 @@
     ],
     "preview_url": "https://casuconsulto.click/api/hub-runtime?registry=preview",
     "prod_url": "https://casuconsulto.click/api/hub-runtime?registry=prod"
-   }
+   },
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   "hardchats": {
    "canonical_host": "hardchats.casuconsulto.click",
@@ -160,7 +176,8 @@
   "roland-rack": {
    "canonical_host": "roland-rack.casuconsulto.click",
    "preview_origin": "https://roland-rack.preview.casuconsulto.click",
-   "prod_bundle": "roland-rack"
+   "prod_bundle": "roland-rack",
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   "blog": {
    "canonical_host": "blog.casuconsulto.click",
@@ -172,24 +189,28 @@
   "agent-onboarding": {
    "canonical_host": "agent.casuconsulto.click",
    "preview_origin": "https://agent.preview.casuconsulto.click",
-   "prod_bundle": "agent-onboarding"
+   "prod_bundle": "agent-onboarding",
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   "tacitus": {
    "canonical_host": "tacitus.casuconsulto.click",
    "preview_origin": "https://tacitus.preview.casuconsulto.click",
    "prod_bundle": "tacitus",
-   "not_found": "404.html"
+   "not_found": "404.html",
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   "ai-or-nah": {
    "canonical_host": "ai-or-nah.casuconsulto.click",
    "preview_origin": "https://ai-or-nah.preview.casuconsulto.click",
    "prod_bundle": "ai-or-nah",
-   "mechanism": "ssr"
+   "mechanism": "ssr",
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   "sigsegv": {
    "canonical_host": "sigsegv.casuconsulto.click",
    "preview_origin": "https://sigsegv.preview.casuconsulto.click",
-   "prod_bundle": "sigsegv"
+   "prod_bundle": "sigsegv",
+   "html_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   }
  }
 }

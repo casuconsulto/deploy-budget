@@ -416,7 +416,7 @@ export function createRouter(cfg, port = 0, moduleHost = cfg._moduleHost || null
       { status: res.status, headers: out });
   }
 
-  function serveFileRoot(req, root, inner, cache = null, extra = null) {
+  function serveFileRoot(req, root, inner, cache = null, extra = null, htmlOnlyCache = false) {
     // caddy file_server parity: exact file or dir index.html,
     // else 404 (no spa fallback).
     let decoded;
@@ -435,7 +435,10 @@ export function createRouter(cfg, port = 0, moduleHost = cfg._moduleHost || null
     const ctype = TYPES[path.extname(target).toLowerCase()]
       || 'application/octet-stream';
     const hdrs = { 'x-router': 'host-router' };
-    if (cache) hdrs['cache-control'] = cache;
+    // shell_cache opt-in (profiling item 4): swr template for the
+    // html shell only; sibling assets keep their own tiers.
+    if (cache && (!htmlOnlyCache || ctype.startsWith('text/html')))
+      hdrs['cache-control'] = cache;
     Object.assign(hdrs, extra || {});
     return sendBytes(req, 200, fs.readFileSync(target), ctype, hdrs);
   }
@@ -538,7 +541,8 @@ export function createRouter(cfg, port = 0, moduleHost = cfg._moduleHost || null
         '/ssr/' + ht.shell_ssr + inner + qs, body);
     }
     if (ht.shell_static_root)
-      return serveFileRoot(req, ht.shell_static_root, p);
+      return serveFileRoot(req, ht.shell_static_root, p,
+        ht.shell_cache || null, null, true);
     return sendBytes(req, 404, 'not found\n', 'text/plain',
       { 'x-router': 'host-router' });
   }

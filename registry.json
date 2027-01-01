@@ -1327,9 +1327,9 @@
                 "verify_checks": [
                   {
                     "url": "https://dashboard.casuconsulto.click/api/dashboard/auth",
-                    "expect_status": 405,
+                    "expect_status": 200,
                     "contains": [
-                      "method not allowed"
+                      "\"authed\":false"
                     ]
                   },
                   {
@@ -1338,7 +1338,7 @@
                   },
                   {
                     "url": "https://dashboard.casuconsulto.click/api/dashboard/passkey",
-                    "expect_status": 405
+                    "expect_status": 410
                   },
                   {
                     "url": "https://dashboard.casuconsulto.click/assets/pet.js",
@@ -1548,16 +1548,12 @@
                 ],
                 "verify_urls": [
                   "https://dashboard.casuconsulto.click/healthz",
-                  "https://dashboard.casuconsulto.click/login"
+                  "https://dashboard.casuconsulto.click/view/oz"
                 ],
                 "verify_checks": [
                   {
                     "url": "https://dashboard.casuconsulto.click/login",
-                    "contains": [
-                      "dashboard",
-                      "og:image",
-                      "use passkey"
-                    ]
+                    "expect_status": 303
                   },
                   {
                     "url": "https://dashboard.casuconsulto.click/healthz",
@@ -1822,6 +1818,7 @@
               "mode": "generic",
               "deploy_set": [
                 "apple-touch-icon.png",
+                "data-50f40d023e8b.json",
                 "icon-192.png",
                 "icon-512.png",
                 "index.html",
@@ -3140,7 +3137,7 @@
             "mode": "unified-auth",
             "surfaces": [
               {
-                "host": "pond.casuconsulto.click"
+                "host": "add.casuconsulto.click"
               }
             ]
           },
@@ -12924,7 +12921,7 @@
             "mode": "unified-auth",
             "surfaces": [
               {
-                "host": "wanderlust.casuconsulto.click"
+                "host": "wanderlust-private.casuconsulto.click"
               }
             ]
           },
@@ -13165,6 +13162,7 @@
                 "host": null
               },
               "tenancy": "resident",
+              "dns_intentional_no_record": "preview only; canonical flip is oz's call, no canonical dns until flip (stray canonical a record + caddy vhost to gmp backend removed from dns 2026-12-31, profiling item 2)",
               "verify_urls": [
                 "https://gmp-spike.preview.casuconsulto.click/player/index.html"
               ],
@@ -13193,11 +13191,6 @@
                   "-p",
                   "22"
                 ]
-              },
-              "expected_inactive": {
-                "host": "ec2",
-                "reason": "cloudzy->ec2 migration: generic preview dir not materialized on ec2 yet; absence expected until preview deploy lands there (spot https ok)",
-                "until": "2027-01-14"
               }
             }
           }
@@ -13227,6 +13220,7 @@
                 "host": null
               },
               "tenancy": "resident",
+              "dns_intentional_no_record": "preview only; canonical flip is oz's call, no canonical dns until flip (stray canonical a record + caddy vhost to preview unit removed from dns 2026-12-31, profiling item 2)",
               "declared_only": true
             },
             "preview": {
@@ -14464,6 +14458,7 @@
     "offer": {
       "label": "offer",
       "source_dir": "/home/hatch/workspace/freelance-plan/offer-page",
+      "notes": "preview only (oz 2026-12-31: offer page draft acceptable, deploy preview/flip still oz call); canonical offer.casuconsulto.click declared-only, no dns until flip.",
       "components": [
         {
           "name": "offer",
@@ -14473,13 +14468,14 @@
             "prod": {
               "host": "offer.casuconsulto.click",
               "declared_only": true,
+              "dns_intentional_no_record": "preview only; canonical flip is oz's call, no canonical dns until flip (oz 2026-12-31)",
               "tenancy": "resident",
               "placement": {
                 "pool": "shared-services",
                 "host": null
               },
               "verify_urls": [
-                "https://offer.casuconsulto.click/"
+                "https://offer.preview.casuconsulto.click/"
               ]
             },
             "preview": {

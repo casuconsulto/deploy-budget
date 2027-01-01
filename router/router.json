@@ -38,7 +38,7 @@
   "retention-pond-page": "https://retention-pond-page.vercel.app/",
   "baph": "https://baph.vercel.app/",
   "redline": "https://redline.casuconsulto.click/",
-  "gmp-spike": "https://gmp-spike.casuconsulto.click/",
+  "gmp-spike": "https://gmp-spike.preview.casuconsulto.click/",
   "metapoiesis": "https://metapoiesis.casuconsulto.click/",
   "reaction-prosthesis": "https://reaction-prosthesis.casuconsulto.click/",
   "markus-judge": "https://markus-judge.casuconsulto.click/"
@@ -231,7 +231,8 @@
     "/living-background.css",
     "/healthz"
    ],
-   "shell_static_root": "/srv/preview/themes/dist"
+   "shell_static_root": "/srv/preview/themes/dist",
+   "shell_cache": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"
   },
   {
    "host": "music.casuconsulto.click",
