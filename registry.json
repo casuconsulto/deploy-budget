@@ -2431,12 +2431,12 @@
             ]
           },
           "lazy": {
-            "mode": "lazy-module",
-            "evidence": "projects api tenant under trackist host; dev backend foot 13",
-            "idle_eviction": "10-15m",
-            "cap_mb": 12
+            "mode": "always-on",
+            "evidence": "dev-environment unit serving prod api (trackist.casuconsulto.click/api/projects* via caddy :8141) + preview api; resident tenancy earned by prod serving, not on-demand (oz 2026-12-31 js port); bun rss ~9mb, caps 64/128",
+            "reason": "mixed-environment wiring: trackist/projects@dev serves trackist/projects@prod api; idle eviction would cold-start prod api",
+            "cap_mb": 64
           },
-          "notes": "trackist p-<id> project backend, part of trackist (oz ruling dec 23 2026: no own canonical/preview subdomain; public api under trackist host /api/projects/*, preview trackist.preview.../api/projects/*, canonical caddy live since dec 23 2026 flip). this entry is the dev backend only: trackist-projects.dev.casuconsulto.click :8141 stays as dev backend/direct host. sqlite on box outside dist; agent proposals versioned, accept oz-session only | unified auth slice 2: client trackist scopes trackist:projects:read trackist:projects:write trackist:proposals:accept; passcode door removed, oz-session no longer accepted | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; backend ec2 :8141 serves trackist canonical api, db proof, cloudzy unit stopped",
+          "notes": "trackist p-<id> project backend, part of trackist (oz ruling dec 23 2026: no own canonical/preview subdomain; public api under trackist host /api/projects/*, preview trackist.preview.../api/projects/*, canonical caddy live since dec 23 2026 flip). this entry is the dev backend only: trackist-projects.dev.casuconsulto.click :8141 stays as dev backend/direct host. sqlite on box outside dist; agent proposals versioned, accept oz-session only | unified auth slice 2: client trackist scopes trackist:projects:read trackist:projects:write trackist:proposals:accept; passcode door removed, oz-session no longer accepted | wave3 2026-12-31: ec2 (oz go full migration), explicit dns, cloudzy rollback retained; backend ec2 :8141 serves trackist canonical api, db proof, cloudzy unit stopped | js port 2026-12-31 (oz python->js): bun server/app.js+oidc.js resident ec2 :8141 (dev-trackist-projects, caps 24/64->64/128), same db/session file/assets; python app.py/oidc_auth.py kept on box+repo + unit .pre-js-port = rollback; mixed-environment wiring declared explicit (prod+preview trackist -> projects@dev, projects@dev -> auth@prod); tenancy on-demand->resident (serves prod api); cloudzy copy already stopped wave3, nothing canonical there",
           "environments": {
             "dev": {
               "host": "trackist-projects.dev.casuconsulto.click",
@@ -2446,7 +2446,7 @@
                 "unit": "dev-trackist-projects",
                 "dir": "/srv/dev/trackist-projects"
               },
-              "tenancy": "on-demand",
+              "tenancy": "resident",
               "mode": "service",
               "service": {
                 "ssh_host": "ubuntu@54.204.96.124",
@@ -2463,7 +2463,7 @@
                   "server/render.mjs",
                   "server/vendor"
                 ],
-                "server_file": "server/app.py",
+                "server_file": "server/app.js",
                 "env_files": [
                   {
                     "local": "~/.config/casu/CASU_UI_PASSCODE_HASH",
@@ -2497,12 +2497,12 @@
                 ],
                 "unit": {
                   "name": "dev-trackist-projects",
-                  "description": "trackist-projects dev project backend",
+                  "description": "trackist-projects backend (trackist/projects@dev serving prod api, js/bun)",
                   "user": "ubuntu",
                   "working_directory": "/srv/dev/trackist-projects",
                   "exec_start": [
-                    "/usr/bin/python3",
-                    "/srv/dev/trackist-projects/app.py",
+                    "/home/ubuntu/.bun/bin/bun",
+                    "/srv/dev/trackist-projects/app.js",
                     "--root",
                     "/srv/dev/trackist-projects/dist",
                     "--port",
@@ -2520,8 +2520,8 @@
                     "TRACKIST_PROJECTS_SECURE=1",
                     "TRACKIST_PROJECTS_PUBLIC_BASE=https://trackist.casuconsulto.click"
                   ],
-                  "memory_high_mb": 24,
-                  "memory_max_mb": 64
+                  "memory_high_mb": 64,
+                  "memory_max_mb": 128
                 },
                 "caddy": {
                   "snippets": [
@@ -2560,7 +2560,7 @@
                   }
                 ],
                 "server_files": [
-                  "server/oidc_auth.py"
+                  "server/oidc.js"
                 ]
               },
               "verify_urls": [
@@ -2589,6 +2589,16 @@
             }
           },
           "wiring": [
+            {
+              "from": "trackist/trackist@prod",
+              "to": "trackist/projects@dev",
+              "via": "caddy trackist.casuconsulto.click /api/projects* + /api/session + /login + /api/templates + /api/assets/* -> 127.0.0.1:8141 (mixed-environment, explicit: dev-environment unit serves the prod api; resident tenancy earned)"
+            },
+            {
+              "from": "trackist/trackist@preview",
+              "to": "trackist/projects@dev",
+              "via": "preview-server trackist.preview.casuconsulto.click/api/projects/* proxy -> 127.0.0.1:8141 (mixed-environment, explicit: preview frontend reads/writes the same projects backend/db as prod)"
+            },
             {
               "from": "trackist/projects@dev",
               "to": "auth/auth@prod",
