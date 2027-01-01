@@ -3223,12 +3223,38 @@
                   }
                 ],
                 "token_verify_base": "https://add.casuconsulto.click",
+                "env_header": [
+                  "# pond config (non-secret): driver-assembled .env replaces the file, so every var pond needs is declared here or in env_files/env_from_remote. POND_ZERO_SOURCES excludes youtube (master egress walled, delegates take it).",
+                  "AUDIO_ROOT=/home/ubuntu/music-audio",
+                  "AUDIO_HOST=https://audio.casuconsulto.click",
+                  "PORT=8471",
+                  "POND_ZERO_SOURCES=soundcloud,suno",
+                  "CORS_ORIGINS=https://tunes.casuconsulto.click,https://audio.casuconsulto.click,https://player-phi-ochre.vercel.app,https://player-*.vercel.app,https://retention-pond-page.vercel.app"
+                ],
                 "env_files": [
                   {
                     "local": "~/.config/casu/AUTH_CLIENT_POND_SECRET",
                     "env_var": "AUTH_CLIENT_POND_SECRET",
                     "required": true,
                     "generate_if_absent": true
+                  }
+                ],
+                "env_from_remote": [
+                  {
+                    "remote_env_file": "/home/ubuntu/casu-mcp/.env",
+                    "vars": {
+                      "POND_MACHINE_TOKEN": "POND_MACHINE_TOKEN"
+                    },
+                    "required": [
+                      "POND_MACHINE_TOKEN"
+                    ]
+                  },
+                  {
+                    "remote_env_file": "/home/ubuntu/tunes-add/.env.bak-20261216-pre-warp-drop",
+                    "vars": {
+                      "ACOUSTID_KEY": "ACOUSTID_KEY"
+                    },
+                    "required": []
                   }
                 ]
               },
