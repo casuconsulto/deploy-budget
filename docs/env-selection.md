@@ -1,0 +1,60 @@
+# environment selection — per-visitor, no switch
+
+oz, 2027-01-01: no switch-flip notion. one property;
+dev/preview/prod are channels of it, inherent from birth.
+environment selection is per-visitor: `?env=dev|preview|prod`
+drops the visitor into that environment, a cookie
+(`casu-env-<label>`, 30d) stores it until `?env=clear`,
+default prod. each environment is a lazy-loaded tenant
+serving its channel's content (`/srv/<env>/<label>/dist`).
+dev/preview html carries a pill fixed at viewport bottom
+naming environment + build (deploy token prefix + commit);
+the pill carries the exit — tap clears the cookie back to
+prod. promotion is deploying the same property
+channel=prod; when stays oz's call.
+
+proof: corebump (2027-01-01). `service/env-router.js`
+(node, no deps; tests `tests/env-router.test.js`) runs as
+`env-router-corebump` on ec2 :8021 fronting
+corebump.dev.casuconsulto.click. verified live: default =
+prod channel honest empty ("nothing promoted yet"),
+`?env=dev` serves bundle + pill `dev · corebump-2gpqmc
+b4e1c75 · tap for prod`, cookie sticks across requests,
+`?env=preview` serves preview channel + pill, `?env=clear`
+and after = prod default. canonical
+corebump.casuconsulto.click has no dns record — creating
+it is the promotion call, not done here.
+
+## switch layer audit (removal path, not ripped estate-wide)
+
+existing apparatus (dec 13): query > cookie > switch in
+`service/toggle.js` + budget api `env_switches` table,
+`driver/switch.py` flip cli, dashboard switch module,
+ssr router serving prod bundle vs preview origin by switch,
+`?env=dev` aliased to preview, pill "(under development)"
+preview-only. defects against the ruling:
+
+- switch is global state deciding for every visitor;
+  ruling makes selection per-visitor only.
+- dev is not a real channel there — alias of preview.
+- driver wrong-target guard refuses channel deploys that
+  disagree with switch (observed live: corebump preview
+  deploy refused, switch=prod, needed --force-target).
+- preview-host 404s corebump preview despite staged dist
+  (allowlist-shaped); env-router serves channel roots
+  directly.
+
+migration shape, per property, no estate-wide rip:
+1. property gets env-router tenant (or ssr router taught
+   real dev channel + query > cookie > prod-default,
+   switch read removed).
+2. canonical caddy points at tenant; channel hosts keep
+   working as direct channel addresses.
+3. switch row for the property retired; flip cli refuses
+   migrated slugs; ledger history stays.
+4. driver wrong-target guard drops switch input, keeps
+   channel/host sanity.
+5. dashboard switch module becomes env links
+   (?env=dev|preview|prod|clear), no flip control.
+until a property migrates, its switch keeps working —
+two shapes coexist, named per property in registry notes.
