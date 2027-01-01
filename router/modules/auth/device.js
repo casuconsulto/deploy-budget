@@ -123,6 +123,7 @@ export function registerDevice(db, body) {
   audit(db, { kind: 'device', outcome: 'registered',
     detail: `${id} ${name} scopes=${scopes.join(' ')}` });
   return { device_id: id, pairing_code: code,
+    pairing_path: `/account?pair=${encodeURIComponent(code)}`,
     pairing_expires_at: nowS() + PAIRING_TTL_S, status: 'pending' };
 }
 

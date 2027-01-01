@@ -407,6 +407,8 @@ async function handleInvite(c, req, url, p) {
 function accountPage(c, session, token, url) {
   const me = session.principal;
   const csrf = csrfFor(c, token);
+  const pairCode = (url.searchParams.get('pair') || '')
+    .replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
   const pageNo = Math.max(1, Number(url.searchParams.get('page')) || 1);
   const per = 20;
   const total = c.db.prepare(
@@ -468,11 +470,13 @@ ${listDevices(c.db, me.id).map((d) => `<tr><td>${esc(d.name)}</td>
 <button>revoke</button></form>` : ''}</td></tr>`).join('')}</table>
 <form method="post" action="/account/devices/pair">
 <input type="hidden" name="csrf" value="${csrf}">
-<label>pairing code from device <input name="code" autocomplete="off" required></label>
+<label>pairing code from device <input name="code" autocomplete="off" required value="${esc(pairCode)}"></label>
 <button>pair device (step-up required)</button></form>
-<p class="muted">pairing shows the device name and scopes above;
+<p class="muted">${pairCode
+    ? 'pairing code prefilled from device link. check the device name and scopes above, step up below if needed, then pair. '
+    : ''}pairing shows the device name and scopes above;
 consent binds to what is shown. revoke-all includes devices.</p></details>
-<details><summary>step-up</summary>
+<details${pairCode ? ' open' : ''}><summary>step-up</summary>
 <p class="muted">step-up ${stepupFresh(session)
     ? `active until ${fmt(session.stepup_until)}` : 'not active'}.
 revoke-all and passkey register/remove need it.</p>

@@ -57,6 +57,8 @@ describe('device pairing + refresh', () => {
       enc_public_key: pem(enc.publicKey),
       scopes: ['hardchats:irc:read', 'hardchats:irc:write'] });
     expect(reg.status).toBe('pending');
+    expect(reg.pairing_path)
+      .toBe(`/account?pair=${encodeURIComponent(reg.pairing_code)}`);
     const bad = await checkin(db, { device_id: reg.device_id,
       ts: nowS(), sig: 'AAAA' });
     expect(bad.status).toBe(401);
