@@ -60,11 +60,11 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-SSH_HOST = "ubuntu@54.204.96.124"
+SSH_HOST = "ubuntu@44.217.154.1"
 SSH_KEY = "/home/hatch/.ssh/bouncer-aws.pem"
 PREVIEW_HOST_PORT = 8013
 ENV_ROUTER_PORT = 8036  # generic multi-property tenant unit
-EC2_IP = "54.204.96.124"
+EC2_IP = "44.217.154.1"
 WEB_KINDS = {"frontend", "service", "shell"}
 KINDS = WEB_KINDS | {"backend", "worker", "bot", "cli",
                      "library"}

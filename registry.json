@@ -42,7 +42,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/id_ed25519",
                 "ssh_options": [
                   "-o",
@@ -207,7 +207,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -375,7 +375,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -728,7 +728,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -1021,7 +1021,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -1437,7 +1437,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -1586,7 +1586,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -1765,7 +1765,7 @@
               "label": "dashboard-grammar",
               "mode": "service-instance",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -1993,7 +1993,7 @@
                 "assets"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -2069,7 +2069,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -2238,7 +2238,7 @@
                 "manifest.webmanifest"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -2297,7 +2297,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -2408,7 +2408,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -2538,7 +2538,7 @@
                 "vercel.json"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -2681,7 +2681,7 @@
               "tenancy": "resident",
               "mode": "service",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -2903,7 +2903,7 @@
                 "https://tunes.casuconsulto.click/?env=prod"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -3038,7 +3038,7 @@
               "label": "tunes",
               "mode": "service",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -3173,7 +3173,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -3315,7 +3315,7 @@
                 "manifest.webmanifest"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -3373,7 +3373,7 @@
               "label": "retention-pond-page",
               "mode": "generic",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -3448,7 +3448,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/tunes-add",
                 "mkdirs": [
@@ -3651,7 +3651,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -3833,7 +3833,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -3942,7 +3942,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -4071,7 +4071,7 @@
                 "manifest.webmanifest"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -4178,7 +4178,7 @@
               "tenancy": "on-demand",
               "mode": "service",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -4309,7 +4309,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -4432,7 +4432,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -4492,7 +4492,7 @@
               "label": "wiki",
               "mode": "service",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -4662,7 +4662,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -4719,7 +4719,7 @@
               "label": "docs",
               "mode": "service",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -4902,7 +4902,7 @@
               "label": "343",
               "mode": "generic",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -4977,7 +4977,7 @@
                 "manifest.webmanifest"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -5177,7 +5177,7 @@
               "label": "explorer",
               "mode": "generic",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -5264,7 +5264,7 @@
                 "manifest.webmanifest"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -5340,7 +5340,7 @@
                 "manifest.webmanifest"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -5413,7 +5413,7 @@
               "label": "journal",
               "mode": "generic",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -5485,7 +5485,7 @@
                 "manifest.webmanifest"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -5560,7 +5560,7 @@
               "label": "essays",
               "mode": "generic",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -5634,7 +5634,7 @@
                 "manifest.webmanifest"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -5703,7 +5703,7 @@
                 "manifest.webmanifest"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -5775,7 +5775,7 @@
                 "vercel.json"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -5830,7 +5830,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/deploy-budget",
                 "mkdirs": [
@@ -6058,7 +6058,7 @@
                 "icon-512.png"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -6119,7 +6119,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/digest",
                 "mkdirs": [
@@ -6240,7 +6240,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/affect",
                 "mkdirs": [
@@ -6362,7 +6362,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/agenda",
                 "mkdirs": [
@@ -6504,7 +6504,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -6625,7 +6625,7 @@
               "label": "ransom",
               "mode": "service-instance",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -6784,7 +6784,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -6855,7 +6855,7 @@
               "label": "aohell",
               "mode": "service-instance",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -6954,7 +6954,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -7044,7 +7044,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/discourse",
                 "mkdirs": [
@@ -7125,7 +7125,7 @@
               "label": "discourse",
               "mode": "service-instance",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/discourse-preview",
                 "mkdirs": [
@@ -7245,7 +7245,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/tasks",
                 "mkdirs": [
@@ -7350,7 +7350,7 @@
               "label": "tasks",
               "mode": "service-instance",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/tasks-preview",
                 "mkdirs": [
@@ -7522,7 +7522,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/registry",
                 "mkdirs": [
@@ -7604,7 +7604,7 @@
               "label": "registry",
               "mode": "service-instance",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/registry-preview",
                 "mkdirs": [
@@ -7744,7 +7744,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -7899,7 +7899,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/lazy-node-host/tenants/player/prod",
                 "sync_sets": [
@@ -7968,7 +7968,7 @@
               "label": "player",
               "mode": "service-instance",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/player-api-preview",
                 "mkdirs": [
@@ -8127,7 +8127,7 @@
                 "icon-512.png"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -8187,7 +8187,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/blog",
                 "mkdirs": [
@@ -8266,7 +8266,7 @@
               "label": "blog-api",
               "mode": "service-instance",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/blog-preview",
                 "mkdirs": [
@@ -8383,7 +8383,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -8453,7 +8453,7 @@
               "label": "blog",
               "mode": "service-instance",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -8551,7 +8551,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/id_ed25519",
                 "ssh_options": [
                   "-o",
@@ -8680,7 +8680,7 @@
                 "icon-512.png"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -8750,7 +8750,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -8922,7 +8922,7 @@
                 "404.html"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -8987,7 +8987,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/cads",
                 "mkdirs": [
@@ -9078,7 +9078,7 @@
               "label": "cads",
               "mode": "service-instance",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/cads-preview",
                 "mkdirs": [
@@ -9227,7 +9227,7 @@
                 "manifest.webmanifest"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -9291,7 +9291,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -9452,7 +9452,7 @@
                 "icon-512.png"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -9526,7 +9526,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/hardchats-relay",
                 "sync_sets": [
@@ -9636,7 +9636,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -9758,7 +9758,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/id_ed25519",
                 "ssh_options": [
                   "-o",
@@ -9933,7 +9933,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -10161,7 +10161,7 @@
               "label": "infra",
               "mode": "service",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -10384,7 +10384,7 @@
               "tenancy": "on-demand",
               "mode": "service",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -10577,7 +10577,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/casu",
                 "env_files": [
@@ -10764,7 +10764,7 @@
               "label": "casu-api",
               "mode": "service-instance",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/casu-preview",
                 "env_files": [
@@ -10980,7 +10980,7 @@
               "label": "casu-host",
               "mode": "manual",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -11080,7 +11080,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/casu",
                 "env_files": [
@@ -11221,7 +11221,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/gigglebitch-api",
                 "sync_sets": [
@@ -11354,7 +11354,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/casu-dl",
                 "sync_sets": [
@@ -11508,7 +11508,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/casu-gitlog",
                 "build": [
@@ -11624,7 +11624,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/harness-gate",
                 "sync_sets": [
@@ -11865,7 +11865,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -12016,7 +12016,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -12165,7 +12165,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -12267,7 +12267,7 @@
               "tenancy": "on-demand",
               "mode": "service",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -12364,7 +12364,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -12462,7 +12462,7 @@
               "tenancy": "on-demand",
               "mode": "service",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -12560,7 +12560,7 @@
                 "healthz.json"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -12636,7 +12636,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -12730,7 +12730,7 @@
               "tenancy": "on-demand",
               "mode": "service",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -12829,7 +12829,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -13006,7 +13006,7 @@
               "tenancy": "on-demand",
               "mode": "service-instance",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -13184,7 +13184,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/vault",
                 "mkdirs": [
@@ -14017,7 +14017,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/up",
                 "mkdirs": [
@@ -14220,7 +14220,7 @@
               "label": "pentest",
               "mode": "service",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -14393,7 +14393,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -14471,7 +14471,7 @@
               "label": "diglet",
               "mode": "service",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -14608,7 +14608,7 @@
               "label": "wanderlust",
               "mode": "service",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -14730,7 +14730,7 @@
               },
               "tenancy": "on-demand",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/wanderlust-private",
                 "mkdirs": [
@@ -14970,7 +14970,7 @@
                 "media"
               ],
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -15037,7 +15037,7 @@
               "label": "gmp",
               "mode": "service-instance",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/gmp-preview",
                 "mkdirs": [
@@ -15228,7 +15228,7 @@
               "label": "noctis-remix",
               "mode": "service-instance",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/noctis-remix-preview",
                 "mkdirs": [
@@ -15379,7 +15379,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/go",
                 "mkdirs": [
@@ -15556,7 +15556,7 @@
               "label": "go",
               "mode": "service-instance",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/go-preview",
                 "mkdirs": [
@@ -15900,7 +15900,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -16023,7 +16023,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -16177,7 +16177,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -16332,7 +16332,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "ssh_options": [
                   "-o",
@@ -16598,7 +16598,7 @@
               },
               "tenancy": "resident",
               "service": {
-                "ssh_host": "ubuntu@54.204.96.124",
+                "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
                 "remote_dir": "/home/ubuntu/task-flows",
                 "sync_sets": [

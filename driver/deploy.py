@@ -96,7 +96,7 @@ EXIT_OK, EXIT_BORROW, EXIT_HARD, EXIT_API, EXIT_DEPLOY, EXIT_USAGE, \
     EXIT_TOKEN, EXIT_AUTHORITY = 0, 2, 3, 4, 5, 6, 7, 8
 # generic preview placement is ec2 shared services (registry v2;
 # cloudzy dies within days, placement must not assume it)
-PREVIEW_SSH_HOST = "ubuntu@54.204.96.124"
+PREVIEW_SSH_HOST = "ubuntu@44.217.154.1"
 PREVIEW_SSH_KEY = "/home/hatch/.ssh/bouncer-aws.pem"
 
 
