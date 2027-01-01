@@ -420,6 +420,7 @@ function accountPage(c, session, token, url) {
   const passkeys = c.db.prepare(
     'select * from passkeys where principal_id = ? order by created_at')
     .all(me.id);
+  const fresh = stepupFresh(session);
   const isAdmin = hasScope(c.db, me.id, 'estate:admin')
     || rolesFor(c.db, me.id).includes('admin');
   const fmt = (s) => new Date(s * 1000).toISOString().slice(0, 16)
@@ -435,10 +436,10 @@ function accountPage(c, session, token, url) {
   const pkRows = passkeys.map((k) => `<tr>
 <td>${esc(k.label || k.credential_id.slice(0, 12))}</td>
 <td>${fmt(k.created_at)}</td>
-<td><form method="post" action="/account/passkeys/remove">
+<td>${fresh ? `<form method="post" action="/account/passkeys/remove">
 <input type="hidden" name="csrf" value="${csrf}">
 <input type="hidden" name="credential_id" value="${esc(k.credential_id)}">
-<button>remove</button></form></td></tr>`).join('');
+<button>remove</button></form>` : ''}</td></tr>`).join('');
   return page('account', `<h1>${esc(me.display || me.username)}</h1>
 <p class="muted">@${esc(me.username)} · roles:
 ${esc(rolesFor(c.db, me.id).join(', ') || 'none')} · scopes:
@@ -448,19 +449,19 @@ ${esc(scopesFor(c.db, me.id).join(' '))}</p>
 <th>last seen</th><th>ip</th><th></th></tr>${sessRows}</table>
 <p>${pageNo > 1 ? `<a href="/account?page=${pageNo - 1}">prev</a>` : ''}
 ${total > pageNo * per ? `<a href="/account?page=${pageNo + 1}">next</a>` : ''}</p>
-<form method="post" action="/account/sessions/revoke-all">
+${fresh ? `<form method="post" action="/account/sessions/revoke-all">
 <input type="hidden" name="csrf" value="${csrf}">
-<button>revoke all sessions</button></form></details>
+<button>revoke all sessions</button></form>` : ''}</details>
 <details open><summary>passkeys (${passkeys.length})</summary>
 <table><tr><th>credential</th><th>created</th><th></th></tr>${pkRows}</table>
-<button id="enroll" type="button">register passkey</button>
+${fresh ? '<button id="enroll" type="button">register passkey</button>' : ''}
 <p class="muted" id="pkmsg" aria-live="polite"></p></details>
 <details open><summary>devices</summary>
 <table><tr><th>device</th><th>state</th><th>scopes</th><th>last check-in</th><th></th></tr>
 ${listDevices(c.db, me.id).map((d) => `<tr><td>${esc(d.name)}</td>
 <td>${esc(d.status)}</td><td>${esc(JSON.parse(d.scopes).join(' '))}</td>
 <td>${d.last_checkin_at ? fmt(d.last_checkin_at) : 'never'}</td>
-<td>${d.status === 'paired' ? `<form method="post" action="/account/devices/send-grant" style="display:inline">
+<td>${d.status === 'paired' && fresh ? `<form method="post" action="/account/devices/send-grant" style="display:inline">
 <input type="hidden" name="csrf" value="${csrf}">
 <input type="hidden" name="device_id" value="${esc(d.id)}">
 <button>send login</button></form>
@@ -468,23 +469,25 @@ ${listDevices(c.db, me.id).map((d) => `<tr><td>${esc(d.name)}</td>
 <input type="hidden" name="csrf" value="${csrf}">
 <input type="hidden" name="device_id" value="${esc(d.id)}">
 <button>revoke</button></form>` : ''}</td></tr>`).join('')}</table>
-<form method="post" action="/account/devices/pair">
+${fresh ? `<form method="post" action="/account/devices/pair">
 <input type="hidden" name="csrf" value="${csrf}">
 <label>pairing code from device <input name="code" autocomplete="off" required value="${esc(pairCode)}"></label>
-<button>pair device (step-up required)</button></form>
-<p class="muted">${pairCode
-    ? 'pairing code prefilled from device link. check the device name and scopes above, step up below if needed, then pair. '
-    : ''}pairing shows the device name and scopes above;
+<button>pair device</button></form>` : ''}
+<p class="muted">${pairCode && !fresh
+    ? 'pairing code received from device link. confirm below, then pair. '
+    : pairCode
+      ? 'pairing code prefilled from device link. check the device name and scopes above, then pair. '
+      : ''}pairing shows the device name and scopes above;
 consent binds to what is shown. revoke-all includes devices.</p></details>
-<details${pairCode ? ' open' : ''}><summary>step-up</summary>
-<p class="muted">step-up ${stepupFresh(session)
-    ? `active until ${fmt(session.stepup_until)}` : 'not active'}.
-revoke-all and passkey register/remove need it.</p>
-<form method="post" action="/account/stepup">
+<details${pairCode && !fresh ? ' open' : ''}><summary>step-up</summary>
+<p class="muted">step-up ${fresh
+    ? `active until ${fmt(session.stepup_until)}` : 'not active'}.</p>
+${fresh ? '' : `<form method="post" action="/account/stepup">
 <input type="hidden" name="csrf" value="${csrf}">
+${pairCode ? `<input type="hidden" name="pair" value="${esc(pairCode)}">` : ''}
 <label>password <input type="password" name="password" autocomplete="current-password"></label>
 <button>confirm with password</button></form>
-<button id="pkstep" type="button">confirm with passkey</button></details>
+<button id="pkstep" type="button">confirm with passkey</button>`}</details>
 <details><summary>recovery email</summary>
 <p class="muted">${me.email
     ? `${esc(me.email)} ${me.email_verified_at ? '(verified)' : '(unverified)'}`
@@ -494,18 +497,18 @@ revoke-all and passkey register/remove need it.</p>
 <label>email <input type="email" name="email" autocomplete="email" required></label>
 <button>send verification link</button></form></details>
 ${isAdmin ? `<details><summary>password resets</summary>
-<form method="post" action="/account/admin-reset">
+${fresh ? `<form method="post" action="/account/admin-reset">
 <input type="hidden" name="csrf" value="${csrf}">
 <label>username <input name="username" autocomplete="off" required></label>
-<button>issue one-time reset link (step-up required)</button></form>
+<button>issue one-time reset link</button></form>` : ''}
 ${c.db.prepare("select * from reset_requests where status = 'pending' order by created_at").all()
   .map((r) => `<p>${esc(r.username)} via ${esc(r.channel)}
   ${esc(r.note || '')}
-  <form method="post" action="/account/reset-requests/decide" style="display:inline">
+  ${fresh ? `<form method="post" action="/account/reset-requests/decide" style="display:inline">
   <input type="hidden" name="csrf" value="${csrf}">
   <input type="hidden" name="id" value="${esc(r.id)}">
   <button name="decision" value="approve">approve</button>
-  <button name="decision" value="deny">deny</button></form></p>`).join('')
+  <button name="decision" value="deny">deny</button></form>` : ''}</p>`).join('')
   || '<p class="muted">no pending reset requests</p>'}
 </details>
 <details><summary>invite</summary>
@@ -531,10 +534,12 @@ async function ceremony(optionsUrl,finishUrl){
  if(f.status!==200)throw new Error(f.data?.error||'ceremony failed');
  location.reload();
 }
-document.getElementById('enroll').onclick=()=>
+const enrollBtn=document.getElementById('enroll');
+if(enrollBtn)enrollBtn.onclick=()=>
  ceremony('/api/passkey/register/options','/api/passkey/register/finish')
  .catch(e=>msg.textContent=String(e.message||e));
-document.getElementById('pkstep').onclick=()=>
+const pkstepBtn=document.getElementById('pkstep');
+if(pkstepBtn)pkstepBtn.onclick=()=>
  ceremony('/api/passkey/stepup/options','/api/passkey/stepup/finish')
  .catch(e=>msg.textContent=String(e.message||e));
 </script>`);
@@ -1022,7 +1027,10 @@ all sessions are revoked when it lands.</p>`));
           .run(nowS() + STEPUP_S, session.id_hash);
         audit(db, { principalId: me.id, kind: 'stepup',
           outcome: 'password' });
-        return respond(303, '', 'text/plain', { location: '/account' });
+        const pair = String(form.pair || '')
+          .replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+        return respond(303, '', 'text/plain',
+          { location: pair ? `/account?pair=${pair}` : '/account' });
       }
       if (p === '/account/sessions/revoke') {
         db.prepare(`delete from sessions where id_hash = ?

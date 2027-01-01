@@ -439,8 +439,13 @@ describe('unified auth slice 1', () => {
       { headers: { cookie } }), ctx);
     const body2 = await acct2.text();
     expect(body2).toContain('joe on muse network');
+    // unusable controls are not offered before step-up
+    expect(body2).not.toContain('reset-requests/decide');
+    expect(body2).not.toContain('pair device');
     csrf = body2.match(/name="csrf" value="([a-f0-9]+)"/)[1];
-    const reqId = body2.match(/name="id" value="(rr_[^"]+)"/)[1];
+    const reqId = db.prepare(
+      "select id from reset_requests where status = 'pending'")
+      .get().id;
     r = await handler(req('/account/reset-requests/decide',
       { ...form({ csrf, id: reqId, decision: 'approve' }),
         headers: { cookie,

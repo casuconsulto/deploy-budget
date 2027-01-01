@@ -69,8 +69,16 @@ export async function sendMail(vars, { to, subject, text }) {
         authorization: `Bearer ${vars.RESEND_API_KEY}` },
       body: JSON.stringify(payload),
     });
-    if (!r.ok) return { sent: false, via: 'resend',
-      error: `resend refused: ${r.status}` };
+    if (!r.ok) {
+      let detail = '';
+      try {
+        const j = await r.json();
+        detail = [j.name, j.message].filter(Boolean).join(': ')
+          .slice(0, 200);
+      } catch { /* non-json error body */ }
+      return { sent: false, via: 'resend',
+        error: `resend refused: ${r.status}${detail ? ` ${detail}` : ''}` };
+    }
     return { sent: true, via: 'resend' };
   }
   // SES API v2 with SigV4 (no sdk dependency)
