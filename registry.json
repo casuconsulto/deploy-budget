@@ -3218,7 +3218,7 @@
                     "url": "https://add.casuconsulto.click/api/status",
                     "expect_status": 200,
                     "contains": [
-                      "\"version\": \"2.0.0\""
+                      "\"version\": \"2.1.0\""
                     ]
                   }
                 ],
