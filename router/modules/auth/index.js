@@ -716,8 +716,9 @@ export default async function handler(req, ctx) {
   const { db } = c;
   const token = parseCookies(req)[COOKIE];
   const session = sessionForToken(db, token);
-  const needSession = () => session ? null
-    : respond(303, '', 'text/plain', { location: '/login' });
+  const needSession = (next) => session ? null
+    : respond(303, '', 'text/plain', { location: next
+      ? `/login?next=${encodeURIComponent(next)}` : '/login' });
   try {
     if (p === '/healthz') {
       const principals = db.prepare(
@@ -997,7 +998,9 @@ all sessions are revoked when it lands.</p>`));
         'set-cookie': sessionCookie('', 0) });
     }
     if (p === '/account' && req.method === 'GET') {
-      const denied = needSession();
+      const pair = (url.searchParams.get('pair') || '')
+        .replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+      const denied = needSession(pair ? `/account?pair=${pair}` : null);
       if (denied) return denied;
       return html(200, accountPage(c, session, token, url));
     }
