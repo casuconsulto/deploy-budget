@@ -355,3 +355,35 @@ test('router integration: worker header, casu strip, preview fallback', async ()
     slowHost.close();
   }
 });
+
+test('loading worker is not hot-cap evicted mid-init', async () => {
+  // regression 2026-12-31 aohell: worker resident at spawn with
+  // refcount 0, another tenant's hot-cap admission evicted it,
+  // init handshake hung to the 30s timeout before prod fallback.
+  writeModule('slowworker',
+    { isolation: 'worker', cap_mb: 15, handler_style: 'native' },
+    `await new Promise(r => setTimeout(r, 400));
+     export default async () => Response.json({ ok: 'slow' });`);
+  writeModule('filler1',
+    { isolation: 'in-process', cap_mb: 15, handler_style: 'native' },
+    `export default async () => Response.json({ ok: 'filler' });`);
+  const host = new ModuleHost(await enumerateModules(modulesDir),
+    { log: () => {}, hot_cap_mb: 15 });
+  try {
+    const t0 = Date.now();
+    const slow = host.dispatch('slowworker', 'prod',
+      info('/slowworker/'));
+    await new Promise(r => setTimeout(r, 50)); // init in flight
+    const filler = await host.dispatch('filler1', 'prod',
+      info('/filler1/'));
+    // refused fast (hot cap, only resident is loading), not by
+    // evicting the loading worker out from under its acquire.
+    expect(filler.status).toBe(503);
+    const res = await slow;
+    expect(res.status).toBe(200);
+    expect((await res.json()).ok).toBe('slow');
+    expect(Date.now() - t0).toBeLessThan(5000);
+  } finally {
+    host.close();
+  }
+});

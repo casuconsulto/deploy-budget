@@ -535,9 +535,15 @@ export class ModuleHost {
   }
 
   idleCandidates() {
+    // a loading instance is resident (worker spawned / import in
+    // flight) with refcount still 0: evicting it mid-load kills
+    // the worker while acquire() waits on the init handshake,
+    // which then hangs to the 30s init timeout (aohell preview
+    // 2026-12-31: hot_cap evict at spawn, load_failed 30s later,
+    // canonical hit waited the full budget before prod fallback).
     return [...this.instances.values()]
       .filter((i) => this.resident(i) && i.refcount === 0 && !i.pinned
-        && this.activePins(i).length === 0)
+        && !i.loading && this.activePins(i).length === 0)
       .sort((a, b) => (a.lastHit ?? 0) - (b.lastHit ?? 0)
         || b.manifest.cap_mb - a.manifest.cap_mb);
   }
@@ -561,6 +567,12 @@ export class ModuleHost {
     for (const key of Object.keys(require.cache || {}))
       if (key.startsWith(dir)) { delete require.cache[key]; dropped += 1; }
     if (inst.worker) {
+      // manual evict mid-init: refuse the waiting acquire now,
+      // never leave it on the 30s init timeout.
+      if (inst.initReject) {
+        inst.initReject(new Error(`module evicted (${reason}) during load`));
+        inst.initReject = null;
+      }
       for (const pend of inst.pending.values())
         pend.fail(new Error(`module evicted (${reason})`));
       inst.pending.clear();
@@ -578,7 +590,8 @@ export class ModuleHost {
   evictIdle() {
     const now = this.now(), evicted = [];
     for (const inst of this.instances.values()) {
-      if (!this.resident(inst) || inst.refcount !== 0 || inst.pinned) continue;
+      if (!this.resident(inst) || inst.refcount !== 0 || inst.pinned
+        || inst.loading) continue;
       if (this.activePins(inst).length) continue;
       if (inst.lastHit !== null && now - inst.lastHit >= this.idleTtlS)
         if (this.evict(inst, 'idle')) evicted.push(`${inst.name}/${inst.env}`);
