@@ -4548,7 +4548,7 @@
     },
     "kinesys": {
       "source_dir": "~/workspace/taskitus/kinesys",
-      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/kinesys/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug kinesys via driver/switch.py. docs/toggle.md | wave4+reconcile final 2026-12-31 (oz go full migration): kinesys ec2: unit kinesys :8002 already ec2 (render job-shaped), canonical caddy ssr rewrite -> :8008, kinesys+kinesys.preview dns ec2; preview dist host-router label.",
+      "notes": "toggle shell project (dec 13 2026, phase 3/4 batch, oz approved ~04:11 cst): prod deploy_set is the vercel shell (vercel.json rewrites canonical traffic to api.casuconsulto.click/ssr/kinesys/); page surface lives in the prod ingest bundle + preview_set for preview deploys. switch slug kinesys via driver/switch.py. docs/toggle.md | wave4+reconcile final 2026-12-31 (oz go full migration): kinesys ec2: unit kinesys :8002 already ec2 (render job-shaped), canonical caddy ssr rewrite -> :8008, kinesys+kinesys.preview dns ec2; preview dist host-router label. | js port 2026-12-31 (oz python->js, prod-direct): kinesys/service@prod resident dedicated ec2 bun js/server.mjs 127.0.0.1:8002 behind caddy tls api.casuconsulto.click:8001 (one-job fifo queue + sse /events + held log streams earn resident; no preview/dev environment); http/queue/cache(sqlite same db)/align/groq/builder/song in js, python subprocess ecosystem exceptions: pillow/numpy renderer, faster-whisper local fallback, vendored-canonical dsl compiler via pipeline/dsl_bridge.py; kinesys/align-subscriber@prod separate vm component, whisperx/wav2vec2 torch python by ecosystem; python server.py/worker.py+venv kept on box + kinesys.service.pre-js-port = rollback (same data dir/cache db); box pipeline tree is pre-dec16 slice vs repo (tables/render_plan/background drift) — deploy synced js+bridge+unit only, full ./deploy.sh would flip pipeline to repo.",
       "components": [
         {
           "name": "kinesys",
@@ -4606,6 +4606,68 @@
                 "icon-192.png",
                 "icon-512.png"
               ]
+            }
+          }
+        },
+        {
+          "name": "service",
+          "kind": "service",
+          "source_dir": "~/workspace/kinesys-service",
+          "lazy": {
+            "mode": "always-on",
+            "cap_mb": 64,
+            "evidence": "one-job fifo render queue + sse /events held for align subscriber + log streams; bun rss ~27mb at deploy, render subprocess pillow/ffmpeg uncapped (swap)",
+            "reason": "job queue worker + held sse; resident prod"
+          },
+          "environments": {
+            "prod": {
+              "host": "api.casuconsulto.click:8001",
+              "placement": {
+                "pool": "dedicated",
+                "host": "ec2",
+                "unit": "kinesys",
+                "dir": "/home/ubuntu/kinesys",
+                "earned": "one-job fifo render queue + held sse /events + log streams; idle exit would drop queued jobs and the align subscription"
+              },
+              "tenancy": "resident",
+              "verify_urls": [
+                "https://api.casuconsulto.click:8001/health"
+              ]
+            }
+          },
+          "wiring": [
+            {
+              "from": "kinesys/kinesys@prod",
+              "to": "kinesys/service@prod",
+              "via": "https://api.casuconsulto.click:8001 (playground reads/writes, cors playground-origin)"
+            },
+            {
+              "from": "kinesys/align-subscriber@prod",
+              "to": "kinesys/service@prod",
+              "via": "GET /events sse + /cache/* (whisperx aligned timings return path)"
+            }
+          ]
+        },
+        {
+          "name": "align-subscriber",
+          "kind": "worker",
+          "source_dir": "~/workspace/kinesys-service",
+          "lazy": {
+            "mode": "always-on",
+            "evidence": "holds sse subscription to kinesys/service@prod /events; whisperx/wav2vec2 torch model ~360mb — python by ecosystem, not ported",
+            "reason": "held sse subscription; resident prod"
+          },
+          "environments": {
+            "prod": {
+              "host": null,
+              "placement": {
+                "pool": "dedicated",
+                "host": "vm",
+                "unit": "kinesys-align-subscriber",
+                "dir": "/home/hatch/workspace/kinesys-service",
+                "earned": "held sse subscription + torch align model resident"
+              },
+              "tenancy": "resident"
             }
           }
         }
