@@ -14610,7 +14610,10 @@
                       "upstream": "127.0.0.1:8477",
                       "comment": "task flows scheduler (jan 1, 2027) - resident scheduler + durable ack queue on :8477. no prefix strip."
                     }
-                  ]
+                  ],
+                  "sudo": true,
+                  "validate_sudo": true,
+                  "reload_sudo": true
                 },
                 "health_urls": [
                   "https://api.casuconsulto.click/task-flows/health"
