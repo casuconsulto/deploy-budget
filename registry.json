@@ -3129,7 +3129,7 @@
     "retention-pond": {
       "label": "add",
       "source_dir": "~/workspace/retention-pond",
-      "notes": "retention pond / tunes-add master (bootstrapped dec 17 2026, oz tapped bootstrap): ec2 :8471 behind add.casuconsulto.click. state jsons (queue/library/history/ledger/delegates/tag-cache), cookies.txt and .env are box data, never in sync sets; no env_files/env_from_remote on purpose so driver leaves live .env untouched. retention-pond-page slug above is a different vercel page. | unified auth slice 2: client pond scopes pond:queue:read pond:queue:write pond:library:write; passcode door removed, oz-session no longer accepted",
+      "notes": "retention pond / tunes-add master (bootstrapped dec 17 2026, oz tapped bootstrap): ec2 :8471 behind add.casuconsulto.click. state jsons (queue/library/history/ledger/delegates/tag-cache), cookies.txt and .env are box data, never in sync sets; no env_files/env_from_remote on purpose so driver leaves live .env untouched. retention-pond-page slug above is a different vercel page. | unified auth slice 2: client pond scopes pond:queue:read pond:queue:write pond:library:write; passcode door removed, oz-session no longer accepted | js port 2026-12-31 (oz python->js): retention-pond/retention-pond@prod resident bun app.mjs :8471 shared-services pool, dedicated unit earned by 3 download workers + library sse (MemoryHigh96/Max192, rss ~30mb); python app.py/oidc_auth.py+venv kept box+repo rollback (tunes-add.service.pre-js-port), venv still provides yt-dlp subprocess binary+yt-dlp-ejs; mutagen replaced by id3.mjs; state json/cookies/.env box data never synced; verify_check fixed 1.6.0->2.0.0. retention-pond/delegate component (delegate/pond_delegate.py, runs other machines, protocol unchanged) python kept, js port named deferred scope call — no ec2 environment to place, registry shape has no empty-environment components so declared here not invented. player wiring explicit below (prod->prod, preview->prod mixed).",
       "components": [
         {
           "name": "retention-pond",
@@ -3146,9 +3146,9 @@
           },
           "lazy": {
             "mode": "socket-activated",
-            "evidence": "tunes-add ingest bursts; foot 40",
+            "evidence": "not applied to prod: 3 resident download workers + sse earn dedicated unit (js port 2026-12-31); socket candidate only if a preview environment is ever added",
             "idle_eviction": "10-15m",
-            "cap_mb": 32
+            "cap_mb": 96
           },
           "environments": {
             "prod": {
@@ -3170,12 +3170,16 @@
                 "sync_sets": [
                   {
                     "src": [
+                      "app.mjs",
+                      "oidc_auth.mjs",
+                      "id3.mjs",
                       "app.py",
+                      "oidc_auth.py",
                       "requirements.txt",
                       "tunes-add.service",
+                      "tunes-add.service.pre-js-port",
                       "README.md",
-                      "catalog_artists.json",
-                      "oidc_auth.py"
+                      "catalog_artists.json"
                     ],
                     "dst": ""
                   }
@@ -3217,7 +3221,7 @@
                     "url": "https://add.casuconsulto.click/api/status",
                     "expect_status": 200,
                     "contains": [
-                      "\"version\": \"1.6.0\""
+                      "\"version\": \"2.0.0\""
                     ]
                   }
                 ],
@@ -3235,7 +3239,19 @@
                 "https://add.casuconsulto.click/api/status"
               ]
             }
-          }
+          },
+          "wiring": [
+            {
+              "from": "player/player@prod",
+              "to": "retention-pond/retention-pond@prod",
+              "via": "ADD_SERVICE_URL=https://add.casuconsulto.click (prod->prod)"
+            },
+            {
+              "from": "player/player@preview",
+              "to": "retention-pond/retention-pond@prod",
+              "via": "ADD_SERVICE_URL=https://add.casuconsulto.click (mixed-environment, explicit: preview player queues into prod pond, as before; no preview pond environment)"
+            }
+          ]
         }
       ]
     },
