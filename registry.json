@@ -8,6 +8,58 @@
     "vocabulary": "project pieces = components; the pool = shared services"
   },
   "projects": {
+    "ntfy": {
+      "label": "ntfy",
+      "source_dir": "/home/hatch/workspace/casu-ntfy",
+      "notes": "ntfy self-hosted push (oz 2027-01-01): upstream binary v2.41.0 systemd ntfy.service ec2 127.0.0.1:2586, caddy canonical vhost ->2586, auth deny-all, topics doctor-red/deploy/blocked-on-oz/queue-done, publish via casu notify, secrets /home/ubuntu/ntfy/secrets.env mode600 box-only. channels dev/preview/prod inherent; canonical live as service per oz build call, dev/preview placeholder tenants.",
+      "components": [
+        {
+          "name": "ntfy",
+          "kind": "service",
+          "source_dir": "/home/hatch/workspace/casu-ntfy",
+          "environments": {
+            "prod": {
+              "host": "ntfy.casuconsulto.click",
+              "declared_only": true,
+              "tenancy": "resident",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/prod/ntfy"
+              },
+              "verify_urls": [
+                "https://ntfy.casuconsulto.click/v1/health"
+              ]
+            },
+            "preview": {
+              "host": "ntfy.preview.casuconsulto.click",
+              "label": "ntfy",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/preview/ntfy"
+              }
+            },
+            "dev": {
+              "host": "ntfy.dev.casuconsulto.click",
+              "label": "ntfy",
+              "mode": "generic",
+              "tenancy": "on-demand",
+              "placement": {
+                "pool": "shared-services",
+                "host": "ec2",
+                "dir": "/srv/dev/ntfy"
+              },
+              "verify_urls": [
+                "https://ntfy.dev.casuconsulto.click/"
+              ]
+            }
+          }
+        }
+      ]
+    },
     "host-router": {
       "label": "host-router",
       "source_dir": "~/workspace/deploy-budget",
