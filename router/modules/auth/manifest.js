@@ -24,6 +24,8 @@ export default {
     '/token', '/userinfo', '/introspect', '/revoke', '/logout',
     '/invite', '/forgot', '/reset', '/verify-email',
     '/healthz', '/jwks.json', '/og.png',
+    '/api/mint/token', '/api/mint/client', '/api/mint/grant',
+    '/api/mint/list', '/api/mint/revoke',
     '/.well-known/openid-configuration'],
   operations: [
     {

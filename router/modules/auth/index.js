@@ -19,6 +19,7 @@ import { CLIENT_DEFS } from './clients.js';
 import { NEVER_EXPIRES, deleteClient, giveGrant, knownScopes,
   listApiTokens, listClients, mintApiToken, mintClient,
   revokeApiToken, revokeGrant, updateClient } from './mint.js';
+import { ensureTacitus, handleMintApi } from './mint-api.js';
 import { approvePairing, checkin, ensureDeviceTables,
   listDevices, refresh as deviceRefresh, registerDevice,
   revokeDevice, sendGrant, deviceById } from './device.js';
@@ -86,6 +87,7 @@ function context(ctx) {
     readTokenHash: vars.AUTH_READ_TOKEN
       ? sha256hex(vars.AUTH_READ_TOKEN) : null };
   ensureBootstrap(cached);
+  ensureTacitus(db, secretDir);
   return cached;
 }
 function seedDeclaredClients(db, vars) {
@@ -1255,6 +1257,16 @@ all sessions are revoked when it lands.</p>`));
         return json(200, { ok: true });
       }
       return json(404, { error: 'not found' });
+    }
+    // tacitus minter api (oz 2027-01-02): bearer auth:mint
+    if (p.startsWith('/api/mint/')) {
+      ensureTacitus(db, c.secretDir);
+      const sub = p.slice('/api/mint/'.length);
+      const body = req.method === 'POST'
+        ? await readJson(req) : null;
+      const out = handleMintApi(db, accessTokenRow(c, req),
+        req.method, sub, body || {});
+      return json(out.status, out.body);
     }
     // admin read api (casu verb; read token or admin session)
     if (p === '/api/admin/sessions' || p === '/api/admin/grants') {
