@@ -10720,6 +10720,18 @@
                     "generate_if_absent": true
                   },
                   {
+                    "local": "~/.config/casu/CASU_COMPONENTS_TOKEN",
+                    "env_var": "CASU_COMPONENTS_TOKEN",
+                    "required": true,
+                    "generate_if_absent": true
+                  },
+                  {
+                    "local": "~/.config/casu/CASU_COMPONENTS_SIGNING_SECRET",
+                    "env_var": "CASU_COMPONENTS_SIGNING_SECRET",
+                    "required": true,
+                    "generate_if_absent": true
+                  },
+                  {
                     "local": "~/.config/casu/CASU_SCRIPTABLE_SOBER_SINCE",
                     "env_var": "CASU_SCRIPTABLE_SOBER_SINCE",
                     "required": true
@@ -10914,6 +10926,18 @@
                   {
                     "local": "~/.config/casu/CASU_SCRIPTABLE_ADMIN_TOKEN",
                     "env_var": "CASU_SCRIPTABLE_ADMIN_TOKEN",
+                    "required": true,
+                    "generate_if_absent": true
+                  },
+                  {
+                    "local": "~/.config/casu/CASU_COMPONENTS_TOKEN",
+                    "env_var": "CASU_COMPONENTS_TOKEN",
+                    "required": true,
+                    "generate_if_absent": true
+                  },
+                  {
+                    "local": "~/.config/casu/CASU_COMPONENTS_SIGNING_SECRET",
+                    "env_var": "CASU_COMPONENTS_SIGNING_SECRET",
                     "required": true,
                     "generate_if_absent": true
                   },
