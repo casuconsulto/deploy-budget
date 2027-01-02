@@ -10689,6 +10689,11 @@
                     "local": "~/.config/dashboard-grammar/producer-token",
                     "env_var": "DASHBOARD_PRODUCER_TOKEN",
                     "required": true
+                  },
+                  {
+                    "local": "~/.config/cads/write-token",
+                    "env_var": "CASU_SCRIPTABLE_CADS_WRITE_TOKEN",
+                    "required": false
                   }
                 ],
                 "sync_sets": [
@@ -10881,6 +10886,11 @@
                     "local": "~/.config/dashboard-grammar/producer-token",
                     "env_var": "DASHBOARD_PRODUCER_TOKEN",
                     "required": true
+                  },
+                  {
+                    "local": "~/.config/cads/write-token",
+                    "env_var": "CASU_SCRIPTABLE_CADS_WRITE_TOKEN",
+                    "required": false
                   }
                 ],
                 "sync_sets": [
