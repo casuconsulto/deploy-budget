@@ -1495,5 +1495,50 @@ class CaddyHandleUpdateTest(unittest.TestCase):
             mod.apply_caddy(old, caddy)
 
 
+class StaleSourceGuard(unittest.TestCase):
+    """behind-upstream source refuses (corebump rollback race)."""
+
+    def test_behind_upstream_named_current_passes(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "deploy_mod", DRIVER)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        env = dict(os.environ, GIT_AUTHOR_NAME="t",
+                   GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+                   GIT_COMMITTER_EMAIL="t@t")
+
+        def git(cwd, *argv):
+            subprocess.run(["git", "-C", str(cwd), *argv],
+                           check=True, capture_output=True,
+                           text=True, env=env)
+
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            origin, work, other = (td / "origin.git", td / "work",
+                                   td / "other")
+            subprocess.run(["git", "init", "--bare", "-b", "main",
+                            str(origin)], check=True,
+                           capture_output=True)
+            subprocess.run(["git", "clone", str(origin),
+                            str(work)], check=True,
+                           capture_output=True)
+            (work / "a").write_text("1")
+            git(work, "add", ".")
+            git(work, "commit", "-m", "one")
+            git(work, "push", "origin", "main")
+            self.assertIsNone(mod.stale_source_error(str(work)))
+            subprocess.run(["git", "clone", str(origin),
+                            str(other)], check=True,
+                           capture_output=True)
+            (other / "a").write_text("2")
+            git(other, "add", ".")
+            git(other, "commit", "-m", "two")
+            git(other, "push", "origin", "main")
+            err = mod.stale_source_error(str(work))
+            self.assertIn("1 commit(s) behind", err)
+            self.assertIn("--allow-stale", err)
+
+
 if __name__ == "__main__":
     unittest.main()

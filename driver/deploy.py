@@ -1160,6 +1160,49 @@ def git_commit(source_dir):
         return None
 
 
+def stale_source_error(source_dir):
+    """refuse shipping a checkout behind its upstream: concurrent
+    workers push, then a deploy from the dirty/behind registry
+    tree silently rolls the live channel back (corebump dev
+    729b169 over d899890, 2027-01-01). returns error text or
+    None. non-git / no-upstream sources pass; fetch failure
+    passes with the local upstream ref as evidence."""
+    if not source_dir or not Path(source_dir).expanduser().is_dir():
+        return None
+    src = str(Path(source_dir).expanduser())
+
+    def git(*argv, timeout=10):
+        try:
+            proc = subprocess.run(["git", "-C", src, *argv],
+                                  capture_output=True, text=True,
+                                  timeout=timeout)
+            return proc.returncode, proc.stdout.strip()
+        except (OSError, subprocess.TimeoutExpired):
+            return 1, ""
+
+    rc, upstream = git("rev-parse", "--abbrev-ref",
+                       "--symbolic-full-name", "@{upstream}")
+    if rc or not upstream:
+        # detached clean worktrees (the sanctioned deploy shape)
+        # have no upstream; compare against origin/main instead
+        rc, _ = git("rev-parse", "--verify", "--quiet",
+                    "origin/main")
+        if rc:
+            return None
+        upstream = "origin/main"
+    git("fetch", "--quiet", "origin", timeout=30)
+    rc, behind = git("rev-list", "--count", f"HEAD..{upstream}")
+    if rc or not behind.isdigit() or int(behind) == 0:
+        return None
+    _, head = git("rev-parse", "--short", "HEAD")
+    _, up = git("rev-parse", "--short", upstream)
+    return (f"stale source: {src} HEAD {head} is {behind} "
+            f"commit(s) behind {upstream} {up}; deploying it "
+            f"would roll the channel back. pull/rebase, deploy "
+            f"a clean worktree at {upstream} via --source, or "
+            f"--allow-stale for a deliberate rollback")
+
+
 def parse_token_text(text):
     if not text:
         return None
@@ -2702,6 +2745,13 @@ def build_parser():
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--shadow", action="store_true", help="record + report, never block (default)")
     mode.add_argument("--gate", action="store_true", help="block on needs_borrow/hard_gated/api-down")
+    p.add_argument("--source",
+                   help="source dir override (clean worktree); "
+                        "registry source_dir otherwise. staging "
+                        "and token commit read from here")
+    p.add_argument("--allow-stale", action="store_true",
+                   help="deploy even though source HEAD is behind "
+                        "its upstream (deliberate rollback only)")
     p.add_argument("--registry", default=os.environ.get(
         "DEPLOY_BUDGET_REGISTRY",
         str(Path(__file__).resolve().parent.parent / "registry.json")),
@@ -2816,6 +2866,17 @@ def main(argv=None):
             raise UsageError(f"unknown project {args.project!r}; registry has "
                              f"{len(registry)} projects: {', '.join(sorted(registry))}")
         args.project, entry, comp, addr_env = resolved
+        if args.source:
+            entry = dict(entry, source_dir=args.source)
+            comp = dict(comp, source_dir=args.source)
+            result["source_override"] = args.source
+        stale = stale_source_error(
+            comp.get("source_dir") or entry.get("source_dir"))
+        if stale and not args.allow_stale and not args.dry_run:
+            raise UsageError(stale)
+        if stale:
+            result["warnings"].append(
+                stale + " (proceeding: allow-stale/dry-run)")
         result.update(project=args.project, component=comp.get("name"),
                       address=f"{args.project}/{comp.get('name')}"
                               + (f"@{addr_env}" if addr_env else ""))
