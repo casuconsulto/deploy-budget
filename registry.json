@@ -10684,6 +10684,11 @@
                   {
                     "local": "~/.config/casu/CASU_SCRIPTABLE_NICOTINE_NOTE_LABEL",
                     "env_var": "CASU_SCRIPTABLE_NICOTINE_NOTE_LABEL"
+                  },
+                  {
+                    "local": "~/.config/dashboard-grammar/producer-token",
+                    "env_var": "DASHBOARD_PRODUCER_TOKEN",
+                    "required": true
                   }
                 ],
                 "sync_sets": [
@@ -10871,6 +10876,11 @@
                   {
                     "local": "~/.config/casu/CASU_SCRIPTABLE_NICOTINE_NOTE_LABEL",
                     "env_var": "CASU_SCRIPTABLE_NICOTINE_NOTE_LABEL"
+                  },
+                  {
+                    "local": "~/.config/dashboard-grammar/producer-token",
+                    "env_var": "DASHBOARD_PRODUCER_TOKEN",
+                    "required": true
                   }
                 ],
                 "sync_sets": [
