@@ -347,6 +347,34 @@ describe('unified auth slice 1', () => {
     r = await handler(req('/introspect', form(clientForm)), ctx);
     expect((await r.json()).active).toBe(false);
   });
+  test('device token introspects cross-client, oauth stays bound', async () => {
+    // regression 2027-01-01: device access tokens carry
+    // client_id casu-deck; tunes/hardchats introspect as
+    // themselves and got active:false, so a paired deck's
+    // daemon poll 401d forever ("token expired").
+    const { Database } = await import('bun:sqlite');
+    const db = new Database(path.join(dir, 'data', 'auth.db'));
+    const now = Math.floor(Date.now() / 1000);
+    const seed = (token, clientId) => db.prepare(
+      `insert into access_tokens (token_hash, principal_id,
+       client_id, scope, created_at, expires_at)
+       values (?,?,?,?,?,?)`).run(
+      crypto.createHash('sha256').update(token).digest('hex'),
+      'pr-device-test', clientId,
+      'tunes:command:send', now, now + 900);
+    seed('device-token-test', 'casu-deck');
+    seed('other-client-token-test', 'some-other-client');
+    db.close();
+    const asAdmin = (token) => handler(req('/introspect', form({
+      token, client_id: 'estate-admin',
+      client_secret: 'test-estate-admin-secret' })), ctx);
+    let r = await asAdmin('device-token-test');
+    const body = await r.json();
+    expect(body.active).toBe(true);
+    expect(body.scope).toBe('tunes:command:send');
+    r = await asAdmin('other-client-token-test');
+    expect((await r.json()).active).toBe(false);
+  });
   test('scope matrix', () => {
     expect(scopeAllowed(['*:*'], 'estate:store:write')).toBe(true);
     expect(scopeAllowed(['profile:read'], 'estate:store:read'))

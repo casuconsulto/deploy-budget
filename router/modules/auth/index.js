@@ -850,7 +850,16 @@ all sessions are revoked when it lands.</p>`));
       const client = clientAuth(c, req, form);
       if (!client) return json(401, { error: 'invalid_client' });
       const row = accessTokenRow(c, null, form.token);
-      if (!row || row.client_id !== client.client_id)
+      // device tokens (client casu-deck) are presented to
+      // resource servers (tunes, hardchats) that introspect as
+      // themselves; client-binding them made every device
+      // bearer inactive at the resource (2027-01-01: paired
+      // deck, daemon poll 401 forever). any authenticated
+      // client may introspect a device token it was presented;
+      // scope check stays at the resource. oauth tokens stay
+      // bound to their issuing client.
+      if (!row || (row.client_id !== client.client_id
+          && row.client_id !== 'casu-deck'))
         return json(200, { active: false });
       return json(200, { active: true, sub: row.principal_id,
         client_id: row.client_id, scope: row.scope,
