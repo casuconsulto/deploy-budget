@@ -518,7 +518,8 @@ function createServer(label, srvRoot = "/srv", opts = {}) {
       // onboarding, content only at promotion. root serves the
       // honest placeholder; other paths stay 404.
       if (!commitSel.ref && env === "prod" &&
-          rel === "/index.html") {
+          (rel === "/index.html" ||
+           url.pathname.startsWith("/play/"))) {
         res.writeHead(200, { ...headers,
           "content-type": "text/html; charset=utf-8",
           "x-placeholder": "not-promoted" });
