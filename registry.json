@@ -9016,7 +9016,7 @@
     "cads": {
       "label": "cads",
       "source_dir": "~/workspace/cads-api",
-      "notes": "the battery (dec 14, 2026): stdlib python + sqlite ec2 :8006, /cads on api router. onboarded to the driver dec 14 for the battery build (spec named registry bootstrap as prerequisite); preview instance is the separate cads-preview entry (ec2 :8026, empty store). box data/ never in a sync set; db migration additive in app connect(). deploy.sh in repo retired by this manifest. [dec 21 2026: cads-preview merged in — preview is an environment (preview_service), not a separate property.] [wave3b 2026-12-25: canonical /cads + cads.preview host flipped to lazy-python-host tenant via host-router (env forced prod/preview resp., preview root manifest + unknown-path 404 preserved in caddy); cads+cads-preview units stopped+disabled, rollback caddy backup wave3b-cads + enable units.] [js port 2026-12-31: cads/cads@prod resident bun unit :8006, cads/cads@preview on-demand socket-activated bun tenant :8026 idle-exit 10m, same ec2 host/dirs/dbs/env; caddy direct to bun units, lazy-python-host cads tenant removed; rollback caddy/unit/python-tenant backups on box + python in git history.]",
+      "notes": "the battery (dec 14, 2026): stdlib python + sqlite ec2 :8006, /cads on api router. onboarded to the driver dec 14 for the battery build (spec named registry bootstrap as prerequisite); preview instance is the separate cads-preview entry (ec2 :8026, empty store). box data/ never in a sync set; db migration additive in app connect(). deploy.sh in repo retired by this manifest. [dec 21 2026: cads-preview merged in — preview is an environment (preview_service), not a separate property.] [wave3b 2026-12-25: canonical /cads + cads.preview host flipped to lazy-python-host tenant via host-router (env forced prod/preview resp., preview root manifest + unknown-path 404 preserved in caddy); cads+cads-preview units stopped+disabled, rollback caddy backup wave3b-cads + enable units.] [js port 2026-12-31: cads/cads@prod resident bun unit :8006, cads/cads@preview on-demand socket-activated bun tenant :8026 idle-exit 10m, same ec2 host/dirs/dbs/env; caddy direct to bun units, lazy-python-host cads tenant removed; rollback caddy/unit/python-tenant backups on box + python in git history.] [2027-01-02 reconcile: prod materialized at /srv/casu/cads/app (casu user, unit cads active, /cads/health 200, env /srv/casu/cads/secrets/cads.env); /home/ubuntu/cads gone. registry desired was stale (ec2/cads/cads@prod dir-missing divergence) — updated placement/remote_dir/unit to actual. driver write into casu-owned tree/secrets not yet proven.]",
       "components": [
         {
           "name": "cads",
@@ -9035,13 +9035,13 @@
                 "pool": "shared-services",
                 "host": "ec2",
                 "unit": "cads",
-                "dir": "/home/ubuntu/cads"
+                "dir": "/srv/casu/cads/app"
               },
               "tenancy": "resident",
               "service": {
                 "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
-                "remote_dir": "/home/ubuntu/cads",
+                "remote_dir": "/srv/casu/cads/app",
                 "mkdirs": [
                   "data"
                 ],
@@ -9094,19 +9094,19 @@
                 "unit": {
                   "name": "cads",
                   "description": "CADS/PEMS api (oz's recovery measurements) - cads/cads@prod, bun",
-                  "user": "ubuntu",
-                  "working_directory": "/home/ubuntu/cads",
+                  "user": "casu",
+                  "working_directory": "/srv/casu/cads/app",
                   "exec_start": [
-                    "/home/ubuntu/.bun/bin/bun",
-                    "/home/ubuntu/cads/app.js"
+                    "/usr/local/bin/bun",
+                    "/srv/casu/cads/app/app.js"
                   ],
                   "restart": "always",
                   "restart_sec": 5,
                   "environment": {
                     "CADS_PORT": "8006",
-                    "CADS_DB": "/home/ubuntu/cads/data/cads.db"
+                    "CADS_DB": "/srv/casu/cads/app/data/cads.db"
                   },
-                  "environment_file": "/home/ubuntu/cads/.env",
+                  "environment_file": "/srv/casu/cads/secrets/cads.env",
                   "memory_high_mb": 64,
                   "memory_max_mb": 128,
                   "sudo": true
@@ -13221,7 +13221,7 @@
     "vault": {
       "label": "vault",
       "source_dir": "~/workspace/vault",
-      "notes": "vault ciphertext-only secret store (oz yes dec 23 2026); preview/dev first, canonical flip oz call; sqlite on box outside dist; agent proposals versioned, accept oz-session only; frontend p-<id> load named gap; canonical flip oz authorized dec 23 2026: service unit vault :8143 /srv/projects/vault, db+identity seeded from dev so requests/pins survive, same agent token/secret env files as dev; dns A vault landed same night via casu dns ensure-host; casu client default + infra tenant CASU_VAULT_URL point canonical; dev channel retired dec 23 2026: unit dev-vault stopped+disabled on box, dev manifest fields removed, clients (casu default, casu-mcp module default+env migration, infra tenant CASU_VAULT_URL, vault server public-base default) all canonical; /srv/dev/vault left on box as cold history, caddy dev block left routing to dead :8142 (502) pending dns/caddy cleanup [wave4 2026-12-25: ec2 own unit cap12 (MemoryHigh12/Max24), partition proof failed as-is -> plan fallback; db+identity migrated mode600 hash-verified, dns vault A -> ec2, cloudzy unit stopped+disabled rollback.] | unified auth slice 2: client vault scopes vault:requests:read vault:requests:accept vault:audit:read; passcode door removed, oz-session no longer accepted | js port 2026-12-31 (oz python->js, prod-direct): bun component server/app.js+oidc_auth.js, parity routes/auth/cookies/status/sqlite/env; crypto parity proof synthetic py-fixture->js->py rollback 26 checks (existing ciphertext decrypts, identity pubkey unchanged, manifest der sig verifies webcrypto+openssl, session file + pending cookie cross-version); db/identity.pem/oidc-sessions.json untouched on box; python app.py/oidc_auth.py kept beside js on box as rollback (unit re-render restores); bun rss ~30mb idle so caps 12/24 -> 48/96; prod resident (auth boundary, own unit), preview environment generic static assets only, no vault-preview peer entry to fold; vault@prod ec2, nothing canonical cloudzy.",
+      "notes": "vault ciphertext-only secret store (oz yes dec 23 2026); preview/dev first, canonical flip oz call; sqlite on box outside dist; agent proposals versioned, accept oz-session only; frontend p-<id> load named gap; canonical flip oz authorized dec 23 2026: service unit vault :8143 /srv/projects/vault, db+identity seeded from dev so requests/pins survive, same agent token/secret env files as dev; dns A vault landed same night via casu dns ensure-host; casu client default + infra tenant CASU_VAULT_URL point canonical; dev channel retired dec 23 2026: unit dev-vault stopped+disabled on box, dev manifest fields removed, clients (casu default, casu-mcp module default+env migration, infra tenant CASU_VAULT_URL, vault server public-base default) all canonical; /srv/dev/vault left on box as cold history, caddy dev block left routing to dead :8142 (502) pending dns/caddy cleanup [wave4 2026-12-25: ec2 own unit cap12 (MemoryHigh12/Max24), partition proof failed as-is -> plan fallback; db+identity migrated mode600 hash-verified, dns vault A -> ec2, cloudzy unit stopped+disabled rollback.] | unified auth slice 2: client vault scopes vault:requests:read vault:requests:accept vault:audit:read; passcode door removed, oz-session no longer accepted | js port 2026-12-31 (oz python->js, prod-direct): bun component server/app.js+oidc_auth.js, parity routes/auth/cookies/status/sqlite/env; crypto parity proof synthetic py-fixture->js->py rollback 26 checks (existing ciphertext decrypts, identity pubkey unchanged, manifest der sig verifies webcrypto+openssl, session file + pending cookie cross-version); db/identity.pem/oidc-sessions.json untouched on box; python app.py/oidc_auth.py kept beside js on box as rollback (unit re-render restores); bun rss ~30mb idle so caps 12/24 -> 48/96; prod resident (auth boundary, own unit), preview environment generic static assets only, no vault-preview peer entry to fold; vault@prod ec2, nothing canonical cloudzy. [2027-01-02 reconcile: prod materialized at /srv/casu/vault/app (casu user, unit vault active, /healthz 200, env /srv/casu/vault/secrets/vault.env, db in app/); /home/ubuntu/vault gone. registry desired was stale (ec2/vault/vault@prod dir-missing divergence) — updated placement/remote_dir/unit to actual. driver write into casu-owned 0700 tree/secrets not yet proven.]",
       "components": [
         {
           "name": "vault",
@@ -13251,14 +13251,14 @@
                 "pool": "dedicated",
                 "host": "ec2",
                 "unit": "vault",
-                "dir": "/home/ubuntu/vault",
+                "dir": "/srv/casu/vault/app",
                 "earned": "auth boundary secret store; shared-host partition proof failed, own unit per plan"
               },
               "tenancy": "resident",
               "service": {
                 "ssh_host": "ubuntu@44.217.154.1",
                 "ssh_key": "/home/hatch/.ssh/bouncer-aws.pem",
-                "remote_dir": "/home/ubuntu/vault",
+                "remote_dir": "/srv/casu/vault/app",
                 "mkdirs": [
                   "dist"
                 ],
@@ -13308,23 +13308,23 @@
                 "unit": {
                   "name": "vault",
                   "description": "vault ciphertext-only secret store",
-                  "user": "ubuntu",
-                  "working_directory": "/home/ubuntu/vault",
+                  "user": "casu",
+                  "working_directory": "/srv/casu/vault/app",
                   "exec_start": [
-                    "/home/ubuntu/.bun/bin/bun",
-                    "/home/ubuntu/vault/app.js",
+                    "/usr/local/bin/bun",
+                    "/srv/casu/vault/app/app.js",
                     "--root",
-                    "/home/ubuntu/vault/dist",
+                    "/srv/casu/vault/app/dist",
                     "--port",
                     "8143",
                     "--db",
-                    "/home/ubuntu/vault/vault.db",
+                    "/srv/casu/vault/app/vault.db",
                     "--env",
-                    "/home/ubuntu/vault/.env"
+                    "/srv/casu/vault/secrets/vault.env"
                   ],
                   "restart": "on-failure",
                   "restart_sec": 3,
-                  "environment_file": "/home/ubuntu/vault/.env",
+                  "environment_file": "/srv/casu/vault/secrets/vault.env",
                   "environment": [
                     "VAULT_CHANNEL=prod",
                     "VAULT_PUBLIC_BASE=https://vault.casuconsulto.click"
