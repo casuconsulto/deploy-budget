@@ -9550,7 +9550,7 @@
     "hardchats-relay": {
       "label": "hardchats",
       "source_dir": "~/workspace/hardchats",
-      "notes": "bouncer api relay on ec2 api host (dec 16 2026 vercel exit): cloudzy caddy proxies hardchats + hub /api/bouncer* here; relay/server.js dispatches api/bouncer/router.js, kv.json + relay.env on box never in sync set, no env assembly (relay.env untouched). passkey routes dec 17 (129bafc) ship via this entry; token served by relay at /api/bouncer/.deploy-token. relay/deploy.sh legacy harness-topology script, not the deploy path. wave4 slice A cap25 applied 2026-12-25: drop-in MemoryHigh25/Max80/SwapMax48 + NODE_OPTIONS max-old-space16; fresh foot34, capped pss26.5. rollback remove drop-in + daemon-reload + restart.",
+      "notes": "bouncer api relay on ec2 api host (dec 16 2026 vercel exit): cloudzy caddy proxies hardchats + hub /api/bouncer* here; relay/server.js dispatches api/bouncer/router.js, kv.json + relay.env on box never in sync set, no env assembly (relay.env untouched). passkey routes dec 17 (129bafc) ship via this entry; token served by relay at /api/bouncer/.deploy-token. relay/deploy.sh legacy harness-topology script, not the deploy path. wave4 slice A cap25 applied 2026-12-25: drop-in MemoryHigh25/Max80/SwapMax48 + NODE_OPTIONS max-old-space16; fresh foot34, capped pss26.5. 2027-01-01 cap25/heap16 oom crash loop (102 restarts, live heap 15.5mb vs 17.2mb limit) -> cap48: MemoryHigh48/Max80/SwapMax48 + max-old-space40, drop-in source wave4-a/caps/hardchats-relay.conf. rollback restore heap16/High25 + daemon-reload + restart.",
       "components": [
         {
           "name": "hardchats-relay",
@@ -9561,7 +9561,7 @@
             "mode": "always-on",
             "evidence": "websocket relay, connections held; foot 70",
             "reason": "websocket relay, connections held; foot 70",
-            "cap_mb": 25
+            "cap_mb": 48
           },
           "nominal_hosts": {
             "preview": "hardchats.preview.casuconsulto.click"
