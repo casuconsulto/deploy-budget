@@ -43,7 +43,7 @@ const cfg = { preview_root: process.env.ROUTER_PREVIEW_ROOT || '/srv/preview',
       // keys would fork on it).
       timeouts:{ aohell:240, ransom:120 }, strip_env_query:['aohell'] },
     { prefix:'/lazy-node', upstream:'http://127.0.0.1:8147',
-      tenants:['rng','dashboard','hub','themes','music','daily','player'],
+      tenants:['rng','dashboard','hub','themes','music','daily','player','wall'], // wall: tacitus shared wall, registered closed wakeup #549
       // wave 3b player flip: radio.mp3 is a long-lived stream
       // from the pinned player tenant; router passes it through
       // chunked with no post-header timeout.

@@ -181,6 +181,30 @@
     }
    },
    "strip_prefix": "/themes"
+  },
+  "wall": {
+   "cap_mb": 12,
+   "envs": {
+    "preview": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/wall/preview",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/wall/preview/.env",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/wall/preview",
+     "vars": {
+      "WALL_STORE": "{data_dir}/store.json"
+     }
+    },
+    "prod": {
+     "data_dir": "/home/ubuntu/lazy-node-host/data/wall/prod",
+     "env_file": "/home/ubuntu/lazy-node-host/secrets/wall/prod/.env",
+     "secret_dir": "/home/ubuntu/lazy-node-host/secrets/wall/prod",
+     "vars": {
+      "WALL_STORE": "{data_dir}/store.json"
+     }
+    }
+   },
+   "module": "/home/ubuntu/lazy-node-host/tenants/wall/tenant.cjs",
+   "strip_prefix": "/wall",
+   "tenant_dir": "/home/ubuntu/lazy-node-host/tenants/wall"
   }
  },
  "token_file": "/home/ubuntu/lazy-node-host/.deploy-token"

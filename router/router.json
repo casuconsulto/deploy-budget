@@ -104,7 +104,8 @@
     "themes",
     "music",
     "daily",
-    "player"
+    "player",
+    "wall"
    ],
    "streaming_paths": [
     "/player/radio.mp3"
