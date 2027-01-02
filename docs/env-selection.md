@@ -76,3 +76,27 @@ promotion: prod channel empty until oz calls channel=prod.
 doctor: web missing prod host/record = onboarding debt.
 corebump first instance: canonical record + tenant live
 2027-01-01, default placeholder, ?env=dev pill+exit.
+
+## arbitrary commit lazy serving (oz 2027-01-01 18:49 cst)
+
+one dist per channel on disk; git history is the archive.
+`?commit=<sha|branch>` reconstructs that commit on first
+request and serves it from a tenant cache
+(`/srv/commit-cache/<label>/<sha>/dist`); a cookie
+(`casu-commit-<label>`) keeps the visitor on the ref,
+branches re-resolve (60s memo) so they track new commits.
+the pill names the commit (`commit <sha7>` or
+`branch@<sha7>`) and its tap (`?commit=clear&env=clear`)
+exits to the default channel. no commit param/cookie =
+channel serving exactly as before, prod default unchanged.
+
+only properties allowlisted in
+`/srv/env-router/commit-serving.json` (operator-written:
+repo, build argv, output file or dist dir, cache caps) can
+be commit-served — corebump first. refs are validated
+(sha or tight branch charset) and reach git only as argv
+behind `refs/heads/`/`^{commit}`; build runs execFile argv
+from config only, scrubbed env, prlimit cpu/file-size caps,
+hard timeout, extracted-tree cwd. cache LRU-evicted by
+entry count (20) and bytes (512mb) per property; concurrent
+builds of one sha dedupe, max two builds at once.

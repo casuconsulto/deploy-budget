@@ -1,0 +1,1 @@
+{"properties":{"corebump":{"build":["node","tools/bundle.mjs"],"maxCacheBytes":536870912,"maxCacheEntries":20,"output":"dist/corebump.html","repo":"https://github.com/casuconsulto/corebump.git"}}}

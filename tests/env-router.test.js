@@ -98,3 +98,89 @@ test("placeholder tenant + multi-property host routing", async () => {
     assert.match(await r.text(), /beta/);
   } finally { server.close(); }
 });
+
+// arbitrary commit lazy serving (oz 2027-01-01 18:49 cst):
+// ?commit=<sha|branch> reconstructs + caches, cookie sticks,
+// pill names commit and exits to default, allowlist + ref
+// validation refuse everything else, prod default unchanged.
+test("commit serving: two commits, branch, cookie, clear, refusals", async () => {
+  const { execFileSync } = require("node:child_process");
+  const srv = fs.mkdtempSync(path.join(os.tmpdir(), "env-"));
+  const repo = path.join(srv, "repo");
+  fs.mkdirSync(repo, { recursive: true });
+  const git = (...a) => execFileSync("git", a,
+    { cwd: repo, encoding: "utf8" }).trim();
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "t@t"); git("config", "user.name", "t");
+  fs.mkdirSync(path.join(repo, "dist"));
+  fs.writeFileSync(path.join(repo, "dist", "index.html"),
+    "<html><body>build one</body></html>");
+  git("add", "-A"); git("commit", "-qm", "one");
+  const sha1 = git("rev-parse", "HEAD");
+  fs.writeFileSync(path.join(repo, "dist", "index.html"),
+    "<html><body>build two</body></html>");
+  git("add", "-A"); git("commit", "-qm", "two");
+  const sha2 = git("rev-parse", "HEAD");
+  // channel dists: prod default must stay untouched
+  const prod = path.join(srv, "prod", "w", "dist");
+  fs.mkdirSync(prod, { recursive: true });
+  fs.writeFileSync(path.join(prod, "index.html"),
+    "<html><body>prod channel</body></html>");
+  const cfg = path.join(srv, "commit-serving.json");
+  fs.writeFileSync(cfg, JSON.stringify({ properties: { w: {
+    repo, distDir: "dist", maxCacheEntries: 2 } } }));
+  const server = createServer("w", srv,
+    { commitConfig: cfg, commitCache: path.join(srv, "cache") });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    let r = await fetch(base + "/");
+    assert.match(await r.text(), /prod channel/);
+    r = await fetch(`${base}/?commit=${sha1}`);
+    let html = await r.text();
+    assert.match(html, /build one/);
+    assert.match(html, new RegExp(`commit ${sha1.slice(0, 7)}`));
+    assert.match(html, /tap for default/);
+    assert.equal(r.headers.get("x-served-from"), "commit");
+    assert.equal(r.headers.get("x-commit"), sha1);
+    assert.match(r.headers.get("set-cookie"), /casu-commit-w=/);
+    r = await fetch(`${base}/?commit=${sha2.slice(0, 7)}`);
+    assert.match(await r.text(), /build two/);
+    // cookie sticks across requests
+    r = await fetch(base + "/",
+      { headers: { cookie: `casu-commit-w=${sha1}` } });
+    assert.match(await r.text(), /build one/);
+    // branch resolves to head
+    r = await fetch(`${base}/?commit=main`);
+    html = await r.text();
+    assert.match(html, /build two/);
+    assert.match(html, new RegExp(`main@${sha2.slice(0, 7)}`));
+    // clear exits to prod default
+    r = await fetch(`${base}/?commit=clear&env=clear`,
+      { headers: { cookie: `casu-commit-w=${sha1}` } });
+    assert.match(await r.text(), /prod channel/);
+    assert.match(r.headers.get("set-cookie"),
+      /casu-commit-w=; Path=\/; Max-Age=0/);
+    // refusals: bad ref, unknown sha, traversal-shaped ref
+    r = await fetch(`${base}/?commit=${encodeURIComponent("../etc")}`);
+    assert.equal(r.status, 400);
+    r = await fetch(`${base}/?commit=${"0".repeat(40)}`);
+    assert.equal(r.status, 404);
+    r = await fetch(`${base}/?commit=${encodeURIComponent("-upload-pack=touch")}`);
+    assert.equal(r.status, 400);
+  } finally { server.close(); }
+});
+
+test("commit serving: non-allowlisted property refused", async () => {
+  const srv = fs.mkdtempSync(path.join(os.tmpdir(), "env-"));
+  const server = createServer("nope", srv,
+    { commitConfig: path.join(srv, "absent.json"),
+      commitCache: path.join(srv, "cache") });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  try {
+    const r = await fetch(
+      `http://127.0.0.1:${server.address().port}/?commit=abc1234`);
+    assert.equal(r.status, 404);
+    assert.match(await r.text(), /not allowlisted/);
+  } finally { server.close(); }
+});
