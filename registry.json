@@ -10778,6 +10778,7 @@
                       "src/registry.js",
                       "src/scriptable.js",
                       "src/typed-reads.js",
+                      "src/component-service.js",
                       "src/components.js"
                     ],
                     "dst": "src"
@@ -10988,6 +10989,7 @@
                       "src/registry.js",
                       "src/scriptable.js",
                       "src/typed-reads.js",
+                      "src/component-service.js",
                       "src/components.js"
                     ],
                     "dst": "src"
