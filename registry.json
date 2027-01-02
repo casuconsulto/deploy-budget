@@ -10789,6 +10789,34 @@
                       "server/casu.service"
                     ],
                     "dst": ""
+                  },
+                  {
+                    "src": [
+                      "snapshots/transactions/"
+                    ],
+                    "dst": "snapshots/transactions",
+                    "delete": true
+                  },
+                  {
+                    "src": [
+                      "../specs/casu-progress/"
+                    ],
+                    "dst": "specs/casu-progress",
+                    "delete": true
+                  },
+                  {
+                    "src": [
+                      "../specs/casu-pythonista/"
+                    ],
+                    "dst": "specs/casu-pythonista",
+                    "delete": true
+                  },
+                  {
+                    "src": [
+                      "../specs/corebump/"
+                    ],
+                    "dst": "specs/corebump",
+                    "delete": true
                   }
                 ],
                 "unit_file": "casu.service",
@@ -11000,6 +11028,34 @@
                       "server/casu-preview.service"
                     ],
                     "dst": ""
+                  },
+                  {
+                    "src": [
+                      "snapshots/transactions/"
+                    ],
+                    "dst": "snapshots/transactions",
+                    "delete": true
+                  },
+                  {
+                    "src": [
+                      "../specs/casu-progress/"
+                    ],
+                    "dst": "specs/casu-progress",
+                    "delete": true
+                  },
+                  {
+                    "src": [
+                      "../specs/casu-pythonista/"
+                    ],
+                    "dst": "specs/casu-pythonista",
+                    "delete": true
+                  },
+                  {
+                    "src": [
+                      "../specs/corebump/"
+                    ],
+                    "dst": "specs/corebump",
+                    "delete": true
                   }
                 ],
                 "unit_file": "casu-preview.service",
