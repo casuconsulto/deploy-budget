@@ -16,9 +16,9 @@ import {
   scopesFor, sessionForToken, sha256hex,
 } from './store.js';
 import { CLIENT_DEFS } from './clients.js';
-import { NEVER_EXPIRES, deleteClient, giveGrant, listApiTokens,
-  listClients, mintApiToken, mintClient, revokeApiToken,
-  revokeGrant, updateClient } from './mint.js';
+import { NEVER_EXPIRES, deleteClient, giveGrant, knownScopes,
+  listApiTokens, listClients, mintApiToken, mintClient,
+  revokeApiToken, revokeGrant, updateClient } from './mint.js';
 import { approvePairing, checkin, ensureDeviceTables,
   listDevices, refresh as deviceRefresh, registerDevice,
   revokeDevice, sendGrant, deviceById } from './device.js';
@@ -208,7 +208,20 @@ td,th{border:1px solid var(--line);padding:.3rem .5rem;text-align:left}
 th{color:var(--accent)}
 .muted{color:var(--muted)}
 .err{border:1px solid var(--accent2);padding:.5rem;background:var(--panel)}
-code{color:var(--accent);word-break:break-all}</style></head>
+code{color:var(--accent);word-break:break-all}
+.scope-field{margin:.7rem 0}.scope-label{display:block;margin-bottom:.3rem}
+.scope-picker{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;
+border:1px solid var(--line);background:var(--panel);padding:.4rem;
+border-radius:2px}
+.scope-picker .chips{display:contents}
+.scope-picker .chip{display:inline-flex;align-items:center;gap:.45rem;
+width:auto;min-height:2.4rem;margin:0;padding:.35rem .6rem;
+border:1px solid var(--accent);color:var(--fg);border-radius:999px}
+.scope-picker .chip .x{font-weight:700;color:var(--accent2)}
+.scope-picker .chip:hover{background:var(--panel);color:var(--fg)}
+.scope-picker input[type=text]{flex:1 1 10rem;width:auto;min-height:2.4rem;
+border:0;background:transparent;padding:.35rem}
+.scope-msg{margin:.3rem 0 0;min-height:1.2em}</style></head>
 <body><header><strong>casuconsulto auth</strong></header>${body}</body></html>`;
 }
 const errPage = (status, msg) =>
@@ -557,9 +570,11 @@ ${c.db.prepare("select * from reset_requests where status = 'pending' order by c
 <input type="hidden" name="csrf" value="${csrf}">
 <label>role <select name="role"><option>member</option>
 <option>admin</option></select></label>
-<label>extra scopes (space separated)
-<input name="scopes" placeholder="estate:store:read"></label>
+${scopePicker('extra scopes',
+    { oidc: true, placeholder: 'estate:store:read' })}
 <button>create invite (7 days, single use)</button></form></details>
+<datalist id="known-scopes">${knownScopes(c.db, CLIENT_DEFS)
+    .map((s) => `<option value="${esc(s)}"></option>`).join('')}</datalist>
 ${mintSections(c, csrf, fresh, url, fmt)}` : ''}
 <form method="post" action="/logout">
 <input type="hidden" name="csrf" value="${csrf}">
@@ -584,8 +599,103 @@ const pkstepBtn=document.getElementById('pkstep');
 if(pkstepBtn)pkstepBtn.onclick=()=>
  ceremony('/api/passkey/stepup/options','/api/passkey/stepup/finish')
  .catch(e=>msg.textContent=String(e.message||e));
+${SCOPE_PICKER_JS}
 </script>`);
 }
+
+// scope chip picker (oz, 2027-01-02): autocomplete from known
+// scopes, enter/comma/pick appends a chip, chip x removes.
+// chips are the state: hidden field space-joined, server
+// parsing unchanged. free-typed new scopes allowed.
+function scopePicker(label, { initial = [], oidc = false,
+    required = false, placeholder = '' } = {}) {
+  const chips = initial.map((s) =>
+    `<button type="button" class="chip" data-chip="${esc(s)}"
+aria-label="remove scope ${esc(s)}">${esc(s)} <span class="x"
+aria-hidden="true">×</span></button>`).join('');
+  return `<div class="scope-field">
+<span class="scope-label">${esc(label)}</span>
+<div class="scope-picker" data-scope-picker data-oidc="${oidc ? '1' : ''}"
+data-required="${required ? '1' : ''}">
+<span class="chips" data-chips>${chips}</span>
+<input type="text" data-scope-input list="known-scopes"
+aria-label="${esc(label)}: type a scope, enter adds it"
+placeholder="${esc(placeholder)}">
+<input type="hidden" name="scopes" data-scope-value
+value="${esc(initial.join(' '))}">
+<noscript><input name="scopes" value="${esc(initial.join(' '))}"
+placeholder="${esc(placeholder)}"></noscript>
+</div>
+<p class="muted scope-msg" data-scope-msg aria-live="polite"></p>
+</div>`;
+}
+const SCOPE_PICKER_JS = `
+const SCOPE_RE=/^[a-z0-9][a-z0-9._-]*(:([a-z0-9][a-z0-9._-]*|\\*))+$/;
+const KNOWN=new Set([...document.querySelectorAll('#known-scopes option')]
+  .map(o=>o.value));
+document.querySelectorAll('[data-scope-picker]').forEach(picker=>{
+  const input=picker.querySelector('[data-scope-input]');
+  const hidden=picker.querySelector('[data-scope-value]');
+  const chipsEl=picker.querySelector('[data-chips]');
+  const msg=picker.parentElement.querySelector('[data-scope-msg]');
+  const oidc=picker.dataset.oidc==='1';
+  let scopes=hidden.value.split(/\\s+/).filter(Boolean);
+  const say=t=>{msg.textContent=t;};
+  function render(){
+    hidden.value=scopes.join(' ');
+    chipsEl.textContent='';
+    for(const s of scopes){
+      const b=document.createElement('button');
+      b.type='button';b.className='chip';b.dataset.chip=s;
+      b.setAttribute('aria-label','remove scope '+s);
+      b.textContent=s+' ';
+      const x=document.createElement('span');
+      x.className='x';x.setAttribute('aria-hidden','true');
+      x.textContent='×';b.appendChild(x);
+      b.onclick=()=>{scopes=scopes.filter(v=>v!==s);say('');render();
+        input.focus();};
+      chipsEl.appendChild(b);
+    }
+  }
+  function add(raw){
+    let ok=true;
+    for(const s of String(raw).split(/[\\s,]+/).filter(Boolean)){
+      if(s==='*:*'||s==='*'){say('wildcard scope refused: '+s);ok=false;continue;}
+      if(!(oidc&&(s==='openid'||s==='profile'))&&!SCOPE_RE.test(s)){
+        say('scope looks wrong: '+s);ok=false;continue;}
+      if(scopes.includes(s)){say('already added: '+s);continue;}
+      scopes.push(s);say('');
+    }
+    render();
+    return ok;
+  }
+  input.addEventListener('keydown',e=>{
+    if(e.key==='Enter'||e.key===','||e.key===' '){
+      if(!input.value.trim()){if(e.key==='Enter')e.preventDefault();return;}
+      e.preventDefault();
+      if(add(input.value))input.value='';
+    }else if(e.key==='Backspace'&&!input.value&&scopes.length){
+      scopes.pop();say('');render();
+    }
+  });
+  input.addEventListener('change',()=>{
+    const v=input.value.trim();
+    if(v&&KNOWN.has(v)&&add(v))input.value='';
+  });
+  input.addEventListener('paste',e=>{
+    const t=(e.clipboardData||window.clipboardData)?.getData('text')||'';
+    if(/[\\s,]/.test(t.trim())){e.preventDefault();
+      if(add(t))input.value='';}
+  });
+  const form=picker.closest('form');
+  if(form)form.addEventListener('submit',e=>{
+    if(input.value.trim()&&add(input.value))input.value='';
+    if(input.value.trim()){e.preventDefault();input.focus();return;}
+    if(picker.dataset.required==='1'&&!scopes.length){
+      e.preventDefault();say('at least one scope required');input.focus();}
+  });
+  render();
+});`;
 
 // mint mechanism admin sections (clients / api tokens /
 // grants). controls render only when step-up fresh; lists
@@ -618,8 +728,9 @@ function mintSections(c, csrf, fresh, url, fmt) {
 }</select></label>
 <label>redirect uris (space separated)
 <input name="redirect_uris" required value="${esc(redirects)}"></label>
-<label>allowed scopes (space separated)
-<input name="scopes" required value="${esc(scopes)}"></label>
+${scopePicker('allowed scopes', {
+        initial: JSON.parse(cl.allowed_scopes), oidc: true,
+        required: true, placeholder: 'openid profile thing:read' })}
 <button>save client</button></form>
 <form method="post" action="/account/clients/delete">${hidden}
 <input type="hidden" name="client_id" value="${esc(cl.client_id)}">
@@ -646,8 +757,8 @@ ${fresh ? `<form method="post" action="/account/clients/create">${hidden}
 </select></label>
 <label>redirect uris (space separated, https)
 <input name="redirect_uris" required placeholder="https://thing.casuconsulto.click/auth/callback"></label>
-<label>allowed scopes (space separated)
-<input name="scopes" required placeholder="openid profile thing:read"></label>
+${scopePicker('allowed scopes', { oidc: true, required: true,
+      placeholder: 'openid profile thing:read' })}
 <button>mint client</button></form>` : ''}</details>`;
 
   const tTotal = c.db.prepare(
@@ -672,8 +783,8 @@ ${fresh ? `<form method="post" action="/account/tokens/create">${hidden}
 <label>service principal name (reused if it exists)
 <input name="name" required placeholder="casu progress reporter"></label>
 <label>token label <input name="label" placeholder="vm reporter"></label>
-<label>scopes (space separated, enumerated, no *:*)
-<input name="scopes" required placeholder="progress:report"></label>
+${scopePicker('scopes (enumerated, no *:*)',
+      { required: true, placeholder: 'progress:report' })}
 <label>expiry days (blank = never)
 <input name="days" inputmode="numeric" placeholder="90"></label>
 <button>mint api token</button></form>` : ''}</details>`;
@@ -699,7 +810,8 @@ style="display:inline">${hidden}
 <td>${grantList || '<span class="muted">none</span>'}</td>
 <td>${fresh ? `<form method="post" action="/account/grants/give">${hidden}
 <input type="hidden" name="principal_id" value="${esc(pr.id)}">
-<label>scopes <input name="scopes" required placeholder="thing:read"></label>
+${scopePicker('scopes',
+        { required: true, placeholder: 'thing:read' })}
 <button>give scopes</button></form>` : ''}</td></tr>`;
   }).join('');
   const grants = `<details><summary>principals + grants (${pTotal})</summary>

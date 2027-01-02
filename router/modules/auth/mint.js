@@ -12,6 +12,33 @@ import {
 export const NEVER_EXPIRES = 4102444800; // 2100-01-01, display "never"
 const SCOPE_RE = /^[a-z0-9][a-z0-9._-]*(:([a-z0-9][a-z0-9._-]*|\*))+$/;
 
+// known scopes for chip-picker autocomplete (oz, 2027-01-02):
+// union of code-declared client scopes, db client scopes,
+// grant scopes, role scopes. *:* and bare * never offered.
+export function knownScopes(db, clientDefs = []) {
+  const out = new Set(['openid', 'profile']);
+  const add = (s) => {
+    if (typeof s === 'string' && s && s !== '*:*' && s !== '*')
+      out.add(s);
+  };
+  for (const def of clientDefs)
+    for (const s of def.allowed_scopes || []) add(s);
+  const addJson = (rows, key) => {
+    for (const row of rows) {
+      try {
+        for (const s of JSON.parse(row[key] || '[]')) add(s);
+      } catch { /* malformed row contributes nothing */ }
+    }
+  };
+  addJson(db.prepare('select allowed_scopes from clients').all(),
+    'allowed_scopes');
+  addJson(db.prepare('select scopes from roles').all(), 'scopes');
+  for (const row of db.prepare(
+    'select distinct scope from grants where scope is not null').all())
+    add(row.scope);
+  return [...out].sort();
+}
+
 export function parseScopes(input, { oidc = false } = {}) {
   const list = [...new Set(String(input || '')
     .split(/[\s,]+/).filter(Boolean))];

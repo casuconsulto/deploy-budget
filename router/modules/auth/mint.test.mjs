@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import handler from './index.js';
+import { knownScopes } from './mint.js';
+import { CLIENT_DEFS } from './clients.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'auth-mint-test-'));
 const ctx = {
@@ -59,6 +61,31 @@ describe('mint mechanism', () => {
     expect(body).toContain('mint client');
     expect(body).toContain('mint api token');
     expect(body).toContain('source=code');
+  });
+
+  test('scope chip picker: known scopes + markup', async () => {
+    const d = await db();
+    const known = knownScopes(d, CLIENT_DEFS);
+    d.close();
+    expect(known).toContain('openid');
+    expect(known).toContain('profile');
+    expect(known).toContain('profile:read'); // member role
+    expect(known).toContain('estate:store:read'); // code client
+    expect(known).not.toContain('*:*'); // admin role excluded
+    expect(known).not.toContain('*');
+    expect(known).toEqual([...known].sort());
+    const { body } = await account();
+    expect(body).toContain('data-scope-picker');
+    expect(body).toContain('list="known-scopes"');
+    expect(body).toContain('<datalist id="known-scopes">');
+    expect(body).toContain('<option value="estate:store:read">');
+    expect(body).not.toContain('<option value="*:*">');
+    expect(body).toContain('data-scope-value');
+    expect(body).toContain('name="scopes" data-scope-value');
+    // every mint surface got a picker: invite, client mint,
+    // token mint, grant give (>= 4)
+    expect(body.split('data-scope-picker').length - 1)
+      .toBeGreaterThanOrEqual(4);
   });
 
   test('mint public client, authorize flow works', async () => {
