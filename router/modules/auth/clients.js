@@ -46,7 +46,7 @@ export const CLIENT_DEFS = [
     client_id: 'harness', name: 'harness gate',
     secret_var: 'AUTH_CLIENT_HARNESS_SECRET',
     redirect_uris: ['https://harness.casuconsulto.click/auth/callback'],
-    allowed_scopes: ['profile', 'harness:shell:use', 'harness:approvals:write'],
+    allowed_scopes: ['profile', 'harness:shell:use', 'harness:approvals:write', 'harness:inference:use'],
     environment: 'prod',
   },
   {

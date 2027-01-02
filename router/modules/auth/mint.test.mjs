@@ -71,6 +71,7 @@ describe('mint mechanism', () => {
     expect(known).toContain('profile');
     expect(known).toContain('profile:read'); // member role
     expect(known).toContain('estate:store:read'); // code client
+    expect(known).toContain('harness:inference:use'); // 343 api keys
     expect(known).not.toContain('*:*'); // admin role excluded
     expect(known).not.toContain('*');
     expect(known).toEqual([...known].sort());
