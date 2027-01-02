@@ -259,4 +259,24 @@ export const CLIENT_DEFS = [
     allowed_scopes: ['profile', 'logs:read'],
     environment: 'prod',
   },
+  // corebump: public PKCE clients (no secret_var = no secret;
+  // token exchange PKCE-only, no introspect/revoke).
+  {
+    client_id: 'corebump-dev', name: 'corebump dev',
+    redirect_uris: ['https://corebump.dev.casuconsulto.click/auth/callback'],
+    allowed_scopes: ['openid', 'profile', 'corebump:spectate:watch', 'corebump:spectate:feedback', 'corebump:spectate:branch', 'corebump:spectate:spawn'],
+    environment: 'dev',
+  },
+  {
+    client_id: 'corebump-preview', name: 'corebump preview',
+    redirect_uris: ['https://corebump.preview.casuconsulto.click/auth/callback'],
+    allowed_scopes: ['openid', 'profile', 'corebump:spectate:watch', 'corebump:spectate:feedback', 'corebump:spectate:branch', 'corebump:spectate:spawn'],
+    environment: 'preview',
+  },
+  {
+    client_id: 'corebump', name: 'corebump',
+    redirect_uris: ['https://corebump.casuconsulto.click/auth/callback'],
+    allowed_scopes: ['openid', 'profile', 'corebump:spectate:watch', 'corebump:spectate:feedback', 'corebump:spectate:branch', 'corebump:spectate:spawn'],
+    environment: 'prod',
+  },
 ];
