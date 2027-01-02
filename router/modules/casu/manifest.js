@@ -35,7 +35,8 @@ export default {
         "CASU_LOGS_STORE": "/home/ubuntu/casu-preview/snapshots/logs.db",
         "CASU_LOGS_TOKENS_FILE": "/home/ubuntu/casu-preview/logs-tokens.json",
         "CASU_EGRESS_STORE": "/home/ubuntu/casu-preview/egress.json",
-        "CASU_PROGRESS_STORE": "/home/ubuntu/casu-preview/snapshots/progress.json"
+        "CASU_PROGRESS_STORE": "/home/ubuntu/casu-preview/snapshots/progress.json",
+        "CASU_AUTH_URL": "https://auth.casuconsulto.click"
       }
     },
     "prod": {
@@ -52,7 +53,8 @@ export default {
         "CASU_LOGS_STORE": "/home/ubuntu/casu/snapshots/logs.db",
         "CASU_LOGS_TOKENS_FILE": "/home/ubuntu/casu/logs-tokens.json",
         "CASU_EGRESS_STORE": "/home/ubuntu/casu/egress.json",
-        "CASU_PROGRESS_STORE": "/home/ubuntu/casu/snapshots/progress.json"
+        "CASU_PROGRESS_STORE": "/home/ubuntu/casu/snapshots/progress.json",
+        "CASU_AUTH_URL": "https://auth.casuconsulto.click"
       }
     }
   },
@@ -115,7 +117,9 @@ export default {
     { "name": "CASU_REGISTRY_DOCTOR_FILE", "secret": false,
       "required": true, "source": "vars" },
     { "name": "CASU_DEPLOY_TOKEN_FILE", "secret": false,
-      "required": true, "source": "vars" }
+      "required": true, "source": "vars" },
+    { "name": "CASU_AUTH_URL", "secret": false,
+      "required": false, "source": "vars" }
   ],
   "pinned_envs": [],
   "streaming_paths": [],
