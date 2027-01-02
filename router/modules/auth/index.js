@@ -170,12 +170,42 @@ function page(title, body) {
 <meta property="og:image" content="${ISSUER}/og.png">
 <meta property="og:url" content="${ISSUER}/">
 <meta name="twitter:card" content="summary_large_image">
-<style>body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:1rem;max-width:44rem}
-label{display:block;margin:.7rem 0}input,select,button{font:inherit;padding:.55rem;width:100%;box-sizing:border-box}
-button{cursor:pointer;margin:.4rem 0}details{border:1px solid #888;padding:.6rem;margin:.6rem 0}
-summary{cursor:pointer;font-weight:600}table{display:block;overflow-x:auto;border-collapse:collapse}
-td,th{border:1px solid #888;padding:.3rem .5rem;text-align:left}.muted{opacity:.7}
-.err{border:1px solid currentColor;padding:.5rem}</style></head>
+<style>:root{color-scheme:dark;--bg:#070a07;--panel:#0d120d;--fg:#d9e8d9;
+--muted:#93a893;--line:#2c3d2c;--accent:#39ff6a;--accent2:#ff4fd8;
+--accent3:#35e0ff;--on-accent:#04140a}
+@media (prefers-color-scheme:light){:root{color-scheme:light;--bg:#eef2ee;
+--panel:#ffffff;--fg:#142014;--muted:#4d5f4d;--line:#b9c9b9;
+--accent:#0a7a2e;--accent2:#b3008f;--accent3:#00708a;--on-accent:#ffffff}}
+*{box-sizing:border-box}
+body{font:16px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+margin:0;padding:1rem;max-width:44rem;margin-inline:auto;color:var(--fg);
+background:var(--bg);
+background-image:repeating-linear-gradient(0deg,transparent 0 3px,
+rgba(57,255,106,.025) 3px 4px)}
+header{margin:.5rem 0 1.2rem}
+header strong{font-size:1.25rem;letter-spacing:.02em;
+text-shadow:2px 0 var(--accent2),-2px 0 var(--accent3)}
+header strong::after{content:" ▚";color:var(--accent);text-shadow:none}
+h1{font-size:1.4rem}a{color:var(--accent3)}
+label{display:block;margin:.7rem 0}
+input,select,button{font:inherit;padding:.55rem;width:100%;
+background:var(--panel);color:var(--fg);border:1px solid var(--line);
+border-radius:2px}
+input:focus,select:focus,button:focus-visible,a:focus-visible,
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{cursor:pointer;margin:.4rem 0;border-color:var(--accent);
+color:var(--accent);font-weight:600}
+button:hover{background:var(--accent);color:var(--on-accent)}
+details{border:1px solid var(--line);background:var(--panel);
+padding:.6rem;margin:.6rem 0;border-radius:2px}
+summary{cursor:pointer;font-weight:600}
+summary::marker{color:var(--accent)}
+table{display:block;overflow-x:auto;border-collapse:collapse}
+td,th{border:1px solid var(--line);padding:.3rem .5rem;text-align:left}
+th{color:var(--accent)}
+.muted{color:var(--muted)}
+.err{border:1px solid var(--accent2);padding:.5rem;background:var(--panel)}
+code{color:var(--accent);word-break:break-all}</style></head>
 <body><header><strong>casuconsulto auth</strong></header>${body}</body></html>`;
 }
 const errPage = (status, msg) =>
