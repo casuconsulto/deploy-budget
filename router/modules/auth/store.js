@@ -95,6 +95,8 @@ export function openStore(dbPath) {
   db.exec('pragma journal_mode=wal; pragma foreign_keys=on;');
   db.exec(SCHEMA);
   try { db.exec('alter table principals add column email_verified_at integer'); } catch {}
+  try { db.exec("alter table clients add column source text not null default 'code'"); } catch {}
+  try { db.exec('alter table access_tokens add column label text'); } catch {}
   try { fs.chmodSync(dbPath, 0o600); } catch {}
   const seedRole = db.prepare(
     'insert or ignore into roles (name, scopes) values (?, ?)');

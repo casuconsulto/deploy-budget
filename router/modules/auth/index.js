@@ -16,6 +16,9 @@ import {
   scopesFor, sessionForToken, sha256hex,
 } from './store.js';
 import { CLIENT_DEFS } from './clients.js';
+import { NEVER_EXPIRES, deleteClient, giveGrant, listApiTokens,
+  listClients, mintApiToken, mintClient, revokeApiToken,
+  revokeGrant, updateClient } from './mint.js';
 import { approvePairing, checkin, ensureDeviceTables,
   listDevices, refresh as deviceRefresh, registerDevice,
   revokeDevice, sendGrant, deviceById } from './device.js';
@@ -94,7 +97,7 @@ function seedDeclaredClients(db, vars) {
       on conflict(client_id) do update set name = excluded.name,
       redirect_uris = excluded.redirect_uris,
       allowed_scopes = excluded.allowed_scopes,
-      environment = excluded.environment,
+      environment = excluded.environment, source = 'code',
       secret_hash = coalesce(excluded.secret_hash,
         clients.secret_hash)`)
       .run(def.client_id, def.name,
@@ -556,7 +559,8 @@ ${c.db.prepare("select * from reset_requests where status = 'pending' order by c
 <option>admin</option></select></label>
 <label>extra scopes (space separated)
 <input name="scopes" placeholder="estate:store:read"></label>
-<button>create invite (7 days, single use)</button></form></details>` : ''}
+<button>create invite (7 days, single use)</button></form></details>
+${mintSections(c, csrf, fresh, url, fmt)}` : ''}
 <form method="post" action="/logout">
 <input type="hidden" name="csrf" value="${csrf}">
 <button>log out</button></form>
@@ -581,6 +585,131 @@ if(pkstepBtn)pkstepBtn.onclick=()=>
  ceremony('/api/passkey/stepup/options','/api/passkey/stepup/finish')
  .catch(e=>msg.textContent=String(e.message||e));
 </script>`);
+}
+
+// mint mechanism admin sections (clients / api tokens /
+// grants). controls render only when step-up fresh; lists
+// stay visible to admin either way.
+function mintSections(c, csrf, fresh, url, fmt) {
+  const per = 20;
+  const pageOf = (key) =>
+    Math.max(1, Number(url.searchParams.get(key)) || 1);
+  const pager = (key, pageNo, total) => `<p>${
+    pageNo > 1 ? `<a href="/account?${key}=${pageNo - 1}">prev</a> ` : ''
+  }${total > pageNo * per
+    ? `<a href="/account?${key}=${pageNo + 1}">next</a>` : ''}</p>`;
+  const hidden = `<input type="hidden" name="csrf" value="${csrf}">`;
+
+  const cTotal = c.db.prepare('select count(*) as n from clients').get().n;
+  const cPage = pageOf('cpage');
+  const clientRows = listClients(c.db, per, (cPage - 1) * per)
+    .map((cl) => {
+      const source = cl.source || 'code';
+      const scopes = JSON.parse(cl.allowed_scopes).join(' ');
+      const redirects = JSON.parse(cl.redirect_uris).join(' ');
+      const edit = fresh && source === 'ui' ? `<details>
+<summary>edit ${esc(cl.client_id)}</summary>
+<form method="post" action="/account/clients/update">${hidden}
+<input type="hidden" name="client_id" value="${esc(cl.client_id)}">
+<label>name <input name="name" required value="${esc(cl.name)}"></label>
+<label>environment <select name="environment">${
+  ['prod', 'preview', 'dev'].map((e) =>
+    `<option${e === cl.environment ? ' selected' : ''}>${e}</option>`).join('')
+}</select></label>
+<label>redirect uris (space separated)
+<input name="redirect_uris" required value="${esc(redirects)}"></label>
+<label>allowed scopes (space separated)
+<input name="scopes" required value="${esc(scopes)}"></label>
+<button>save client</button></form>
+<form method="post" action="/account/clients/delete">${hidden}
+<input type="hidden" name="client_id" value="${esc(cl.client_id)}">
+<button>delete client</button></form></details>` : '';
+      return `<tr><td>${esc(cl.client_id)}</td><td>${esc(cl.name)}</td>
+<td>${esc(cl.environment)}</td><td>${esc(source)}</td>
+<td>${cl.secret_hash ? 'confidential' : 'public pkce'}</td>
+<td>${esc(scopes)}</td><td>${edit}</td></tr>`;
+    }).join('');
+  const clients = `<details><summary>clients (${cTotal})</summary>
+<table><tr><th>client id</th><th>name</th><th>env</th><th>source</th>
+<th>kind</th><th>allowed scopes</th><th></th></tr>${clientRows}</table>
+${pager('cpage', cPage, cTotal)}
+<p class="muted">source=code rows are declared in clients.js and
+read-only here. source=ui rows are minted here, editable.</p>
+${fresh ? `<form method="post" action="/account/clients/create">${hidden}
+<label>client id <input name="client_id" required placeholder="my-thing-preview"></label>
+<label>name <input name="name" required></label>
+<label>environment <select name="environment">
+<option>prod</option><option>preview</option><option>dev</option></select></label>
+<label>kind <select name="kind">
+<option value="public">public pkce (no secret)</option>
+<option value="confidential">confidential (secret shown once)</option>
+</select></label>
+<label>redirect uris (space separated, https)
+<input name="redirect_uris" required placeholder="https://thing.casuconsulto.click/auth/callback"></label>
+<label>allowed scopes (space separated)
+<input name="scopes" required placeholder="openid profile thing:read"></label>
+<button>mint client</button></form>` : ''}</details>`;
+
+  const tTotal = c.db.prepare(
+    "select count(*) as n from access_tokens where client_id = 'api'")
+    .get().n;
+  const tPage = pageOf('tpage');
+  const tokenRows = listApiTokens(c.db, per, (tPage - 1) * per)
+    .map((t) => `<tr><td>${esc(t.label || '')}</td>
+<td>${esc(t.display || t.username)}</td><td>${esc(t.scope)}</td>
+<td>${fmt(t.created_at)}</td>
+<td>${t.revoked_at ? `revoked ${fmt(t.revoked_at)}`
+    : t.expires_at >= NEVER_EXPIRES ? 'never' : fmt(t.expires_at)}</td>
+<td>${fresh && !t.revoked_at
+    ? `<form method="post" action="/account/tokens/revoke">${hidden}
+<input type="hidden" name="token_hash" value="${esc(t.token_hash)}">
+<button>revoke</button></form>` : ''}</td></tr>`).join('');
+  const tokens = `<details><summary>api tokens (${tTotal})</summary>
+<table><tr><th>label</th><th>principal</th><th>scopes</th>
+<th>minted</th><th>expires</th><th></th></tr>${tokenRows}</table>
+${pager('tpage', tPage, tTotal)}
+${fresh ? `<form method="post" action="/account/tokens/create">${hidden}
+<label>service principal name (reused if it exists)
+<input name="name" required placeholder="casu progress reporter"></label>
+<label>token label <input name="label" placeholder="vm reporter"></label>
+<label>scopes (space separated, enumerated, no *:*)
+<input name="scopes" required placeholder="progress:report"></label>
+<label>expiry days (blank = never)
+<input name="days" inputmode="numeric" placeholder="90"></label>
+<button>mint api token</button></form>` : ''}</details>`;
+
+  const pTotal = c.db.prepare(
+    'select count(*) as n from principals').get().n;
+  const pPage = pageOf('ppage');
+  const principals = c.db.prepare(`select * from principals
+    order by kind, username limit ? offset ?`)
+    .all(per, (pPage - 1) * per);
+  const principalRows = principals.map((pr) => {
+    const scopeGrants = c.db.prepare(`select * from grants
+      where principal_id = ? and scope is not null
+      and (expires_at is null or expires_at > ?)`)
+      .all(pr.id, nowS());
+    const grantList = scopeGrants.map((g) => `${esc(g.scope)}${
+      fresh ? ` <form method="post" action="/account/grants/revoke"
+style="display:inline">${hidden}
+<input type="hidden" name="grant_id" value="${esc(g.id)}">
+<button>revoke</button></form>` : ''}`).join('<br>');
+    return `<tr><td>${esc(pr.username)}</td><td>${esc(pr.kind)}</td>
+<td>${esc(rolesFor(c.db, pr.id).join(', ') || 'none')}</td>
+<td>${grantList || '<span class="muted">none</span>'}</td>
+<td>${fresh ? `<form method="post" action="/account/grants/give">${hidden}
+<input type="hidden" name="principal_id" value="${esc(pr.id)}">
+<label>scopes <input name="scopes" required placeholder="thing:read"></label>
+<button>give scopes</button></form>` : ''}</td></tr>`;
+  }).join('');
+  const grants = `<details><summary>principals + grants (${pTotal})</summary>
+<table><tr><th>principal</th><th>kind</th><th>roles</th>
+<th>scope grants</th><th></th></tr>${principalRows}</table>
+${pager('ppage', pPage, pTotal)}
+<p class="muted">role grants are not revocable here. scope grants are.</p>
+</details>`;
+
+  return clients + tokens + grants;
 }
 
 // ---- oidc-lite --------------------------------------------
@@ -872,6 +1001,7 @@ all sessions are revoked when it lands.</p>`));
         preferred_username: principal.username,
         name: principal.display || principal.username,
         ...(principal.email ? { email: principal.email } : {}),
+        scope: row.scope, client_id: row.client_id,
         scopes: scopesFor(db, principal.id),
         roles: rolesFor(db, principal.id) });
     }
@@ -889,7 +1019,8 @@ all sessions are revoked when it lands.</p>`));
       // scope check stays at the resource. oauth tokens stay
       // bound to their issuing client.
       if (!row || (row.client_id !== client.client_id
-          && row.client_id !== 'casu-deck'))
+          && row.client_id !== 'casu-deck'
+          && row.client_id !== 'api'))
         return json(200, { active: false });
       return json(200, { active: true, sub: row.principal_id,
         client_id: row.client_id, scope: row.scope,
@@ -1173,6 +1304,63 @@ through the channel they named, shown once:</p>
         const out = sendGrant(db, me, form.device_id);
         if (out.error) return errPage(400, out.error);
         return respond(303, '', 'text/plain', { location: '/account' });
+      }
+      if (p.startsWith('/account/clients/')
+          || p.startsWith('/account/tokens/')
+          || p.startsWith('/account/grants/')) {
+        if (!rolesFor(db, me.id).includes('admin'))
+          return errPage(403, 'admin only');
+        if (!stepupFresh(session))
+          return errPage(403, 'step-up required: confirm below first');
+        const back = '<p><a href="/account">back to account</a></p>';
+        if (p === '/account/clients/create') {
+          const out = mintClient(db, me, form);
+          if (out.error) return errPage(400, out.error);
+          return html(200, page('client minted',
+            `<h1>client minted</h1><p>client id:
+<code>${esc(out.client_id)}</code></p>${out.secret
+              ? `<p>client secret, shown once:</p>
+<p><code>${esc(out.secret)}</code></p>`
+              : '<p>public pkce client, no secret.</p>'}${back}`));
+        }
+        if (p === '/account/clients/update') {
+          const out = updateClient(db, me, form);
+          if (out.error) return errPage(400, out.error);
+          return respond(303, '', 'text/plain', { location: '/account' });
+        }
+        if (p === '/account/clients/delete') {
+          const out = deleteClient(db, me, form.client_id);
+          if (out.error) return errPage(400, out.error);
+          return respond(303, '', 'text/plain', { location: '/account' });
+        }
+        if (p === '/account/tokens/create') {
+          const out = mintApiToken(db, me, form);
+          if (out.error) return errPage(400, out.error);
+          return html(200, page('api token minted',
+            `<h1>api token minted</h1>
+<p>principal: ${esc(out.principal.display)}
+(${esc(out.principal.username)}) · label: ${esc(out.label)} ·
+scopes: ${esc(out.scopes.join(' '))} · expires:
+${out.expires_at >= NEVER_EXPIRES ? 'never'
+              : new Date(out.expires_at * 1000).toISOString().slice(0, 10)}</p>
+<p>token, shown once:</p><p><code>${esc(out.token)}</code></p>${back}`));
+        }
+        if (p === '/account/tokens/revoke') {
+          const out = revokeApiToken(db, me, form.token_hash);
+          if (out.error) return errPage(400, out.error);
+          return respond(303, '', 'text/plain', { location: '/account' });
+        }
+        if (p === '/account/grants/give') {
+          const out = giveGrant(db, me, form);
+          if (out.error) return errPage(400, out.error);
+          return respond(303, '', 'text/plain', { location: '/account' });
+        }
+        if (p === '/account/grants/revoke') {
+          const out = revokeGrant(db, me, form.grant_id);
+          if (out.error) return errPage(400, out.error);
+          return respond(303, '', 'text/plain', { location: '/account' });
+        }
+        return errPage(404, 'not found');
       }
       if (p === '/account/invites') {
         if (!rolesFor(db, me.id).includes('admin'))
