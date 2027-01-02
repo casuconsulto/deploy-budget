@@ -506,6 +506,11 @@ function createServer(label, srvRoot = "/srv", opts = {}) {
 
     let rel = decodeURIComponent(url.pathname);
     if (rel === "/") rel = "/index.html";
+    // spa fallback: extensionless app routes (/play/<rom-id>)
+    // serve the tenant index; client router resolves the path.
+    if (!path.extname(rel) &&
+        fs.existsSync(path.join(root, "index.html")))
+      rel = "/index.html";
     const file = path.normalize(path.join(root, rel));
     if (!file.startsWith(root) || !fs.existsSync(file) ||
         fs.statSync(file).isDirectory()) {
