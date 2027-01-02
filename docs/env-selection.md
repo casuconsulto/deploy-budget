@@ -7,10 +7,12 @@ drops the visitor into that environment, a cookie
 (`casu-env-<label>`, 30d) stores it until `?env=clear`,
 default prod. each environment is a lazy-loaded tenant
 serving its channel's content (`/srv/<env>/<label>/dist`).
-dev/preview html carries a pill fixed at viewport bottom
-naming environment + build (deploy token prefix + commit);
-the pill carries the exit — tap clears the cookie back to
-prod. promotion is deploying the same property
+dev/preview html carries a pill fixed at viewport
+bottom-right (oz 2027-01-01 21:06 cst: yellow, shiny, white
+text, stood out, out of the way; ◆ shape + environment label,
+never color alone) naming environment + build (deploy token
+prefix + commit); the pill carries the exit — tap clears the
+cookie back to prod. promotion is deploying the same property
 channel=prod; when stays oz's call.
 
 proof: corebump (2027-01-01). `service/env-router.js`

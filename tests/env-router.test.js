@@ -42,8 +42,19 @@ test("serves channel content, pill + cookie + clear", async () => {
     const html = await r.text();
     assert.match(html, /dev build/);
     assert.match(html, /casu-env-pill/);
-    assert.match(html, /dev · w-abc123 deadbee/);
+    assert.match(html, /◆ dev · w-abc123 deadbee/);
     assert.match(html, /href="\?env=clear"/);
+    // oz 2027-01-01 21:06 cst: bottom-right, yellow shiny,
+    // white text, shape+label never color alone, tap exits.
+    assert.match(html,
+      /right:max\(10px,env\(safe-area-inset-right\)\)/);
+    assert.match(html,
+      /bottom:max\(10px,env\(safe-area-inset-bottom\)\)/);
+    assert.doesNotMatch(html, /left:50%/);
+    assert.match(html, /linear-gradient\(180deg,#fff6a5/);
+    assert.match(html, /#ffe600/);
+    assert.match(html, /color:#fff/);
+    assert.match(html, /aria-label="◆ dev/);
     assert.match(r.headers.get("set-cookie"), /casu-env-w=dev/);
     r = await fetch(base + "/",
       { headers: { cookie: "casu-env-w=preview" } });

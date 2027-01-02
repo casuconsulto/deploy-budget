@@ -5,8 +5,10 @@
 // ?env=clear, default prod. each environment is a tenant
 // serving its channel content from /srv/<env>/<label>/dist —
 // one dist per channel on disk. dev/preview html gets a pill
-// fixed at viewport bottom naming environment + build, tap =
-// ?env=clear back to prod.
+// fixed at viewport bottom-right (oz 2027-01-01 21:06 cst:
+// yellow, shiny, stood out, out of the way) naming
+// environment + build with a ◆ shape marker, never color
+// alone; tap = ?env=clear back to prod.
 //
 // arbitrary commit lazy serving (oz 2027-01-01 18:49 cst):
 // ?commit=<sha|branch> reconstructs that commit on first
@@ -85,16 +87,28 @@ function resolveCommit(url, cookieHeader, label) {
 
 function pill(env, build, commit) {
   const label = commit
-    ? `${env} · commit ${commit} · tap for default`
-    : `${env}${build ? ` · ${build}` : ""} · tap for prod`;
+    ? `◆ ${env} · commit ${commit} · tap for default`
+    : `◆ ${env}${build ? ` · ${build}` : ""} · tap for prod`;
   const href = commit ? "?commit=clear&env=clear" : "?env=clear";
   return `<a id="casu-env-pill" href="${href}" ` +
     `title="tap to clear selection, back to default" ` +
-    `style="position:fixed;left:50%;transform:translateX(-50%);` +
+    `aria-label="${label}; tap to clear selection" ` +
+    `style="position:fixed;` +
+    `right:max(10px,env(safe-area-inset-right));` +
     `bottom:max(10px,env(safe-area-inset-bottom));` +
-    `z-index:2147483647;background:#111;color:#fff;` +
-    `padding:6px 14px;border-radius:999px;` +
-    `font:13px system-ui,sans-serif;text-decoration:none">` +
+    `z-index:2147483647;box-sizing:border-box;` +
+    `max-width:calc(100vw - 20px);overflow:hidden;` +
+    `text-overflow:ellipsis;white-space:nowrap;` +
+    `background:linear-gradient(180deg,#fff6a5 0%,#ffe600 38%,` +
+    `#ffc400 72%,#f59e00 100%);color:#fff;` +
+    `border:1px solid #7a4d00;border-radius:999px;` +
+    `box-shadow:inset 0 1px 0 rgba(255,255,255,.95),` +
+    `inset 0 -2px 4px rgba(122,77,0,.35),` +
+    `0 2px 10px rgba(0,0,0,.35);` +
+    `text-shadow:0 1px 2px rgba(0,0,0,.75),` +
+    `0 0 3px rgba(0,0,0,.55);` +
+    `padding:6px 14px;` +
+    `font:700 13px system-ui,sans-serif;text-decoration:none">` +
     `${label}</a>`;
 }
 
